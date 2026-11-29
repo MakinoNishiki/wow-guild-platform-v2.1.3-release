@@ -165,6 +165,12 @@
     return { people, origin };
   }
 
+  function apply(draft, people, source) {
+    const used = new Set(people.map(p => p.name));
+    draft.bench = [...draft.bench, ...draft.people].filter(p => !used.has(p.name) && used.add(p.name));
+    draft.people = people;
+    draft.rosterSource = source;
+  }
   function connect({ current, recalc, editingRoster, presetName }) {
     const el = (id) => document.getElementById(id);
     const raw = el('raw'), editor = el('editor'), preview = el('import-preview');
@@ -218,7 +224,10 @@
         error.textContent = err.message;
       }
     }
-    function open(editing) {
+    let returnToMap;
+    function open(editing, afterClose) {
+      returnToMap = afterClose;
+      el('apply-roster').textContent = afterClose ? '应用名单并返回站位图' : '应用 20 人名单';
       editor.hidden = false;
       el('roster-ocr').checked = false;
       el('roster-help').open = false;
@@ -278,10 +287,16 @@
       current().rosterStatus = '已生成名单文件。下次在「导入阵容 → 打开配置文件」恢复专精和已确认的技能。';
       el('roster-status').textContent = current().rosterStatus;
     };
+    function finish() {
+      editor.hidden = true;
+      const resume = returnToMap;
+      returnToMap = null;
+      if (resume) resume();
+      else el('import-roster').focus();
+    }
     el('cancel-edit').onclick = () => {
       ++serial;
-      editor.hidden = true;
-      el('import-roster').focus();
+      finish();
     };
     editor.onsubmit = async (e) => {
       e.preventDefault();
@@ -291,16 +306,14 @@
         if (!raw.value.trim()) error.textContent = '请先粘贴名单或打开配置文件。';
         return;
       }
-      const used = new Set(result.people.map((p) => p.name));
-      d.bench = [...d.bench, ...d.people].filter((p) => !used.has(p.name) && used.add(p.name));
-      d.people = result.people;
-      d.rosterSource = result.origin;
+      apply(d,result.people,result.origin);
       d.rosterStatus = '已应用 20 人名单。核对下方技能后，可以查看轮次分配和团队减伤轴。';
       result = null;
       editor.hidden = true;
       recalc('已应用 20 人出战名单。');
-      el('import-roster').focus();
+      finish();
     };
+    return afterClose => open(false,afterClose);
   }
-  window.TacticsRoster = { read, exportText, connect };
+  window.TacticsRoster = { read, exportText, apply, connect };
 })();

@@ -8,11 +8,14 @@ const { queryClient, readReport, codeFrom } = require('./req219-wcl-tank-events.
 const root = path.join(__dirname, '..');
 const prefix = '/design-plans/req219-tactics/';
 const shared = new Set(['/css/main.css', '/css/wb-glossary.css', '/js/wbGlossary.js', '/js/iconMap.js',
-  '/js/masterDataSnapshot.js', '/js/wbSkillTags.js', '/assets/brand/wb-shield.svg', '/assets/icons/nav/members.svg']);
-const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png' };
+  '/js/masterDataSnapshot.js', '/js/wbSkillTags.js', '/js/track.js', '/js/cloud.js',
+  '/assets/vendor/supabase-js-2.js', '/assets/brand/wb-shield.svg', '/assets/icons/nav/members.svg']);
+const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp':'image/webp' };
 const port = Number(process.argv[2] || 65370);
 const origin = 'http://127.0.0.1:' + port;
 const inFlight = new Map();
+// Optional local fixture explicitly chosen by the reviewer. Never enumerate personal files.
+const reviewRoster = process.argv[3];
 function send(res, status, body, type = 'text/plain; charset=utf-8') {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
   res.end(body);
@@ -45,11 +48,17 @@ async function loadEvidence(req, res) {
 async function handle(req, res) {
   if (req.headers.host !== '127.0.0.1:' + port) return send(res, 403, '仅本机预览');
   let pathname = new URL(req.url, origin).pathname;
+  if (pathname === '/api/review/formation-roster' && reviewRoster && req.method === 'GET') {
+    if (req.headers['sec-fetch-site'] !== 'same-origin') return send(res, 403, '');
+    const source = await fs.readFile(reviewRoster, 'utf8');
+    if (source.length > 65536) return send(res, 422, '名单文件过大');
+    return send(res, 200, source, 'application/json; charset=utf-8');
+  }
   if (pathname === '/api/review/tank-evidence') return loadEvidence(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, '');
   if (pathname === '/') { res.writeHead(302, { Location: prefix }); res.end(); return; }
   if (pathname === prefix) pathname += 'index.html';
-  const prototypeAsset = pathname.startsWith(prefix) && /^(?:index\.html|[a-z][a-z-]*\.(?:css|js)|art\/[a-z0-9_-]+\.jpg)$/i.test(pathname.slice(prefix.length));
+  const prototypeAsset = pathname.startsWith(prefix) && /^(?:index\.html|[a-z][a-z-]*\.(?:css|js)|art\/[a-z0-9_-]+\.jpg|art\/formation\/[a-z0-9_-]+\.(?:jpg|webp|png|svg))$/i.test(pathname.slice(prefix.length));
   const icon = /^\/assets\/icons\/(?:(?:classes|terms|specs)\/)?[a-z0-9_-]+\.(?:svg|png)$/i.test(pathname);
   if (!prototypeAsset && !icon && !shared.has(pathname)) return send(res, 404, '');
   try {

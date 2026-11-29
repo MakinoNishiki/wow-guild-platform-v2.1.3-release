@@ -475,21 +475,36 @@
     };
     const tools=el('div',undefined,'tank-files');tools.append(importButton,download,input);
     const online=el('div',undefined,'tank-online');
-    if (['localhost','127.0.0.1'].includes(location.hostname) && ['http:','https:'].includes(location.protocol)) {
+    if (['http:','https:'].includes(location.protocol)) {
+      const review = ['localhost','127.0.0.1'].includes(location.hostname) && location.pathname.startsWith('/design-plans/req219-tactics/');
       const field=el('input'), submit=el('button','读取公开 WCL'), label=el('label','公开 WCL 报告');
       field.type='text';field.placeholder='粘贴报告链接或 16 位代码';label.append(field);submit.type='button';online.append(label,submit);
+      if (!review) online.append(el('small','整份报告读取最近 12 场史诗乌拉特克。指定某一场可粘贴该场链接。访客可查看示例或导入事件文件。'));
       submit.onclick=async()=>{
         const value=field.value.trim(), version=++latest;
         if (!value) {status.textContent='请先粘贴公开报告链接或代码。';field.focus();return;}
         submit.disabled=true;status.textContent='正在从公开报告读取战斗与逐击事件…';
         try {
-          const res=await fetch('/api/review/tank-evidence',{method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({report:value})});
+          let res;
+          if (review) {
+            res=await fetch('/api/review/tank-evidence',{method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({report:value})});
+          } else {
+            const cloud=window.CloudSync;
+            if (!cloud || !await cloud.init()) throw Error('暂时无法连接登录服务，可先导入事件文件。');
+            const user=await cloud.getCurrentUser();
+            if (!user) throw Error('请先到魔兽管家首页登录并选择公会，也可以直接导入事件文件。');
+            const guildId=cloud.getLastGuildId(), token=await cloud.getAccessToken();
+            if (!guildId || !token) throw Error('请先到魔兽管家首页登录并选择公会，再回来读取日志。');
+            if (!current(version)) return;
+            const params=new URLSearchParams({guildId,code:value});
+            res=await fetch('/api/wcl/tank-evidence?'+params,{headers:{Authorization:'Bearer '+token}});
+          }
           if (!current(version)) return;
           const payload=await res.json();
           if (!current(version)) return;
-          if (!res.ok) throw Error(typeof payload.error==='string'?payload.error:'公开报告暂时无法读取，请稍后重试。');
+          if (!res.ok) throw Error(payload.message || payload.error || '公开报告暂时无法读取，请稍后重试。');
           add(readBundle(payload));
-        } catch(err){if(current(version))status.textContent=err instanceof SyntaxError?'本机预览未启用公开报告读取，请使用事件文件。':err.message;}
+        } catch(err){if(current(version))status.textContent=err instanceof SyntaxError?'当前服务暂时无法读取公开报告，可先导入事件文件。':err.message;}
         finally {submit.disabled=false;}
       };
       field.onkeydown=(e)=>{if(e.key==='Enter'){e.preventDefault();submit.click();}};

@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const pages = require('../js/publicSearchPages.js');
 const origin = process.env.WB_REVIEW_URL || 'http://127.0.0.1:56817';
 const publicOrigin = 'https://wow.ddctl.com';
-const headings = {home:'魔兽管家', decor:'魔兽世界家宅家具图鉴', rankings:'国服排行榜', fonts:'国服字体管理器'};
+const headings = {home:'魔兽管家', decor:'魔兽世界家宅家具图鉴', rankings:'国服排行榜', fonts:'国服字体管理器', tactics:'乌拉特克战术规划器'};
 
 async function verifyHeading(page, title) {
   await page.getByRole('heading', {level:1, name:title, exact:true}).waitFor();
@@ -29,7 +29,7 @@ async function verify() {
       assert.equal(await staticPage.title(), info.title);
       assert.equal(await staticPage.locator('meta[name="description"]').getAttribute('content'), info.description);
       assert.equal(await staticPage.locator('link[rel="canonical"]').getAttribute('href'), publicOrigin + info.path);
-      const mainTitle = key === 'fonts' ? 'h1' : '#page-' + key + '.page.active h1';
+      const mainTitle = info.route ? '#page-' + key + '.page.active h1' : 'h1';
       assert.ok(await staticPage.locator(mainTitle).isVisible(), key);
       await verifyHeading(staticPage, headings[key]);
     }
@@ -95,6 +95,14 @@ async function verify() {
     await page.locator('.ia-tabs a[href="/font-manager/"]').click();
     await page.getByRole('link',{name:'返回魔兽管家首页'}).click();
     await page.locator('#page-home.page.active').waitFor();
+    await verifyHeading(page, headings.home);
+    await page.locator('.ia-tabs a[href="/raid-planner/"]').click();
+    await page.locator('#fm-detail h3').waitFor();
+    await verifyHeading(page, headings.tactics);
+    await page.waitForFunction(() => window.testVisits.length > 0);
+    const plannerVisits = await page.evaluate(async () => (await Promise.all(window.testVisits)).map(e => [e.page, e.event]));
+    assert.deepEqual(plannerVisits, [['index:raid-planner', 'page_view']]);
+    await page.getByRole('link', {name:'返回魔兽管家首页'}).click();
     await verifyHeading(page, headings.home);
     assert.deepEqual(errors, []);
   } finally {

@@ -1629,6 +1629,9 @@ const handleHousingBuilds = require('./lib/housingBuildRoutes.cjs')({auth:verify
 const handleHousingSupplies = require('./lib/housingSupplyRoutes.cjs')({auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody});
 const handleHousingCommunity = require('./lib/housingCommunityRoutes.cjs')({auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody});
 const handleDecorEngagement = require('./lib/decorEngagementRoutes.cjs')({ auth: verifyTokenCached, get: supabaseRestGet, write: supabaseRestWrite, body: readBody, signingKey: getServiceRoleKey });
+const handleTankEvidence = require('./lib/wclTankRoute.cjs')({
+  verifyTokenCached, isGuildUuid, hasGuildPermission, supabaseRestGet, wclClientQuery,
+});
 const handleWclUser = require('./lib/wclUserRoutes.cjs')({
   siteOrigin: origin => ALLOWED_CORS_ORIGINS.has(origin),
   auth: verifyTokenCached, role: getGuildRole, can:hasGuildPermission, get: supabaseRestGet,
@@ -1757,6 +1760,10 @@ const server = http.createServer(async (req, res) => {
   if (urlPath === "/api/wcl/reports" && req.method === "GET") {
     const q = Object.fromEntries(new URL(req.url, "http://x").searchParams);
     handleWclReports(req, res, corsHeaders, q);
+    return;
+  }
+  if (urlPath === "/api/wcl/tank-evidence" && req.method === "GET") {
+    handleTankEvidence(req, res, corsHeaders, new URL(req.url, "http://x").searchParams);
     return;
   }
   if (urlPath === "/api/wcl/report-fights" && req.method === "GET") {
@@ -2111,6 +2118,19 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (urlPath === searchPages.fonts.path) urlPath = '/font-manager/index.html';
+  // The planner's review files share a checkout with its runtime. Publish only
+  // the page, scripts, styles and in-game artwork at the public tool URL.
+  const tacticsPath = searchPages.tactics.path;
+  if (urlPath.startsWith(tacticsPath)) {
+    const asset = urlPath.slice(tacticsPath.length) || 'index.html';
+    if (/^(?:index\.html|[a-z][a-z-]*\.(?:js|css)|art\/[a-z0-9_-]+\.jpg|art\/formation\/[a-z0-9_-]+\.(?:jpg|svg))$/.test(asset)) {
+      serveFile(res, path.join(ROOT, 'design-plans', 'req219-tactics', asset), req);
+    } else {
+      res.writeHead(404);
+      res.end('Not Found');
+    }
+    return;
+  }
   const searchKey = publicSearchPaths.get(urlPath);
   if (searchKey) urlPath = '/index.html';
 

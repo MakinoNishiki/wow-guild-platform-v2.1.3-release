@@ -49,7 +49,7 @@
     view = 'plan',
     selected = 0;
   const drafts = new Map();
-  const views = ['plan', 'raid', 'duties', 'roster', 'guide', 'brief'];
+  const views = ['plan', 'raid', 'duties', 'roster', 'guide', 'brief', 'formation'];
   const evidenceKey = (id) => 'wb:req219:tank-evidence:v1:' + id;
   function savedTankEvidence(id) {
     try {
@@ -63,8 +63,10 @@
       return true;
     } catch { return false; }
   }
+  let reviewPeople;
   function initial(id) {
-    const people = roster(presets[id].live);
+    const saved = TacticsFormation.read(id).restored;
+    const people = saved || (id === 'local' ? reviewPeople : roster(presets[id].live));
     const bench = [
       { name: '溪桥', spec: '德鲁伊·恢复', load: [{ id: 102342, cd: 90, charges: 1 }] },
       { name: '雾舟', spec: '武僧·织雾', load: [] },
@@ -74,7 +76,8 @@
     return {
       people,
       tankEvidence: savedTankEvidence(id),
-      bench,
+      bench: bench.filter(b => !people.some(p => p.name === b.name)),
+      rosterSource: saved ? '已保存的站位方案' : id === 'local' ? '本机导入的出战配置' : '',
       locks: {},
       windows,
       raidLocks: {},
@@ -135,6 +138,19 @@
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
     if (view === 'brief') {
       TacticsBrief.render(d, preset, TacticsTank.assignment(tankContext()), TacticsRaid.snapshot(d, preset));
+      return;
+    }
+    if (view === 'formation') {
+      TacticsFormationEditor.render(d, preset, () => {
+        showView('roster');
+        openFormationRoster(() => {
+          showView('formation');
+          $('fm-roster').focus();
+        });
+      }, people => {
+        TacticsRoster.apply(d,people,'可编辑站位方案');
+        recalc('已载入站位方案的出战名单。');
+      });
       return;
     }
     if (view === 'guide') {
@@ -446,9 +462,17 @@
   $('preset').innerHTML = Object.entries(presets)
     .map(([k, v]) => opt(k, v.name))
     .join('');
-  $('preset').onchange = () => selectPreset($('preset').value);
+  $('preset').onchange = () => {
+    const url = new URL(location.href);
+    if (view === 'formation' || url.searchParams.has('preset')) {
+      url.searchParams.set('preset', $('preset').value);
+      history.replaceState(history.state, '', url);
+    }
+    selectPreset($('preset').value);
+  };
   function showView(v, hash = '#view-' + v) {
     stop();
+    if (view === 'formation' && v !== view) TacticsFormationEditor.leave();
     view = v;
     const libraryOnly = ['#view-skills', '#view-tags', '#view-enhancements'].includes(hash);
     $('guide').classList.toggle('library-only', libraryOnly);
@@ -481,7 +505,7 @@
     openMechanic(link.hash.slice(10));
   });
   addEventListener('hashchange', () => {
-    const requested = location.hash.replace(/^#(?:view-)?/, '') || 'plan';
+    const requested = location.hash.replace(/^#(?:view-)?/, '') || 'formation';
     if (requested.startsWith('mechanic-') && openMechanic(requested.slice(9), false)) return;
     if (['skills','tags','enhancements'].includes(requested)) {
       openSkills(requested);
@@ -548,7 +572,7 @@
     d.bench[j] = removed;
     recalc(`${removed.name} 下场，${added.name} 上场。`);
   };
-  TacticsRoster.connect({
+  const openFormationRoster = TacticsRoster.connect({
     current, recalc, editingRoster: () => view === 'roster', presetName: () => presets[preset].name,
   });
   $('members').onchange = (e) => {
@@ -630,21 +654,45 @@
   }
   $('search').oninput = renderSkills;
   document.querySelectorAll('.intro,[data-combat-text]').forEach(annotate);
-  const initialView = location.hash.replace(/^#(?:view-)?/, '');
+  const initialView = location.hash.replace(/^#(?:view-)?/, '') || 'formation';
   view = views.includes(initialView) ? initialView : initialView.startsWith('mechanic-') ? 'guide' : 'plan';
   if (view === 'guide' && initialView.startsWith('mechanic-')) TacticsGuide.prepareMechanic(Number(initialView.slice(9)));
   const entry = new URLSearchParams(location.search);
-  const entryPreset = Object.hasOwn(presets, entry.get('preset')) ? entry.get('preset') : 'practice';
-  selectPreset(entryPreset);
-  $('preset').value = entryPreset;
-  if (view === 'duties' && entry.get('scenario') === 'm7') {
-    current().duties.scenario = 'm7';
-    render();
+  async function enterPlanner() {
+    if (entry.get('preset') === 'local' && location.pathname.startsWith('/design-plans/') && ['127.0.0.1','localhost'].includes(location.hostname)) {
+      const main = document.querySelector('main');
+      main.inert = true;
+      main.setAttribute('aria-busy', 'true');
+      try {
+        const saved = TacticsFormation.read('local').restored;
+        if (saved) reviewPeople = saved;
+        else {
+          const response = await fetch('/api/review/formation-roster');
+          if (!response.ok) throw Error();
+          reviewPeople = (await TacticsRoster.read(await response.text(), [])).people;
+        }
+        presets.local = {...presets.practice, name:'本团出战阵容', note:'本机出战名单 · 站位为团长预案，时间轴沿用演练时刻'};
+        $('preset').add(new Option(presets.local.name, 'local'));
+      } catch {
+        TacticsFormation.read('practice').notice = '本机名单暂不可用，当前展示演练阵容。可点「更换出战名单」导入。';
+      } finally {
+        main.inert = false;
+        main.removeAttribute('aria-busy');
+      }
+    }
+    const entryPreset = Object.hasOwn(presets, entry.get('preset')) ? entry.get('preset') : 'practice';
+    selectPreset(entryPreset);
+    $('preset').value = entryPreset;
+    if (view === 'duties' && entry.get('scenario') === 'm7') {
+      current().duties.scenario = 'm7';
+      render();
+    }
+    const entryRound = Number(entry.get('round'));
+    if (view === 'plan' && Number.isInteger(entryRound) && entryRound > 1 && entryRound <= times().length) {
+      selected = entryRound - 1;
+      render();
+    }
+    if (['skills','tags','enhancements'].includes(initialView)) openSkills(initialView);
   }
-  const entryRound = Number(entry.get('round'));
-  if (view === 'plan' && Number.isInteger(entryRound) && entryRound > 1 && entryRound <= times().length) {
-    selected = entryRound - 1;
-    render();
-  }
-  if (['skills','tags','enhancements'].includes(initialView)) openSkills(initialView);
+  enterPlanner();
 })();

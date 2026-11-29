@@ -3,7 +3,9 @@ const STORAGE_KEY = 'wow_raid_attendance_data';
 
 // 每次正式发版按发布标签新增一组，保留旧组供历史公告引用。
 const releaseNov27 = { version: 'v3.2.0', date: '2026-11-27' };
-const APP_VERSION = 'v3.3.0';
+const releaseNov28 = { version: 'v3.3.0', date: '2026-11-28' };
+const releaseNov30 = { version: 'v3.4.0', date: '2026-11-30' };
+const APP_VERSION = releaseNov30.version;
 
 let appData = {
   members: [],
@@ -9108,11 +9110,15 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
-  {id:'bug136-page-headings',version:APP_VERSION,date:'2026-11-28',type:'fix',typeLabel:'修复BUG',title:'用读屏工具更容易定位当前栏目',summary:'打开首页、家宅图鉴或排行榜时，可以直接读到当前页面的主标题。首页入口的装饰图标由旁边的文字说明，反馈二维码保留扫码用途说明。',details:[]},
-  {id:'personal-archive-visibility',version:APP_VERSION,date:'2026-11-28',type:'feature',typeLabel:'新增功能',title:'换个视角看自己的角色',summary:'在个人档案选择一位展示角色，切换本人、本会团员和访客，核对各自能看到什么。展示角色可随时撤下。',details:[]},
-  {id:'personal-archive-assets',version:APP_VERSION,date:'2026-11-28',type:'improve',typeLabel:'功能优化',title:'从我的资产接着改家宅方案',summary:'每份方案直接列出家具种数和件数。点进原方案单调整用量，保存后返回即可看到新数量。团队记录可按当前公会查看已认领角色的心愿和已获装备。',details:[]},
-  {id:'personal-archive-settings',version:APP_VERSION,date:'2026-11-28',type:'fix',typeLabel:'修复BUG',title:'手动登记的角色也可独立设置展示',summary:'站点已允许的来源可以直接保存展示选择，设置个人名片无需配置 WCL 回调。',details:[]},
-  {id:'personal-archive-guilds',version:APP_VERSION,date:'2026-11-28',type:'refactor',typeLabel:'模块调整',title:'入会、切会与角色认领集中在一个入口',summary:'在「公会与认领」用邀请码入会、切换公会或管理认领申请。退出最后一个公会后，个人角色和家宅方案继续保留。',details:[]},
+  {id:'req219-raid-planner',...releaseNov30,type:'feature',typeLabel:'新增功能',title:'按出战名单生成乌拉特克首轮站位图',summary:'从首页打开战术规划器，导入团队配置，即可查看史诗乌拉特克第一阶段首轮幽魂盘卷的找蛋分区、进罩与两击分摊。团长可拖动单位、放置地标或从空白模板开始。',details:[]},
+  {id:'req219-egg-playback',...releaseNov30,type:'improve',typeLabel:'功能优化',title:'逐步播放搬蛋，核对两击实际分工',summary:'推演中可看到硬化盾、搬运人身上的蛋和孵出的敌人。调整团员站位后，可核对谁会错过分摊、哪两名持蛋人相距过近，再把分区和轮次发给队友。',details:[]},
+  {id:'req219-egg-positions',...releaseNov30,type:'fix',typeLabel:'修复BUG',title:'修正首轮卵位与响尾两侧分摊位置',summary:'地面卵采用一把实战的随机落点作为示例。两个分摊圈跟随血腥响尾的位置，拾起的蛋跟随搬运人，留在圈外的搬运人继续持蛋。',details:[]},
+  {id:'req219-shared-plans',...releaseNov30,type:'refactor',typeLabel:'模块调整',title:'站位模板和当晚出团方案可分别保存',summary:'一套站位模板可供不同阵容复用。要让队友接手调整，可导出含名单的方案文件；要开打前核对分工，可复制个人作业或下载站位图。',details:[]},
+  {id:'bug136-page-headings',...releaseNov28,type:'fix',typeLabel:'修复BUG',title:'用读屏工具更容易定位当前栏目',summary:'打开首页、家宅图鉴或排行榜时，可以直接读到当前页面的主标题。首页入口的装饰图标由旁边的文字说明，反馈二维码保留扫码用途说明。',details:[]},
+  {id:'personal-archive-visibility',...releaseNov28,type:'feature',typeLabel:'新增功能',title:'换个视角看自己的角色',summary:'在个人档案选择一位展示角色，切换本人、本会团员和访客，核对各自能看到什么。展示角色可随时撤下。',details:[]},
+  {id:'personal-archive-assets',...releaseNov28,type:'improve',typeLabel:'功能优化',title:'从我的资产接着改家宅方案',summary:'每份方案直接列出家具种数和件数。点进原方案单调整用量，保存后返回即可看到新数量。团队记录可按当前公会查看已认领角色的心愿和已获装备。',details:[]},
+  {id:'personal-archive-settings',...releaseNov28,type:'fix',typeLabel:'修复BUG',title:'手动登记的角色也可独立设置展示',summary:'站点已允许的来源可以直接保存展示选择，设置个人名片无需配置 WCL 回调。',details:[]},
+  {id:'personal-archive-guilds',...releaseNov28,type:'refactor',typeLabel:'模块调整',title:'入会、切会与角色认领集中在一个入口',summary:'在「公会与认领」用邀请码入会、切换公会或管理认领申请。退出最后一个公会后，个人角色和家宅方案继续保留。',details:[]},
   {id:'req218-font-editions',version:releaseNov27.version,date:'2026-11-28',type:'feature',typeLabel:'新增功能',title:'为不同游戏版本分别选字体',summary:'打开字体管理器即可看到游戏版本入口。只选过正式服目录时，也可以直接点无限服或怀旧服，选择游戏总目录后进入对应版本。应用和恢复只影响当前版本，下次打开会记住上次的选择。',details:[]},
   {id:'bug134-font-directory',...releaseNov27,type:'fix',typeLabel:'修复BUG',title:'字体管理器可以接着用上次的游戏目录',summary:'授权和刷新按钮以亮金色标出。选择游戏总目录后可看到当前正式服目标及同时识别到的其他版本。直接应用字体会沿用已记住的目录，页首可返回魔兽管家首页。',details:[]},
   {id:'req215-fonts',...releaseNov27,type:'feature',typeLabel:'新增功能',title:'从顶部导航打开国服字体管理器',summary:'预览任务、姓名板、战斗数字和聊天字体，输入角色名检查缺字。在支持的浏览器里选择游戏目录后，可按用途应用字体或恢复原文件。',details:[]},
@@ -16205,7 +16211,7 @@ const ANX_TAB_LABEL = {
   wishlist: '心愿单', reports: '统计报表', data: '数据管理', changelog: '更新日志',
   lootdrop: '副本掉落', decor: '家宅图鉴', datacenter: '数据中心', login: '登录墙',
   // 任务书 #60 WP1：新 IA 页签四键（旧键原样保留，历史数据兼容展示）
-  home: '首页', 'team-guide': '团队引导', 'decor-plan': '方案单', community: '家宅分享', rankings: '排行榜', 'font-manager': '字体管理器'
+  home: '首页', 'team-guide': '团队引导', 'decor-plan': '方案单', community: '家宅分享', rankings: '排行榜', 'font-manager': '字体管理器', 'raid-planner': '战术规划器'
 };
 
 function anxPageLabel(p) {
@@ -16246,7 +16252,7 @@ function mdRenderAnalytics(panel) {
     ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·更新日志'],
     ['index:datacenter', '主站·数据中心'], ['index:lootdrop', '主站·副本掉落'], ['index:decor', '主站·家宅图鉴'],
     ['index:decor-plan', '主站·方案单'], ['index:community', '主站·家宅分享'], ['index:rankings', '主站·排行榜'],
-    ['index:font-manager', '主站·字体管理器']]
+    ['index:font-manager', '主站·字体管理器'], ['index:raid-planner', '主站·战术规划器']]
     .map(([v, l]) => `<option value="${v}"${anxState.page === v ? ' selected' : ''}>${l}</option>`).join('');
   const custom = anxState.range === 'custom';
   panel.innerHTML = `

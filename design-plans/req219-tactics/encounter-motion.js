@@ -211,12 +211,15 @@
   }
 
   function coils(s, lockout) {
-    zone(s, 250, 104, 52, '冲击点 · 10 码');
-    const first = actor(s, '第一组', 102, 105),
-      second = actor(s, '第二组', 378, 134, 'player', color.tank);
-    const echo = ring(s, 250, 104, 103, color.spirit);
+    actor(s, '血腥响尾', 424, 99, 'add', color.boss);
+    zone(s, 322, 150, 35, '面尾右 · 第一击');
+    zone(s, 322, 62, 35, '面尾左 · 第二击');
+    const first = actor(s, '第一组', 181, 143),
+      second = actor(s, '第二组', 177, 74, 'player', color.tank);
+    const echo = ring(s, 322, 150, 48, color.spirit);
+    const echo2 = ring(s, 322, 62, 48, color.spirit);
     const impact = node(s.effects, 'g', { 'data-anchor': '冲击点' });
-    position(impact, 250, 165);
+    position(impact, 408, 40);
     const waveBadge = unitEffect(impact, 1287265, 0, 0);
     const firstLock = unitEffect(first, 1300685),
       secondLock = unitEffect(second, 1300685);
@@ -232,12 +235,13 @@
         const approach = glide(pose, 0, 1.8),
           leave = glide(pose, 2.3, 4.4),
           take = glide(pose, 2.45, 4.6);
-        position(first, 102 + 135 * approach - 125 * leave, 105 - 19 * leave);
-        position(second, 378 - 121 * take, 137 - 22 * take);
+        position(first, 181 + 141 * approach - 82 * leave, 143 + 7 * approach);
+        position(second, 177 + 145 * take, 74 - 12 * take);
         firstLock(countdown(t, 2, 7, '锁定'));
         secondLock(countdown(t, 5, 10, '锁定'));
         waveBadge(t < 2.55 ? '第一击' : t >= 4.65 && t < 5.6 ? '第二击' : '');
-        echo(t < 5 ? ratio(pose, 1.85, 2.75) : ratio(pose, 4.9, 5.85));
+        echo(ratio(pose, 1.85, 2.75));
+        echo2(ratio(pose, 4.9, 5.85));
         if (t >= 2 && t < 7) return status('第一组 · 禁止再次分摊 ' + (7 - t).toFixed(1) + ' 秒', (7 - t) / 5);
         return status(
           t < 2 ? '第一组向分摊圈集合' : lockout ? '灵魂绞杀者消退' : '第二组已分摊第二击',

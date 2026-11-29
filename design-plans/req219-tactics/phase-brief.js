@@ -2,10 +2,6 @@
   'use strict';
   const drafts = new WeakMap();
   const el = id => document.getElementById(id);
-  const { classes, specs } = MASTER_DATA_SNAPSHOT;
-  const roles = new Map(specs.map(s => [
-    classes.find(c => c.class_key === s.class_key)?.name_zh + '·' + s.name_zh, s.role,
-  ]));
   const spell = id => TacticsAssignment.spellById.get(id)?.name;
   const clock = ms => {
     const tenths = Math.round(ms / 100);
@@ -14,26 +10,17 @@
       String(seconds % 60).padStart(2, '0') + (tenths % 10 ? '.' + tenths % 10 : '');
   };
   const groups = ['第一击', '第二击'];
-  const instruction = '跟实际冲击点进 10 码分摊。第一击带 5 秒减益，第二击换组。';
+  const instruction = '面向血腥响尾，看左右两处实际冲击点。每击进对应圈 10 码内，第二击换组。';
 
-  function groupMembers(draft) {
+  function groupMembers(draft, formation) {
     let state = drafts.get(draft);
     if (!state) {
-      state = { teams: new Map(), member: '' };
+      state = { member: '' };
       drafts.set(draft, state);
     }
     const active = new Set(draft.people.map(p => p.name));
-    for (const name of state.teams.keys()) if (!active.has(name)) state.teams.delete(name);
-    const counts = [0, 0];
-    for (const group of state.teams.values()) counts[group]++;
-    // Deal adjacent members of the same role to different impacts. Keep surviving assignments when someone leaves.
-    const arrivals = draft.people.filter(p => !state.teams.has(p.name))
-      .sort((a, b) => (roles.get(a.spec) || '').localeCompare(roles.get(b.spec) || ''));
-    for (const p of arrivals) {
-      const group = counts[0] <= counts[1] ? 0 : 1;
-      state.teams.set(p.name, group);
-      counts[group]++;
-    }
+    state.teams = new Map(formation.template.slots.map(s =>
+      [formation.assigned[s.id], ['first', 'second', 'hold'].indexOf(s.impact)]));
     if (!active.has(state.member)) state.member = draft.people[0]?.name || '';
     return state;
   }
@@ -80,7 +67,7 @@
   function drawMap(sheet) {
     const caption = textNode('p', sheet.caption, 'brief-caption');
     const field = textNode('div', '', 'brief-field');
-    const boss = textNode('div', '乌拉特克 · 幽魂盘卷', 'brief-boss');
+    const boss = textNode('div', '血腥响尾 · 幽魂盘卷', 'brief-boss');
     const icon = document.createElement('img');
     icon.src = TacticsData.byId.get(1287265).image;
     icon.width = icon.height = 28;
@@ -89,7 +76,8 @@
     const zones = textNode('div', '', 'brief-groups');
     sheet.teams.forEach((people, i) => {
       const zone = textNode('section', '', 'brief-group');
-      zone.append(textNode('h3', sheet.labels[i]), textNode('small', '冲击点 10 码内 · ' + people.length + ' 人'));
+      const carriers = people.filter(p => sheet.duties.get(p.name)?.egg).length;
+      zone.append(textNode('h3', sheet.labels[i]), textNode('small', '冲击点 10 码内 · ' + people.length + ' 人 · 搬蛋 ' + carriers + ' 人'));
       const list = textNode('ul', '');
       for (const p of people) {
         const item = textNode('li', p.name);
@@ -98,6 +86,8 @@
         const dot = textNode('i', '', 'brief-dot');
         dot.style.setProperty('--class', classColor(p));
         item.prepend(dot);
+        const duty = sheet.duties.get(p.name);
+        if (duty?.egg) item.append(textNode('small', ' · '+FormationScene.sectorOf(duty).name+'搬蛋'));
         list.append(item);
       }
       zone.append(list);
@@ -126,9 +116,11 @@
       if (line) lines.push(line);
       return lines;
     }
-    const entries = sheet.teams.map(people => people.map(p => ({
-      lines: wrap(p.name, column - 52, 22), spec: p.spec, color: classColor(p),
-    })));
+    const entries = sheet.teams.map(people => people.map(p => {
+      const duty=sheet.duties.get(p.name);
+      const assignment=duty?.egg ? ' · '+FormationScene.sectorOf(duty).name+'搬蛋' : '';
+      return {lines:wrap(p.name, column - 52, 22), spec:p.spec+assignment, color:classColor(p)};
+    }));
     const entryHeight = e => e.lines.length * 29 + 31;
     const tableHeight = 72 + Math.max(...entries.map(team => team.reduce((n, e) => n + entryHeight(e), 0)));
     const orderLines = sheet.orders.map(o => wrap(o.line, width - margin * 2 - 16, 20));
@@ -188,7 +180,8 @@
   function render(draft, presetId, tank, raid) {
     const preset = TacticsData.presets[presetId];
     const row = raid.windows.find(w => w.spellId === 1299010);
-    const state = groupMembers(draft);
+    const formation = TacticsFormation.sync(presetId, draft.people);
+    const state = groupMembers(draft, formation);
     const teams = groups.map((_, i) => draft.people.filter(p => state.teams.get(p.name) === i));
     const original = preset.raidWindows.find(w => w.spellId === row.spellId);
     const logged = preset.live && original.start === row.start && original.end === row.end;
@@ -196,7 +189,12 @@
       caption: preset.name + ' · ' + (logged ? '日志受击时刻，分组由团长拟定' : '团长演练时刻') + ' · 两组跟随实际落点',
       labels: [groups[0] + '  ' + clock(row.start), groups[1] + '  ' + clock(row.end)],
       orders: instructions(tank, row), teams,
+      duties: new Map(formation.template.slots.map(s=>[formation.assigned[s.id],s])),
     };
+    const reserve = draft.people.filter(p => ![0,1].includes(state.teams.get(p.name)));
+    if (reserve.length) sheet.orders.push({names:reserve.map(p=>p.name),line:'留守或待分配 · '+reserve.map(p=>p.name).join('、')});
+    const gaps = formation.template.slots.filter(s=>!formation.assigned[s.id]);
+    if (gaps.length) sheet.orders.push({names:[],line:'待补位 · '+gaps.map(s=>TacticsFormation.slotLabel(s,formation.template)).join('、')});
     drawMap(sheet);
     function orderItem(order) {
       const item = textNode('li', '');
@@ -224,8 +222,12 @@
       state.member = el('brief-member').value;
       const lane = state.teams.get(state.member);
       const other = lane === 0 ? '第二击让位' : '第一击在圈外等候';
+      const duty = formation.template.slots.find(s => formation.assigned[s.id] === state.member);
       const personal = [preset.name + ' · P1 幽魂盘卷 · ' + state.member,
-        sheet.labels[lane] + '  进实际冲击点 10 码分摊，' + other + '。',
+        duty ? TacticsFormation.slotLabel(duty,formation.template) : '待团长分配',
+        ...(duty?.egg ? ['负责区落蛋不足时就近支援邻区。等硬化盾打破再拾蛋，与其他持蛋人间距须大于 3 码。',
+          duty.impact==='hold' ? '你被安排留守，持蛋如何处理请和团长确认。' : '按本组轮次进圈破蛋。'] : []),
+        sheet.labels[lane] ? sheet.labels[lane] + '  进实际冲击点 10 码分摊，' + other + '。' : duty ? '留守首领。' : '等待补位。',
         ...sheet.orders.filter(o => o.names.includes(state.member)).map(o => o.line)];
       el('brief-personal').textContent = personal.join('\n');
       for (const item of el('brief-map').querySelectorAll('[data-brief-name]')) {
@@ -235,10 +237,14 @@
     }
     selectMember();
     el('brief-member').onchange = selectMember;
+    el('brief-swap').disabled = !teams[0].length || !teams[1].length;
     el('brief-swap').onclick = () => {
       const a = el('brief-a').value, b = el('brief-b').value;
-      state.teams.set(a, 1);
-      state.teams.set(b, 0);
+      for (const s of formation.template.slots) {
+        if (formation.assigned[s.id] === a) s.impact = 'second';
+        if (formation.assigned[s.id] === b) s.impact = 'first';
+      }
+      formation.dirty = true;
       render(draft, presetId, tank, raid);
       status.textContent = b + ' 接第一击，' + a + ' 接第二击。';
     };

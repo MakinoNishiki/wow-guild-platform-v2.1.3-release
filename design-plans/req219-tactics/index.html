@@ -3,21 +3,26 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>乌拉特克战术规划器 · 魔兽管家</title>
-    <link rel="stylesheet" href="../../css/main.css" />
-    <link rel="stylesheet" href="../../css/wb-glossary.css" />
-    <link rel="stylesheet" href="planner.css" />
-    <link rel="stylesheet" href="encounter-motion.css" />
-    <link rel="stylesheet" href="encounter-media.css" />
-    <link rel="stylesheet" href="roster-import.css" />
-    <link rel="stylesheet" href="duty-planner.css" />
-    <link rel="stylesheet" href="tank-evidence.css" />
-    <link rel="stylesheet" href="phase-brief.css" />
+    <title>乌拉特克战术规划器｜魔兽管家</title>
+    <meta name="description" content="导入团队出战名单，编辑史诗乌拉特克首轮盘卷站位、搬蛋分工与减伤安排，回放机制并导出团队作业。" />
+    <link rel="canonical" href="https://wow.ddctl.com/raid-planner/" />
+    <link rel="icon" href="/assets/brand/favicon-32.png" />
+    <link rel="stylesheet" href="../../css/main.css?v=20261130.184" />
+    <link rel="stylesheet" href="../../css/wb-glossary.css?v=20261130.184" />
+    <link rel="stylesheet" href="planner.css?v=20261130.184" />
+    <link rel="stylesheet" href="encounter-motion.css?v=20261130.184" />
+    <link rel="stylesheet" href="encounter-media.css?v=20261130.184" />
+    <link rel="stylesheet" href="roster-import.css?v=20261130.184" />
+    <link rel="stylesheet" href="duty-planner.css?v=20261130.184" />
+    <link rel="stylesheet" href="tank-evidence.css?v=20261130.184" />
+    <link rel="stylesheet" href="phase-brief.css?v=20261130.184" />
+    <link rel="stylesheet" href="formation.css?v=20261130.184" />
+    <link rel="stylesheet" href="formation-camera.css?v=20261130.184" />
   </head>
   <body>
     <header class="mast">
       <div class="wrap brand">
-        <img src="../../assets/brand/wb-shield.svg" alt="" width="28" height="32" /><strong>魔兽管家</strong
+        <a href="/" class="brand-home"><img src="../../assets/brand/wb-shield.svg" alt="" width="28" height="32" />返回魔兽管家首页</a
         ><span>/</span> 团队工具 <span>/</span> 战术规划器<label class="setting"
           ><input type="checkbox" data-wb-glossary-toggle checked />词条释义</label
         >
@@ -32,6 +37,7 @@
         </div>
       </header>
       <nav id="tabs" aria-label="战术工作区">
+        <button type="button" data-view="formation" aria-pressed="false">站位图</button>
         <button data-view="plan" aria-pressed="true">坦克保护轮次</button
         ><button data-view="raid" aria-pressed="false">团队减伤轴</button
         ><button data-view="duties" aria-pressed="false">打断与控制</button
@@ -46,6 +52,48 @@
         ><span id="context-note"></span
         ><a id="log-link" target="_blank" rel="noopener" hidden>查看原始日志 ↗</a>
       </div>
+      <section id="formation" class="view panel formation" aria-labelledby="formation-title" hidden>
+        <header class="panel-head">
+          <div><p class="over">第一阶段 · 主平台</p><h2 id="formation-title">首轮幽魂盘卷站位图</h2></div>
+          <div class="fm-actions"><button id="fm-roster">更换出战名单</button><button id="fm-share">导出含名单方案</button><button class="gold" id="fm-save">保存本机方案</button></div>
+        </header>
+        <div class="fm-toolbar"><div class="fm-step-controls"><div class="fm-steps" id="fm-steps" role="group" aria-label="站位步骤"></div><button id="fm-play" type="button">播放站位变化</button></div><button id="fm-summary" aria-label="当前模板与空位"></button></div>
+        <div class="fm-setup"><label>响尾位置 <select id="fm-side"><option value="east">场地东侧</option><option value="west">场地西侧</option></select></label>
+          <label>两击搬蛋分工 <select id="fm-split"><option value="split">第一击 4 人 · 第二击 4 人</option><option value="together">第一击 8 人 · 第二击 0 人</option><option value="manual" disabled>自定分组</option></select></label><span id="fm-origin"></span>
+          <button id="fm-generate" type="button" hidden>按职责补排本步</button><button id="fm-new" type="button">新建空白模板</button></div>
+        <div class="fm-layout">
+          <div class="fm-canvas">
+            <div class="fm-mapbar"><span>乌拉特克 · 主平台</span><div id="fm-skins" role="group" aria-label="地图底图">
+              <button data-skin="game" aria-pressed="true">游戏场景</button><button data-skin="tactical" aria-pressed="false">战术底图</button></div><button id="fm-image" type="button">导出本步站位图</button></div>
+            <div class="fm-tools"><span>地标</span><div id="fm-markers" role="group" aria-label="世界标记"></div><div id="fm-areas" role="group" aria-label="范围工具"></div><div id="fm-camera"></div></div>
+            <div id="fm-placement" hidden><span></span><button type="button">取消放置</button></div>
+            <svg id="fm-board" viewBox="0 0 960 740" tabindex="0" aria-label="首轮盘卷可编辑站位图，可拖动单位或按方向键微调"></svg>
+            <div class="fm-player"><input id="fm-seek" type="range" min="0" max="6" step="0.01" value="0" aria-label="站位推演进度"><output id="fm-progress" for="fm-seek">开场分区</output></div>
+            <div class="fm-caption"><span id="fm-order"></span><small>移动仅示意落点变化 · <a href="https://cdn.raidplan.io/raid/wow.venomabyss/map/08.ulatek-ort-platform-v85.jpg" target="_blank" rel="noopener">场景原图 ↗</a></small></div>
+          </div>
+          <aside class="fm-inspector" aria-label="编辑选中的单位">
+            <section class="fm-palette"><h3>场景单位库</h3>
+              <div class="fm-palette-tabs" role="group" aria-label="单位库分类"><button id="fm-enemies-tab" type="button" aria-pressed="true">敌方单位</button><button id="fm-bench-tab" type="button" aria-pressed="false">待摆单位 <span id="fm-count"></span></button></div>
+              <p class="fm-drag-hint">拖头像到地图，或点头像后选择落点。</p>
+              <div id="fm-enemies" class="fm-token-grid"></div>
+              <div id="fm-bench" hidden><div id="fm-tray" class="fm-token-grid"></div></div></section>
+            <label for="fm-unit">地图单位</label><select id="fm-unit"></select>
+            <div id="fm-facing"></div>
+            <div id="fm-detail"></div>
+            <div class="fm-manage"><button id="fm-place" type="button">指定本步落点</button><button id="fm-park" type="button">移回待摆区</button><button id="fm-copy-position" type="button">沿用至下一步</button><button id="fm-delete" type="button">删除场景单位</button></div>
+          </aside>
+        </div>
+        <p class="fm-feedback" id="fm-status" role="status"></p>
+        <details class="fm-rule"><summary>首轮站位依据</summary><p>11 月 29 日前 14 把史诗战斗中，首轮响尾分别出现在东侧 9 次、西侧 5 次。两种预排都按面向响尾的视角标注左右。圈位取两击时获得「灵魂绞杀者」的队员坐标中位数，实战请看地面圈。</p>
+          <p>打掉疫鳞子嗣的硬化盾后可以取蛋。场中疫鳞畸体受「剧毒母体」保护，苏醒后会施放「溃烂爆发」。四区各派两人搜蛋，可跨区补位。持蛋人保持超过 3 码间距，按团长指定的轮次进圈。<a href="https://www.method.gg/guides/the-venomous-abyss/ulatek" target="_blank" rel="noopener">史诗打法参考 ↗</a></p>
+          <p>首把日志中，两击各有四人失去「剧毒之壳」，每击各出现四只疫鳞幼体。内置模板据此预排四加四。拖动时间条可回看每击的持蛋人和孵化位置。</p></details>
+        <details id="fm-files"><summary>模板库 · 保存、套用与导出</summary><div class="fm-files-row">
+          <label>模板名称<input id="fm-name" maxlength="60" autocomplete="off"></label>
+          <button id="fm-library-save" type="button">存入模板库</button><label>本机打法模板<select id="fm-library"></select></label><button id="fm-library-use" type="button">套用到当前名单</button>
+          <button id="fm-export" type="button">导出打法模板</button><button id="fm-import" type="button">载入模板或方案</button>
+          <input type="file" id="fm-file" accept=".json,application/json" hidden>
+        </div><p class="muted">打法模板保存每步落点与职责。含名单方案可交给另一位团长，继续编辑同一批人的分工。<a href="https://www.method.gg/guides/the-venomous-abyss/ulatek" target="_blank" rel="noopener">首轮打法依据 ↗</a></p></details>
+      </section>
       <section id="plan" class="view">
           <article class="panel tank-worksheet">
             <div class="panel-head">
@@ -175,8 +223,9 @@
             <div><p class="over">第一阶段 · 乌拉特克</p><h2>首轮幽魂盘卷分摊作业</h2></div>
             <button type="button" class="gold" id="brief-png">下载团队长图</button>
           </div>
-          <p class="muted">两次冲击各由一组到实际落点 10 码内分摊。第一击的成员带有 5 秒「灵魂绞杀者」，第二击由另一组接。</p>
+          <p class="muted">人员与站位图共用同一份分配。两次冲击各由一组到实际落点 10 码内分摊，第一击的成员带有 5 秒「灵魂绞杀者」。</p>
           <div id="brief-map" class="brief-map"></div>
+          <a href="#view-formation">编辑站位与播放推演 →</a>
           <details class="brief-adjust"><summary>对调两名团员的分摊顺序</summary><div class="brief-controls">
             <label>第一击<select id="brief-a"></select></label><label>第二击<select id="brief-b"></select></label>
             <button type="button" id="brief-swap">对调分工</button>
@@ -247,26 +296,39 @@
           </aside>
         </div>
       </section>
-      <footer>本机评审稿 · 出战名单可导出，轮次调整保留在当前页面　<span>资料核对 2026.11.29</span></footer>
+      <footer>站位方案保存在当前浏览器。换设备可导入「含名单方案」。其他排轴调整保留在当前页面。　<span>资料核对 2026.11.29</span></footer>
     </main>
-    <script src="../../js/masterDataSnapshot.js"></script>
-    <script src="../../js/iconMap.js"></script>
-    <script src="../../js/wbGlossary.js"></script>
-    <script src="../../js/wbSkillTags.js"></script>
-    <script src="catalog.js"></script>
-    <script src="assignment.js"></script>
-    <script src="roster-import.js"></script>
-    <script src="raid-axis.js"></script>
-    <script src="encounter-motion.js"></script>
-    <script src="encounter-media.js"></script>
-    <script src="guide-media.js"></script>
-    <script src="duty-planner.js"></script>
-    <script src="tank-evidence.js"></script>
-    <script src="skill-modifiers-data.js"></script>
-    <script src="skill-control-modifiers.js"></script>
-    <script src="skill-modifiers.js"></script>
-    <script src="skill-library.js"></script>
-    <script src="phase-brief.js"></script>
-    <script src="planner.js"></script>
+    <script src="../../js/masterDataSnapshot.js?v=20261130.184"></script>
+    <script src="../../js/iconMap.js?v=20261130.184"></script>
+    <script src="../../js/wbGlossary.js?v=20261130.184"></script>
+    <script src="../../js/wbSkillTags.js?v=20261130.184"></script>
+    <script src="catalog.js?v=20261130.184"></script>
+    <script src="assignment.js?v=20261130.184"></script>
+    <script src="roster-import.js?v=20261130.184"></script>
+    <script src="raid-axis.js?v=20261130.184"></script>
+    <script src="encounter-motion.js?v=20261130.184"></script>
+    <script src="encounter-media.js?v=20261130.184"></script>
+    <script src="guide-media.js?v=20261130.184"></script>
+    <script src="duty-planner.js?v=20261130.184"></script>
+    <script src="../../assets/vendor/supabase-js-2.js?v=20261130.184"></script>
+    <script src="../../js/cloud.js?v=20261130.184"></script>
+    <script src="tank-evidence.js?v=20261130.184"></script>
+    <script src="skill-modifiers-data.js?v=20261130.184"></script>
+    <script src="skill-control-modifiers.js?v=20261130.184"></script>
+    <script src="skill-modifiers.js?v=20261130.184"></script>
+    <script src="skill-library.js?v=20261130.184"></script>
+    <script src="phase-brief.js?v=20261130.184"></script>
+    <script src="formation-art.js?v=20261130.184"></script>
+    <script src="formation-scene.js?v=20261130.184"></script>
+    <script src="formation-model.js?v=20261130.184"></script>
+    <script src="formation-eggs.js?v=20261130.184"></script>
+    <script src="formation-floor.js?v=20261130.184"></script>
+    <script src="formation-image.js?v=20261130.184"></script>
+    <script src="formation-camera.js?v=20261130.184"></script>
+    <script src="formation-palette.js?v=20261130.184"></script>
+    <script src="formation-editor.js?v=20261130.184"></script>
+    <script src="planner.js?v=20261130.184"></script>
+    <script src="../../js/track.js?v=20261130.184"></script>
+    <script>if (location.pathname === '/raid-planner/') window.WBTrack?.pageView('index:raid-planner');</script>
   </body>
 </html>
