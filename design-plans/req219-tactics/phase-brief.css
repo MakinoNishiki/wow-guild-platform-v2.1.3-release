@@ -1,0 +1,51 @@
+#brief > article { max-width: 980px; margin-inline: auto; }
+.brief-map {
+  margin-block: 18px 8px;
+  padding: 14px;
+  background: #131d20;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+}
+.brief-caption { margin: 0 0 16px; color: var(--dim); font-size: 13px; }
+.brief-field {
+  padding: 14px clamp(10px, 3.2vw, 38px) 22px;
+  border: 1px solid #45564f;
+  background-color: #19292a;
+  background-image: linear-gradient(#66887713 1px, transparent 1px), linear-gradient(90deg, #66887713 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.brief-boss { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; margin-bottom: 16px; color: #e3cec0; }
+.brief-boss img { border: 1px solid #ac9068; border-radius: 50%; }
+.brief-groups { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px,4vw,45px); }
+.brief-group {
+  --spot: #e4bf76;
+  border: 1px dashed var(--spot);
+  border-radius: 24px;
+  background: #29302aeb;
+  padding: 14px;
+}
+.brief-group + .brief-group { --spot: #96c9d5; background: #202f34eb; }
+.brief-group h3 { color: var(--spot); font-size: 17px; }
+.brief-group ul {
+  list-style: none; padding: 0; margin: 12px 0 0;
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 12px;
+}
+.brief-group li { overflow-wrap: anywhere; border-bottom: 1px solid #334046; padding: 3px 0; }
+.brief-group li[aria-current="true"] { color: #ffe7ad; font-weight: 700; }
+.brief-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--class); }
+.brief-adjust { margin-top: 12px; }
+.brief-adjust summary { cursor: pointer; color: var(--dim); }
+.brief-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin: 8px 0; }
+.brief-controls label { display: grid; gap: 3px; }
+.brief-orders { border-top: 1px solid var(--edge); padding-top: 14px; margin-top: 14px; }
+.brief-orders h3, .brief-orders > label { color: var(--gold); font-weight: 700; font-size: 16px; }
+.brief-orders ul { padding-left: 1.25em; margin: 7px 0 0; }
+#brief-personal { white-space: pre-line; }
+#brief-status:not(:empty) { color: var(--mint); margin-top: 10px; }
+@media (max-width: 640px) {
+  .brief-map { padding: 8px; }
+  .brief-groups { gap: 6px; }
+  .brief-group { padding: 8px; }
+  .brief-group ul { grid-template-columns: 1fr; }
+  #brief .panel-head { align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+}

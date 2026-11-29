@@ -1,0 +1,30 @@
+.duty-heading, .duty-add, .duty-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; }
+.duty-heading { justify-content:space-between; margin:0 0 15px; }
+.duty-heading h3, .duty-editor h4 { margin:0; color:#efd39b; }
+.duty-heading p, .duty-editor p { margin:5px 0 12px; }
+.duty-board { display:grid; grid-template-columns:minmax(270px, 0.95fr) minmax(300px, 1.05fr); align-items:start; gap:15px; }
+.duty-list { display:grid; gap:4px; }
+.duty-list .duty-round { display:grid; grid-template-columns:44px minmax(0,1fr) minmax(80px,0.9fr); gap:9px; text-align:left; align-items:center; width:100%; min-height:52px; background:#141d22; padding:8px; }
+.duty-round[aria-pressed="true"] { border-color:#c89a4d; background:#29271f; }
+.duty-round time { color:#e8c27d; font-variant-numeric:tabular-nums; }
+.duty-round small { display:block; color:#b4c2ca; font-size:0.88em; }
+.duty-cast { display:inline-flex; flex-wrap:wrap; align-items:center; gap:3px 5px; }
+.duty-cast img { object-fit:cover; border-radius:2px; }
+.duty-missing, .duty-error { color:#ff9b91; }
+.duty-error:empty { display:none; }
+.duty-editor { padding:15px; background:#141c21; border:1px solid #37434b; border-radius:5px; }
+.duty-editor label, .duty-add label, .duty-heading label { display:grid; gap:5px; font-size:0.93em; color:#bdc7ca; }
+.duty-editor label { margin:9px 0; }
+.duty-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.duty-pair select { max-width:100%; min-width:0; }
+.duty-editor input, .duty-add input { width:90px; }
+.duty-editor .duty-result { padding:7px 10px; background:#1b2928; border-inline-start:2px solid #81b39e; }
+.duty-add { margin-top:15px; padding-top:12px; border-top:1px solid #37434b; align-items:end; }
+.axis-recovery { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:12px 0; padding:9px 10px; border-inline-start:2px solid #76ab92; background:#182625; }
+.axis-recovery b { color:#bbd9cb; }
+.axis-recovery button { margin-inline-start:auto; }
+.axis-controls input[data-impact-time] { width:6em; }
+#axis-add, #axis-extras { margin-top:14px; padding-top:10px; border-top:1px solid #37434b; }
+#axis-extras-body:not(:empty) { padding:12px 0; }
+@media (max-width:880px) { .duty-board { grid-template-columns:1fr; } }
+@media (max-width:510px) { .duty-pair { grid-template-columns:1fr; } }

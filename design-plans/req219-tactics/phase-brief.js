@@ -1,0 +1,273 @@
+(function () {
+  'use strict';
+  const drafts = new WeakMap();
+  const el = id => document.getElementById(id);
+  const { classes, specs } = MASTER_DATA_SNAPSHOT;
+  const roles = new Map(specs.map(s => [
+    classes.find(c => c.class_key === s.class_key)?.name_zh + '·' + s.name_zh, s.role,
+  ]));
+  const spell = id => TacticsAssignment.spellById.get(id)?.name;
+  const clock = ms => {
+    const tenths = Math.round(ms / 100);
+    const seconds = Math.floor(tenths / 10);
+    return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' +
+      String(seconds % 60).padStart(2, '0') + (tenths % 10 ? '.' + tenths % 10 : '');
+  };
+  const groups = ['第一击', '第二击'];
+  const instruction = '跟实际冲击点进 10 码分摊。第一击带 5 秒减益，第二击换组。';
+
+  function groupMembers(draft) {
+    let state = drafts.get(draft);
+    if (!state) {
+      state = { teams: new Map(), member: '' };
+      drafts.set(draft, state);
+    }
+    const active = new Set(draft.people.map(p => p.name));
+    for (const name of state.teams.keys()) if (!active.has(name)) state.teams.delete(name);
+    const counts = [0, 0];
+    for (const group of state.teams.values()) counts[group]++;
+    // Deal adjacent members of the same role to different impacts. Keep surviving assignments when someone leaves.
+    const arrivals = draft.people.filter(p => !state.teams.has(p.name))
+      .sort((a, b) => (roles.get(a.spec) || '').localeCompare(roles.get(b.spec) || ''));
+    for (const p of arrivals) {
+      const group = counts[0] <= counts[1] ? 0 : 1;
+      state.teams.set(p.name, group);
+      counts[group]++;
+    }
+    if (!active.has(state.member)) state.member = draft.people[0]?.name || '';
+    return state;
+  }
+
+  function instructions(tank, row) {
+    const orders = [];
+    for (const round of tank.rows.filter(r => r.time <= row.end)) {
+      const names = [round.tankName, ...round.actions.map(a => a.name)].filter(Boolean);
+      orders.push({ names, at: round.at, line: round.line });
+    }
+    const protect = row.chosen;
+    const at = row.castAt ?? row.protectionAt ?? row.start;
+    let protection = '待补位';
+    if (row.skip) protection = '团长已跳过';
+    else if (protect) protection = protect.actor + (protect.active ? ' 沿用 ' : ' 开 ') + protect.spell;
+    else if (row.lock) {
+      const [who, id] = JSON.parse(row.lock);
+      protection = '待补位，原指定的' + who + ' · ' + spell(id) + '不可用';
+    }
+    orders.push({names: protect ? [protect.actor] : [], at, line: clock(at) + '  伤前保护 · ' + protection});
+    const heal = row.recovery;
+    const used = heal?.used ? JSON.parse(heal.used) : null;
+    const backup = heal?.backup && used && heal.used !== heal.backup ? JSON.parse(heal.backup) : null;
+    const recovery = heal?.outcome === 'skip' ? '团长已跳过' : used ? used[0] + ' 开 ' + spell(used[1]) : '待补位';
+    orders.push({
+      names: [used?.[0], backup?.[0]].filter(Boolean), at: heal?.at ?? row.end,
+      line: clock(heal?.at ?? row.end) + '  伤后抬血 · ' + recovery +
+        (backup ? '，备用 ' + backup[0] + ' · ' + spell(backup[1]) : ''),
+    });
+    return orders.sort((a, b) => a.at - b.at);
+  }
+
+  function textNode(tag, value, className) {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  }
+  const classColor = person => IconMap.classColor(person.spec.split('·')[0]) || '#bdc7ce';
+  function updateOptions(select, people, preferred) {
+    select.replaceChildren(...people.map(p => new Option(p.name, p.name)));
+    if (people.some(p => p.name === preferred)) select.value = preferred;
+  }
+  function drawMap(sheet) {
+    const caption = textNode('p', sheet.caption, 'brief-caption');
+    const field = textNode('div', '', 'brief-field');
+    const boss = textNode('div', '乌拉特克 · 幽魂盘卷', 'brief-boss');
+    const icon = document.createElement('img');
+    icon.src = TacticsData.byId.get(1287265).image;
+    icon.width = icon.height = 28;
+    icon.alt = '';
+    boss.prepend(icon);
+    const zones = textNode('div', '', 'brief-groups');
+    sheet.teams.forEach((people, i) => {
+      const zone = textNode('section', '', 'brief-group');
+      zone.append(textNode('h3', sheet.labels[i]), textNode('small', '冲击点 10 码内 · ' + people.length + ' 人'));
+      const list = textNode('ul', '');
+      for (const p of people) {
+        const item = textNode('li', p.name);
+        item.dataset.briefName = p.name;
+        item.title = p.spec;
+        const dot = textNode('i', '', 'brief-dot');
+        dot.style.setProperty('--class', classColor(p));
+        item.prepend(dot);
+        list.append(item);
+      }
+      zone.append(list);
+      zones.append(zone);
+    });
+    field.append(boss, zones);
+    el('brief-map').replaceChildren(caption, field);
+  }
+
+  function imageOf(sheet) {
+    const width = 880, margin = 32, gutter = 18, column = (width - margin * 2 - gutter) / 2;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const font = (size, bold = false) => (bold ? 'bold ' : '') + size + 'px "Microsoft YaHei", sans-serif';
+    function wrap(value, limit, size) {
+      ctx.font = font(size);
+      const lines = [];
+      let line = '';
+      for (const char of value) {
+        if (line && ctx.measureText(line + char).width > limit) {
+          lines.push(line);
+          line = '';
+        }
+        line += char;
+      }
+      if (line) lines.push(line);
+      return lines;
+    }
+    const entries = sheet.teams.map(people => people.map(p => ({
+      lines: wrap(p.name, column - 52, 22), spec: p.spec, color: classColor(p),
+    })));
+    const entryHeight = e => e.lines.length * 29 + 31;
+    const tableHeight = 72 + Math.max(...entries.map(team => team.reduce((n, e) => n + entryHeight(e), 0)));
+    const orderLines = sheet.orders.map(o => wrap(o.line, width - margin * 2 - 16, 20));
+    const orderTop = 237 + tableHeight;
+    const height = orderTop + 96 + orderLines.reduce((n, l) => n + 30 * l.length + 10, 0);
+    canvas.width = width * 2;
+    canvas.height = height * 2;
+    ctx.scale(2, 2);
+    function rect(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    }
+    function label(value, x, y, size, color, bold) {
+      ctx.font = font(size, bold);
+      ctx.fillStyle = color;
+      ctx.fillText(value, x, y);
+    }
+    rect(0, 0, width, height, '#121b20');
+    rect(0, 0, width, 5, '#d6af64');
+    label('魔兽管家   /   乌拉特克 · 史诗 · 第一阶段', margin, 42, 18, '#d6b67b');
+    label('首轮幽魂盘卷分摊作业', margin, 89, 36, '#f0e8d5', true);
+    label(sheet.caption, margin, 122, 17, '#b5c2c5');
+    label(instruction, margin, 151, 18, '#d8e1df');
+    rect(margin - 8, 170, width - 2 * margin + 16, tableHeight + 59, '#19292a');
+    ctx.textAlign = 'center';
+    label('乌拉特克', width / 2, 205, 22, '#ead2c0', true);
+    ctx.textAlign = 'left';
+    entries.forEach((team, i) => {
+      const x = margin + i * (column + gutter);
+      const accent = i ? '#91c7d5' : '#ddb879';
+      rect(x, 223, column, tableHeight, i ? '#202f34' : '#29302a');
+      rect(x, 223, column, 3, accent);
+      label(sheet.labels[i] + '  ·  ' + team.length + ' 人', x + 18, 263, 24, accent, true);
+      let y = 302;
+      for (const entry of team) {
+        rect(x + 18, y - 15, 6, 16, entry.color);
+        for (const line of entry.lines) {
+          label(line, x + 34, y, 22, '#eef1ef');
+          y += 29;
+        }
+        label(entry.spec, x + 34, y - 7, 17, '#a6b9ba');
+        y += 31;
+      }
+    });
+    label('团队口令', margin, orderTop + 32, 24, '#e5c181', true);
+    let y = orderTop + 68;
+    for (const lines of orderLines) {
+      for (const line of lines) {
+        label(line, margin, y, 20, '#e2e7e6');
+        y += 30;
+      }
+      y += 10;
+    }
+    return canvas;
+  }
+
+  function render(draft, presetId, tank, raid) {
+    const preset = TacticsData.presets[presetId];
+    const row = raid.windows.find(w => w.spellId === 1299010);
+    const state = groupMembers(draft);
+    const teams = groups.map((_, i) => draft.people.filter(p => state.teams.get(p.name) === i));
+    const original = preset.raidWindows.find(w => w.spellId === row.spellId);
+    const logged = preset.live && original.start === row.start && original.end === row.end;
+    const sheet = {
+      caption: preset.name + ' · ' + (logged ? '日志受击时刻，分组由团长拟定' : '团长演练时刻') + ' · 两组跟随实际落点',
+      labels: [groups[0] + '  ' + clock(row.start), groups[1] + '  ' + clock(row.end)],
+      orders: instructions(tank, row), teams,
+    };
+    drawMap(sheet);
+    function orderItem(order) {
+      const item = textNode('li', '');
+      // Leave character names literal, even when a character shares the name of a spell.
+      let tail = order.line;
+      while (tail) {
+        const match = draft.people.map(p => ({name:p.name, at:tail.indexOf(p.name)}))
+          .filter(p => p.at >= 0).sort((a,b) => a.at - b.at || b.name.length - a.name.length)[0];
+        if (!match) { item.append(tail); break; }
+        const name = textNode('span', match.name);
+        name.dataset.wbSkip = '';
+        item.append(tail.slice(0, match.at), name);
+        tail = tail.slice(match.at + match.name.length);
+      }
+      WBGlossary.decorate(item);
+      return item;
+    }
+    el('brief-orders').replaceChildren(...sheet.orders.map(orderItem));
+    updateOptions(el('brief-a'), teams[0], el('brief-a').value);
+    updateOptions(el('brief-b'), teams[1], el('brief-b').value);
+    updateOptions(el('brief-member'), draft.people, state.member);
+    const status = el('brief-status');
+    status.textContent = '';
+    function selectMember() {
+      state.member = el('brief-member').value;
+      const lane = state.teams.get(state.member);
+      const other = lane === 0 ? '第二击让位' : '第一击在圈外等候';
+      const personal = [preset.name + ' · P1 幽魂盘卷 · ' + state.member,
+        sheet.labels[lane] + '  进实际冲击点 10 码分摊，' + other + '。',
+        ...sheet.orders.filter(o => o.names.includes(state.member)).map(o => o.line)];
+      el('brief-personal').textContent = personal.join('\n');
+      for (const item of el('brief-map').querySelectorAll('[data-brief-name]')) {
+        item.setAttribute('aria-current', String(item.dataset.briefName === state.member));
+      }
+      status.textContent = '';
+    }
+    selectMember();
+    el('brief-member').onchange = selectMember;
+    el('brief-swap').onclick = () => {
+      const a = el('brief-a').value, b = el('brief-b').value;
+      state.teams.set(a, 1);
+      state.teams.set(b, 0);
+      render(draft, presetId, tank, raid);
+      status.textContent = b + ' 接第一击，' + a + ' 接第二击。';
+    };
+    el('brief-copy').onclick = async () => {
+      const note = el('brief-personal');
+      try {
+        await navigator.clipboard.writeText(note.textContent);
+        status.textContent = '已复制' + state.member + '的作业。';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(note);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        status.textContent = '已选中个人作业，可直接复制。';
+      }
+    };
+    el('brief-png').onclick = () => {
+      imageOf(sheet).toBlob(blob => {
+        if (!blob) { status.textContent = '长图生成失败，请重试。'; return; }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = '乌拉特克-P1-幽魂盘卷-' + preset.name + '.png';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        status.textContent = '已生成当前 ' + draft.people.length + ' 人的分工长图。';
+      }, 'image/png');
+    };
+  }
+  window.TacticsBrief = { render };
+})();

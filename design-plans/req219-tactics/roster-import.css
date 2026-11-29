@@ -1,0 +1,49 @@
+.roster-actions, .roster-import-head, .roster-identity {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.roster-actions { flex-wrap: wrap; }
+#roster .roster-import-head {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+#roster #editor {
+  padding: 14px;
+  background: var(--field);
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+}
+#roster-help { margin-top: 8px; }
+#roster-help summary { cursor: pointer; color: var(--gold); }
+#editor .roster-ocr-option { display: flex; align-items: center; gap: 6px; }
+#roster-help p { margin: 6px 0; }
+#roster textarea { resize: vertical; }
+#import-summary { color: var(--gold); }
+#import-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 5px;
+}
+#import-preview:not(:empty) { margin: 8px 0 12px; }
+#import-preview > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  border-left: 2px solid var(--edge);
+  padding: 4px 7px;
+  overflow-wrap: anywhere;
+}
+#import-preview select { width: 100%; min-width: 0; }
+#roster-status:empty { display: none; }
+#roster-status { margin-bottom: 10px; }
+.roster-identity { min-height: 38px; margin-bottom: 6px; }
+.roster-identity > div { min-width: 0; overflow-wrap: anywhere; }
+.roster-portrait { position: relative; width: 36px; height: 36px; flex: none; }
+.roster-portrait img {
+  display: block; border-radius: 4px; border: 1px solid #806c46;
+}
+.roster-portrait img.class-corner {
+  position: absolute; right: 0; bottom: 0;
+  width: 16px; height: 16px; border: 1px solid #13191d;
+}

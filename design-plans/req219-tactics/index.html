@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>乌拉特克战术规划器 · 魔兽管家</title>
+    <link rel="stylesheet" href="../../css/main.css" />
+    <link rel="stylesheet" href="../../css/wb-glossary.css" />
+    <link rel="stylesheet" href="planner.css" />
+    <link rel="stylesheet" href="encounter-motion.css" />
+    <link rel="stylesheet" href="encounter-media.css" />
+    <link rel="stylesheet" href="roster-import.css" />
+    <link rel="stylesheet" href="duty-planner.css" />
+    <link rel="stylesheet" href="tank-evidence.css" />
+    <link rel="stylesheet" href="phase-brief.css" />
+  </head>
+  <body>
+    <header class="mast">
+      <div class="wrap brand">
+        <img src="../../assets/brand/wb-shield.svg" alt="" width="28" height="32" /><strong>魔兽管家</strong
+        ><span>/</span> 团队工具 <span>/</span> 战术规划器<label class="setting"
+          ><input type="checkbox" data-wb-glossary-toggle checked />词条释义</label
+        >
+      </div>
+    </header>
+    <main class="wrap">
+      <header class="hero">
+        <div class="hero-copy">
+          <div class="kicker">烈毒之渊 <i></i> 史诗 M8</div>
+          <h1>乌拉特克<span>战术规划器</span></h1>
+          <p>检查每轮机制的人员、技能与冷却，再决定如何换人。</p>
+        </div>
+      </header>
+      <nav id="tabs" aria-label="战术工作区">
+        <button data-view="plan" aria-pressed="true">坦克保护轮次</button
+        ><button data-view="raid" aria-pressed="false">团队减伤轴</button
+        ><button data-view="duties" aria-pressed="false">打断与控制</button
+        ><button data-view="roster" aria-pressed="false">出战名单</button
+        ><button data-view="guide" aria-pressed="false">首领机制手册</button
+        ><button type="button" id="open-library" aria-pressed="false">专精技能库</button>
+        <button type="button" data-view="brief" aria-pressed="false">分工与发图</button>
+      </nav>
+      <div class="context">
+        <label for="preset">当前方案</label
+        ><select id="preset"></select
+        ><span id="context-note"></span
+        ><a id="log-link" target="_blank" rel="noopener" hidden>查看原始日志 ↗</a>
+      </div>
+      <section id="plan" class="view">
+          <article class="panel tank-worksheet">
+            <div class="panel-head">
+              <div>
+                <h2>坦克保护作业</h2>
+                <span class="muted" id="coverage"></span>
+              </div>
+              <button type="button" class="gold" id="copy-tank-assignment">复制全轮作业</button>
+            </div>
+            <p id="tank-copy-state" role="status"></p>
+            <textarea id="tank-copy-text" aria-label="全轮坦克作业" readonly hidden></textarea>
+            <div id="rounds" aria-label="各轮承伤与保护安排"></div>
+            <div id="tank-evidence"></div>
+            <details class="tank-fold" id="tank-external"><summary>指定或锁定本轮外援</summary>
+              <div class="panel-head">
+                <h3 id="detail-head"></h3><img id="detail-icon" width="32" height="32" alt="" />
+              </div>
+              <div id="details"></div>
+              <div class="adjust">
+                <label for="pick">团长指定</label><select id="pick" aria-describedby="forecast"></select>
+                <p id="forecast" aria-live="polite"></p><button id="lock"></button>
+              </div>
+            </details>
+            <details class="tank-fold" id="tank-lineup"><summary>临时换人并重算</summary><div id="tank-swap">
+              <div id="swap-box">
+                <div class="inset">
+                  <img src="../../assets/icons/nav/members.svg" width="22" height="22" alt="" />
+                  <div>
+                    <h3>临时换人</h3>
+                    <small>仅重算受影响的轮次，保留已锁定安排。</small>
+                  </div>
+                </div>
+                <div class="replace">
+                  <label>下场角色<select id="out"></select></label
+                  ><label>替补角色<select id="in"></select></label
+                  ><button class="gold" id="replace">换人并重算</button>
+                </div>
+                <small id="bench-note" hidden>溪桥、雾舟、金穗是演练替补，可在本把阵容中试换。</small>
+                <div id="swap-preview" aria-live="polite"></div>
+                <div id="changes" aria-live="polite" class="status"></div>
+              </div>
+            </div></details>
+            <div class="axis-links">
+            <a href="#view-roster">核对出战角色与技能 →</a><a href="#view-raid">查看全团减伤 →</a>
+            <button type="button" class="study-mechanic" data-study="1298367">查看蛇母之怒推演 →</button>
+            </div>
+          </article>
+      </section>
+      <section id="raid" class="view" hidden>
+        <div class="layout axis-layout">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="over">团长排轴</p>
+                <h2>团队减伤与回血</h2>
+              </div>
+              <span id="raid-coverage" class="pill"></span>
+            </div>
+            <p id="axis-source" class="muted"></p>
+            <div id="raid-rows"></div>
+            <details id="axis-add"><summary>添加承伤窗口</summary>
+              <form id="axis-add-form" class="duty-add">
+                <label>机制<select name="mechanic"><option value="1299010">幽魂盘卷 · 连续两击</option><option value="1296301">恶臭痛击 · 首击</option></select></label>
+                <label>首击时间<input name="at" placeholder="分:秒" required></label>
+                <label>末击时间<input name="end" placeholder="单次可留空"></label>
+                <label>站位<select name="formation"><option value="stack">同一集合点</option><option value="spread">分散</option></select></label>
+                <button type="submit">加入团轴</button><span class="duty-error" role="alert"></span>
+              </form>
+            </details>
+            <details id="axis-extras"><summary>资源支援与额外回血</summary><div id="axis-extras-body"></div></details>
+            <div class="axis-links"><a href="#view-roster">核对出战角色与技能 →</a><a href="#view-plan">查看坦克保护轮次 →</a></div>
+          </article>
+          <aside class="panel">
+            <h2>阵容调整</h2>
+            <div id="raid-swap"></div>
+            <details class="analysis-evidence">
+              <summary>查看 AI 分析依据</summary>
+              <p>含当前与替换后的两套分配、冷却、站位条件和来源，可复制给你选择的分析工具。</p>
+              <button id="copy-evidence">复制分析数据</button><span id="copy-state" role="status"></span
+              ><textarea id="evidence-text" aria-label="分析数据" readonly hidden></textarea>
+            </details>
+          </aside>
+        </div>
+      </section>
+      <section id="duties" class="view" aria-label="打断与控制" hidden></section>
+      <section id="roster" class="view panel" hidden>
+        <div class="panel-head">
+          <div>
+            <p class="over">出战名单</p>
+            <h2 id="roster-title"></h2>
+          </div>
+          <div class="roster-actions">
+            <button id="import-roster" class="gold">导入阵容</button>
+            <button id="edit">编辑当前名单</button>
+            <button id="save-roster">导出配置</button>
+          </div>
+        </div>
+        <p class="muted" id="roster-note"></p>
+        <form id="editor" hidden>
+          <div class="roster-import-head">
+            <h3>核对出战名单</h3>
+            <div class="roster-actions"><button type="button" id="roster-screenshot">从截图取名</button><button type="button" id="read-roster">打开配置文件</button></div>
+            <input id="roster-file" type="file" accept=".txt,.tsv,.csv,.json" hidden>
+          </div>
+          <label for="raw">粘贴 DFT 阵容、名单文本或魔兽管家配置</label>
+          <p class="muted">在 DFT 的「阵容设置」打开已保存的阵容，点「导出」后复制 MRT 字符串。含角色名的两列、横排与竖排文本也可直接粘贴。</p>
+          <details id="roster-help"><summary>从截图、团队宏或表格取名</summary>
+            <p>在 Windows 11 截图工具中框选一列角色名，点「文本操作」→「复制所有文本」，粘贴到下方。多列可分次框选，按列依次粘贴；对照原图修改错字。</p>
+            <label class="roster-ocr-option"><input type="checkbox" id="roster-ocr">按截图识别文字读取，每行一人，合并名字内的空格</label>
+            <p>团队宏可粘贴「名字,职业」。表格可粘贴「角色名　职业　专精」。同名角色请带服务器，例如「青枝-白银之手」。</p>
+            <p>编辑当前名单时，技能列例如「102342@90x1」表示 90 秒冷却、1 层。光环掌握带「+465」表示已确认虔诚光环。</p>
+          </details>
+          <textarea id="raw" rows="4" maxlength="65536" placeholder="在这里粘贴，先核对结果，再应用到当前方案" spellcheck="false"></textarea>
+          <p class="muted" role="status" id="import-summary"></p>
+          <div id="import-preview" aria-label="待应用的出战角色"></div>
+          <div class="actions">
+            <button class="gold" id="apply-roster">应用 20 人名单</button><button type="button" id="cancel-edit">取消</button
+            ><span role="alert" id="error"></span>
+          </div>
+        </form>
+        <p role="status" id="roster-status"></p>
+        <div id="members"></div>
+      </section>
+      <section id="brief" class="view" hidden aria-label="阶段分工与发图">
+        <article class="panel">
+          <div class="panel-head">
+            <div><p class="over">第一阶段 · 乌拉特克</p><h2>首轮幽魂盘卷分摊作业</h2></div>
+            <button type="button" class="gold" id="brief-png">下载团队长图</button>
+          </div>
+          <p class="muted">两次冲击各由一组到实际落点 10 码内分摊。第一击的成员带有 5 秒「灵魂绞杀者」，第二击由另一组接。</p>
+          <div id="brief-map" class="brief-map"></div>
+          <details class="brief-adjust"><summary>对调两名团员的分摊顺序</summary><div class="brief-controls">
+            <label>第一击<select id="brief-a"></select></label><label>第二击<select id="brief-b"></select></label>
+            <button type="button" id="brief-swap">对调分工</button>
+          </div></details>
+          <div class="brief-orders"><h3>团队口令</h3><ul id="brief-orders"></ul></div>
+          <div class="brief-orders"><label for="brief-member">个人作业</label>
+            <div class="brief-controls"><select id="brief-member"></select><button type="button" id="brief-copy">复制个人作业</button></div>
+            <p id="brief-personal"></p>
+          </div>
+          <p role="status" id="brief-status"></p>
+        </article>
+      </section>
+      <section id="guide" class="view" hidden>
+        <button type="button" id="back-to-assignment" hidden></button>
+        <div class="guide-toolbar">
+          <div class="guide-stages" id="guide-stages" role="group" aria-label="按战斗阶段查看"></div>
+          <button type="button" id="journal-toggle" aria-controls="guide-handbook" aria-expanded="true">收起手册</button>
+        </div>
+        <div class="guide-layout" id="guide-layout">
+          <div class="guide-main">
+            <article class="panel" id="mechanic-view">
+              <div class="panel-head">
+                <div><p class="over">乌拉特克 · 史诗</p><h2 tabindex="-1">首领机制演示</h2></div>
+                <div class="boss-select"><img id="boss-icon" width="30" height="30" alt="" />
+                  <select id="boss" aria-label="选择首领机制"></select></div>
+              </div>
+              <div id="mechanic-alerts"></div>
+              <div id="guide-mode" class="mode-strip" role="group" aria-label="机制演示视角">
+                <button data-mode="map" aria-pressed="true">平面推演</button>
+                <button data-mode="film" aria-pressed="false">游戏实拍</button>
+                <button data-mode="mob" aria-pressed="false">召唤物图鉴</button>
+              </div>
+              <div id="demonstration"></div><div id="media-pane" hidden></div>
+            </article>
+            <article id="skill-library" class="panel library">
+              <div class="panel-head">
+                <div>
+                  <p class="over">职业资料</p>
+                  <h2>专精技能库</h2>
+                </div>
+                <input id="search" type="search" placeholder="搜索技能、职业或效果" aria-label="搜索技能" />
+              </div>
+              <div class="library-filters">
+                <label>职业<select id="skill-class"></select></label>
+                <label>专精<select id="skill-spec"></select></label>
+                <label>添加筛选标签<select id="skill-tag"></select></label>
+                <label class="mod-filter"><input type="checkbox" id="skill-enhanced-only">有强化资料</label>
+                <button type="button" id="skill-reset">清除筛选</button>
+              </div>
+              <div id="skill-applied" aria-label="已选标签"></div>
+              <p id="skill-count" role="status" class="muted"></p>
+              <p class="library-build-note">正式服 · 至暗之夜第二赛季。按基础技能筛选，已核实的强化可在卡片下方试算；其余资料待补。</p>
+              <details id="skill-dictionary"><summary>共享技能标签库</summary>
+                <div id="skill-definitions"></div>
+                <p id="skill-definition" class="muted">点标签查看对应技能，再点一次移除。可组合多个标签。</p>
+              </details>
+              <div id="skills"></div>
+            </article>
+          </div>
+          <aside class="panel handbook" id="guide-handbook" aria-labelledby="journal-title">
+            <div class="panel-head"><h2 id="journal-title">首领技能手册</h2><span id="journal-count" role="status"></span></div>
+            <div id="journal-filters" role="group" aria-label="按手册预警筛选"></div>
+            <div id="encounter-journal"></div>
+            <details class="flag-legend"><summary>手册图标说明</summary><div id="journal-legend"></div></details>
+            <details class="flag-legend" id="glossary-index"><summary>伤害与效果词典</summary>
+              <div id="terms"></div><p class="term-example" data-combat-text><small>数值格式示例</small>命中造成 1,200 点火焰伤害。</p>
+            </details>
+          </aside>
+        </div>
+      </section>
+      <footer>本机评审稿 · 出战名单可导出，轮次调整保留在当前页面　<span>资料核对 2026.11.29</span></footer>
+    </main>
+    <script src="../../js/masterDataSnapshot.js"></script>
+    <script src="../../js/iconMap.js"></script>
+    <script src="../../js/wbGlossary.js"></script>
+    <script src="../../js/wbSkillTags.js"></script>
+    <script src="catalog.js"></script>
+    <script src="assignment.js"></script>
+    <script src="roster-import.js"></script>
+    <script src="raid-axis.js"></script>
+    <script src="encounter-motion.js"></script>
+    <script src="encounter-media.js"></script>
+    <script src="guide-media.js"></script>
+    <script src="duty-planner.js"></script>
+    <script src="tank-evidence.js"></script>
+    <script src="skill-modifiers-data.js"></script>
+    <script src="skill-control-modifiers.js"></script>
+    <script src="skill-modifiers.js"></script>
+    <script src="skill-library.js"></script>
+    <script src="phase-brief.js"></script>
+    <script src="planner.js"></script>
+  </body>
+</html>

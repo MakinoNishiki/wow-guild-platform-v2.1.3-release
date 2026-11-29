@@ -1,0 +1,27 @@
+.em-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.em-original { padding: 6px 10px; border: 1px solid #82693c; border-radius: 4px; background: #302a1e; color: #f4ce7e; text-decoration: none; }
+.em-original:hover, .em-original:focus-visible { border-color: #e8bd68; color: #ffe0a2; }
+.em-chapters { display: flex; align-items: center; gap: 10px; color: var(--text-muted, #b9c3c8); }
+.em-chapters select { max-width: 100%; min-width: 0; }
+.em-screen { aspect-ratio: 16 / 9; background: #0b1014; }
+.em-film-title { margin: 14px 0 4px; }
+.em-watch { margin: 0 0 10px; line-height: 1.55; }
+.em-links { display: flex; flex-wrap: wrap; gap: 5px 14px; }
+.em-links span { flex-basis: 100%; color: #b8c4ca; }
+.em-creature { display: grid; grid-template-columns: minmax(140px, 42%) 1fr; align-items: center; gap: 18px; margin: 0; }
+.em-creature figcaption { min-width: 0; line-height: 1.55; }
+.em-creature figcaption p { margin: 8px 0; }
+.em-creature h3 { margin: 4px 0; }
+.em-creature small { color: #b8c4ca; }
+.em-creature-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.em-zoom { position: relative; display: block; width: 100%; padding: 0; border: 1px solid #876e42; overflow: hidden; border-radius: 5px; background: #181818; cursor: zoom-in; }
+.em-zoom img { display: block; width: 100%; height: auto; }
+.em-zoom span { position: absolute; right: 7px; bottom: 7px; padding: 2px 6px; background: #12181dde; border: 1px solid #776741; border-radius: 3px; color: #f4cf7a; }
+.em-lightbox { width: min(636px, calc(100vw - 32px)); max-height: 95vh; padding: 12px; border: 1px solid #927b4d; border-radius: 6px; background: #182027; color: #f1dfb6; }
+.em-lightbox::backdrop { background: #080c10d9; }
+.em-lightbox > div { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.em-lightbox img { display: block; width: 100%; max-height: calc(94vh - 76px); object-fit: contain; background: #181818; border-radius: 3px; }
+@media (max-width: 620px) {
+  .em-creature { grid-template-columns: 1fr; gap: 10px; }
+  .em-chapters { flex-wrap: wrap; }
+}

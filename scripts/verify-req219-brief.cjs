@@ -1,0 +1,92 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+async function run() {
+  const url = process.argv[2] || 'http://127.0.0.1:65374/design-plans/req219-tactics/';
+  const browser = await chromium.launch({ channel: 'chrome' });
+  try {
+    const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'], viewport: { width: 1366, height: 900 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => {
+      const original = CanvasRenderingContext2D.prototype.fillText;
+      window.drawnText = [];
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+        window.drawnText.push(text);
+        return original.call(this, text, ...args);
+      };
+    });
+    await page.goto(url + '#view-brief');
+    const teams = page.locator('.brief-group');
+    assert.equal(await teams.count(), 2);
+    const names = async i => teams.nth(i).locator('li').allTextContents();
+    const groupA = await names(0), groupB = await names(1);
+    assert.equal(groupA.length, 10);
+    assert.equal(groupB.length, 10);
+    assert.equal(new Set([...groupA, ...groupB]).size, 20);
+    const orders = await page.locator('#brief-orders li').allTextContents();
+    assert(orders.some(t => t.includes('蛇母之怒')));
+    assert(orders.some(t => t.includes('伤前保护')));
+    assert(orders.some(t => t.includes('伤后抬血')));
+    await page.locator('.brief-adjust summary').click();
+    await page.selectOption('#brief-a', groupA[0]);
+    await page.selectOption('#brief-b', groupB[0]);
+    await page.click('#brief-swap');
+    await page.selectOption('#brief-member', groupA[0]);
+    assert((await names(1)).includes(groupA[0]));
+    assert((await names(0)).includes(groupB[0]));
+    await page.click('#brief-copy');
+    const copy = await page.evaluate(() => navigator.clipboard.readText());
+    assert(copy.includes(groupA[0]) && copy.includes('第二击  00:49'));
+    assert.equal(copy.replaceAll('\r\n', '\n'), await page.locator('#brief-personal').textContent());
+    await page.selectOption('#preset', 'pull5');
+    assert((await names(0)).includes('角色01') || (await names(1)).includes('角色01'));
+    assert((await page.locator('#brief-orders').innerText()).includes('待补位'));
+    assert((await page.locator('.brief-group h3').first().textContent()).includes('00:40.3'));
+    await page.locator('[data-view="raid"]').click();
+    const impact = page.locator('[data-impact-time="0"]');
+    await impact.fill('00:43');
+    await impact.press('Tab');
+    await page.locator('[data-edit-recovery="0"]').click();
+    await page.locator('[data-recovery-editor="0"] [data-duty-outcome]').selectOption('skip');
+    await page.locator('[data-view="brief"]').click();
+    assert((await page.locator('.brief-caption').textContent()).includes('团长演练时刻'));
+    assert((await page.locator('.brief-group h3').first().textContent()).includes('00:43'));
+    assert((await page.locator('#brief-orders').textContent()).includes('伤后抬血 · 团长已跳过'));
+    await page.selectOption('#preset', 'practice');
+    assert((await names(1)).includes(groupA[0]));
+    await page.locator('[data-view="plan"]').click();
+    await page.locator('#tank-lineup summary').click();
+    await page.selectOption('#out', '青枝');
+    await page.selectOption('#in', '溪桥');
+    await page.click('#replace');
+    await page.locator('[data-view="brief"]').click();
+    assert((await names(groupA.includes('青枝') ? 0 : 1)).includes('溪桥'));
+    assert(!(await page.locator('#brief-map').textContent()).includes('青枝'));
+    await page.selectOption('#brief-member', '溪桥');
+    const downloadPromise = page.waitForEvent('download');
+    await page.click('#brief-png');
+    const download = await downloadPromise;
+    assert(download.suggestedFilename().endsWith('.png'));
+    const bytes = await fs.readFile(await download.path());
+    assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
+    assert.equal(bytes.readUInt32BE(16), 1760);
+    assert(bytes.readUInt32BE(20) > bytes.readUInt32BE(16));
+    const drawn = await page.evaluate(() => window.drawnText);
+    for (const name of [...await names(0), ...await names(1)]) assert(drawn.includes(name));
+    assert(drawn.some(t => t.includes('伤后抬血')) && !drawn.some(t => t.includes('青枝')));
+    if (process.env.REQ219_BRIEF_EVIDENCE) await download.saveAs(path.resolve(process.env.REQ219_BRIEF_EVIDENCE));
+    await page.setViewportSize({width: 390, height: 844});
+    assert(await page.locator('#brief-map').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    assert.equal(await page.getByRole('button', { name: '下载团队长图' }).count(), 1);
+    assert.deepEqual(errors, []);
+    console.log('PASS 阶段直达、两击20人、个人复制、手动对调、实录缺位、方案隔离、替补继承分工、长图人员与口令、窄屏布局');
+  } finally {
+    await browser.close();
+  }
+}
+run().catch(err => { console.error(err); process.exitCode = 1; });

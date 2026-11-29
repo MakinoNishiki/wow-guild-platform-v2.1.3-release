@@ -1,0 +1,143 @@
+.motion-player {
+  --copper: #e8c282;
+  min-width: 0;
+}
+.motion-choices {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+.motion-choices label {
+  font-size: 12px;
+  color: #c7cfc9;
+}
+.motion-choices select {
+  margin-left: 5px;
+  padding: 4px 7px;
+}
+.motion-field {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  border: 1px solid #52645a;
+  border-radius: 5px;
+  background: #121e20;
+}
+.motion-field .motion-ink {
+  font:
+    600 12px 'Microsoft YaHei',
+    sans-serif;
+  stroke: #182520;
+  stroke-width: 3px;
+  paint-order: stroke fill;
+}
+.motion-readout {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.motion-hud-back {
+  fill: #141d22;
+  stroke: #718382;
+}
+.motion-unit-cast .motion-hud-back {
+  stroke: #c9ac71;
+}
+.motion-cast-name,
+.motion-cast-timer {
+  font: 600 11px 'Microsoft YaHei', sans-serif;
+  fill: #fff3db;
+  stroke: #172024;
+  stroke-width: 2px;
+  paint-order: stroke fill;
+}
+.motion-cast-timer {
+  font-variant-numeric: tabular-nums;
+}
+.motion-hud-progress {
+  fill: #736139;
+}
+.motion-unit-cast[data-state='interrupted'] .motion-hud-progress {
+  fill: #68504c;
+}
+.motion-hud-label {
+  fill: #fff0d4;
+  font:
+    600 12px 'Microsoft YaHei',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.motion-petrified > circle,
+.motion-petrified > path {
+  fill: #727e76;
+  stroke: #d2d5bf;
+}
+.motion-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 9px;
+  margin-top: 10px;
+  align-items: baseline;
+}
+.motion-step {
+  font-size: 13px;
+  color: #f1dcc0;
+  font-weight: 600;
+}
+.motion-status time {
+  flex: none;
+  color: #aab7b9;
+  font:
+    12px/1.5 Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+#motion-seek {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 4px 0;
+  padding: 0;
+  height: 19px;
+  accent-color: var(--copper);
+  cursor: pointer;
+}
+.motion-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.motion-controls button {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.motion-controls #play {
+  border-color: #93805a;
+  color: #f4d396;
+  background: #302d24;
+}
+.motion-controls small {
+  margin-left: auto;
+  font-size: 11px;
+  color: #a4b2ac;
+}
+@media (max-width: 540px) {
+  .motion-field .motion-ink {
+    font-size: 14px;
+  }
+  .motion-field .motion-hud-label {
+    font-size: 14px;
+  }
+  .motion-field .motion-cast-name,
+  .motion-field .motion-cast-timer {
+    font-size: 12px;
+  }
+  .motion-status {
+    flex-wrap: wrap;
+    gap: 0 6px;
+  }
+}
