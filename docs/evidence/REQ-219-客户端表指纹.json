@@ -1,0 +1,17 @@
+{
+  "build": "12.1.5.70961",
+  "locale": "zhCN",
+  "sha256": {
+    "ChrClasses": "9205860eb7e65060ed126c2e78c31c16c28abd89f1d4b3523daeaaaa013a1dcc",
+    "ChrSpecialization": "2cb941ac9b9db98173e23bc979e398477a45dde88703881f9bd35a1e0d0d41a9",
+    "SkillLine": "90bfd6b45670e5043634ee560b7c3bb837739a7869ca461a591dc43319d9cf48",
+    "SkillLineAbility": "8800b6323252c4b5f223e395cbeaaf79611d8df82071a3d2c66dce6a4663ace0",
+    "SpecializationSpells": "91c46e3b75aee668250e8c27b29c76e6210152d1c5fd93e996c06886b2c51a3c",
+    "SkillLineXTraitTree": "3b76ea484cffcfb37f63d9331987ba35bc89b5411b66b2ff479ea6725bbbc254",
+    "TraitNode": "9421ae2a08ef8e0105f33b3cacd7c91dad803b68df0ab76279480e891231e9ca",
+    "TraitNodeXTraitNodeEntry": "dfa71c2dc5a61f183671101f3810d74e5ec6091b2452cf9ae5efb79d92c111c5",
+    "TraitNodeEntry": "1669666263c5df8e89f69648f1c6b3945b42ab51769a219b1ec59ced64250f57",
+    "TraitDefinition": "afa18173d20a58e1b503a520c939cb1965152d5ca807edf5a9c54f7743574091",
+    "SpellName": "57fea4f089945b791d87b0282adb4012df35b6eb8de4d872352d1c31692cda1b"
+  }
+}
