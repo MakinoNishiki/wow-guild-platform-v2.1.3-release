@@ -13,7 +13,7 @@
     ]],
     ['target', '作用对象', [
       ['self','自身','效果作用于施法者。'], ['ally','友方','可对友方单位生效，部分技能限定治疗专精。'],
-      ['enemy','敌方','效果作用于敌对目标，仍须满足生物类型和免疫条件。'],
+      ['enemy','敌方','作用于当时可攻击的目标，包括可攻击的中立单位。打断还要求目标正在施放可打断的技能。'],
     ]],
     ['shape', '作用范围', [
       ['area','范围','由场地位置、半径、环或锥形判定命中对象。施法距离单独记录。'],
@@ -39,6 +39,23 @@
   })) }));
   const byId = new Map(groups.flatMap((g) => g.entries.map((t) => [t.id, t])));
   const byLabel = new Map([...byId.values()].map((t) => [t.group + '/' + t.label, t.id]));
+  // These limits describe the selected effect. Dispel, movement and an entire
+  // spell's cast target cannot be inferred from their broad tactical role.
+  const targetLimits = new Map();
+  function restrict(tags, targets) {
+    for (const tag of tags) targetLimits.set(tag, targets);
+  }
+  restrict(['role.interrupt','effect.interrupt','effect.schoolLock','effect.silence',
+    'effect.fear','effect.polymorph','effect.stun','effect.incapacitate'], ['target.enemy']);
+  restrict(['role.heal','effect.healing','role.reduce','effect.mitigation','effect.magicReduction',
+    'effect.avoidance','effect.maxHealth','effect.healingTaken'], ['target.self','target.ally']);
+  restrict(['role.support'], ['target.ally']);
+  function targetChoices(selected) {
+    const rules = [...selected].map(id => targetLimits.get(id)).filter(Boolean);
+    // A hybrid spell can protect allies and interrupt an enemy. Both sides
+    // remain available when the user explicitly asks for both effects.
+    return rules.length ? new Set(rules.flat()) : null;
+  }
   const cache = new WeakMap();
   function ids(spell) {
     if (cache.has(spell)) return cache.get(spell);
@@ -51,10 +68,13 @@
     }
     if (['one','many'].includes(spell.cardinality)) keys.add('count.' + spell.cardinality);
     if (spell.area === true) keys.add('shape.area');
-    const side = spell.scope === '自身' ? 'self' : { '自身':'self', '友方':'ally', '敌方':'enemy' }[spell.targetSide];
-    if (side) keys.add('target.' + side);
+    const sides = spell.targetSides || [spell.scope === '自身' ? '自身' : spell.targetSide];
+    for (const name of sides) {
+      const side = { '自身':'self', '友方':'ally', '敌方':'enemy' }[name];
+      if (side) keys.add('target.' + side);
+    }
     cache.set(spell, keys);
     return keys;
   }
-  window.TacticsTags = { groups, byId, ids, has: (spell, id) => ids(spell).has(id) };
+  window.TacticsTags = { groups, byId, ids, targetChoices, has: (spell, id) => ids(spell).has(id) };
 })();

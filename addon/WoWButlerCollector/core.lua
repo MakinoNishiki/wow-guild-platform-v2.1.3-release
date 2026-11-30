@@ -28,7 +28,7 @@ WoWButlerCollectorSettings = WoWButlerCollectorSettings or {}
 if WoWButlerCollectorSettings.enabled == nil then WoWButlerCollectorSettings.enabled = true end
 WBC_Collector = {} -- ui.lua 只消费状态与动作，采集/导出保持一个实现
 local API = WBC_Collector
-API.version = "1.1.1"
+API.version = "1.2.0"
 
 function API.NextEventIdentity()
   local settings = WoWButlerCollectorSettings
@@ -380,7 +380,7 @@ local function JSONEncode(value)
   return 'null'
 end
 
-local function showExportFrame(json)
+local function showExportFrame(json, title, hintText)
   local frame = _G.WoWButlerExportFrame -- 复用已建框架，避免重复 CreateFrame 泄漏
   if not frame then
     frame = CreateFrame("Frame", "WoWButlerExportFrame", UIParent, "BasicFrameTemplateWithInset")
@@ -416,7 +416,7 @@ local function showExportFrame(json)
     hint:SetPoint("BOTTOMLEFT", 24, 52)
     hint:SetWidth(572)
     hint:SetJustifyH("LEFT")
-    hint:SetText(L.EXPORT_HINT)
+    frame.hint = hint
     local selectButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     selectButton:SetSize(160, 28)
     selectButton:SetPoint("BOTTOMLEFT", 24, 16)
@@ -428,12 +428,18 @@ local function showExportFrame(json)
     frame.selectButton = selectButton
     frame:SetScript("OnHide", function() editBox:ClearFocus() end)
   end
-  frame.title:SetText(L.EXPORT_TITLE or "WoWButler 拾取记录导出")
+  frame.title:SetText(title or L.EXPORT_TITLE or "WoWButler 拾取记录导出")
+  frame.hint:SetText(hintText or L.EXPORT_HINT)
   frame.editBox:SetText(json)
   frame:Show()
   frame.editBox:SetFocus()
   frame.editBox:HighlightText() -- 先聚焦再高亮，保证 Ctrl+C 一键复制全文
   print(L.EXPORT_DONE or "WoWButler: JSON 已生成，请按 Ctrl+C 复制全部内容")
+end
+
+function API.CopyRoster(rows)
+  showExportFrame(JSONEncode({format="wowbutler-raid", version=1, roster=rows}),
+    "魔兽管家 · 团队阵容", "按 Ctrl+C 复制，再到战术规划器 → 导入阵容 → 魔兽管家插件，粘贴并核对。")
 end
 
 function API.Export()
@@ -484,12 +490,15 @@ SlashCmdList["WBC"] = function(msg)
     print(L.HELP_1 or "commands:")
     print(L.HELP_COUNT or "")
     print(L.HELP_EXPORT or "")
+    print("  /wbc roster — 保存和导出团队阵容")
     print(L.HELP_CLEAR or "")
   elseif msg == "count" then
     print(string.format(L.COUNT or "%d", #WoWButlerCollectorDB))
     print("WoWButler: 等待物品信息 " .. pendingCount .. " 条；仅采集普通/英雄/史诗团本中史诗品质及以上物品，随机团不计数。")
   elseif msg == "export" then
     API.Export()
+  elseif msg == "roster" and API.OpenRoster then
+    API.OpenRoster()
   elseif msg == "clear" then
     API.RequestClear()
   else

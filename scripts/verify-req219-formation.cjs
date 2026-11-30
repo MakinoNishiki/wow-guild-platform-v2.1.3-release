@@ -144,15 +144,11 @@ async function verify() {
     await at('import-summary').filter({ hasText: '20 人' }).waitFor();
     await at('apply-roster').click();
     assert(await at('formation').isVisible(), 'return to the edited map after roster import');
-    assert.match(await at('fm-summary').innerText(), /19\/20/);
-    await at('fm-summary').click();
-    assert.equal(await at('fm-unit').inputValue(), 'p3');
-    assert.match(await at('fm-detail').innerText(), /锁定成员已离队/);
-    await at('fm-detail')
-      .getByRole('button', { name: /采用替补/ })
-      .click();
     assert.match(await at('fm-summary').innerText(), /20\/20/);
+    await at('fm-unit').selectOption('p3');
     assert.equal(await at('fm-person').inputValue(), '新到替补-测试服');
+    assert.equal(await at('fm-lock').isChecked(), false, '离队人的旧锁应释放，新执行人由团长重新锁定');
+    await at('fm-lock').check();
     assert.deepEqual(
       (await bindings()).filter((_, i) => i !== 2),
       order.filter((_, i) => i !== 2),
@@ -181,11 +177,13 @@ async function verify() {
     await putTemplate(template);
     await at('fm-status').filter({ hasText: '已载入模板' }).waitFor();
     assert.deepEqual(await copyTemplate(), template);
-    // A fresh context can apply the same geometry to the independent example roster.
+    // A separate team can reuse the same geometry with its own imported roster.
     const other = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await other.goto(base.split('?')[0] + '?preset=pull5#view-formation');
+    await other.goto(base.split('?')[0] + '?preset=team#view-formation');
+    await require('./req219-browser-team-fixture.cjs').importTeam(other,'formation');
     await other.locator('#fm-unit option').first().waitFor({ state: 'attached' });
     await other.locator('#fm-files summary').click();
+    other.once('dialog', dialog => dialog.accept());
     await other
       .locator('#fm-file')
       .setInputFiles({

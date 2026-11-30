@@ -24,6 +24,19 @@ const records = [
     const optionIds = s => s.locator('option').evaluateAll(options => options
       .filter(o => o.value.startsWith('[')).map(o => JSON.parse(o.value)[1]));
     await page.goto(entry.href);
+    const tag = at('#skill-tag');
+    await tag.selectOption('target.ally');
+    await tag.selectOption('role.interrupt');
+    assert.match(await at('#skill-applied').innerText(), /敌方（随所选效果确定）/);
+    assert.equal(await at('#skill-applied [data-tag-id="target.ally"]').count(), 0);
+    assert.ok(await tag.locator('option[value="target.ally"]').evaluate(o => o.disabled));
+    assert.ok(await at('#skill-definitions [data-tag-id="target.enemy"]').isDisabled());
+    assert.ok(await at('#skills [data-skill="6552"]').isVisible());
+    await at('#skill-applied [data-tag-id="role.interrupt"]').click();
+    await tag.selectOption('role.dispel');
+    assert.ok(await tag.locator('option[value="target.ally"]').evaluate(o => !o.disabled));
+    assert.ok(await tag.locator('option[value="target.enemy"]').evaluate(o => !o.disabled));
+    await at('#skill-reset').click();
     for (const [id, name, cd, condition] of records) {
       await at('#search').fill(name);
       const card = at('[data-skill="' + id + '"]');
@@ -55,7 +68,7 @@ const records = [
       Object.assign(people[8], {name:'测试黑暗', spec:'恶魔猎手·浩劫', load:[]});
       Object.assign(people[9], {name:'测试神牧', spec:'牧师·神圣', load:[]});
       people[12].load = []; people[14].load = []; people[15].load = []; people[17].load = [];
-      return TacticsAssignment.stringify(people);
+      return TacticsRoster.exportText(people, []);
     });
     await at('#import-roster').click();
     await at('#raw').fill(raw);

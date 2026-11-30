@@ -388,7 +388,7 @@
   }
   const presets = {
     practice: {
-      name: '换人演练',
+      name: '演示示例',
       note: '示例阵容 · 3 个保护窗口，时间由团长设定',
       times: [40000, 100000, 160000],
       raidWindows: [

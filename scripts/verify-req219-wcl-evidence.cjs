@@ -80,7 +80,7 @@ async function browserCheck(base) {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
     const page = await browser.newPage();
-    const baseURL = new URL('/raid-planner/?preset=pull5#view-plan', base);
+    const baseURL = new URL('/raid-planner/?preset=practice#view-plan', base);
     const origin = baseURL.origin;
     await page.route('**/api/supabase-config', route => route.fulfill({ json: { url: origin, anonKey: 'fixture-anon' } }));
     await page.goto(baseURL.href);
@@ -89,6 +89,20 @@ async function browserCheck(base) {
       if (!await logs.getAttribute('open').then(open => open !== null)) await logs.locator(':scope > summary').click();
     };
     await openLogs();
+    // Historical fights remain usable evidence inside a plan, independently of the roster selector.
+    const reference = logs.locator('[data-tank="reference"] select');
+    for (const number of [4,5]) {
+      const key = 'YNn3RvaJHy2Fz9fC/' + number;
+      await reference.selectOption(key);
+      assert.equal(await reference.inputValue(), key);
+      const pending = page.waitForEvent('download');
+      await logs.getByRole('button', { name: '下载参考事件' }).click();
+      const download = await pending;
+      const sample = JSON.parse(await require('node:fs/promises').readFile(await download.path(), 'utf8')).fights[0];
+      assert.equal(sample.fight, number);
+      assert.equal(sample.report, 'YNn3RvaJHy2Fz9fC');
+      assert(sample.events.length > 0);
+    }
     const online = logs.getByRole('button', { name: '读取公开 WCL' });
     const input = logs.locator('.tank-online input');
     const status = logs.locator('.tank-file-status');

@@ -7,17 +7,17 @@
     <meta name="description" content="导入团队出战名单，编辑史诗乌拉特克首轮盘卷站位、搬蛋分工与减伤安排，回放机制并导出团队作业。" />
     <link rel="canonical" href="https://wow.ddctl.com/raid-planner/" />
     <link rel="icon" href="/assets/brand/favicon-32.png" />
-    <link rel="stylesheet" href="../../css/main.css?v=20261130.185" />
-    <link rel="stylesheet" href="../../css/wb-glossary.css?v=20261130.185" />
-    <link rel="stylesheet" href="planner.css?v=20261130.185" />
-    <link rel="stylesheet" href="encounter-motion.css?v=20261130.185" />
-    <link rel="stylesheet" href="encounter-media.css?v=20261130.185" />
-    <link rel="stylesheet" href="roster-import.css?v=20261130.185" />
-    <link rel="stylesheet" href="duty-planner.css?v=20261130.185" />
-    <link rel="stylesheet" href="tank-evidence.css?v=20261130.185" />
-    <link rel="stylesheet" href="phase-brief.css?v=20261130.185" />
-    <link rel="stylesheet" href="formation.css?v=20261130.185" />
-    <link rel="stylesheet" href="formation-camera.css?v=20261130.185" />
+    <link rel="stylesheet" href="../../css/main.css?v=20261130.186" />
+    <link rel="stylesheet" href="../../css/wb-glossary.css?v=20261130.186" />
+    <link rel="stylesheet" href="planner.css?v=20261130.186" />
+    <link rel="stylesheet" href="encounter-motion.css?v=20261130.186" />
+    <link rel="stylesheet" href="encounter-media.css?v=20261130.186" />
+    <link rel="stylesheet" href="roster-import.css?v=20261130.186" />
+    <link rel="stylesheet" href="duty-planner.css?v=20261130.186" />
+    <link rel="stylesheet" href="tank-evidence.css?v=20261130.186" />
+    <link rel="stylesheet" href="phase-brief.css?v=20261130.186" />
+    <link rel="stylesheet" href="formation.css?v=20261130.186" />
+    <link rel="stylesheet" href="formation-camera.css?v=20261130.186" />
   </head>
   <body>
     <header class="mast">
@@ -54,7 +54,7 @@
       </div>
       <section id="team-empty" class="panel" hidden>
         <h2>我的团队</h2><p>导入 20 人出战名单，确认专精后即可按本团阵容生成站位与轮次。</p>
-        <div class="roster-actions"><button id="team-start" type="button" class="gold">导入出战名单</button><button id="team-open-plan" type="button">载入含名单方案</button><button id="team-example" type="button">体验演练示例</button></div>
+        <div class="roster-actions"><button id="team-start" type="button" class="gold">导入出战名单</button><button id="team-open-plan" type="button">载入含名单方案</button><button id="team-example" type="button">查看演示示例</button></div>
         <input id="team-plan-file" type="file" accept=".json" hidden><p role="status" id="team-start-status"></p>
       </section>
       <section id="formation" class="view panel formation" aria-labelledby="formation-title" hidden>
@@ -63,6 +63,7 @@
           <div class="fm-actions"><button id="fm-roster">更换出战名单</button><button id="fm-share">导出含名单方案</button><button class="gold" id="fm-save">保存本机方案</button></div>
         </header>
         <div class="fm-toolbar"><div class="fm-step-controls"><div class="fm-steps" id="fm-steps" role="group" aria-label="站位步骤"></div><button id="fm-play" type="button">播放站位变化</button></div><button id="fm-summary" aria-label="当前模板与空位"></button></div>
+        <p id="formation-roster-update" role="status" hidden></p>
         <p class="muted" id="fm-missing-specs" hidden><span></span> <a href="#view-roster">到出战名单补选专精 →</a></p>
         <div class="fm-setup"><label>响尾位置 <select id="fm-side"><option value="east">场地东侧</option><option value="west">场地西侧</option></select></label>
           <label>两击搬蛋分工 <select id="fm-split"><option value="split">第一击 4 人 · 第二击 4 人</option><option value="together">第一击 8 人 · 第二击 0 人</option><option value="manual" disabled>自定分组</option></select></label><span id="fm-origin"></span>
@@ -200,27 +201,31 @@
         </div>
         <p class="muted" id="roster-note"></p>
         <form id="editor" hidden>
-          <div class="roster-import-head">
-            <h3>核对出战名单</h3>
-            <div class="roster-actions"><button type="button" id="roster-screenshot">从截图取名</button><button type="button" id="read-roster">打开配置文件</button></div>
-            <input id="roster-file" type="file" accept=".txt,.tsv,.csv,.json" hidden>
-            <input id="roster-image" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
+          <div class="roster-import-head"><h3 id="roster-editor-title">导入出战名单</h3></div>
+          <div id="roster-sources" class="roster-actions" role="group" aria-label="名单来源">
+            <button type="button" id="source-addon" aria-pressed="true">魔兽管家插件</button>
+            <button type="button" id="source-wcl" aria-pressed="false">WCL 战斗日志</button>
           </div>
-          <label for="raw">粘贴 DFT 阵容、名单文本或魔兽管家配置</label>
-          <p class="muted">在 DFT 的「阵容设置」打开已保存的阵容，点「导出」后复制 MRT 字符串。含角色名的两列、横排与竖排文本也可直接粘贴。</p>
-          <details id="roster-help"><summary>从截图、团队宏或表格取名</summary>
-            <p>可直接粘贴图片，或点「从截图取名」选择图片。多列名单可按列截取并依次导入。核对重名、错字及截图中被截断的角色名。</p>
-            <label class="roster-ocr-option"><input type="checkbox" id="roster-ocr">按截图识别文字读取，每行一人，合并名字内的空格</label>
-            <p>团队宏可粘贴「名字,职业」。表格可粘贴「角色名　职业　专精」。同名角色请带服务器，例如「青枝-白银之手」。</p>
-            <p>编辑当前名单时，技能列例如「102342@90x1」表示 90 秒冷却、1 层。光环掌握带「+465」表示已确认虔诚光环。</p>
-          </details>
-          <textarea id="raw" rows="4" maxlength="65536" placeholder="粘贴名单、MRT 字符串或名单截图" spellcheck="false"></textarea>
-          <p id="roster-image-status" role="status" class="muted"></p>
-          <div id="roster-crop" hidden><p class="muted">拖框选中角色名列，可重新识别或追加下一列。</p>
-            <div id="roster-crop-stage"><img id="roster-crop-image" alt="待核对的名单截图"><span id="roster-crop-box" hidden></span></div>
-            <div class="roster-actions"><button type="button" id="roster-crop-read">重新识别选区</button><button type="button" id="roster-crop-add">追加选区</button></div>
+          <div id="roster-addon-pane">
+            <label for="raw" id="raw-label">粘贴插件导出的团队配置</label>
+            <p id="raw-help" class="muted">在游戏内保存当前阵容，复制导出内容，粘贴到这里核对。</p>
+            <a id="addon-download" href="/assets/downloads/WoWButlerCollector.zip" download>下载魔兽管家插件</a>
+            <textarea id="raw" rows="4" maxlength="65536" spellcheck="false"></textarea>
+            <details id="roster-backup"><summary>恢复魔兽管家备份</summary>
+              <button type="button" id="read-roster">打开名单文件</button>
+              <input id="roster-file" type="file" accept=".json" hidden>
+            </details>
+          </div>
+          <div id="roster-wcl-pane" hidden>
+            <label for="roster-wcl-url">WCL 报告或战斗链接</label>
+            <div class="roster-actions"><input id="roster-wcl-url" type="url" placeholder="https://cn.warcraftlogs.com/reports/…" spellcheck="false">
+              <button id="roster-wcl-read" type="button">读取战斗</button></div>
+            <label id="roster-fight-label" for="roster-fight" hidden>选择这次出战使用的战斗
+              <select id="roster-fight"></select>
+            </label>
           </div>
           <p class="muted" role="status" id="import-summary"></p>
+          <div id="import-diff"></div>
           <div id="import-preview" aria-label="待应用的出战角色"></div>
           <div class="actions">
             <button class="gold" id="apply-roster">应用 20 人名单</button><button type="button" id="cancel-edit">取消</button
@@ -315,38 +320,39 @@
       </section>
       <footer>站位方案保存在当前浏览器。换设备可导入「含名单方案」。其他排轴调整保留在当前页面。　<span>资料核对 2026.11.29</span></footer>
     </main>
-    <script src="../../js/masterDataSnapshot.js?v=20261130.185"></script>
-    <script src="../../js/iconMap.js?v=20261130.185"></script>
-    <script src="../../js/wbGlossary.js?v=20261130.185"></script>
-    <script src="../../js/wbSkillTags.js?v=20261130.185"></script>
-    <script src="catalog.js?v=20261130.185"></script>
-    <script src="assignment.js?v=20261130.185"></script>
-    <script src="roster-import.js?v=20261130.185"></script>
-    <script src="raid-axis.js?v=20261130.185"></script>
-    <script src="encounter-motion.js?v=20261130.185"></script>
-    <script src="encounter-media.js?v=20261130.185"></script>
-    <script src="guide-media.js?v=20261130.185"></script>
-    <script src="duty-planner.js?v=20261130.185"></script>
-    <script src="../../assets/vendor/supabase-js-2.js?v=20261130.185"></script>
-    <script src="../../js/cloud.js?v=20261130.185"></script>
-    <script src="tank-evidence.js?v=20261130.185"></script>
-    <script src="skill-modifiers-data.js?v=20261130.185"></script>
-    <script src="skill-control-modifiers.js?v=20261130.185"></script>
-    <script src="skill-modifiers.js?v=20261130.185"></script>
-    <script src="skill-library.js?v=20261130.185"></script>
-    <script src="brief-position.js?v=20261130.185"></script>
-    <script src="phase-brief.js?v=20261130.185"></script>
-    <script src="formation-art.js?v=20261130.185"></script>
-    <script src="formation-scene.js?v=20261130.185"></script>
-    <script src="formation-model.js?v=20261130.185"></script>
-    <script src="formation-eggs.js?v=20261130.185"></script>
-    <script src="formation-floor.js?v=20261130.185"></script>
-    <script src="formation-image.js?v=20261130.185"></script>
-    <script src="formation-camera.js?v=20261130.185"></script>
-    <script src="formation-palette.js?v=20261130.185"></script>
-    <script src="formation-editor.js?v=20261130.185"></script>
-    <script src="planner.js?v=20261130.185"></script>
-    <script src="../../js/track.js?v=20261130.185"></script>
+    <script src="../../js/masterDataSnapshot.js?v=20261130.186"></script>
+    <script src="../../js/iconMap.js?v=20261130.186"></script>
+    <script src="../../js/wbGlossary.js?v=20261130.186"></script>
+    <script src="../../js/wbSkillTags.js?v=20261130.186"></script>
+    <script src="catalog.js?v=20261130.186"></script>
+    <script src="../../js/wbRaidSpecs.js?v=20261130.186"></script>
+    <script src="assignment.js?v=20261130.186"></script>
+    <script src="roster-import.js?v=20261130.186"></script>
+    <script src="raid-axis.js?v=20261130.186"></script>
+    <script src="encounter-motion.js?v=20261130.186"></script>
+    <script src="encounter-media.js?v=20261130.186"></script>
+    <script src="guide-media.js?v=20261130.186"></script>
+    <script src="duty-planner.js?v=20261130.186"></script>
+    <script src="../../assets/vendor/supabase-js-2.js?v=20261130.186"></script>
+    <script src="../../js/cloud.js?v=20261130.186"></script>
+    <script src="tank-evidence.js?v=20261130.186"></script>
+    <script src="skill-modifiers-data.js?v=20261130.186"></script>
+    <script src="skill-control-modifiers.js?v=20261130.186"></script>
+    <script src="skill-modifiers.js?v=20261130.186"></script>
+    <script src="skill-library.js?v=20261130.186"></script>
+    <script src="brief-position.js?v=20261130.186"></script>
+    <script src="phase-brief.js?v=20261130.186"></script>
+    <script src="formation-art.js?v=20261130.186"></script>
+    <script src="formation-scene.js?v=20261130.186"></script>
+    <script src="formation-model.js?v=20261130.186"></script>
+    <script src="formation-eggs.js?v=20261130.186"></script>
+    <script src="formation-floor.js?v=20261130.186"></script>
+    <script src="formation-image.js?v=20261130.186"></script>
+    <script src="formation-camera.js?v=20261130.186"></script>
+    <script src="formation-palette.js?v=20261130.186"></script>
+    <script src="formation-editor.js?v=20261130.186"></script>
+    <script src="planner.js?v=20261130.186"></script>
+    <script src="../../js/track.js?v=20261130.186"></script>
     <script>if (location.pathname === '/raid-planner/') window.WBTrack?.pageView('index:raid-planner');</script>
   </body>
 </html>

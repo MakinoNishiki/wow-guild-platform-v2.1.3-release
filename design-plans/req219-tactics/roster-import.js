@@ -5,7 +5,8 @@
   const limit = 65536;
   const specs = [...specClasses.keys()];
   const teamKey = 'wb:req219:team-roster:1';
-  const namePattern = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’·]*(?:-[\p{L}\p{M}\p{N}'’·]+(?:[（(][\p{L}]+[）)])?)?$/u;
+  const namePattern = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’·]*(?:-[\p{L}\p{M}\p{N}'’·-]+(?:[（(][\p{L}]+[）)])?)?$/u;
+  const identity = name => name.normalize('NFKC').toLowerCase();
   function validName(name) { return typeof name === 'string' && name.length <= 44 && namePattern.test(name); }
   function specOptions(select, cls, value=pending) {
     select.add(new Option(cls ? cls + ' · 专精待确认' : '专精待确认', pending));
@@ -28,171 +29,106 @@
     return JSON.stringify({ format: 'wowbutler-roster', version: 1, roster: people,bench }, null, 2);
   }
 
-  // DFT 2026.11.02 RaidGroups writes sparse 1-based slot numbers (8 parties of 5).
-  // Its printable alphabet stores the least significant six bits first.
-  async function fromDft(text) {
-    const match = /^(?:MRTRGR|EXRTRGR)([01])([A-Za-z0-9()]+)$/.exec(text);
-    if (!match) throw Error('阵容字符串不完整，请从 DFT 的「导出阵容」重新复制。');
-    const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789()';
-    const bytes = [];
-    let bits = 0, buffer = 0;
-    for (const ch of match[2]) {
-      buffer |= alphabet.indexOf(ch) << bits;
-      bits += 6;
-      if (bits >= 8) {
-        bytes.push(buffer & 255);
-        buffer >>>= 8;
-        bits -= 8;
-      }
-    }
-    if (buffer || bits === 6) throw Error('阵容字符串末尾不完整，请重新复制。');
-    let data = Uint8Array.from(bytes);
-    if (match[1] === '1') {
-      if (!window.DecompressionStream) throw Error('此浏览器无法解压 MRT 字符串，可在 DFT 改选「竖排」复制。');
-      try {
-        const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
-        const chunks = [];
-        let size = 0;
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          size += value.length;
-          if (size > limit) {
-            await reader.cancel();
-            throw Error();
-          }
-          chunks.push(value);
-        }
-        data = new Uint8Array(await new Blob(chunks).arrayBuffer());
-      } catch {
-        throw Error('无法读取压缩阵容。请重新复制，或从 DFT 导出「竖排」名单。');
-      }
-    }
-    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(data);
-    const payload = /^0,\{(.*)\}$/.exec(decoded);
-    if (!payload) throw Error('这个字符串未包含支持的阵容格式。');
-    const slots = [];
-    const field = /\[(\d+)\]=("(?:[^"\\]|\\["\\])*")(,|$)/y;
-    while (field.lastIndex < payload[1].length) {
-      const row = field.exec(payload[1]);
-      if (!row) throw Error('阵容有无法读取的角色位置。');
-      const pos = Number(row[1]) - 1;
-      if (pos < 0 || pos >= 40 || pos in slots) throw Error('阵容有重复或超出范围的位置。');
-      slots[pos] = JSON.parse(row[2]);
-    }
-    return slots.filter(Boolean);
+  function priorMember(person, current) {
+    const key = identity(person.name);
+    if (person.realmKnown === false && current.some(p => identity(p.name).startsWith(key + '-'))) return;
+    return current.find(p => identity(p.name) === key);
   }
 
-  function exportGrid(lines) {
-    const grid = lines.map((line) => line.split('\t').map((s) => s.trim()));
-    const columns = Math.max(...grid.map((row) => row.length));
-    if (grid.length === 5 && columns >= 3 && columns <= 8)
-      return Array.from({ length: 8 }, (_, i) => grid.map((r) => r[i])).flat().filter(Boolean);
-    if (columns === 2 && grid.length <= 20 && grid.length % 5 === 0 &&
-      grid.every((r) => !knownSpec(r[1] || '') && !classes.has(r[1]) && r[1] !== pending)) {
-      const names = [];
-      for (let i = 0; i < 20; i += 5) {
-        const pair = grid.slice(i, i + 5);
-        names.push(...pair.map((r) => r[0]), ...pair.map((r) => r[1]));
-      }
-      return names.filter(Boolean);
+  function verifiedRows(rows, current) {
+    if (!Array.isArray(rows) || rows.length !== 20)
+      throw Error('当前阵容有 ' + (Array.isArray(rows) ? rows.length : 0) + ' 人，史诗站位方案需要 20 名出战角色。');
+    const used = new Set(), people = [];
+    for (const row of rows) {
+      if (!row || typeof row.name !== 'string' || row.realm != null && typeof row.realm !== 'string')
+        throw Error('角色或服务器字段格式有误。');
+      const originalRealm = (row.realm || '').trim();
+      const realm = originalRealm.replace(/\s+/g, '');
+      const name = row.name.trim() + (realm ? '-' + realm : '');
+      if (!validName(name)) throw Error('请在来源中核对角色与服务器名称。');
+      const key = identity(name);
+      if (used.has(key)) throw Error('角色「' + name + '」重复，跨服同名角色需要分别提供服务器。');
+      used.add(key);
+      const info = WBRaidSpecs.byId(row.specId);
+      const cls = WBRaidSpecs.className(row.classFile) || '';
+      if (info && cls && info.classFile !== row.classFile)
+        throw Error('「' + name + '」的专精与职业不一致，请核对来源。');
+      const spec = info?.name || pending;
+      // Different realms are different characters. Missing spec evidence must be confirmed this time.
+      const p = { name, spec, load: [], realmKnown:Boolean(realm) };
+      if (originalRealm !== realm) p.realm = originalRealm;
+      const prior = priorMember(p,current);
+      if (prior && prior.spec === spec && spec !== pending) p.load = prior.load.map(l => ({ ...l }));
+      if (cls || info) p.classHint = cls || WBRaidSpecs.className(info.classFile);
+      if (Number.isInteger(row.group) && row.group >= 1 && row.group <= 8) p.group = row.group;
+      people.push(p);
     }
-    return null;
+    return people;
   }
-
-  function knownSpec(value) {
-    if (specClasses.has(value)) return value;
-    const alias = value.replace(/^潜行者·/, '盗贼·').replace(/^萨满祭司·/, '萨满·').replace(/^盗贼·奇袭$/, '盗贼·刺杀');
-    return specClasses.has(alias) ? alias : null;
-  }
-
-  function rosterRows(current, hints) {
-    const byName = new Map(current.map((p) => [p.name, p]));
-    // A roster export only provides names. Reuse an exact member's checked skills, never a fuzzy name.
-    function nameRow(name, cls, spec) {
-      if (!validName(name)) throw Error('请核对角色名「' + name.slice(0, 45) + '」。每位角色保留一个名字，同名带服务器。');
-      const prior = byName.get(name);
-      if (cls || prior?.classHint) hints.set(name, cls || prior.classHint);
-      if (prior && (!cls || prior.spec.split('·')[0] === cls) && (!spec || prior.spec === spec)) return stringify([prior]);
-      return name + '\t' + (spec || pending) + '\t-';
-    }
-    function readLine(line) {
-      line = line.trim().replace(/^\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*/, '');
-      if (!line) return [];
-      const words = line.split(/\s+/);
-      if (words[1] === pending || knownSpec(words[1] || '')) {
-        const spec = knownSpec(words[1]) || pending;
-        if (words.length === 2 && spec !== pending) return [nameRow(words[0], spec.split('·')[0], spec)];
-        if (spec === pending && byName.get(words[0])?.classHint) hints.set(words[0], byName.get(words[0]).classHint);
-        return [[words[0], spec, ...words.slice(2)].join('\t')];
+  function changes(previousPeople, people) {
+    const old = new Map(previousPeople.map(p => [identity(p.name), p]));
+    const next = new Set(people.map(p => identity(p.name)));
+    const delta = { previousPeople, added: [], removed: previousPeople.filter(p => !next.has(identity(p.name))).map(p => p.name),
+      changed: [], switched: [], unchanged: [], renamed: new Map() };
+    for (const p of people) {
+      const prior = old.get(identity(p.name));
+      if (prior && prior.name !== p.name) delta.renamed.set(prior.name,p.name);
+      if (!prior) delta.added.push(p.name);
+      else if (prior.spec !== p.spec) {
+        delta.changed.push(p.name);
+        if (p.spec !== pending && prior.spec !== pending) delta.switched.push(p.name);
       }
-      const cols = line.split(/[\s,，]+/);
-      const cls = classes.get((cols[1] || '').toUpperCase());
-      if (cls) {
-        const spec = cols[2] && knownSpec(cls + '·' + cols[2]);
-        if (cols.length > 3 || (cols[2] && !spec)) throw Error('请核对「' + cols[0] + '」的职业和专精。');
-        return [nameRow(cols[0], cls, spec)];
-      }
-      return cols.map((name) => nameRow(name));
+      else delta.unchanged.push(p.name);
     }
-    return { nameRow, readLine };
+    return delta;
   }
-
-  async function read(text, current, screenshot = false) {
-    if (text.length > limit) throw Error('文件或文本超过 64 KB，请只导入一份出战名单。');
-    const raw = text.replace(/^\uFEFF/, '').replace(/\r/g, '');
-    const trimmed = raw.trim();
-    if (!trimmed) throw Error('请先粘贴名单或打开配置文件。');
-    let rows, origin, bench;
-    const hints = new Map();
-    const { nameRow, readLine } = rosterRows(current, hints);
-    if (screenshot) {
-      rows = raw.split('\n').map((s) => s.replace(/\s/g, '')).filter(Boolean).map((name) => nameRow(name));
-      origin = '截图提取的文字';
-    } else if (/^(?:EXRT|MRT)RGR/.test(trimmed)) {
-      rows = (await fromDft(trimmed)).map((name) => nameRow(name));
-      origin = 'DFT 阵容';
-    } else if (/^\{/.test(trimmed)) {
-      let evidence;
-      try { evidence = JSON.parse(trimmed); } catch { throw Error('JSON 内容不完整。'); }
-      if (evidence?.format && (evidence.format !== 'wowbutler-roster' || evidence.version !== 1))
-        throw Error('此配置版本尚未支持。');
-      if (!Array.isArray(evidence?.roster)) throw Error('该文件缺少出战名单，可打开魔兽管家导出的名单或排轴依据。');
-      for (const person of evidence.roster) {
-        if (typeof person?.name !== 'string' || /[\s\x00-\x1f]/.test(person.name) ||
-          typeof person.spec !== 'string' || !(knownSpec(person.spec) || person.spec === pending) || !Array.isArray(person.load) ||
-          person.load.some((s) => !Number.isInteger(s?.id) || !Number.isInteger(s.cd) || !Number.isInteger(s.charges) || (s.devotion !== undefined && typeof s.devotion !== 'boolean')))
-          throw Error('排轴依据中的角色或技能格式不完整。');
-        if (classes.has(person.classHint)) hints.set(person.name, classes.get(person.classHint));
-      }
-      rows = stringify(evidence.roster).split('\n');
-      if(evidence.format==='wowbutler-roster' && evidence.bench!==undefined)bench=checkedPeople(evidence.bench,40);
-      origin = evidence.format === 'wowbutler-roster' ? '魔兽管家配置' : '魔兽管家排轴依据';
-    } else {
-      const lines = raw.replace(/\n$/, '').split('\n');
-      const names = exportGrid(lines);
-      rows = names ? names.map((name) => nameRow(name)) : lines.flatMap(readLine);
-      origin = names ? 'DFT 分组文本' : '名单文本';
-    }
-    const people = parseList(rows.join('\n'));
-    for (const p of people) if (p.spec === pending && hints.has(p.name)) p.classHint = hints.get(p.name);
-    if(bench?.some(b=>people.some(p=>p.name===b.name)))throw Error('同一角色不能同时出战和替补。');
-    return { people, origin, bench };
+  function read(text, current = []) {
+    if (text.length > limit) throw Error('配置超过 64 KB，请只导入一份阵容。');
+    let data;
+    try { data = JSON.parse(text.trim()); } catch { throw Error('请粘贴魔兽管家插件导出的完整配置。'); }
+    if (data?.format === 'wowbutler-raid' && data.version === 1)
+      return { people: verifiedRows(data.roster,current), origin: '魔兽管家插件' };
+    const backup = data?.format === 'wowbutler-roster' && data.version === 1;
+    const oldEvidence = !data?.format && Array.isArray(data?.before) && Array.isArray(data?.after) && typeof data?.source === 'string';
+    if (!backup && !oldEvidence)
+      throw Error('无法识别这份配置，请使用魔兽管家插件导出或名单备份。');
+    const people = checkedPeople(data.roster,20);
+    if (people.length !== 20) throw Error('这份备份需要包含 20 名出战角色。');
+    const bench = !backup || data.bench === undefined ? undefined : checkedPeople(data.bench,40);
+    const active = new Set(people.map(p => identity(p.name)));
+    if (bench?.some(p => active.has(identity(p.name)))) throw Error('同一角色不能同时出战和替补。');
+    return { people, origin:'魔兽管家备份', bench };
   }
-
+  function reportLink(value) {
+    let url;
+    try { url = new URL(value.trim()); } catch { throw Error('请粘贴完整的 WCL 报告或战斗链接。'); }
+    const path = /^\/reports\/([A-Za-z0-9]{16})\/?$/.exec(url.pathname);
+    if (url.protocol !== 'https:' || !/^(?:[a-z]{2,3}\.)?warcraftlogs\.com$/i.test(url.hostname) || !path)
+      throw Error('请使用 warcraftlogs.com 的 /reports/ 战斗日志链接。');
+    const hash = new URLSearchParams(url.hash.slice(1));
+    return { code: path[1], fight: url.searchParams.get('fight') || hash.get('fight') || '' };
+  }
   function apply(draft, people, source, bench) {
-    const used = new Set(people.map(p => p.name));
+    const used = new Set(people.map(p => identity(p.name)));
     // Only keep reserves explicitly entered for this team. Example members and a
     // previously replaced roster do not constitute an attendance/availability list.
-    draft.bench = (bench || (draft.exampleRoster ? [] : draft.bench)).filter(p => !used.has(p.name));
+    draft.bench = (bench || (draft.exampleRoster ? [] : draft.bench)).filter(p => !used.has(identity(p.name)));
     draft.exampleRoster = false;
     draft.people = people;
     draft.rosterSource = source;
   }
   function checkedPeople(rows, max) {
-    if (!Array.isArray(rows) || rows.length > max || rows.some(p=>!validName(p?.name))) throw Error('名单格式异常。');
+    if (!Array.isArray(rows) || rows.length > max || rows.some(p => !validName(p?.name) || !Array.isArray(p.load) ||
+      p.load.some(l => !l || !Number.isInteger(l.id) || !Number.isInteger(l.cd) || !Number.isInteger(l.charges))) ||
+      new Set(rows.map(p => identity(p.name))).size !== rows.length) throw Error('名单格式或重复角色有误。');
     const people = parseList(stringify(rows),rows.length);
-    people.forEach((p,i)=>{ if(classes.has(rows[i].classHint)) p.classHint=classes.get(rows[i].classHint); });
+    people.forEach((p,i) => {
+      if (p.spec !== pending) p.classHint = p.spec.split('·')[0];
+      else if (classes.has(rows[i].classHint)) p.classHint = classes.get(rows[i].classHint);
+      if (typeof rows[i].realmKnown === 'boolean') p.realmKnown = rows[i].realmKnown;
+      if (typeof rows[i].realm === 'string' && rows[i].realm.length <= 64) p.realm = rows[i].realm;
+      if (Number.isInteger(rows[i].group) && rows[i].group >= 1 && rows[i].group <= 8) p.group = rows[i].group;
+    });
     return people;
   }
   function loadTeam(id) {
@@ -201,276 +137,229 @@
       if (!data || data.version!==1) return;
       const people=checkedPeople(data.people,20), bench=checkedPeople(data.bench,40);
       if (people.length && people.length!==20 || new Set([...people,...bench].map(p=>p.name)).size!==people.length+bench.length) return;
-      return {people, bench, rosterSource:data.exampleRoster?'本机演练名单':'本机团队名单', exampleRoster:data.exampleRoster===true};
+      return {people, bench, rosterSource:typeof data.source === 'string' ? data.source : data.exampleRoster?'本机演练名单':'本机团队名单', exampleRoster:data.exampleRoster===true};
     } catch { return; }
   }
   function saveTeam(id,d) {
-    localStorage.setItem(teamKey+':'+id,JSON.stringify({version:1,people:d.people,bench:d.bench,exampleRoster:!!d.exampleRoster}));
+    localStorage.setItem(teamKey+':'+id,JSON.stringify({version:1,source:d.rosterSource,people:d.people,bench:d.bench,exampleRoster:!!d.exampleRoster}));
   }
-  function connect({ current, recalc, editingRoster, presetName }) {
-    const el = (id) => document.getElementById(id);
+  function connect({ current, recalc, editingRoster, presetName, onApply }) {
+    const el = id => document.getElementById(id);
     const raw = el('raw'), editor = el('editor'), preview = el('import-preview');
-    const summary = el('import-summary'), error = el('error');
-    let serial = 0, result = null, colorHints=new Map();
-    function active(version, data) {
-      return version === serial && data === current() && editingRoster() && !editor.hidden;
-    }
-    function reset(message) {
+    const summary = el('import-summary'), error = el('error'), diff = el('import-diff');
+    const fight = el('roster-fight'), link = el('roster-wcl-url'), submit = el('apply-roster');
+    let mode, result, returnToMap, reportCode, request, generation = 0;
+    function reset(message = '') {
+      generation++;
+      request?.abort();
       result = null;
-      preview.replaceChildren();
       error.textContent = '';
       summary.textContent = message;
+      diff.replaceChildren();
+      preview.replaceChildren();
+      submit.disabled = true;
     }
-    function stats() {
-      const unknown = result.people.filter((p) => p.spec === pending).length;
-      const confirmed = result.people.reduce((n, p) => n + p.load.length, 0);
-      summary.textContent = result.origin + ' · ' + result.people.length + ' 人 · ' + unknown + ' 人专精待确认 · ' + confirmed + ' 项已确认技能';
+    const active = (id, data) => id === generation && data === current() && editingRoster() && !editor.hidden;
+    const currentPeople = d => d.exampleRoster ? [] : [...d.people, ...d.bench];
+    function renderChanges() {
+      const { people, origin, draft } = result;
+      const delta = changes(draft.people,people);
+      const unknown = people.filter(p => p.spec === pending).length;
+      const missingRealm = people.filter(p => p.realmKnown === false).length;
+      summary.textContent = origin + ' · ' + people.length + ' 人 · ' + unknown + ' 人专精待确认' +
+        (missingRealm ? ' · ' + missingRealm + ' 人缺少服务器' : '');
+      const rows = [];
+      if (draft.people.length) {
+        rows.push('沿用 ' + delta.unchanged.length + ' 人');
+        if (delta.added.length) rows.push('新上场 ' + delta.added.length + ' 人：' + delta.added.join('、'));
+        if (delta.removed.length) rows.push('下场 ' + delta.removed.length + ' 人：' + delta.removed.join('、'));
+        const switched = delta.switched.map(name => {
+          const prior = draft.people.find(p => identity(p.name) === identity(name));
+          const person = people.find(p => p.name === name);
+          return name + '（' + prior.spec + ' → ' + person.spec + '）';
+        });
+        if (switched.length) rows.push('专精变化 ' + switched.length + ' 人：' + switched.join('、'));
+      }
+      if (origin === '魔兽管家插件' || origin.startsWith('WCL · ')) {
+        const reused = people.filter(p => p.load.length).map(p => p.name);
+        if (reused.length) rows.push('沿用上次确认的技能配置：' + reused.join('、') +
+          '。若本场更换天赋，请在出战名单里核对技能和冷却。');
+      }
+      diff.replaceChildren(...rows.map(s => {
+        const p = document.createElement('p'); p.textContent = s; return p;
+      }));
     }
-    function card(p) {
-      const cell = document.createElement('div'), name = document.createElement('b');
-      name.textContent = p.name;
-      cell.append(name);
-      if (p.spec === pending) {
-        const select = document.createElement('select');
-        if(colorHints.has(p.name) && p.classHint===colorHints.get(p.name)) {
-          const hint=document.createElement('small');hint.textContent='截图职业色候选 · '+p.classHint;cell.append(hint);
+    function show(parsed, draft) {
+      result = { ...parsed, draft };
+      preview.replaceChildren(...result.people.map(person => {
+        const cell = document.createElement('div'), name = document.createElement('b');
+        name.textContent = person.realm ? person.name.split('-')[0] + '-' + person.realm : person.name; cell.append(name);
+        if (person.realmKnown === false) {
+          const note = document.createElement('small');
+          note.textContent = '来源未提供服务器'; cell.append(note);
         }
-        select.setAttribute('aria-label', p.name + '的专精');
-        specOptions(select,p.classHint);
-        select.onchange = () => { p.spec = select.value;if(p.spec!==pending)p.classHint=p.spec.split('·')[0];stats(); };
-        cell.append(select);
-      } else {
-        const spec = document.createElement('small');
-        spec.textContent = p.spec;
-        cell.append(spec);
-      }
-      return cell;
+        if (person.spec === pending) {
+          const select = document.createElement('select');
+          select.setAttribute('aria-label', person.name + '的本次专精');
+          specOptions(select, person.classHint);
+          const prior = priorMember(person,currentPeople(draft));
+          if (prior && prior.spec !== pending) {
+            const note = document.createElement('small'); note.textContent = '上次为' + prior.spec + '，请确认本次专精'; cell.append(note);
+          }
+          select.onchange = () => {
+            person.spec = select.value;
+            person.load = prior?.spec === person.spec ? prior.load.map(l => ({...l})) : [];
+            renderChanges();
+          };
+          cell.append(select);
+        } else {
+          const spec = document.createElement('small'); spec.textContent = person.spec; cell.append(spec);
+        }
+        return cell;
+      }));
+      renderChanges();
+      submit.disabled = false;
     }
-    async function update() {
-      const version = ++serial, text = raw.value, data = current();
-      reset(text.trim() ? '正在核对名单…' : '');
-      if (!text.trim()) return;
+    function readInput() {
+      reset();
+      if (!raw.value.trim()) return;
+      const draft = current();
       try {
-        const screenshot=el('roster-ocr').checked;
-        const parsed = await read(text, data.exampleRoster ? [] : [...data.people,...data.bench], screenshot);
-        if(screenshot) for(const p of parsed.people) if(p.spec===pending && !p.classHint && colorHints.has(p.name)) p.classHint=colorHints.get(p.name);
-        if (!active(version, data)) return;
-        result = { ...parsed, text, data };
-        preview.replaceChildren(...result.people.map(card));
-        stats();
-      } catch (err) {
-        if (!active(version, data)) return;
-        summary.textContent = '';
-        error.textContent = err.message;
-      }
+        let parsed;
+        if (mode === 'edit') {
+          const rows = parseList(raw.value);
+          const old = new Map(draft.people.map(p => [p.name,p]));
+          parsed = { people: checkedPeople(rows.map(p => ({...old.get(p.name), ...p})),20), origin:'手动编辑' };
+        } else parsed = read(raw.value,currentPeople(draft));
+        show(parsed,draft);
+      } catch (err) { error.textContent = err.message; }
     }
-    let returnToMap, imageTicket=0, imageWorker, cropFile, cropURL, rect, anchor, priorText='';
-    function stopImage() {
-      ++imageTicket;
-      if (imageWorker) { imageWorker.terminate(); imageWorker=null; }
+    function clearFights() {
+      reportCode = '';
+      fight.replaceChildren();
+      el('roster-fight-label').hidden = true;
     }
-    function clearImage(){
-      stopImage();cropFile=null;rect=null;anchor=null;
-      if(cropURL) URL.revokeObjectURL(cropURL);
-      cropURL=null;el('roster-crop-image').removeAttribute('src');el('roster-crop').hidden=true;el('roster-crop-box').hidden=true;
+    function selectMode(next) {
+      reset();
+      mode = next;
+      el('roster-sources').hidden = mode === 'edit';
+      el('roster-addon-pane').hidden = mode === 'wcl';
+      el('roster-wcl-pane').hidden = mode !== 'wcl';
+      link.disabled = mode !== 'wcl';
+      el('roster-backup').hidden = mode !== 'addon';
+      el('source-addon').setAttribute('aria-pressed', String(mode === 'addon'));
+      el('source-wcl').setAttribute('aria-pressed', String(mode === 'wcl'));
+      el('roster-editor-title').textContent = mode === 'edit' ? '编辑当前名单' : '导入出战名单';
+      el('raw-label').textContent = mode === 'edit' ? '角色名、职业·专精、已确认技能' : '粘贴插件导出的团队配置';
+      el('raw-help').textContent = mode === 'edit' ? '每行一人。同名角色带服务器；保留原技能列可沿用冷却设置。' :
+        '游戏内输入 /wbc roster，保存阵容后点「复制到网页」。';
+      el('addon-download').hidden = mode !== 'addon';
+      if (mode === 'wcl') { clearFights(); link.focus(); }
+      else { readInput(); raw.focus(); }
     }
-    const stage=el('roster-crop-stage'),box=el('roster-crop-box');
-    function cropPoint(e){
-      const b=stage.getBoundingClientRect(),clamp=n=>Math.min(1,Math.max(0,n));
-      return [clamp((e.clientX-b.left)/b.width),clamp((e.clientY-b.top)/b.height)];
+    async function fetchReport(code, fightId) {
+      const query = new URLSearchParams({code});
+      if (fightId) query.set('fight', fightId);
+      request = new AbortController();
+      const response = await fetch('/api/wcl/planner-roster?' + query, { signal: request.signal });
+      let data;
+      try { data = await response.json(); } catch { throw Error('暂时无法读取 WCL 日志，请稍后重试。'); }
+      if (!response.ok) throw Error(data.message || data.error || '读取日志失败，请核对战斗链接后重试。');
+      return data;
     }
-    stage.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();anchor=cropPoint(e);stage.setPointerCapture(e.pointerId);};
-    stage.onpointermove=e=>{
-      if(!anchor)return;
-      const end=cropPoint(e);rect={x:Math.min(anchor[0],end[0]),y:Math.min(anchor[1],end[1]),w:Math.abs(anchor[0]-end[0]),h:Math.abs(anchor[1]-end[1])};
-      box.hidden=false;Object.assign(box.style,{left:rect.x*100+'%',top:rect.y*100+'%',width:rect.w*100+'%',height:rect.h*100+'%'});
-    };
-    stage.onpointerup=stage.onpointercancel=()=>{anchor=null;if(rect && (rect.w<0.01 || rect.h<0.01)){rect=null;box.hidden=true;}};
-    function fromImage(file){
-      clearImage();cropFile=file;cropURL=URL.createObjectURL(file);el('roster-crop-image').src=cropURL;el('roster-crop').hidden=false;
-      priorText=raw.value;recognize(file,null,priorText);
+    async function readFight() {
+      reset(fight.value ? '正在读取本场出战角色…' : '');
+      if (!fight.value) return;
+      const id = generation, draft = current(), selected = fight.selectedOptions[0].text;
+      try {
+        const data = await fetchReport(reportCode,fight.value);
+        if (!active(id,draft)) return;
+        show({people:verifiedRows(data.roster,currentPeople(draft)),origin:'WCL · ' + selected},draft);
+      } catch (err) { if (active(id,draft)) { summary.textContent = ''; error.textContent = err.message; } }
     }
-    el('roster-crop-read').onclick=()=>{if(cropFile)recognize(cropFile,rect,priorText);};
-    el('roster-crop-add').onclick=()=>{if(cropFile){priorText=raw.value;recognize(cropFile,rect,priorText);}};
-    function open(editing, afterClose) {
+    async function readFights() {
+      reset('正在读取战斗列表…'); clearFights();
+      const id = generation, draft = current();
+      try {
+        const url = reportLink(link.value);
+        const data = await fetchReport(url.code);
+        if (!active(id,draft)) return;
+        if (!Array.isArray(data.fights) || !data.fights.length) throw Error('报告中没有可导入的首领战斗。');
+        reportCode = url.code;
+        fight.add(new Option('选择一场战斗',''));
+        for (const f of data.fights) {
+          const outcome = f.kill === true ? ' · 击败' : f.kill === false ? ' · 未击败' : '';
+          fight.add(new Option('第 ' + f.id + ' 把 · ' + f.name + outcome, String(f.id)));
+        }
+        el('roster-fight-label').hidden = false;
+        const preferred = url.fight === 'last' ? String(Math.max(...data.fights.map(f => f.id))) : url.fight;
+        fight.value = preferred || (data.fights.length === 1 ? String(data.fights[0].id) : '');
+        if (fight.value) await readFight();
+        else {
+          fight.value = '';
+          summary.textContent = preferred ? '链接里的场次不在可用列表，请选择一场战斗。' : '请选择要使用的那一场战斗。';
+          fight.focus();
+        }
+      } catch (err) { if (active(id,draft)) { summary.textContent = ''; error.textContent = err.message; } }
+    }
+    el('source-addon').onclick = () => selectMode('addon');
+    el('source-wcl').onclick = () => selectMode('wcl');
+    el('roster-wcl-read').onclick = readFights;
+    link.oninput = () => { reset(); clearFights(); };
+    link.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); readFights(); } };
+    fight.onchange = readFight;
+    raw.oninput = readInput;
+    function open(edit, afterClose) {
       returnToMap = afterClose;
-      clearImage(); el('roster-image-status').textContent='';
-      colorHints=new Map();
-      el('apply-roster').textContent = afterClose ? '应用名单并返回站位图' : '应用 20 人名单';
       editor.hidden = false;
-      el('roster-ocr').checked = false;
-      el('roster-help').open = false;
-      raw.value = editing ? stringify(current().people) : '';
-      update();
-      raw.focus();
-      if (editing) raw.select();
+      raw.value = edit ? stringify(current().people) : '';
+      link.value = '';
+      el('roster-backup').open = false;
+      submit.textContent = afterClose ? '应用并重算站位与排轴' : '应用名单并重算';
+      selectMode(edit ? 'edit' : 'addon');
     }
-    el('edit').onclick = () => open(true);
+    function finish() {
+      reset();
+      editor.hidden = true;
+      const back = returnToMap;
+      returnToMap = null;
+      if (back) back(); else el('import-roster').focus();
+    }
     el('import-roster').onclick = () => open(false);
-    let engine;
-    function loadOcr() {
-      if (!engine) engine=new Promise((resolve,reject)=>{
-        const script=document.createElement('script');
-        script.src='/assets/vendor/roster-ocr/tesseract.min.js';
-        script.onload=()=>resolve(window.Tesseract);
-        script.onerror=()=>{script.remove();engine=null;reject(Error('识别组件未能加载，请重试。'));};
-        document.head.append(script);
-      });
-      return engine;
-    }
-    // Estimate the height of text lines before scaling. Enlarging already
-    // legible 30 px glyphs to 90 px reduces Chinese recognition accuracy.
-    function textScale(bitmap,crop) {
-      const w=bitmap.width*crop.w,h=bitmap.height*crop.h;
-      const probe=document.createElement('canvas');probe.width=Math.max(1,Math.min(320,Math.round(w)));probe.height=Math.max(1,Math.min(1600,Math.round(h)));
-      const ctx=probe.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,bitmap.width*crop.x,bitmap.height*crop.y,w,h,0,0,probe.width,probe.height);
-      const pixels=ctx.getImageData(0,0,probe.width,probe.height).data, heights=[];
-      let run=0;
-      for(let y=0;y<probe.height;y++) {
-        const row=y*probe.width*4;let changes=0;
-        for(let x=4;x<probe.width*4;x+=4) if(Math.abs(pixels[row+x]-pixels[row+x-4])+Math.abs(pixels[row+x+1]-pixels[row+x-3])+Math.abs(pixels[row+x+2]-pixels[row+x-2])>175) changes++;
-        if(changes>=2){run++;continue;}
-        if(run>=4) heights.push(run*h/probe.height);run=0;
-      }
-      heights.sort((a,b)=>a-b);
-      const median=heights[Math.floor(heights.length/2)] || 22;
-      return Math.min(3,Math.max(0.5,Math.round(28/median)),Math.sqrt(18000000/(w*h)));
-    }
-    function lineClass(ctx, bbox) {
-      const x0=Math.max(0,bbox.x0),y0=Math.max(0,bbox.y0);
-      const w=Math.min(ctx.canvas.width,bbox.x1)-x0,h=Math.min(ctx.canvas.height,bbox.y1)-y0;
-      if(w<8 || h<5 || w*h>180000) return;
-      const palette=[...new Set(classes.values())].map(cls=>[cls,IconMap.classColor(cls)])
-        .filter(([,hex])=>hex && hex!=='#FFFFFF').map(([cls,hex])=>[cls,[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))]);
-      const pixels=ctx.getImageData(x0,y0,w,h).data, votes=new Map();
-      let bright=0, dark=0;
-      for(let i=0;i<pixels.length;i+=4){
-        const [r,g,b]=[pixels[i],pixels[i+1],pixels[i+2]],max=Math.max(r,g,b);
-        if(max<100)dark++;
-        if(max<140)continue;
-        bright++;
-        if(max-Math.min(r,g,b)<46)continue;
-        let score=Infinity,runner=Infinity,cls;
-        for(const [kind,rgb] of palette){
-          const d=(r-rgb[0])**2+(g-rgb[1])**2+(b-rgb[2])**2;
-          if(d<score){runner=score;score=d;cls=kind;}else runner=Math.min(runner,d);
-        }
-        if(score>34**2 || runner<score+20**2)continue;
-        const v=votes.get(cls)||{n:0,bands:0};v.n++;v.bands|=1<<Math.min(2,Math.floor(((i/4)%w)*3/w));votes.set(cls,v);
-      }
-      if(dark<w*h*0.36 || bright<w*h*0.04 || bright>w*h*0.66)return;
-      const ranked=[...votes].sort((a,b)=>b[1].n-a[1].n), best=ranked[0];
-      if(best && best[1].n>=Math.max(12,bright*0.58) && best[1].bands===7 && (!ranked[1] || ranked[1][1].n<best[1].n/5)) return best[0];
-    }
-    async function recognize(file,area,appendTo) {
-      stopImage();
-      const ticket=imageTicket, data=current(), report=el('roster-image-status');
-      const isCurrent=()=>ticket===imageTicket && data===current() && editingRoster() && !editor.hidden;
-      const original=raw.value;
-      let bitmap, worker;
-      try {
-        if (!/^image\/(?:png|jpeg|webp|bmp)$/.test(file.type) || file.size>12*1024*1024) throw Error('请选择 12 MB 以内的 PNG、JPEG、WebP 或 BMP 截图。');
-        report.textContent='正在本机加载中文与英文识别模型…';
-        bitmap=await createImageBitmap(file);
-        if (bitmap.width*bitmap.height>20000000) throw Error('截图过大，请裁剪名单区域后重试。');
-        const lib=await loadOcr();
-        if (!isCurrent()) return;
-        const path=location.origin+'/assets/vendor/roster-ocr/';
-        worker=await lib.createWorker(['chi_sim','eng'],1,{workerPath:path+'worker.min.js',corePath:path+'tesseract-core-lstm.wasm.js',langPath:path,workerBlobURL:false,
-          logger:m=>{if(isCurrent() && m.status==='recognizing text') report.textContent='正在识别名单 '+Math.round(m.progress*100)+'%';}});
-        if (!isCurrent()) return;
-        imageWorker=worker;
-        const canvas=document.createElement('canvas');
-        const crop=area || {x:0,y:0,w:1,h:1};
-        const w=bitmap.width*crop.w,h=bitmap.height*crop.h;
-        const scale=textScale(bitmap,crop);
-        canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
-        canvas.getContext('2d').drawImage(bitmap,bitmap.width*crop.x,bitmap.height*crop.y,w,h,0,0,canvas.width,canvas.height);
-        await worker.setParameters({tessedit_pageseg_mode:'6'});
-        const {data:{text,blocks}}=await worker.recognize(canvas,{},{text:true,blocks:true});
-        if (!isCurrent()) return;
-        if (raw.value!==original) throw Error('名单文字已更改，本次识别结果未覆盖。可重新选择图片。');
-        const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
-        if (!lines.length) throw Error('没有识别到文字，请裁剪清晰的角色名列后重试。');
-        raw.value=[appendTo.trim(),...lines].filter(Boolean).join('\n');
-        const nextHints=new Map();
-        for(const n of appendTo.split('\n').map(s=>s.replace(/\s/g,''))) if(colorHints.has(n))nextHints.set(n,colorHints.get(n));
-        const imageContext=canvas.getContext('2d');
-        for(const block of blocks || []) for(const para of block.paragraphs || []) for(const line of para.lines || []){
-          const name=line.text.replace(/\s/g,'');if(!validName(name) || !Number.isFinite(line.confidence) || line.confidence<65)continue;
-          const cls=lineClass(imageContext,line.bbox);if(cls)nextHints.set(name,cls);
-        }
-        colorHints=nextHints;
-        el('roster-ocr').checked=true;
-        report.textContent='已识别 '+lines.length+' 行；'+nextHints.size+' 个名字匹配职业色。请核对错字和截断名，或继续添加下一列。';
-        await update();
-      } catch(e) { if(isCurrent()) report.textContent=e.message || '识别失败，请重试。'; }
-      finally { bitmap?.close(); if(worker && (imageWorker===worker || !isCurrent())) await worker.terminate().catch(()=>{}); if(imageWorker===worker) imageWorker=null; }
-    }
-    el('roster-screenshot').onclick=()=>el('roster-image').click();
-    el('roster-image').onchange=e=>{const file=e.target.files[0]; e.target.value=''; if(file) fromImage(file);};
-    el('roster-ocr').onchange = update;
-    raw.oninput = update;
-    editor.onpaste=event=>{const file=Array.from(event.clipboardData?.files || []).find(f=>f.type.startsWith('image/'));if(file){event.preventDefault(); fromImage(file);}};
+    el('edit').onclick = () => open(true);
+    el('cancel-edit').onclick = finish;
     el('read-roster').onclick = () => el('roster-file').click();
-    el('roster-file').onchange = async (event) => {
-      const file = event.target.files[0];
-      event.target.value = '';
+    el('roster-file').onchange = async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
       if (!file) return;
-      el('roster-ocr').checked = false;
-      const version = ++serial, data = current();
-      raw.value = '';
-      reset('正在读取文件…');
+      reset(); raw.value = '';
+      const id = generation, draft = current();
       try {
-        if (file.size > limit) throw Error('文件超过 64 KB，请选择单份出战配置。');
+        if (file.size > limit) throw Error('文件超过 64 KB，请选择单份团队配置。');
         const text = await file.text();
-        if (!active(version, data)) return;
-        raw.value = text;
-        await update();
-      } catch (err) {
-        if (!active(version, data)) return;
-        reset('');
-        error.textContent = err.message;
-      }
+        if (active(id,draft)) { raw.value = text; readInput(); }
+      } catch (err) { if (active(id,draft)) error.textContent = err.message; }
     };
     el('save-roster').onclick = () => {
       const a = document.createElement('a');
-      const url = URL.createObjectURL(new Blob([exportText(current().people,current().bench)], { type: 'application/json' }));
-      a.href = url;
-      a.download = '魔兽管家-' + presetName() + '-出战名单.json';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-      current().rosterStatus = '已生成名单文件。下次在「导入阵容 → 打开配置文件」恢复专精和已确认的技能。';
-      el('roster-status').textContent = current().rosterStatus;
+      const url = URL.createObjectURL(new Blob([exportText(current().people,current().bench)], { type:'application/json' }));
+      a.href = url; a.download = '魔兽管家-' + presetName() + '-出战名单.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url),10000);
+      el('roster-status').textContent = '已导出名单，可在「魔兽管家插件 → 恢复魔兽管家备份」中打开。';
     };
-    function finish() {
-      clearImage();
-      editor.hidden = true;
-      const resume = returnToMap;
-      returnToMap = null;
-      if (resume) resume();
-      else el('import-roster').focus();
-    }
-    el('cancel-edit').onclick = () => {
-      ++serial;
-      finish();
-    };
-    editor.onsubmit = async (e) => {
+    editor.onsubmit = e => {
       e.preventDefault();
-      const d = current();
-      if (!result || result.text !== raw.value || result.data !== d) {
-        await update();
-        if (!raw.value.trim()) error.textContent = '请先粘贴名单或打开配置文件。';
-        return;
-      }
-      apply(d,result.people,result.origin,result.bench);
-      d.rosterStatus = '已应用 20 人名单。核对下方技能后，可以查看轮次分配和团队减伤轴。';
-      result = null;
-      editor.hidden = true;
-      recalc('已应用 20 人出战名单。');
+      if (!result || result.draft !== current()) return;
+      const { draft, people, origin, bench } = result;
+      const delta = changes(draft.people,people);
+      apply(draft,people,origin,bench);
+      onApply?.(delta,draft);
+      draft.rosterStatus = '已应用 ' + origin + ' 的 20 人名单。';
+      recalc(draft.rosterStatus);
       finish();
     };
     return afterClose => open(false,afterClose);
   }
-  window.TacticsRoster = { read, exportText, apply, connect, loadTeam, saveTeam, validName, specOptions };
+  window.TacticsRoster = { read, exportText, apply, connect, loadTeam, saveTeam, validName, specOptions, changes };
 })();

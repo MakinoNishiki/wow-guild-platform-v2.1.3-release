@@ -1,6 +1,6 @@
 -- WoWButlerCollector 简体中文本地化（唯一语言包；后续加语言在此目录扩展并修改 .toc 加载序）
 WBC_LOCALE = {
-  LOADED        = "魔兽管家拾取记录 1.0.6 已加载：点击小地图背包图标，或在设置 > 插件中打开面板。",
+  LOADED        = "魔兽管家团队工具已加载。输入 /wbc roster 打开阵容，或点击小地图背包图标。",
   HELP_1        = "WoWButlerCollector 命令：",
   HELP_COUNT    = "  /wbc count — 查看已记录条数",
   HELP_EXPORT   = "  /wbc export — 弹出 JSON 导出框（Ctrl+C 复制后粘贴到网站导入）",
@@ -13,8 +13,8 @@ WBC_LOCALE = {
   BTN_CANCEL    = "取消",
   CLEARED       = "拾取记录已清空",
   CAP_WARN      = "记录已达 %d 条，请打开拾取面板导出；确认网站已导入后再清空（超出 %d 条将自动丢弃最旧记录）。",
-  PANEL_TITLE = "魔兽管家拾取记录",
-  PANEL_INTRO = "默认自动采集普通、英雄、史诗团本，随机团不采集、不计数。记录保存在本机，导入网站后才会在网站显示。",
+  PANEL_TITLE = "魔兽管家 · 团队工具",
+  PANEL_INTRO = "可保存团队阵容并复制到战术规划器。拾取记录默认采集普通、英雄、史诗团本。两类记录均保存在本机。",
   ENABLE_LABEL = "开启自动采集（立即生效）",
   STATUS_PAUSED = "已暂停采集 · 不再接收新的拾取",
   STATUS_READY = "采集已开启 · %s难度 · 等待团本拾取",

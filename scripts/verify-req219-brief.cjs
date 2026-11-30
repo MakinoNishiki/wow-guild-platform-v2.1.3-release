@@ -78,10 +78,10 @@ async function run() {
     const copy = await page.evaluate(() => navigator.clipboard.readText());
     assert(copy.includes(groupA[0]) && copy.includes('第二击  00:49'));
     assert.equal(copy.replaceAll('\r\n', '\n'), await page.locator('#brief-personal').textContent());
-    await page.selectOption('#preset', 'pull5');
-    assert((await page.locator('#brief-orders').innerText()).includes('角色01') || (await names(0)).includes('角色01') || (await names(1)).includes('角色01'));
+    await require('./req219-browser-team-fixture.cjs').importTeam(page,'brief');
+    assert((await page.locator('#brief-orders').innerText()).includes('角色01-测试服') || (await names(0)).includes('角色01-测试服') || (await names(1)).includes('角色01-测试服'));
     assert((await page.locator('#brief-orders').innerText()).includes('待补位'));
-    assert((await page.locator('.brief-group h3').first().textContent()).includes('00:40.3'));
+    assert((await page.locator('.brief-group h3').first().textContent()).includes('00:45'));
     await page.locator('[data-view="raid"]').click();
     const impact = page.locator('[data-impact-time="0"]');
     await impact.fill('00:43');
@@ -123,7 +123,7 @@ async function run() {
     assert(await page.locator('#brief-map').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     assert.equal(await page.getByRole('button', { name: '下载团队长图' }).count(), 1);
     assert.deepEqual(errors, []);
-    console.log('PASS 阶段直达、两组与留守坦、个人复制、手动对调、实录缺位、方案隔离、替补继承分工、长图人员与口令、窄屏布局');
+    console.log('PASS 阶段直达、两组与留守坦、个人复制、手动对调、导入名单缺位、方案隔离、替补继承分工、长图人员与口令、窄屏布局');
   } finally {
     await browser.close();
   }

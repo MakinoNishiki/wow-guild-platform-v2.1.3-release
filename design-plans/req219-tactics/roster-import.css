@@ -14,10 +14,17 @@
   border: 1px solid var(--edge);
   border-radius: 5px;
 }
-#roster-help { margin-top: 8px; }
-#roster-help summary { cursor: pointer; color: var(--gold); }
-#editor .roster-ocr-option { display: flex; align-items: center; gap: 6px; }
-#roster-help p { margin: 6px 0; }
+#roster-sources { margin-bottom: 12px; }
+#roster-sources [aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
+#roster-wcl-url { flex: 1 1 240px; min-width: 0; }
+#roster-wcl-pane label { display: block; margin: 8px 0 4px; }
+#roster-wcl-pane [hidden] { display: none; }
+#roster-fight { display: block; max-width: 100%; margin-top: 4px; }
+#roster-backup { margin: 6px 0; }
+#roster-backup summary { cursor: pointer; color: var(--dim); }
+#roster-backup button { margin-top: 6px; }
+#import-diff p { margin: 4px 0; overflow-wrap:anywhere; }
+#formation-roster-update { color: var(--gold); }
 #roster textarea { resize: vertical; }
 #import-summary { color: var(--gold); }
 #import-preview {
@@ -47,10 +54,7 @@
   position: absolute; right: 0; bottom: 0;
   width: 16px; height: 16px; border: 1px solid #13191d;
 }
-#team-empty p, #roster-image-status { margin: 8px 0; }
-#roster-crop-stage { width: fit-content; max-width: 100%; position: relative; cursor: crosshair; touch-action: none; margin: 8px 0; }
-#roster-crop-image { display:block; max-width: min(100%, 600px); max-height: 360px; border:1px solid var(--edge); }
-#roster-crop-box { position:absolute; pointer-events:none; border:2px solid var(--gold); background:#edbd4822; }
+#team-empty p { margin: 8px 0; }
 #bench-editor { margin-top:16px; padding-top:12px; border-top:1px solid var(--edge); }
 #bench-editor summary {cursor:pointer;color:var(--gold);}
 #bench-members {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px;align-items:start;margin:8px 0;}

@@ -267,7 +267,7 @@
     const here=builtins.find((s)=>s.report===report && ctx.presetId==='pull'+s.fight);
     const sequence=ctx.times.map((time,i)=>{
       const event=here && rounds(here)[i];
-      const phase=event?.phase ?? (ctx.presetId==='practice'?1:null), seq=event?.seq ?? i;
+      const phase=event?.phase ?? (['team','practice'].includes(ctx.presetId)?1:null), seq=event?.seq ?? i;
       const record=f && (phase ? rounds(f).find(r=>r.phase===phase && r.seq===seq) :
         here && fightKey(here)===fightKey(f) ? rounds(f)[i] : null);
       const choice = state.choices[i] || {};
@@ -275,7 +275,7 @@
       const recorded = !ctx.draft.rosterSource && original &&
         tanks.find((p) => p.name === original.name && p.spec === original.spec);
       const tank = choice.name ? tanks.find((p) => p.name === choice.name && p.spec === choice.spec)
-        : recorded || (ctx.presetId === 'practice' && !ctx.draft.rosterSource ? tanks.find((p) => p.spec === (i % 2 ? '死亡骑士·鲜血' : '德鲁伊·守护')) : null);
+        : recorded || (ctx.presetId === 'team' ? tanks[i % tanks.length] : ctx.presetId === 'practice' && !ctx.draft.rosterSource ? tanks.find((p) => p.spec === (i % 2 ? '死亡骑士·鲜血' : '德鲁伊·守护')) : null);
       const compatible=!here || !f || here.report===f.report || (here.patch && here.patch===f.patch);
       // A selected comparison must never become this player's past damage. Keep the preset's actual actor and fight.
       const basis=f ? (here?event:record) : null;
@@ -518,7 +518,7 @@
   }
   function summary(ctx) {
     const state=stateFor(ctx.draft), all=[...builtins,...state.imports];
-    const key=state.reference ?? (ctx.presetId==='practice'?'':report+'/'+ctx.presetId.replace('pull',''));
+    const key=state.reference ?? (['pull4','pull5'].includes(ctx.presetId)?report+'/'+ctx.presetId.slice(4):'');
     const f=all.find(v=>fightKey(v)===key), tanks=ctx.draft.people.filter(p=>specs.includes(p.spec));
     return plan(ctx,state,f,tanks,all).map(row=>({
       tankName:row.tank?.name || '', protectionKey:row.chosen?.key || null,

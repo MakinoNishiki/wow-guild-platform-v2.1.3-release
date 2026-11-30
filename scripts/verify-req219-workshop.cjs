@@ -119,7 +119,7 @@ async function verify() {
     await at('fm-library-save').click(); await at('fm-save').click(); await page.reload();
     await at('fm-detail').locator('h3').waitFor();
     await step('shield'); assert.deepEqual(await xy(token('p1')),edited);
-    await at('preset').selectOption('pull5');
+    await require('./req219-browser-team-fixture.cjs').importTeam(page,'formation');
     if (!await at('fm-files').evaluate(n=>n.open)) await at('fm-files').locator('summary').click();
     await at('fm-library').selectOption(templateName); await at('fm-library-use').click();
     await at('fm-unit').selectOption('p1');

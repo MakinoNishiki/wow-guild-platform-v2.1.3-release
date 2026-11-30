@@ -6,7 +6,8 @@ const releaseNov27 = { version: 'v3.2.0', date: '2026-11-27' };
 const releaseNov28 = { version: 'v3.3.0', date: '2026-11-28' };
 const releaseNov30 = { version: 'v3.4.0', date: '2026-11-30' };
 const releaseFeedback3 = { version: 'v3.4.1', date: '2026-11-30' };
-const APP_VERSION = releaseFeedback3.version;
+const releaseRoster = { version: 'v3.4.2', date: '2026-11-30' };
+const APP_VERSION = releaseRoster.version;
 
 let appData = {
   members: [],
@@ -9111,6 +9112,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req219-roster-sources',...releaseRoster,type:'feature',typeLabel:'新增功能',title:'从插件或一场 WCL 战斗导入出战名单',summary:'魔兽管家插件可保存多套团队配置，复制到规划器即可使用。也可粘贴公开 WCL 链接，选择一场战斗核对姓名、服务器、职业和专精。',details:[]},
+  {id:'req219-roster-diff',...releaseRoster,type:'improve',typeLabel:'功能优化',title:'换人前核对名单差异，换人后重排分工',summary:'导入预览列出上场、下场和切专精的成员。确认后，站位和技能轮次按新阵容重算，缺少人选的位置留待团长补充。',details:[]},
+  {id:'req219-target-rules',...releaseRoster,type:'fix',typeLabel:'修复BUG',title:'技能筛选自动带出固定作用对象',summary:'选中打断时自动显示敌方，移除打断后恢复可选范围。驱散和牵引等可有不同对象的效果继续按技能筛选。',details:[]},
+  {id:'req219-team-example',...releaseRoster,type:'refactor',typeLabel:'模块调整',title:'规划器保留我的团队和一个演示示例',summary:'名单录入集中在插件与 WCL 两个入口。旧版魔兽管家名单备份可继续恢复。',details:[]},
   {id:'req219-feedback-import',...releaseFeedback3,type:'feature',typeLabel:'新增功能',title:'从名单截图核对出战阵容',summary:'可粘贴或选择截图，在浏览器内框选角色名，核对名字并补选专精。团长可单独添加本团替补，再生成开荒站位。',details:[]},
   {id:'req219-feedback-brief',...releaseFeedback3,type:'improve',typeLabel:'功能优化',title:'把两击站位和个人分工一起发给队友',summary:'首轮盘卷分工页可切换两次冲击，拖动姓名对调轮次并保存。下载的团队长图带有团长调整后的地图、两组名单和口令。',details:[]},
   {id:'req215-feedback-start',...releaseFeedback3,type:'fix',typeLabel:'修复BUG',title:'打开字体管理器即可查看游戏预览',summary:'首次打开先显示游戏场景。字体样张按需加载，网络中断时可以在页面重试。',details:[]},

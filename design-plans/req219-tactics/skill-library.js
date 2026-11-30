@@ -6,6 +6,23 @@
   const spells = TacticsData.spells;
   const normalizedSpec = (spec) => spec.replace('战士·狂暴', '战士·狂怒');
   let bound = false;
+  function changeTag(id, remove) {
+    if (remove) { selected.delete(id); return; }
+    const isTarget = id.startsWith('target.');
+    const allowed = TacticsTags.targetChoices(selected);
+    if (isTarget && allowed && (allowed.size === 1 || !allowed.has(id))) return;
+    if (isTarget) for (const old of selected) if (old.startsWith('target.')) selected.delete(old);
+    selected.add(id);
+    const next = TacticsTags.targetChoices(selected);
+    for (const old of selected)
+      if (old.startsWith('target.') && next && (next.size === 1 || !next.has(old))) selected.delete(old);
+  }
+  function targetState(id) {
+    const allowed = TacticsTags.targetChoices(selected);
+    if (!id.startsWith('target.') || !allowed) return '';
+    if (!allowed.has(id)) return 'excluded';
+    return allowed.size === 1 ? 'automatic' : '';
+  }
   function options(select, first, values) {
     const previous = select.value;
     select.replaceChildren(new Option(first, ''), ...values.map((s) => new Option(s, s)));
@@ -20,6 +37,7 @@
       ? group.name + '·' : '') + tag.label + (removable ? ' ×' : '');
     button.setAttribute('aria-label', (removable ? '移除' : '筛选') + group.name + ' · ' + tag.label);
     button.title = tag.definition;
+    button.disabled = Boolean(targetState(id));
     return button;
   }
   function dictionary() {
@@ -64,7 +82,7 @@
     $('skill-spec').onchange = draw;
     $('skill-enhanced-only').onchange = draw;
     $('skill-tag').onchange = () => {
-      if ($('skill-tag').value) selected.add($('skill-tag').value);
+      if ($('skill-tag').value) changeTag($('skill-tag').value, false);
       $('skill-tag').value = '';
       draw();
     };
@@ -72,8 +90,7 @@
       const button = event.target.closest('[data-tag-id]');
       if (!button) return;
       const id = button.dataset.tagId;
-      if (button.closest('#skill-applied') || (button.closest('#skill-definitions') && selected.has(id))) selected.delete(id);
-      else selected.add(id);
+      changeTag(id, button.closest('#skill-applied') || (button.closest('#skill-definitions') && selected.has(id)));
       draw();
       if (!button.isConnected) ($('skill-applied').querySelector('button') || $('skill-tag')).focus();
     });
@@ -88,21 +105,32 @@
   }
   function results() {
     const cls = $('skill-class').value, spec = $('skill-spec').value, q = $('search').value.trim().toLowerCase();
+    const allowed = TacticsTags.targetChoices(selected);
     const rows = spells.filter((s) => {
       if (cls && !s.specs.some((p) => normalizedSpec(p).split('·')[0] === cls && (!spec || normalizedSpec(p) === cls + '·' + spec))) return false;
       if ($('skill-enhanced-only').checked && !window.TacticsModifiersData?.[s.id]?.rules.some((rule) =>
         !spec || rule.specs.includes(cls + '·' + spec))) return false;
       const tags = ids(s);
       if ([...selected].some((id) => !tags.has(id))) return false;
+      if (allowed && ![...allowed].some(id => tags.has(id))) return false;
       return [s.id, s.name, ...(s.aliases || []), s.group, ...s.specs, ...[...tags].map((id) => byId.get(id).label)]
         .join(' ').toLowerCase().includes(q);
     });
     $('skills').classList.toggle('enhanced-cards', $('skill-enhanced-only').checked);
     if ($('skill-enhanced-only').checked) rows.sort((a, b) =>
       window.TacticsModifiersData[b.id].rules.length - window.TacticsModifiersData[a.id].rules.length);
-    $('skill-applied').replaceChildren(...[...selected].map((id) => tagButton(id, true)));
+    const applied = [...selected].map((id) => tagButton(id, true));
+    if (allowed?.size === 1) {
+      const target = [...allowed][0], reason = document.createElement('span');
+      reason.className = 'muted'; reason.textContent = '作用对象：' + byId.get(target).label + '（随所选效果确定）';
+      applied.push(reason);
+    }
+    $('skill-applied').replaceChildren(...applied);
+    for (const option of $('skill-tag').options) option.disabled = Boolean(targetState(option.value));
     for (const button of $('skill-definitions').querySelectorAll('[data-tag-id]')) {
-      button.setAttribute('aria-pressed', String(selected.has(button.dataset.tagId)));
+      const id = button.dataset.tagId, state = targetState(id);
+      button.disabled = Boolean(state);
+      button.setAttribute('aria-pressed', String(selected.has(id) || state === 'automatic'));
     }
     $('skill-count').textContent = '显示 ' + rows.length + ' / ' + spells.length + ' 项技能' +
       (selected.size > 1 ? ' · 同时满足已选标签' : '');

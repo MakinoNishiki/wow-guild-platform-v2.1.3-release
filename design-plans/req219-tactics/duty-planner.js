@@ -42,7 +42,7 @@
       { ...row('cc2', 70000, 'cc', '心控 · 第二轮'), preferred: 119381, controlGroup: '群体昏迷', reason: '第二轮需要昏迷接控，优先武僧扫堂腿，武僧被点名时由战士震荡波接手。' },
     ];
     const windows = (d.windows || []).flatMap(impactRows);
-    if (preset !== 'practice') return windows;
+    if (!['team','practice'].includes(preset)) return windows;
     return [...windows, patterns.mana, patterns.malice, { ...patterns.malice, id: 'malice2', at: 226000 }, patterns.echo];
   }
   function workspace(d, raid = false) {

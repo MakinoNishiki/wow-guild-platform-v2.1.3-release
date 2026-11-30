@@ -1633,6 +1633,7 @@ const handleDecorEngagement = require('./lib/decorEngagementRoutes.cjs')({ auth:
 const handleTankEvidence = require('./lib/wclTankRoute.cjs')({
   verifyTokenCached, isGuildUuid, hasGuildPermission, supabaseRestGet, wclClientQuery,
 });
+const handlePlannerRoster = require('./lib/wclPlannerRoster.cjs')(wclClientQuery);
 const handleWclUser = require('./lib/wclUserRoutes.cjs')({
   siteOrigin: origin => ALLOWED_CORS_ORIGINS.has(origin),
   auth: verifyTokenCached, role: getGuildRole, can:hasGuildPermission, get: supabaseRestGet,
@@ -1765,6 +1766,10 @@ const server = http.createServer(async (req, res) => {
   }
   if (urlPath === "/api/wcl/tank-evidence" && req.method === "GET") {
     handleTankEvidence(req, res, corsHeaders, new URL(req.url, "http://x").searchParams);
+    return;
+  }
+  if (urlPath === "/api/wcl/planner-roster" && req.method === "GET") {
+    handlePlannerRoster(req, res, corsHeaders, new URL(req.url, "http://x").searchParams);
     return;
   }
   if (urlPath === "/api/wcl/report-fights" && req.method === "GET") {
@@ -2169,6 +2174,7 @@ function startServer() {
 if (require.main === module) startServer();
 
 module.exports = {
+  handlePlannerRoster,
   authorizeProxyRequest,
   authorizeRpcPayload,
   isPublicStaticFile,

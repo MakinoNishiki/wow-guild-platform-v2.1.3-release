@@ -199,9 +199,11 @@ async function verifySkillTagLibrary(browser) {
     await at('#skill-tag').selectOption('target.self');
     assert.deepEqual(await visibleIds(), [871]);
     await at('#skill-tag').selectOption('effect.stun');
-    assert.equal(await at('.skill').count(), 0);
-    assert.match(await at('#skill-count').innerText(), /同时满足/);
+    assert.deepEqual(await visibleIds(), [46968]);
+    assert.match(await at('#skill-applied').innerText(), /作用对象：敌方/);
+    assert.ok(await at('#skill-definitions button[data-tag-id="target.self"]').isDisabled());
     await at('#skill-applied [data-tag-id="effect.stun"]').click();
+    await at('#skill-tag').selectOption('target.self');
     assert.deepEqual(await visibleIds(), [871]);
     await at('#skill-reset').click();
     const pull = at('#skill-definitions button[data-tag-id="effect.pull"]');
@@ -499,8 +501,9 @@ async function verifyDutiesAndEvidence(browser) {
     await addWindow.locator('button').click();
     assert.equal(await at('.axis-row').count(),4);
     assert.match(await at('.axis-row').last().innerText(),/04:00–04:04[\s\S]*04:05/);
-    await at('#preset').selectOption('pull4');
-    assert.equal(await at('.axis-row').count(),2);
+    assert.deepEqual(await at('#preset option').evaluateAll(options => options.map(option => option.value)), ['team','practice']);
+    await at('#preset').selectOption('team');
+    assert(await at('#team-empty').isVisible());
     await at('#preset').selectOption('practice');
     assert.equal(await at('.axis-row').count(),4);
     assert.equal(await at('[data-assignee="0"]').inputValue(),zone);
@@ -702,14 +705,14 @@ async function verify() {
     await at('#in').selectOption('金穗');
     await at('#replace').click();
     assert.match(await value('#raid-coverage'), /3 \/ 3/);
-    await at('#preset').selectOption('pull5');
+    await require('./req219-browser-team-fixture.cjs').importTeam(page,'raid');
     assert.match(await value('#raid-coverage'), /0 \/ 3/);
     await view('roster');
     await at('[data-member="2"][data-spell="98008"]').check();
     await at('[data-member="3"][data-spell="31821"]').check();
     await view('raid');
     assert.match(await value('#raid-coverage'), /1 \/ 3/);
-    assert.match(await at('.axis-row').first().innerText(), /00:40–00:44[\s\S]*灵魂链接图腾/);
+    assert.match(await at('.axis-row').first().innerText(), /00:45–00:49[\s\S]*灵魂链接图腾/);
     await view('roster');
     await at('[data-aura="3"]').check();
     await view('raid');
@@ -718,7 +721,7 @@ async function verify() {
     assert.match(await at('.axis-row').first().innerText(), /光环掌握|待补位/);
     assert.doesNotMatch(await at('.axis-row').first().locator('p').first().innerText(), /灵魂链接图腾/);
     await page.reload();
-    assert.equal(await at('#preset').inputValue(), 'pull5');
+    assert.equal(await at('#preset').inputValue(), 'team');
     // The next exercise starts from a fresh training roster. Preset and lineup
     // now survive a normal reload, so explicitly reset this isolated QA context.
     await page.evaluate(() => localStorage.clear());
@@ -739,57 +742,59 @@ async function verify() {
     await at('#out').selectOption('青枝');
     await at('#in').selectOption('溪桥');
     await at('#replace').click();
-    assert.match(await round(0).innerText(), /已锁定的青枝·铁木树皮暂不可用/);
     await round(0).click();
-    await at('#lock').click();
+    assert.match(await at('#lock').innerText(), /锁定所选安排/);
+    assert.doesNotMatch(await value('#details'), /青枝/);
     assert.match(await value('#coverage'), /3 \/ 3/);
-    assert.match(await value('#changes'), /待补位 →/);
+    assert.match(await value('#changes'), /青枝 下场，溪桥 上场/);
 
     await view('roster');
     assert.equal(await at('.member').count(), 20);
     await at('#edit').click();
     const original = await at('#raw').inputValue();
     await at('#raw').fill(original.split('\n').slice(1).join('\n'));
-    await at('#editor button.gold').click();
+    assert.ok(await at('#editor button.gold').isDisabled());
     assert.match(await value('#error'), /19 名/);
     await at('#raw').fill(original.replace('溪桥', '来客-测试服'));
     await at('#editor button.gold').click();
     await view('roster');
     assert.match(await value('#members'), /来客-测试服/);
 
-    await at('#preset').selectOption('pull5');
-    await view('plan');
-    assert.match(await value('#coverage'), /0 \/ 2/);
-    assert.match(await round(1).innerText(), /01:37/);
+    await require('./req219-browser-team-fixture.cjs').importTeam(page,'plan');
+    assert.match(await value('#coverage'), /0 \/ 3/);
+    assert.match(await round(1).innerText(), /01:40/);
     await view('roster');
     await at('[data-member="3"][data-spell="6940"]').check();
     await view('plan');
-    assert.match(await value('#coverage'), /0 \/ 2/);
-    assert.match(await round(0).innerText(), /牺牲祝福[\s\S]*第二层保护待核实/);
+    assert.match(await value('#coverage'), /2 \/ 3/);
+    assert.match(await round(0).innerText(), /角色04-测试服 给 角色01-测试服 牺牲祝福/);
+    assert.match(await round(1).innerText(), /保护待补位/);
+    assert.match(await round(2).innerText(), /牺牲祝福/);
     await round(1).click();
-    assert.match(await value('#details'), /还差 50 秒/);
-    // A log supplies its participants only. Enter the reserve before swapping.
+    assert.match(await value('#details'), /还差 60 秒/);
+    // The imported lineup has no reserves. Enter one before swapping.
     await view('roster');
     await at('#bench-editor > summary').click();
     await at('#bench-name').fill('溪桥');
     await at('#bench-spec').selectOption('德鲁伊·恢复');
     await at('#bench-add button[type="submit"]').click();
     await view('plan');
-    await at('#out').selectOption('角色03');
+    await at('#out').selectOption('角色03-测试服');
     await at('#in').selectOption('溪桥');
     await at('#replace').click();
     await view('roster');
     await at('[data-member="2"][data-spell="102342"]').check();
     await view('plan');
-    assert.match(await value('#coverage'), /1 \/ 2/);
-    assert.match(await round(1).innerText(), /铁木树皮|牺牲祝福/);
-    await at('#preset').selectOption('pull4');
-    assert.equal(await at('.round').count(), 1);
-    assert.match(await value('#coverage'), /0 \/ 1/);
+    assert.match(await value('#coverage'), /3 \/ 3/);
+    assert.match(await round(1).innerText(), /溪桥 给 角色02-测试服 铁木树皮/);
+    await at('#preset').selectOption('practice');
+    assert.equal(await at('.round').count(), 3);
+    await at('#preset').selectOption('team');
+    assert.match(await value('#coverage'), /3 \/ 3/);
     await view('roster');
     await at('#import-roster').click();
-    // Encoded by DreamForgeTools 2026.11.02 using synthetic names 团员01–20-白银之手.
-    await at('#raw').fill('MRTRGR1LbDVjimuCuC0Dj1r497LpFfojbNeXbqsLyJIDoecwKTXO4wyNx4)T(0Ds17Ny32Q1B3xpDjXMpxx(E(XRNZVpoxvpLLLJwJSMO1kRnADY6IwVS(OniBiAJYgJwrwjAK(JKmuZGndQgSAq3GDdkhSCq7GTdQhSEq)G9dkiSGqdHnuwdLddD43');
+    const addonRoster = Array.from({length:20}, (_, i) => ({name:'团员' + String(i+1).padStart(2,'0'),realm:'白银之手'}));
+    await at('#raw').fill(JSON.stringify({format:'wowbutler-raid',version:1,roster:addonRoster}));
     const firstSpec = at('#import-preview select').first();
     await firstSpec.selectOption('德鲁伊·恢复');
     await at('#apply-roster').click();
@@ -1034,7 +1039,7 @@ async function verify() {
     await verifyDutiesAndEvidence(browser);
     assert.deepEqual(errors, []);
     console.log(
-      'Chrome passed: tank and raid assignments, unified impact protection and recovery, cooldown conflicts, recorded tank hits and comparable fights, M8 interrupts and M7 control, roster and DFT/JSON import, 42 skills and talent/hero/S2 set previews isolated from scheduling, journal filters and deep links, HUD scenarios, reduced-motion timers, Chinese chapters and fallback, creature zoom and narrow layouts.',
+      'Chrome passed: tank and raid assignments, unified impact protection and recovery, cooldown conflicts, recorded tank hits and comparable fights, M8 interrupts and M7 control, team and practice switching, roster import and backup, 42 skills and talent/hero/S2 set previews isolated from scheduling, journal filters and deep links, HUD scenarios, reduced-motion timers, Chinese chapters and fallback, creature zoom and narrow layouts.',
     );
   } finally {
     await browser.close();

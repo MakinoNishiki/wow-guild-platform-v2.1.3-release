@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const { spells, presets, roster } = TacticsData;
-  const { solve, remaining, candidates, spellById, parseList, stringify } = TacticsAssignment;
+  const { solve, remaining, candidates, spellById } = TacticsAssignment;
   const $ = (id) => document.getElementById(id);
   const html = (value) =>
     String(value ?? '').replace(
@@ -45,7 +45,7 @@
       classColor: spellColor(s),
     })),
   ]);
-  presets.team = { ...presets.practice, name:'我的团队', note:'使用本团出战名单 · 时间轴可按开荒进度调整' };
+  presets.team = { ...presets.practice, name:'我的团队', note:'按本团出战名单分配 · 预案时点可调整，请对照本团战斗核对' };
   let preset = 'team',
     view = 'plan',
     selected = 0;
@@ -64,12 +64,11 @@
       return true;
     } catch { return false; }
   }
-  let reviewPeople;
   function initial(id) {
     const saved = TacticsFormation.read(id).restored;
     const own = TacticsRoster.loadTeam(id);
-    const samples = id==='team' || id==='local' ? [] : roster(presets[id].live);
-    const people = own?.people || saved || (id === 'local' ? reviewPeople : samples);
+    const samples = id==='team' ? [] : roster(presets[id].live);
+    const people = own?.people || saved || samples;
     const practiceBench = [
       { name: '溪桥', spec: '德鲁伊·恢复', load: [{ id: 102342, cd: 90, charges: 1 }] },
       { name: '雾舟', spec: '武僧·织雾', load: [] },
@@ -84,7 +83,7 @@
       exampleRoster,
       tankEvidence: savedTankEvidence(id),
       bench: bench.filter(b => !people.some(p => p.name === b.name)),
-      rosterSource: own?.rosterSource || (saved ? '已保存的站位方案' : id === 'local' ? '本机导入的出战配置' : ''),
+      rosterSource: own?.rosterSource || (saved ? '已保存的站位方案' : ''),
       locks: {},
       windows,
       raidLocks: {},
@@ -98,6 +97,70 @@
   function saveRoster() {
     try { TacticsRoster.saveTeam(preset,current()); }
     catch { current().rosterStatus='浏览器未能保存，请在离开前导出配置。'; }
+  }
+  function reconcileRoster(delta, d) {
+    const members = new Map(d.people.map(p => [p.name, p]));
+    const member = old => members.get(delta.renamed.get(old) || old);
+    const formation = TacticsFormation.sync(preset, delta.previousPeople);
+    const previous = { ...formation.assigned };
+    for (const slot of formation.template.slots) {
+      const pinned = member(formation.locks[slot.id]);
+      if (!pinned || (delta.changed.includes(pinned.name) && !TacticsFormation.requirements(slot,pinned)))
+        delete formation.locks[slot.id];
+      else formation.locks[slot.id] = pinned.name;
+      if (member(previous[slot.id])) formation.assigned[slot.id] = member(previous[slot.id]).name;
+    }
+    TacticsFormation.sync(preset, d.people);
+    const slots = formation.template.slots;
+    const moved = slots.filter(s => formation.assigned[s.id] !== (delta.renamed.get(previous[s.id]) || previous[s.id])).length;
+    const empty = slots.filter(s => !formation.assigned[s.id]).length;
+    let released = 0;
+    function refreshPin(record, field) {
+      if (!record[field]) return;
+      const [old, id] = JSON.parse(record[field]);
+      const person = member(old);
+      if (person && TacticsAssignment.availableLoad(person).some(s => s.id === id)) {
+        record[field] = JSON.stringify([person.name,id]);
+      } else {
+        delete record[field];
+        released++;
+      }
+    }
+    for (const pins of [d.locks, d.raidLocks]) {
+      for (const key of Object.keys(pins)) refreshPin(pins,key);
+    }
+    for (const sheet of Object.values(d.duties?.sheets || {})) {
+      for (const edit of Object.values(sheet.edits)) {
+        for (const key of ['primaryKey','backupKey']) refreshPin(edit,key);
+        for (const key of ['blocked','recipient']) {
+          if (edit[key] && member(edit[key])) edit[key] = member(edit[key]).name;
+          else delete edit[key];
+        }
+      }
+    }
+    if (d.tankEvidence?.choices) {
+      for (const [round,choice] of Object.entries(d.tankEvidence.choices)) {
+        if (!choice.name) continue;
+        const tank = member(choice.name);
+        if (tank && tank.spec === choice.spec) choice.name = tank.name;
+        else delete d.tankEvidence.choices[round];
+      }
+      try { localStorage.setItem(evidenceKey(preset),JSON.stringify(d.tankEvidence)); }
+      catch { d.rosterStatus = '坦克保护安排未能保存到此浏览器。'; }
+    }
+    const remaining = d.people.filter(p => p.spec === '待确认').length;
+    const note = [
+      delta.previousPeople.length ? '上场 '+delta.added.length+' 人，下场 '+delta.removed.length+' 人，切专精 '+delta.switched.length+' 人' : '已按出战名单生成站位',
+      moved ? moved+' 个位置更新' : '原站位可沿用',
+      empty ? empty+' 个位置待补' : '所有位置已分配',
+      remaining ? remaining+' 人专精待确认' : '',
+      released ? released+' 个原指定技能需重新分配' : '',
+    ].filter(Boolean);
+    if (formation.saved && formation.dirty) {
+      try { TacticsFormation.save(preset,formation,d.people); }
+      catch (e) { note.push(e.message); }
+    }
+    d.rosterUpdate = note.join(' · ');
   }
   function annotate(container) {
     WBGlossary.decorate(container);
@@ -155,6 +218,8 @@
       return;
     }
     if (view === 'formation') {
+      $('formation-roster-update').textContent = d.rosterUpdate || '';
+      $('formation-roster-update').hidden = !d.rosterUpdate;
       TacticsFormationEditor.render(d, preset, () => {
         showView('roster');
         openFormationRoster(() => {
@@ -446,7 +511,7 @@
     $('roster-note').textContent =
       (d.rosterSource ? '当前名单来自' + d.rosterSource + '。' : !d.people.length ? '先导入本团名单。' : presets[preset].live ? '上场专精取自本次日志，姓名已匿名。' : '当前使用演练阵容。') +
       ' 勾选本次出战可用的技能，供减伤、恢复、支援和主备分工使用。';
-    $('roster-status').textContent = d.rosterStatus || '';
+    $('roster-status').textContent = [d.rosterStatus, d.rosterUpdate].filter(Boolean).join(' ');
     $('team-position').disabled=!d.people.length;
     $('edit').disabled=$('save-roster').disabled=!d.people.length;
     $('bench-count').textContent=d.bench.length+' 人';
@@ -497,7 +562,7 @@
     $('error').textContent = '';
     render();
   }
-  $('preset').innerHTML = opt('team','我的团队')+'<optgroup label="演练与日志示例">'+Object.entries(presets).filter(([k])=>k!=='team').map(([k,v])=>opt(k,v.name)).join('')+'</optgroup>';
+  $('preset').innerHTML = opt('team', presets.team.name) + opt('practice', presets.practice.name);
   $('preset').onchange = () => {
     const url = new URL(location.href);
     {
@@ -604,13 +669,16 @@
     if (i < 0 || j < 0) return;
     const removed = d.people[i],
       added = d.bench[j];
+    const before = d.people.slice();
     d.people[i] = added;
     d.bench[j] = removed;
+    reconcileRoster(TacticsRoster.changes(before,d.people),d);
     saveRoster();
     recalc(`${removed.name} 下场，${added.name} 上场。`);
   };
   const openFormationRoster = TacticsRoster.connect({
-    current, recalc: message=>{saveRoster();recalc(message);}, editingRoster: () => view === 'roster', presetName: () => presets[preset].name,
+    current, recalc: message=>{saveRoster();recalc(message);}, onApply: reconcileRoster,
+    editingRoster: () => view === 'roster', presetName: () => presets[preset].name,
   });
   $('team-start').onclick=()=>{showView('roster');openFormationRoster(()=>showView('formation'));};
   $('team-example').onclick=()=>{$('preset').value='practice';$('preset').onchange();};
@@ -642,8 +710,10 @@
   $('members').onchange = (e) => {
     if(e.target.matches('[data-member-spec]')) {
       const p=current().people[Number(e.target.dataset.memberSpec)];
+      const before = current().people.map(person => person === p ? { ...p } : person);
       p.spec=e.target.value;if(p.spec!=='待确认')p.classHint=p.spec.split('·')[0];
       p.load=p.load.filter(l=>spellById.get(l.id)?.specs.includes(p.spec));
+      reconcileRoster(TacticsRoster.changes(before,current().people),current());
       saveRoster();recalc('已更新 '+p.name+' 的专精。');
       $('members').querySelector('[data-member-spec="'+e.target.dataset.memberSpec+'"]')?.focus();
       return;
@@ -730,32 +800,44 @@
   view = views.includes(initialView) ? initialView : initialView.startsWith('mechanic-') ? 'guide' : 'plan';
   if (view === 'guide' && initialView.startsWith('mechanic-')) TacticsGuide.prepareMechanic(Number(initialView.slice(9)));
   const entry = new URLSearchParams(location.search);
-  async function enterPlanner() {
-    if (entry.get('preset') === 'local' && location.pathname.startsWith('/design-plans/') && ['127.0.0.1','localhost'].includes(location.hostname)) {
-      const main = document.querySelector('main');
-      main.inert = true;
-      main.setAttribute('aria-busy', 'true');
-      try {
-        const saved = TacticsFormation.read('local').restored;
-        if (saved) reviewPeople = saved;
-        else {
-          const response = await fetch('/api/review/formation-roster');
-          if (!response.ok) throw Error();
-          reviewPeople = (await TacticsRoster.read(await response.text(), [])).people;
-        }
-        presets.local = {...presets.practice, name:'本团出战阵容', note:'本机出战名单 · 站位为团长预案，时间轴沿用演练时刻'};
-        $('preset').add(new Option(presets.local.name, 'local'));
-      } catch {
-        TacticsFormation.read('practice').notice = '本机名单暂不可用，当前展示演练阵容。可点「更换出战名单」导入。';
-      } finally {
-        main.inert = false;
-        main.removeAttribute('aria-busy');
-      }
+  function restoreEarlierTeam(key) {
+    if (!['local','pull4','pull5'].includes(key)) return false;
+    if (TacticsRoster.loadTeam('team')?.people.length || TacticsFormation.read('team').restored) return false;
+    const saved = TacticsRoster.loadTeam(key);
+    const previous = TacticsFormation.read(key);
+    // Historical pulls shipped with anonymised examples. Migrate only a real,
+    // user-saved lineup; keep the original keys available to earlier versions.
+    if (key !== 'local' && (!saved || saved.exampleRoster || !saved.rosterSource)) return false;
+    const people = saved?.people || previous.restored;
+    if (!people?.length) return false;
+    const d = initial('team');
+    TacticsRoster.apply(d,people,saved?.rosterSource || '上次保存的本团配置',saved?.bench);
+    d.plan = solve(presets.team.times,people,d.locks);
+    d.raidPlan = TacticsAssignment.raidPlan(d.windows,people,d.raidLocks);
+    drafts.set('team',d);
+    const formation = TacticsFormation.read('team');
+    if (previous.restored) {
+      Object.assign(formation,{template:previous.template,assigned:{...previous.assigned},locks:{...previous.locks}});
+      TacticsFormation.sync('team',people);
     }
-    const entryPreset = Object.hasOwn(presets, entry.get('preset')) ? entry.get('preset') : 'team';
+    try {
+      TacticsRoster.saveTeam('team',d);
+      if (previous.restored) TacticsFormation.save('team',formation,people);
+    } catch { d.rosterStatus = '已载入旧阵容，请导出一份名单备份。'; }
+    return true;
+  }
+  function enterPlanner() {
+    const requested = entry.get('preset');
+    const restored = restoreEarlierTeam(requested);
+    const entryPreset = !restored && ['practice','pull4','pull5'].includes(requested) ? 'practice' : 'team';
+    if (requested && requested !== entryPreset) {
+      const url = new URL(location.href);
+      url.searchParams.set('preset', entryPreset);
+      history.replaceState(history.state, '', url);
+    }
     selectPreset(entryPreset);
     $('preset').value = entryPreset;
-    if (view === 'duties' && entry.get('scenario') === 'm7') {
+    if (view === 'duties' && current().duties && entry.get('scenario') === 'm7') {
       current().duties.scenario = 'm7';
       render();
     }
