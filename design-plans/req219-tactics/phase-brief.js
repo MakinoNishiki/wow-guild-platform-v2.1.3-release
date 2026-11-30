@@ -210,6 +210,18 @@
     const row = raid.windows.find(w => w.spellId === 1299010);
     const formation = TacticsFormation.sync(presetId, draft.people);
     const state = groupMembers(draft, formation);
+    const chapter=el('brief-chapter'),catalog=FormationStages.chapters;
+    if(!chapter.options.length) for(const [k,c] of Object.entries(catalog)) chapter.add(new Option(c.name,k));
+    chapter.value=FormationStages.selected.get(presetId) || 'opening';
+    chapter.onchange=()=>{FormationStages.selected.set(presetId,chapter.value);render(draft,presetId,tank,raid);};
+    const opening=chapter.value==='opening', host=el('brief');
+    host.querySelector('.brief-adjust').hidden=!opening;
+    host.querySelector('article > .muted').hidden=!opening;
+    host.querySelector('.over').textContent=catalog[chapter.value].name;
+    host.querySelector('h2').textContent=opening?'首轮幽魂盘卷分摊作业':catalog[chapter.value].name+'分工';
+    if(!opening){FormationHandout.render(draft,formation,chapter.value,presetId,state);return;}
+    const reference=el('brief-log-reference');
+    if(reference) FormationLogReference.mount(reference,'opening','pull');
     const teams = groups.map((_, i) => draft.people.filter(p => state.teams.get(p.name) === i));
     const original = preset.raidWindows.find(w => w.spellId === row.spellId);
     const logged = preset.live && original.start === row.start && original.end === row.end;

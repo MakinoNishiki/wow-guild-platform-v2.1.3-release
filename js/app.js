@@ -7,7 +7,8 @@ const releaseNov28 = { version: 'v3.3.0', date: '2026-11-28' };
 const releaseNov30 = { version: 'v3.4.0', date: '2026-11-30' };
 const releaseFeedback3 = { version: 'v3.4.1', date: '2026-11-30' };
 const releaseRoster = { version: 'v3.4.2', date: '2026-11-30' };
-const APP_VERSION = releaseRoster.version;
+const releaseStages = { version: 'v3.5.0', date: '2026-12-01' };
+const APP_VERSION = releaseStages.version;
 
 let appData = {
   members: [],
@@ -9112,6 +9113,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req219-kill-positions',...releaseStages,type:'feature',typeLabel:'新增功能',title:'在乌拉特克站位图对照公开击杀',summary:'双廊首次破盾可在游戏地图查看站位热区，前两块碎台可查看相对于施法首领的分布。按职责筛选，点选区域即可核对人数、击杀场数及来源回放。',details:[]},
+  {id:'req219-position-target',...releaseStages,type:'fix',typeLabel:'修复BUG',title:'双廊搬蛋和碎台分工对到具体目标',summary:'双廊逐枚标出小蛋、搬运人和携带状态，分工图可放大左右两侧。碎台的接毒位、泡罩和转火目标会带动对应队员的预排位置。',details:[]},
+  {id:'req219-stage-formation',...releaseStages,type:'feature',typeLabel:'新增功能',title:'按本团阵容生成乌拉特克全程站位',summary:'首轮盘卷之后可继续排第二轮蛋、双廊、转阶段和四块碎台。各阶段可选分支、拖动单位、对调职责，保存和导出沿用同一份名单。',details:[]},
+  {id:'req219-stage-brief',...releaseStages,type:'improve',typeLabel:'功能优化',title:'按阶段发图和复制个人作业',summary:'分工页可核对本阶段各步站位，下载含地图和名单的长图，或复制某位团员的作业。旧首轮模板仍可载入使用。',details:[]},
   {id:'req219-roster-sources',...releaseRoster,type:'feature',typeLabel:'新增功能',title:'从插件或一场 WCL 战斗导入出战名单',summary:'魔兽管家插件可保存多套团队配置，复制到规划器即可使用。也可粘贴公开 WCL 链接，选择一场战斗核对姓名、服务器、职业和专精。',details:[]},
   {id:'req219-roster-diff',...releaseRoster,type:'improve',typeLabel:'功能优化',title:'换人前核对名单差异，换人后重排分工',summary:'导入预览列出上场、下场和切专精的成员。确认后，站位和技能轮次按新阵容重算，缺少人选的位置留待团长补充。',details:[]},
   {id:'req219-target-rules',...releaseRoster,type:'fix',typeLabel:'修复BUG',title:'技能筛选自动带出固定作用对象',summary:'选中打断时自动显示敌方，移除打断后恢复可选范围。驱散和牵引等可有不同对象的效果继续按技能筛选。',details:[]},

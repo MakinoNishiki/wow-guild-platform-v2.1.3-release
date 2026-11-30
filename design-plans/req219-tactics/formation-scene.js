@@ -11,6 +11,7 @@ const FormationScene = (() => {
     ...Object.fromEntries(FormationArt.markers.map(k => [k,[k,kinds[k]]])),
     first: ['soak', '第一击'], second: ['soak', '第二击'], bubble: ['bubble', '溃烂爆发'],
     ...Object.fromEntries(Array.from({length: 8}, (_, i) => ['egg' + (i + 1), ['egg', (i + 1) + ' 号蛋']])),
+    ...FormationStages.pieces,
   };
   const yard = 740 / 85;
   const radius = { soak: 10 * yard, bubble: 10 * yard };
@@ -18,6 +19,7 @@ const FormationScene = (() => {
   const point = (x, y) => [clamp(x, 20, 940), clamp(y, 30, 708)];
   const valid = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && p.every((v,i) => point(...p)[i] === v);
   const offset = (p, x, y) => p && point(p[0] + x, p[1] + y);
+  const stagePieces = () => Object.fromEntries(Object.entries(FormationStages.pieces).map(([id,[kind,label]])=>[id,{kind,label}]));
   const makePieces = () => Object.fromEntries(Object.entries(seeds).map(([id, [kind,label]]) => [id, {kind,label}]));
   const fromWorld = (x, y) => point(480 - y * yard, 370 - (x - 1553.67) * yard);
   // First Nov 29 pull, NPC 265644 casting Hardened (1299650). These eight
@@ -44,6 +46,7 @@ const FormationScene = (() => {
     if (!piece) return null;
     const frame = t.frames[phase];
     if (Object.hasOwn(frame.positions, id)) return frame.positions[id];
+    if (FormationStages.chapterOf(phase)!=='opening') return frame.blank ? null : FormationStages.anchor(t,phase,id);
     if (id==='tail' && ['pull','shield','pickup'].includes(phase)) return null;
     if ((id==='first' || id==='second') && !['first','second','adds'].includes(phase)) return null;
     if (piece.at) return id === 'tail' && t.side === 'west' ? point(960-piece.at[0],740-piece.at[1]) : piece.at;
@@ -76,7 +79,7 @@ const FormationScene = (() => {
     return null;
   }
   function add(t, kind) {
-    if (!Object.hasOwn(kinds,kind) || Object.keys(t.pieces).length >= 80) throw Error('每张模板最多放置 80 个场景单位。');
+    if (!Object.hasOwn(kinds,kind) || Object.keys(t.pieces).length >= 140) throw Error('每张模板最多放置 140 个场景单位。');
     const missing = Object.keys(seeds).find(id => seeds[id][0] === kind && !t.pieces[id]);
     let id = missing;
     if (!id) { let i = 1; while (t.pieces['u'+i]) i++; id = 'u'+i; }
@@ -98,7 +101,7 @@ const FormationScene = (() => {
   }
   function validatePieces(t) {
     const result = {};
-    if (!t.pieces || typeof t.pieces !== 'object' || Array.isArray(t.pieces) || Object.keys(t.pieces).length > 80) throw Error('场景单位库无效。');
+    if (!t.pieces || typeof t.pieces !== 'object' || Array.isArray(t.pieces) || Object.keys(t.pieces).length > 140) throw Error('场景单位库无效。');
     for (const [id,p] of Object.entries(t.pieces)) {
       if (!(Object.hasOwn(seeds,id) || /^u[1-9]\d{0,3}$/.test(id)) || !p || !Object.hasOwn(kinds,p.kind) ||
           (seeds[id] && seeds[id][0] !== p.kind) || typeof p.label !== 'string' || !p.label.trim() || p.label.length > 28 ||
@@ -108,5 +111,5 @@ const FormationScene = (() => {
     }
     return result;
   }
-  return {kinds, seeds, radius, yard, sectors, sectorOf, offspringId, isOffspring, makePieces, markAt, add, remove, validatePieces, point, offset};
+  return {kinds, seeds, stagePieces, radius, yard, sectors, sectorOf, offspringId, isOffspring, makePieces, markAt, add, remove, validatePieces, point, offset};
 })();

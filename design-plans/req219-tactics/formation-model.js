@@ -38,13 +38,14 @@
     });
     return {
       format,
-      version: 4,
+      version: 6,
+      stageOptions: FormationStages.options(),
       side: 'east',
       pieces: blank ? {} : FormationScene.makePieces(),
       encounter,
-      name: blank ? '我的首轮盘卷' : '首轮盘卷 · 四区分蛋',
+      name: blank ? '我的乌拉特克打法' : '乌拉特克 · 全程站位',
       slots,
-      frames: Object.fromEntries(steps.map(([id]) => [id, { blank, positions: {}, facings: {} }])),
+      frames: Object.fromEntries([...steps,...FormationStages.phases].map(([id]) => [id, { blank, positions: {}, facings: {} }])),
     };
   }
   const slotLabel = (s, t) => s.egg ? FormationScene.sectorOf(s).name + ' · ' + (t?.pieces?.[s.egg]?.label || FormationScene.seeds[s.egg]?.[1] || '自定蛋') + '搬运' : s.id === 'p9' ? '首领坦' : s.id === 'p10' ? '响尾坦' : roleNames[s.kind] + '位 ' + s.id.slice(1);
@@ -131,10 +132,12 @@
     st.locks[slot.id] = name;
     solve(st, people);
   }
-  function slotAt(t, phase, s, peopleBySlot = {}) {
+  function stageRoles(t,people) { return FormationStages.assignments(t,people,spec=>roleMap.get(spec),ranged); }
+  function slotAt(t, phase, s, peopleBySlot = {}, roles) {
     const frame = t.frames[phase];
     if (own(frame.positions, s.id)) return frame.positions[s.id];
     if (frame.blank) return null;
+    if (FormationStages.chapterOf(phase)!=='opening') return FormationStages.position(t,phase,s,peopleBySlot,roles || stageRoles(t,peopleBySlot));
     const anchor = id => markAt(t, phase, id);
     if (['pull','shield','pickup'].includes(phase)) {
       if (s.kind === 'carrier' && s.egg && phase !== 'pickup') {
@@ -188,7 +191,7 @@
     const fail = () => {
       throw Error('模板结构或坐标有误，请使用此首领的站位模板文件。');
     };
-    if (t?.format !== format || ![1, 2, 3, 4].includes(t.version) || t.encounter !== encounter)
+    if (t?.format !== format || ![1, 2, 3, 4, 5, 6].includes(t.version) || t.encounter !== encounter)
       throw Error('模板版本或首领不匹配。');
     if (typeof t.name !== 'string' || !t.name.trim() || t.name.length > 60 || t.slots?.length !== 20) fail();
     const model = base();
@@ -197,7 +200,14 @@
       if (!['east','west'].includes(t.side)) fail();
       model.side = t.side;
       model.pieces = FormationScene.validatePieces(t);
+      if (t.version<5) Object.assign(model.pieces,FormationScene.stagePieces());
+      if (t.version===5 && Object.values(t.frames || {}).some(f=>f?.blank===false)) {
+        const legacy=new Set(['westGuard','eastGuard','westPot','eastPot','westFar','westNear','eastFar','eastNear','westClutch','eastClutch','shriekA','shriekB','clutchAdd']);
+        for(const [id,piece] of Object.entries(FormationScene.stagePieces()))
+          if(!legacy.has(id) && !model.pieces[id]) model.pieces[id]=piece;
+      }
     }
+    if (t.version>=5) model.stageOptions=FormationStages.validate(t.stageOptions,slotIds);
     const eggs = new Set();
     for (const [i, s] of model.slots.entries()) {
       const row = t.slots[i];
@@ -228,7 +238,7 @@
       (t.version === 1
         ? p[0] >= 30 && p[0] <= 970 && p[1] >= 30 && p[1] <= 432
         : p[0] >= 20 && p[0] <= 940 && p[1] >= 30 && p[1] <= 708);
-    for (const [id] of steps) {
+    for (const [id] of (t.version<5 ? steps : [...steps,...FormationStages.phases])) {
       const f = t.frames?.[id];
       if (id === 'pull' && !f && t.version < 3) continue;
       if (t.version < 4 && !f && ['shield','adds'].includes(id)) {
@@ -240,7 +250,7 @@
       model.frames[id].blank = !!f?.blank;
       if (!f?.positions || typeof f.positions !== 'object' || Array.isArray(f.positions)) fail();
       const validUnit = unit => slotIds.includes(unit) || own(model.pieces,unit) ||
-        (t.version===4 && FormationScene.isOffspring(model.pieces,unit));
+        (t.version>=4 && FormationScene.isOffspring(model.pieces,unit));
       for (const [unit, p] of Object.entries(f.positions)) {
         if (!validUnit(unit)) fail();
         if (p === null && t.version >= 3) { model.frames[id].positions[unit] = null; continue; }
@@ -250,7 +260,7 @@
           ? point(480 + (p[0] - 500) * 0.70, 370 + (p[1] - 231) * 1.60)
           : [...p];
       }
-      if (t.version === 4) {
+      if (t.version >= 4) {
         if (!f.facings || typeof f.facings !== 'object' || Array.isArray(f.facings)) fail();
         for (const [unit,degrees] of Object.entries(f.facings)) {
           if (!validUnit(unit) || !Number.isInteger(degrees) || degrees<0 || degrees>359) fail();
@@ -405,6 +415,7 @@
   }
   window.TacticsFormation = {
     steps,
+    stageRoles,
     base,
     roleNames,
     slotLabel,

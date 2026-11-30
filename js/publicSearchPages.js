@@ -14,7 +14,7 @@ const PublicSearchPages = {
   },
   tactics: {
     path: '/raid-planner/', title: '乌拉特克战术规划器｜魔兽管家',
-    description: '导入团队出战名单，编辑史诗乌拉特克首轮盘卷站位、搬蛋分工与减伤安排，回放机制并导出团队作业。'
+    description: '导入团队出战名单，编辑史诗乌拉特克全程站位、搬蛋分工与减伤安排，回放机制并导出团队作业。'
   },
   fonts: {
     path: '/font-manager/', title: '魔兽世界国服字体管理器｜字体预览与替换｜魔兽管家',

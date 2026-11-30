@@ -11,7 +11,8 @@ const FormationCamera = (() => {
   const svgNS = 'http://www.w3.org/2000/svg';
 
   function mount(board,{tools,facing,isPlacing,onFacing}) {
-    let level = 0, left = 0, top = 0;
+    let scale = 1, left = 0, top = 0;
+    let corridor = null, hallRoles, activeStep, activeTemplate, previousView;
     let selection, previewing = false, aiming = false, gesture = null, pointers = [];
     const captured = new Set();
     board.addEventListener('gotpointercapture',e=>captured.add(e.pointerId));
@@ -25,7 +26,9 @@ const FormationCamera = (() => {
       '<button type="button" id="fm-zoom-out" aria-label="缩小地图" title="缩小地图（−）">−</button>' +
       '<output id="fm-zoom-level" aria-label="缩放比例"></output>' +
       '<button type="button" id="fm-zoom-in" aria-label="放大地图" title="放大地图（+）">＋</button>' +
-      '<button type="button" id="fm-fit" title="显示完整平台（Home）">全图</button>';
+      '<button type="button" id="fm-fit" title="显示完整平台（Home）">全图</button>' +
+      '<button type="button" id="fm-west" hidden>左廊近景</button>' +
+      '<button type="button" id="fm-east" hidden>右廊近景</button>';
     facing.classList.add('fm-facing-controls');
     facing.setAttribute('role','group');
     facing.setAttribute('aria-label','本步朝向');
@@ -37,39 +40,70 @@ const FormationCamera = (() => {
       '<button type="button" id="fm-face-point" aria-pressed="false" title="点击地图，所选单位朝向该点">指向地图</button></div>';
     const find = id => board.ownerDocument.getElementById(id);
     const minus = find('fm-zoom-out'), plus = find('fm-zoom-in'), fit = find('fm-fit');
+    const west=find('fm-west'), east=find('fm-east');
     const zoomLabel = find('fm-zoom-level'), degreeInput = find('fm-facing-angle'), aim = find('fm-face-point');
 
     function applyView() {
-      const scale = levels[level], w = width/scale, h = height/scale;
+      const w = width/scale, h = height/scale;
       left = clamp(left,0,width-w);
       top = clamp(top,0,height-h);
       board.setAttribute('viewBox',[left,top,w,h].join(' '));
       zoomLabel.textContent = Math.round(scale*100)+'%';
-      minus.disabled = fit.disabled = level===0;
-      plus.disabled = level===levels.length-1;
-      board.classList.toggle('fm-zoomed',level!==0);
+      minus.disabled = fit.disabled = scale===1;
+      plus.disabled = scale>=levels.at(-1);
+      board.classList.toggle('fm-zoomed',scale!==1);
+      if (!west.hidden) {
+        west.setAttribute('aria-pressed',String(corridor==='west'));
+        east.setAttribute('aria-pressed',String(corridor==='east'));
+      }
     }
     function worldPoint(e) {
       return new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());
     }
     function zoom(next,at) {
-      next = clamp(next,0,levels.length-1);
-      if (next===level || gesture || captured.size) return;
-      const oldScale = levels[level];
+      if (next===scale || gesture || captured.size) return;
+      corridor = null;
+      const oldScale = scale;
       const anchor = at || {x:left+width/(2*oldScale), y:top+height/(2*oldScale)};
-      const ratio = oldScale/levels[next];
+      const ratio = oldScale/next;
       left = anchor.x - (anchor.x-left)*ratio;
       top = anchor.y - (anchor.y-top)*ratio;
-      level = next;
+      scale = next;
       applyView();
     }
-    minus.onclick = () => zoom(level-1);
-    plus.onclick = () => zoom(level+1);
-    fit.onclick = () => zoom(0);
+    function nextScale(direction) {
+      return direction > 0 ? levels.find(z=>z>scale+.001) || levels.at(-1)
+        : [...levels].reverse().find(z=>z<scale-.001) || 1;
+    }
+    function focusHall(side) {
+      const box=FormationViewport.bounds(board,hallRoles,side);
+      corridor=side;
+      [left,top]=box;
+      scale=width/box[2];
+      applyView();
+    }
+    function stage(template,step,roles) {
+      const halls = FormationStages.chapterOf(step)==='halls';
+      hallRoles=roles;
+      if (step===activeStep && template===activeTemplate) return;
+      activeTemplate=template;activeStep=step;
+      if (halls && west.hidden) {
+        previousView={scale,left,top};corridor='west';
+      }
+      west.hidden=east.hidden=!halls;
+      if (halls && corridor) focusHall(corridor);
+      if (!halls && previousView) {
+        ({scale,left,top}=previousView);previousView=null;corridor=null;applyView();
+      }
+    }
+    west.onclick=()=>focusHall('west');east.onclick=()=>focusHall('east');
+    minus.onclick = () => zoom(nextScale(-1));
+    plus.onclick = () => zoom(nextScale(1));
+    fit.onclick = () => zoom(1);
     board.addEventListener('wheel',e=>{
       if ((!e.ctrlKey && board!==board.ownerDocument.activeElement) || !e.deltaY) return;
       e.preventDefault();
-      zoom(level+Math.sign(-e.deltaY),worldPoint(e));
+      zoom(nextScale(-e.deltaY),worldPoint(e));
     },{passive:false});
 
     function setAiming(value) {
@@ -158,11 +192,10 @@ const FormationCamera = (() => {
     board.addEventListener('pointerdown',e=>{
       if (!e.isPrimary || gesture || e.button!==0 && e.button!==1) return;
       if (aiming && enabled() && e.button===0) { consume(e); faceTarget(e); return; }
-      if (isPlacing() || !level) return;
+      if (isPlacing() || scale===1) return;
       if (e.target.closest('[data-unit]') && e.button!==1 && !e.altKey) return;
       consume(e);
-      const scale=board.getScreenCTM().a;
-      gesture={id:e.pointerId, clientX:e.clientX, clientY:e.clientY, left, top, scale};
+      gesture={id:e.pointerId, clientX:e.clientX, clientY:e.clientY, left, top, scale:board.getScreenCTM().a};
       board.setPointerCapture(e.pointerId);
       board.classList.add('fm-panning');
       board.focus({preventScroll:true});
@@ -172,6 +205,7 @@ const FormationCamera = (() => {
       consume(e);
       left=gesture.left-(e.clientX-gesture.clientX)/gesture.scale;
       top=gesture.top-(e.clientY-gesture.clientY)/gesture.scale;
+      corridor=null;
       applyView();
     },true);
     function finishPan(e) {
@@ -185,15 +219,15 @@ const FormationCamera = (() => {
       if (e.ctrlKey || e.metaKey) return;
       if (e.key==='Escape' && aiming) { consume(e); setAiming(false); return; }
       if (['+','=','-','Home'].includes(e.key)) {
-        consume(e); zoom(e.key==='Home' ? 0 : level+(e.key==='-' ? -1 : 1)); return;
+        consume(e); zoom(e.key==='Home' ? 1 : nextScale(e.key==='-' ? -1 : 1)); return;
       }
-      if (!level || !e.altKey) return;
+      if (scale===1 || !e.altKey) return;
       const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
       if (!delta) return;
-      consume(e); left+=delta[0]*70/levels[level]; top+=delta[1]*70/levels[level]; applyView();
+      consume(e); corridor=null;left+=delta[0]*70/scale; top+=delta[1]*70/scale; applyView();
     },true);
     applyView();
-    return {select,preview,decorate,paint};
+    return {select,preview,decorate,paint,stage};
   }
   return {mount,angle};
 })();

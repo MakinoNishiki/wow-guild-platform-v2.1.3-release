@@ -124,7 +124,7 @@ async function verify() {
     const template = await copyTemplate();
     assert(!JSON.stringify(template).includes(original), 'template contains a player');
     assert(template.frames.shield.positions.egg3 && template.frames.bubble.positions.p3);
-    assert.equal(template.version, 4);
+    assert.equal(template.version, 6);
     assert(!JSON.stringify(template.frames).includes('routes'));
     assert(Object.keys(template.frames.first.positions).length === 0);
     const storedId = await at('preset').inputValue();
@@ -216,7 +216,7 @@ async function verify() {
     legacy.frames.bubble.positions.p3 = [500, 231];
     const converted = await other.evaluate(async t => (await TacticsFormation.readFile(t)).template, legacy);
     assert.deepEqual(converted.frames.bubble.positions.p3, [480, 370]);
-    assert.equal(converted.version, 4);
+    assert.equal(converted.version, 6);
     assert(!JSON.stringify(converted.frames).includes('routes'));
     assert(await other.locator('#fm-lock').isChecked());
     await other.locator('#fm-save').click();

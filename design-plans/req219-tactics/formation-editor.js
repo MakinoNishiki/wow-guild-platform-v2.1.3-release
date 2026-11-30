@@ -3,6 +3,13 @@
   const M = TacticsFormation;
   const el = (id) => document.getElementById(id);
   const board = el('fm-board');
+  el('fm-open-log').onclick=()=>{
+    const section=el('fm-log-reference').querySelector('details');
+    if(!section) return;
+    section.open=true;
+    section.querySelector('summary').focus({preventScroll:true});
+    section.scrollIntoView({block:'start'});
+  };
   const esc = (value) =>
     String(value ?? '').replace(
       /[<>&"']/g,
@@ -11,7 +18,7 @@
   const opt = (v, label) => `<option value="${esc(v)}">${esc(label)}</option>`;
   const impactNames = { first: '第一击', second: '第二击', hold: '留守首领' };
   const S = FormationScene;
-  const sizeOf = id => S.radius[st.template.pieces[id]?.kind] || 0;
+  const sizeOf = id => TacticsFormationFloor.rangeRadius(st.template.pieces[id]?.kind,step);
   const handleX = (id, x) => sizeOf(id) ? Math.max(76,Math.min(884,x + (x < 480 ? -1 : 1)*sizeOf(id)*.78)) : x;
   const handleY = (id, y) => sizeOf(id) ? Math.max(34, y - sizeOf(id)*.63) : y;
   let st,
@@ -22,8 +29,19 @@
     unit = 'p1',
     drag;
   let placing = false, newKind = null, peopleBySlot = {}, paintEggs, children = new Map();
+  let linkLayer, linksByStep, endpointById;
   let skin = TacticsFormationFloor.preferred();
-  const lastStep = M.steps.length - 1;
+  let chapter='opening', steps=M.steps, lastStep=steps.length-1, roles;
+  const chapters=FormationStages.chapters;
+  for (const [key,c] of Object.entries(chapters)) el('fm-chapter').add(new Option(c.name,key));
+  function selectChapter(key) {
+    chapter=key; steps=chapters[key].steps || M.steps; lastStep=steps.length-1;
+    el('fm-seek').max=lastStep; el('fm-chapter').value=key;
+  }
+  el('fm-chapter').onchange=e=>{FormationStages.selected.set(preset,e.target.value);selectChapter(e.target.value);
+    const saved=FormationStages.selectedSteps.get(preset+'|'+chapter);
+    editStep(Math.max(0,steps.findIndex(([id])=>id===saved)));};
+  const isOpening=()=>chapter==='opening';
   const stepDuration = 2300;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let cursor = 0, raf = null, playbackNodes = null;
@@ -37,20 +55,21 @@
   });
   el('fm-seek').max=lastStep;
   function visible(id, phase) {
-    if (FormationEggs.pickedUp(st.template,st.assigned,id,phase,pos)) return false;
+    if (isOpening() && FormationEggs.pickedUp(st.template,st.assigned,id,phase,pos)) return false;
     if (Object.hasOwn(st.template.frames[phase].positions, id) || st.template.pieces[id]?.at) return true;
     return !!M.markAt(st.template,phase,id);
   }
-  const labelOf = s => M.slotLabel(s,st.template);
+  const labelOf = s => isOpening()?M.slotLabel(s,st.template):FormationStages.job(st.template,step,s,roles);
   function pos(id, phase) {
     if (S.isOffspring(st.template.pieces,id)) {
+      if(!isOpening())return null;
       const active=phase===step ? children : FormationEggs.offspring(st.template,st.assigned,phase,pos);
-      if (!active.has(id)) return null;
+      if (!isOpening() || !active.has(id)) return null;
       const authored=st.template.frames[phase].positions;
       return Object.hasOwn(authored,id) ? authored[id] : active.get(id).at;
     }
     const s = st.template.slots.find(v=>v.id===id);
-    return s ? M.slotAt(st.template,phase,s,peopleBySlot) : M.markAt(st.template,phase,id);
+    return s ? M.slotAt(st.template,phase,s,peopleBySlot,roles) : M.markAt(st.template,phase,id);
   }
   function message(text) {
     st.notice = text;
@@ -66,15 +85,17 @@
     const t = st.template;
     const persons = new Map(draft.people.map((p) => [p.name, p]));
     peopleBySlot = Object.fromEntries(t.slots.map(row => [row.id, persons.get(st.assigned[row.id])]));
-    children=FormationEggs.offspring(t,st.assigned,step,pos);
+    roles=M.stageRoles(t,peopleBySlot);
+    children=isOpening()?FormationEggs.offspring(t,st.assigned,step,pos):new Map();
     if (unit.startsWith('hatch-') && !children.has(unit)) setSelection('p1');
     const s = slot();
     const pieces = [];
     for (const [id,piece] of Object.entries(t.pieces)) {
       const [x, y] = pos(id,step) || [0,0];
       const egg = piece.kind === 'egg';
+      const badge=FormationLinks.badge(id);
       let caption = piece.label;
-      if (id === 'first' || id === 'second') {
+      if (isOpening() && (id === 'first' || id === 'second')) {
         const phase = step === 'first' || step === 'second' ? step : id;
         const tail = pos('tail',phase), ring = pos(id,phase);
         if (tail && ring) {
@@ -93,9 +114,10 @@
       if (isMarker) shape = `<image x="-15" y="-15" width="30" height="30" href="${esc(href)}"/>`;
       else if (href) shape = `<circle r="15" fill="#172326" stroke="${tint}" stroke-width="2.4"/><image x="-13" y="-13" width="26" height="26" clip-path="url(#fm-portrait)" href="${esc(href)}"/>`;
       else shape = `<circle r="9" fill="#302d23" stroke="${tint}" stroke-width="2"/><circle r="3" fill="${tint}"/>`;
+      if(chapter==='halls' && badge) shape += '<text x="0" y="4" text-anchor="middle" fill="#fff4bf" stroke="#1a1b12" stroke-width="3" paint-order="stroke" font-size="15" font-weight="bold">'+badge+'</text>';
       // Ranges use an offset label so their handle remains reachable when the group stacks in the centre.
       pieces.push(`<g data-unit="${id}" transform="translate(${handleX(id,x)} ${handleY(id, y)})" class="fm-map-unit ${unit === id ? 'fm-selected' : ''}">
-        <title>${esc(caption)} · 可拖动</title><circle r="19" class="fm-hit"/>${shape}${egg || (isMarker && unit !== id) ? '' : `<text class="fm-map-label" y="${piece.kind === 'boss' && y<40 ? 30 : -18}">${esc(caption)}</text>`}</g>`);
+        <title>${esc(caption)} · 可拖动</title><circle r="19" class="fm-hit"/>${shape}${badge || egg || (isMarker && unit !== id) ? '' : `<text class="fm-map-label" y="${piece.kind === 'boss' && y<40 ? 30 : -18}">${esc(caption)}</text>`}</g>`);
     }
     for (const player of [...t.slots.filter((p) => p !== s), ...(s ? [s] : [])]) {
       const [x, y] = pos(player.id,step) || [0,0];
@@ -106,15 +128,31 @@
       const tint = IconMap.classColor(cls) || '#c8bd9a';
       const short = name ? name.split('-')[0] : '空位';
       pieces.push(`<g data-unit="${player.id}" transform="translate(${x} ${y})" class="fm-map-unit ${player === s ? 'fm-selected' : ''}">
-        <title>${esc(name || '待补位')} · ${esc(labelOf(player))} · ${impactNames[player.impact]}</title><circle r="19" class="fm-hit"/>
+        <title>${esc(name || '待补位')} · ${esc(labelOf(player))}</title><circle r="19" class="fm-hit"/>
         <circle r="15" fill="#172326" stroke="${tint}" stroke-width="2.4"/>${icon ? `<image x="-13" y="-13" width="26" height="26" clip-path="url(#fm-portrait)" href="../../${icon}"/>` : `<text y="4" class="fm-number">${player.id.slice(1)}</text>`}
+        <text data-stage-duty="" y="-21" class="fm-map-label"></text>
+        <image data-stage-carry="${player.id}" href="art/formation/egg.jpg" x="6" y="3" width="18" height="18" style="display:none"/>
         <text y="28" class="fm-map-label">${esc([...short].slice(0, player === s || step === 'pickup' ? 6 : 3).join(''))}</text></g>`);
     }
-    board.innerHTML = defs + '<g id="fm-terrain">' + TacticsFormationFloor.layer(skin) + '</g>' + pieces.join('');
-    paintEggs=FormationEggs.create(board,t,st.assigned);
+    board.innerHTML = defs + '<g id="fm-terrain">' + TacticsFormationFloor.layer(skin,'fm-',step,t) + '</g>' + pieces.join('');
+    board.dataset.floorStep=step;
+    paintEggs=isOpening()?FormationEggs.create(board,t,st.assigned):null;
     const selectedChild=board.querySelector('[data-egg-outcome][data-unit="'+unit+'"]');
     if (selectedChild) selectedChild.classList.add('fm-selected');
     camera.decorate();
+    if (chapter==='halls' || chapter==='ascent') {
+      for (const token of board.querySelectorAll('g[data-unit]')) {
+        const glyph=document.createElementNS('http://www.w3.org/2000/svg','g');
+        const kind=t.pieces[token.dataset.unit]?.kind;
+        glyph.setAttribute('transform','scale('+(chapter==='ascent'?'.74':kind==='doomEgg'?'.63':'.45')+')');
+        glyph.append(...token.childNodes);token.append(glyph);
+      }
+    }
+    const terrain=el('fm-terrain');
+    FormationLogReference.decorateBoard(board,step);
+    linkLayer=['halls','ascent'].includes(chapter)?FormationLinks.create(board,terrain,t.slots):null;
+    linksByStep=linkLayer?Object.fromEntries(steps.map(([id])=>[id,FormationLinks.assignments(t,id,roles,st.assigned)])):null;
+    if(chapter==='ascent') board.insertAdjacentHTML('beforeend','<g id="fm-shard-overview" pointer-events="none">'+FormationShards.overview(t,step)+'</g>');
     const terrainImage = board.querySelector('#fm-terrain image');
     if (terrainImage) terrainImage.addEventListener('error', () => {
       skin = 'tactical';
@@ -125,9 +163,10 @@
     playbackNodes = Array.from(board.querySelectorAll('[data-unit]:not([data-egg-outcome]),[data-ring]'), node => {
       const id = node.dataset.unit || node.dataset.ring;
       const player = t.slots.find(s => s.id === id);
-      const positions = M.steps.map(([phase]) => pos(id,phase));
-      return { node, id, player, ring: !!node.dataset.ring, positions };
+      const positions = steps.map(([phase]) => pos(id,phase));
+      return { node, id, player, badge:node.querySelector('[data-stage-carry]'), duty:node.querySelector('[data-stage-duty]'), ring: !!node.dataset.ring, positions };
     });
+    endpointById=new Map(playbackNodes.filter(n=>!n.ring).map(n=>[n.id,n.positions]));
     paint(cursor);
   }
   function setSelection(id) {
@@ -135,7 +174,7 @@
     el('fm-unit').value = id;
   }
   function updateGeometry() {
-    const i = M.steps.findIndex(([phase]) => phase === step);
+    const i = steps.findIndex(([phase]) => phase === step);
     for (const entry of playbackNodes) {
       entry.positions[i] = pos(entry.id,step);
     }
@@ -144,9 +183,24 @@
   function paint(value) {
     const a = Math.floor(value), b = Math.min(a + 1, lastStep);
     const u = value - a;
-    const blend = reducedMotion.matches ? Number(u >= .5) : u * u * (3 - 2 * u);
-    const phase = M.steps[a][0], next = M.steps[b][0];
-    for (const {node, id, player, ring, positions} of playbackNodes) {
+    const differentTile=chapter==='ascent' && st.template.stageOptions.tiles[a]!==st.template.stageOptions.tiles[b];
+    const blend = (reducedMotion.matches || differentTile) ? Number(u >= .5) : u * u * (3 - 2 * u);
+    const phase = steps[a][0], next = steps[b][0];
+    const shown=blend>=.5?next:phase;
+    const heat=board.querySelector('[data-log-overlay]');
+    if(heat) heat.style.display=phase==='clutch' && (phase===next || u===0) ? '' : 'none';
+    if (chapter==='ascent' && board.dataset.floorStep!==shown){
+      el('fm-terrain').innerHTML=TacticsFormationFloor.layer(skin,'fm-',shown,st.template);
+      board.dataset.floorStep=shown;
+      el('fm-shard-overview').innerHTML=FormationShards.overview(st.template,shown);
+    }
+    for (const {node, id, player, badge,duty,ring, positions} of playbackNodes) {
+      if(badge && !isOpening()){
+        const carry=FormationStages.carry(st.template,shown,player,roles);
+        badge.style.display=carry?'':'none';if(carry)badge.setAttribute('href',FormationArt.href(carry));
+        const label=carry==='doomEgg'?roles.halls[id].duty:'';
+        if(duty.textContent!==label)duty.textContent=label;
+      }
       const start = positions[a], end = positions[b];
       const aVisible = start && (player || visible(id,phase)), bVisible = end && (player || visible(id,next));
       const alpha = Number(!!aVisible)*(1-blend) + Number(!!bVisible)*blend;
@@ -162,12 +216,22 @@
         node.setAttribute('transform', `translate(${handleX(id,x)} ${handleY(id, y)})`);
       }
     }
-    camera.paint(st.template,M.steps,a,b,blend);
-    paintEggs(reducedMotion.matches ? Math.round(value) : value,pos);
+    if(linkLayer) {
+      const point=id=>{
+        const samples=endpointById.get(id), start=samples?.[a], end=samples?.[b];
+        if(!(blend<.5?start:end)) return null;
+        if(!start || !end) return start || end;
+        return [start[0]+(end[0]-start[0])*blend,start[1]+(end[1]-start[1])*blend];
+      };
+      linkLayer.render(linksByStep[shown],point,st.template.pieces,unit);
+    }
+    camera.stage(st.template,shown,roles.halls);
+    camera.paint(st.template,steps,a,b,blend);
+    paintEggs?.(reducedMotion.matches ? Math.round(value) : value,pos);
   }
   function updatePlayer() {
     const from = Math.floor(cursor), to = Math.ceil(cursor);
-    const label = from === to ? M.steps[from][1] : M.steps[from][1] + ' → ' + M.steps[to][1];
+    const label = from === to ? steps[from][1] : steps[from][1] + ' → ' + steps[to][1];
     el('fm-progress').textContent = label;
     el('fm-seek').value = cursor;
     el('fm-seek').setAttribute('aria-valuetext', label);
@@ -175,13 +239,14 @@
     const previewing = raf !== null || from !== to;
     camera.preview(previewing);
     el('fm-image').disabled = previewing;
-    for (const selector of ['#fm-detail','.fm-palette','.fm-manage','.fm-setup','#fm-markers','#fm-areas']) document.querySelector(selector).inert = previewing;
+    el('fm-variant').disabled = previewing;
+    for (const selector of ['#fm-detail','.fm-palette','.fm-manage','#fm-side-settings','#fm-markers','#fm-areas']) document.querySelector(selector).inert = previewing;
     el('fm-unit').disabled = previewing;
     board.classList.toggle('fm-previewing', previewing);
     el('fm-order').textContent = from !== to && raf === null
-      ? `已暂停。点「${M.steps[from][1]}」或「${M.steps[to][1]}」可调整该步落点。`
-      : M.steps[to][2];
-    for (const btn of el('fm-steps').children) btn.setAttribute('aria-pressed', String(btn.dataset.step === M.steps[from][0]));
+      ? `已暂停。点「${steps[from][1]}」或「${steps[to][1]}」可调整该步落点。`
+      : FormationStages.instruction(st.template,steps[to]);
+    for (const btn of el('fm-steps').children) btn.setAttribute('aria-pressed', String(btn.dataset.step === steps[from][0]));
   }
   function pause() {
     if (raf !== null) cancelAnimationFrame(raf);
@@ -191,13 +256,15 @@
     pause();
     cancelPlacement();
     cursor = index;
-    step = M.steps[index][0];
+    step = steps[index][0];
+    FormationStages.selectedSteps.set(preset+'|'+chapter,step);
     refresh();
   }
   function seek(value) {
     cursor = Math.max(0, Math.min(lastStep, value));
     if (Number.isInteger(cursor)) {
-      step = M.steps[cursor][0];
+      step = steps[cursor][0];
+      FormationStages.selectedSteps.set(preset+'|'+chapter,step);
       if (raf === null) { refresh(); return; }
     }
     paint(cursor);
@@ -248,6 +315,41 @@
       warnings.push('这个搬蛋人被安排留守，需另排破蛋时机。');
     return warnings;
   }
+  function stageDetail(s,pane) {
+    const t=st.template;
+    const title=document.createElement('h3');title.textContent=labelOf(s);pane.replaceChildren(title);
+    const person=document.createElement('p');person.textContent=(st.assigned[s.id] || '待补位')+' · '+(peopleBySlot[s.id]?.spec || '专精待确认');pane.append(person);
+    const link=FormationStages.relation(t,step,s,roles);
+    if(link) {
+      const target=t.pieces[link.target]?.label;
+      const note=document.createElement('p');
+      note.textContent='本步目标 · '+(target || '已移除')+(target && !pos(link.target,step)?'（待摆位）':'');
+      pane.append(note);
+      if(Array.isArray(frame().positions[s.id])) {
+        const follow=document.createElement('button');follow.type='button';follow.textContent='恢复跟随目标';
+        follow.onclick=()=>{delete frame().positions[s.id];changed('已恢复随目标预排。');refresh();};
+        pane.append(follow);
+      }
+    }
+    if (!FormationStages.groups[chapter]) return;
+    const field=document.createElement('label'); field.textContent='与谁对调本阶段职责';
+    const select=document.createElement('select');select.id='fm-stage-partner';select.add(new Option('选择团员',''));
+    for (const other of t.slots.filter(row=>row!==s)) select.add(new Option((st.assigned[other.id]||'待补位')+' · '+labelOf(other),other.id));
+    field.append(select);pane.append(field);
+    const button=document.createElement('button');button.type='button';button.textContent='对调本阶段分工';button.disabled=true;pane.append(button);
+    select.onchange=()=>{button.disabled=!select.value;};
+    button.onclick=()=>{
+      const b=select.value, swaps=t.stageOptions.swaps[chapter] ||= {};
+      [swaps[s.id],swaps[b]]=[swaps[b]||b,swaps[s.id]||s.id];
+      // Edited positions and facings follow each job in this chapter.
+      for(const [k] of steps) for(const map of [t.frames[k].positions,t.frames[k].facings]){
+        const aValue=map[s.id],bValue=map[b];
+        if(aValue===undefined)delete map[b];else map[b]=aValue;
+        if(bValue===undefined)delete map[s.id];else map[s.id]=bValue;
+      }
+      changed('已对调本阶段分工与手调落点。');refresh();
+    };
+  }
   function detail() {
     const s = slot();
     const pane = el('fm-detail');
@@ -256,17 +358,24 @@
       pane.innerHTML=`<h3>${esc(child.label)}</h3><small>${esc(child.owner)} 携带的蛋孵化。可拖动头像或指定本步朝向。</small>`;
       return;
     }
+    if (s && !isOpening()) {stageDetail(s,pane);return;}
     if (!s) {
       const linked = st.template.slots.find((v) => v.egg === unit);
       const piece = st.template.pieces[unit];
       if (!piece) { pane.replaceChildren(); return; }
       pane.innerHTML = `<h3>${esc(piece.label)}</h3><label>单位名称<input id="fm-piece-name" maxlength="28" value="${esc(piece.label)}"></label>
         <small>${unit === 'tail' ? '自动模板中拖动响尾会同步移动两处参考圈位。' : unit === 'wretch' ? '自动泡罩以疫鳞畸体为中心。' : '拖动可调整本步位置。'}</small>`;
+      if (linkLayer) {
+        const members=st.template.slots.filter(row=>linksByStep[step]?.[row.id]?.target===unit && st.assigned[row.id]);
+        if(members.length) {
+          const note=document.createElement('p');note.textContent='本步对应团员 · '+members.map(row=>st.assigned[row.id]).join('、');pane.append(note);
+        }
+      }
       el('fm-piece-name').onchange = e => {
         piece.label = e.target.value.trim() || piece.label;
         changed('已更新场景单位名称。'); refresh();
       };
-      if (piece.kind === 'egg') {
+      if (isOpening() && piece.kind === 'egg') {
         const box = document.createElement('label');
         box.innerHTML = '搬运职责<select>' + opt('', '待分配') + st.template.slots.filter(row=>row.kind==='carrier').map(row=>opt(row.id,'搬运位 '+row.id.slice(1)+' · '+(st.assigned[row.id]||'待补位'))).join('')+'</select>';
         const picker = box.querySelector('select'); picker.value = linked?.id || '';
@@ -376,6 +485,9 @@
   }
   function refresh() {
     const t = st.template;
+    FormationLogReference.mount(el('fm-log-reference'),chapter,step);
+    el('fm-open-log').hidden=el('fm-log-reference').hidden;
+    if (!t.slots.some(s=>s.id===unit) && !t.pieces[unit] && !S.isOffspring(t.pieces,unit)) setSelection('p1');
     updateSkin();
     el('fm-unit').innerHTML =
       `<optgroup label="出战职责">${t.slots.map((s) => opt(s.id, labelOf(s) + ' · ' + (st.assigned[s.id] || '待补位'))).join('')}</optgroup>
@@ -385,13 +497,13 @@
           [...children].map(([id,child])=>opt(id,child.label)).join('')+'</optgroup>' : '');
     el('fm-unit').value = unit;
     el('fm-name').value = t.name;
-    el('fm-steps').innerHTML = M.steps
+    el('fm-steps').innerHTML = steps
       .map(
         ([id, label], i) =>
           `<button data-step="${id}" aria-pressed="${step === id}"><span>${i + 1}</span>${label}</button>`,
       )
       .join('');
-    el('fm-order').textContent = M.steps.find(([id]) => id === step)[2];
+    el('fm-order').textContent = steps.find(([id]) => id === step)[2];
     el('fm-status').textContent = st.notice;
     el('fm-save').textContent = st.dirty ? '保存本机方案 *' : '保存本机方案';
     const gaps = t.slots.filter((s) => !st.assigned[s.id]);
@@ -453,7 +565,7 @@
         for (const f of Object.values(t.frames)) f.positions[id]=null;
         // A newly placed egg stays on the ground until its carrier reaches it.
         if (newKind==='egg' && ['pull','shield','pickup'].includes(step)) {
-          for (const [later] of M.steps.slice(cursor+1)) delete t.frames[later].positions[id];
+          for (const [later] of steps.slice(cursor+1)) delete t.frames[later].positions[id];
         }
         setSelection(id);
       }
@@ -501,8 +613,26 @@
     split.querySelector('[value=manual]').textContent='自定 · 第一击 '+first+' 人 / 第二击 '+second+' 人';
     split.value=first===4 && second===4 ? 'split' : first===8 && !second ? 'together' : 'manual';
     split.disabled=carriers.length!==8;
+    const open=isOpening(), rep=chapter==='repeat';
+    el('fm-side').parentElement.hidden=!open;
+    el('fm-split').parentElement.hidden=!open;
+    el('fm-first-evidence').hidden=!open;el('fm-stage-evidence').hidden=open;
+    const variant=el('fm-variant'),field=el('fm-variant-label'),o=t.stageOptions;
+    field.hidden=!(rep||chapter==='slams'||chapter==='ascent');
+    if (!field.hidden){
+      const entries=rep?[['east','场地东侧'],['west','场地西侧']]:chapter==='slams'?
+        [['star','星星'],['cross','叉子'],['triangle','三角']]:[['nw','西北'],['ne','东北'],['se','东南'],['sw','西南']];
+      field.firstElementChild.textContent=rep?'本轮响尾':chapter==='slams'?'首击标记 · 预演':'本步碎台 · 预演';
+      variant.replaceChildren(...entries.map(([v,l])=>new Option(l,v)));
+      variant.value=rep?o.side:chapter==='slams'?o.pattern:o.tiles[cursor];
+      variant.onchange=()=>{if(rep)o.side=variant.value;else if(chapter==='slams')o.pattern=variant.value;else o.tiles[cursor]=variant.value;
+        changed('已更新预演分支，手摆落点请对照新位置核对。');refresh();};
+    }
+    const floor=chapters[chapter].floor;
+    el('fm-floor-name').textContent={main:'乌拉特克 · 主平台',room:'乌拉特克 · 左右走廊',broken:'乌拉特克 · 当前碎台'}[floor];
+    el('fm-board').parentElement.querySelector('.fm-caption a').href=TacticsFormationFloor.source(floor);
     el('fm-origin').textContent = frame().blank ? '自建站位 · 从待摆区拖入单位' :
-      '战术预排 · 响尾与畸体有日志取样，双圈按分摊者位置估算。';
+      !open ? FormationStages.summary(t,step,roles,peopleBySlot) : '战术预排 · 响尾与畸体有日志取样，双圈按分摊者位置估算。';
     const names = t.slots.map(row=>[row.id,st.assigned[row.id] || labelOf(row)])
       .concat(Object.entries(t.pieces).map(([id,p])=>[id,p.label]),[...children].map(([id,p])=>[id,p.label]));
     const waiting = names.filter(([id]) => {
@@ -524,7 +654,7 @@
   }
   el('fm-place').onclick = () => arm(unit);
   el('fm-copy-position').onclick = () => {
-    const target=M.steps[cursor+1], xy=position();
+    const target=steps[cursor+1], xy=position();
     if (!target || !xy) return;
     st.template.frames[target[0]].positions[unit]=[...xy];
     st.template.frames[target[0]].facings[unit]=FormationCamera.angle(st.template,step,unit);
@@ -570,7 +700,7 @@
   }
   function libraryOptions(preferred) {
     const list=library(), picker=el('fm-library');
-    picker.replaceChildren(new Option('内置 · 响尾双圈',''), ...list.map(t=>new Option(t.name,t.name)));
+    picker.replaceChildren(new Option('内置 · 全程站位',''), ...list.map(t=>new Option(t.name,t.name)));
     if (preferred && list.some(t=>t.name===preferred)) picker.value=preferred;
     el('fm-library-use').disabled=false;
   }
@@ -597,7 +727,7 @@
   };
   function moveTo(pos) {
     const at = M.point(...pos);
-    if (unit === 'tail' && !frame().blank) {
+    if (unit === 'tail' && isOpening() && !frame().blank) {
       st.template.pieces.tail.at = st.template.side === 'west' ? M.point(960-at[0],740-at[1]) : at;
       delete frame().positions[unit];
     } else frame().positions[unit] = at;
@@ -654,7 +784,7 @@
   el('fm-steps').onclick = (e) => {
     const next = e.target.closest('[data-step]');
     if (!next) return;
-    editStep(M.steps.findIndex(([phase]) => phase === next.dataset.step));
+    editStep(steps.findIndex(([phase]) => phase === next.dataset.step));
     el('fm-steps').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
   };
   el('fm-unit').onchange = (e) => {
@@ -690,7 +820,8 @@
     downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}), st.template.name+'-'+suffix+'.json');
   }
   el('fm-image').onclick = async () => {
-    const title = st.template.name, [,phase,order] = M.steps[cursor];
+    const title = st.template.name+' · '+chapters[chapter].name, [,phase] = steps[cursor];
+    const order=el('fm-order').textContent;
     try {
       const blob = await FormationImage.capture(board,title,phase,order);
       downloadBlob(blob,title+'-'+phase+'.png'); message('已导出本步站位图。');
@@ -727,7 +858,7 @@
       cancelPlacement();
       pause();
       cursor = 0;
-      step = M.steps[0][0];
+      step = steps[0][0];
       st.template = incoming.template;
       if (incoming.people) {
         st.assigned = incoming.assigned;
@@ -750,20 +881,24 @@
       cancelPlacement();
       pause();
       cursor = Math.round(cursor);
-      step = M.steps[cursor][0];
+      step = steps[cursor][0];
       drag = null;
     },
     render(data, id, openRoster, applyRoster) {
       pause();
       cursor = Math.round(cursor);
-      step = M.steps[cursor][0];
-      if (preset !== id) {
-        cancelPlacement();
+      step = steps[cursor][0];
+      const requestedChapter=FormationStages.selected.get(id) || 'opening';
+      if (preset !== id || chapter!==requestedChapter) {
+        selectChapter(requestedChapter); cancelPlacement();
         cursor = 0;
-        step = M.steps[0][0];
+        step = steps[0][0];
         setSelection('p1');
         drag = null;
       }
+      const saved=FormationStages.selectedSteps.get(id+'|'+chapter);
+      const wanted=steps.findIndex(([key])=>key===saved);
+      if(wanted>=0){cursor=wanted;step=steps[wanted][0];}
       draft = data;
       preset = id;
       applyPeople = applyRoster;

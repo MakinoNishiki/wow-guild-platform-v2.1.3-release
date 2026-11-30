@@ -30,3 +30,11 @@ P1 中央单位为附有「剧毒母体」的疫鳞畸体，复用 `wretch` 的�
 ## 八种地标
 
 星星（金）、大饼（橙）、菱形（紫）、三角（绿）、月亮（银蓝）、方块（蓝）、叉子（红）、骷髅（象牙白）均采用 48 × 48 矢量画布和深色轮廓。地图上可直接看形状区分，名称由编辑器提供。SVG 内含切面与边缘高光，缩放和导出均使用同一份原图。
+
+## 战斗场景
+
+全场走廊及碎台使用 RaidPlan 发布的乌拉特克正交场地图。游戏底图和自绘战术底图使用相同的取景范围，切换时保留单位的落点与朝向。P3 按所选象限裁切，图中站位由本团模板决定。[乌拉特克主平台](https://cdn.raidplan.io/raid/wow.venomabyss/map/08.ulatek-ort-platform-v85.jpg) · [全场与双廊](https://cdn.raidplan.io/raid/wow.venomabyss/map/08.ulatek-ort-full-v185.jpg) · [四块碎台](https://cdn.raidplan.io/raid/wow.venomabyss/map/08.ulatek-ort-broken-v85.jpg)
+
+双廊远端补用同一套 RaidPlan 左、右走廊俯视图，两张原图均为 2448 × 1371。局部镜头按团长当前方案中本队队员、目标与附近的蛋取景。运营给出的两张排位参考图分别对应全场东北、西北斜廊，编号用于本团分工。后续另一段的预排位置仍可手动校正。[左侧走廊原图](https://cdn.raidplan.io/raid/wow.venomabyss/map/08.ulatek-ort-left-v140.jpg) · [右侧走廊原图](https://cdn.raidplan.io/raid/wow.venomabyss/map/08.ulatek-ort-right-v140.jpg)
+
+Chrome 实测截图使用演示名单。在「分工与发图」选择「破盾取小蛋」可对照两个近景；第二台可核对选中队员与泡罩的关系，第三台展示双尖啸者。[左廊近景](../../../docs/evidence/req219-stages/halls.png) · [右廊近景](../../../docs/evidence/req219-stages/halls-east.png) · [第二块碎台](../../../docs/evidence/req219-stages/ascent-bubble.png) · [第三块碎台](../../../docs/evidence/req219-stages/ascent.png)

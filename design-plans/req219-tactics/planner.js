@@ -98,6 +98,16 @@
     try { TacticsRoster.saveTeam(preset,current()); }
     catch { current().rosterStatus='浏览器未能保存，请在离开前导出配置。'; }
   }
+  function corridorCarriers(template,assigned,people) {
+    const byName=new Map(people.map(p=>[p.name,p]));
+    const bySlot=Object.fromEntries(template.slots.map(s=>[s.id,byName.get(assigned[s.id])]));
+    const {halls}=TacticsFormation.stageRoles(template,bySlot);
+    const duties={};
+    for (const [id,row] of Object.entries(halls)) {
+      if (row.duty && bySlot[id]) duties[FormationStages.groups.halls[row.g]+row.duty]=bySlot[id].name;
+    }
+    return duties;
+  }
   function reconcileRoster(delta, d) {
     const members = new Map(d.people.map(p => [p.name, p]));
     const member = old => members.get(delta.renamed.get(old) || old);
@@ -156,6 +166,14 @@
       remaining ? remaining+' 人专精待确认' : '',
       released ? released+' 个原指定技能需重新分配' : '',
     ].filter(Boolean);
+    if (delta.previousPeople.length) {
+      const before=corridorCarriers(formation.template,previous,delta.previousPeople);
+      const after=corridorCarriers(formation.template,formation.assigned,d.people);
+      for (const job of new Set([...Object.keys(before),...Object.keys(after)])) {
+        if ((delta.renamed.get(before[job]) || before[job])!==after[job])
+          note.push(job+' '+(before[job] || '待补位')+' → '+(after[job] || '待补位'));
+      }
+    }
     if (formation.saved && formation.dirty) {
       try { TacticsFormation.save(preset,formation,d.people); }
       catch (e) { note.push(e.message); }
@@ -834,6 +852,13 @@
       const url = new URL(location.href);
       url.searchParams.set('preset', entryPreset);
       history.replaceState(history.state, '', url);
+    }
+    const chapter=entry.get('chapter');
+    if (chapter && Object.hasOwn(FormationStages.chapters,chapter)) {
+      FormationStages.selected.set(entryPreset,chapter);
+      const step=entry.get('step');
+      if ((FormationStages.chapters[chapter].steps || TacticsFormation.steps).some(([id])=>id===step))
+        FormationStages.selectedSteps.set(entryPreset+'|'+chapter,step);
     }
     selectPreset(entryPreset);
     $('preset').value = entryPreset;

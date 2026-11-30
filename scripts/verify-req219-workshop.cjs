@@ -51,7 +51,7 @@ async function verify() {
       return [template.version, template.frames.pull.blank, template.frames.first.positions.first,
         template.frames.pickup.positions.p2,template.slots[1].egg,template.pieces.tail.kind];
     });
-    assert.deepEqual(migrated,[4,false,[661,461],[360,240],'egg2','tail']);
+    assert.deepEqual(migrated,[6,false,[661,461],[360,240],'egg2','tail']);
     assert.equal(await token('tail').isVisible(),false);
     assert.equal(await board.locator('[data-unit^="p"]:visible').count(),20);
     const distances = await page.evaluate(() => {

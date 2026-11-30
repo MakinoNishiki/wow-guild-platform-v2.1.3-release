@@ -6,9 +6,9 @@ const FormationImage = (() => {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
-  async function rasterize(board) {
+  async function rasterize(board, viewBox = '0 0 960 740', images = new Map()) {
     const svg = board.cloneNode(true);
-    svg.setAttribute('viewBox','0 0 960 740');
+    svg.setAttribute('viewBox',viewBox);
     svg.setAttribute('width','960');
     svg.setAttribute('height','740');
     svg.removeAttribute('id');
@@ -21,8 +21,7 @@ const FormationImage = (() => {
       const computed = getComputedStyle(originals[i]);
       for (const key of styles) labels[i].style.setProperty(key,computed.getPropertyValue(key));
     }
-    for (const node of svg.querySelectorAll('[style*="display: none"],.fm-hit,title')) node.remove();
-    const images = new Map();
+    for (const node of svg.querySelectorAll('[style*="display: none"],.fm-hit,title,[data-log-overlay]')) node.remove();
     for (const node of svg.querySelectorAll('image')) {
       const url = node.getAttribute('href');
       if (!images.has(url)) images.set(url,fetch(url).then(async response => {
