@@ -45,7 +45,8 @@
       classColor: spellColor(s),
     })),
   ]);
-  let preset = 'practice',
+  presets.team = { ...presets.practice, name:'我的团队', note:'使用本团出战名单 · 时间轴可按开荒进度调整' };
+  let preset = 'team',
     view = 'plan',
     selected = 0;
   const drafts = new Map();
@@ -66,18 +67,24 @@
   let reviewPeople;
   function initial(id) {
     const saved = TacticsFormation.read(id).restored;
-    const people = saved || (id === 'local' ? reviewPeople : roster(presets[id].live));
-    const bench = [
+    const own = TacticsRoster.loadTeam(id);
+    const samples = id==='team' || id==='local' ? [] : roster(presets[id].live);
+    const people = own?.people || saved || (id === 'local' ? reviewPeople : samples);
+    const practiceBench = [
       { name: '溪桥', spec: '德鲁伊·恢复', load: [{ id: 102342, cd: 90, charges: 1 }] },
       { name: '雾舟', spec: '武僧·织雾', load: [] },
       { name: '金穗', spec: '圣骑士·神圣', load: [{ id: 31821, cd: 180, charges: 1, devotion: true }] },
     ];
+    const samplePool = id==='practice' ? [...samples,...practiceBench] : samples;
+    const exampleRoster = own ? own.exampleRoster : !!samples.length && (!saved || saved.every(p=>samplePool.some(s=>s.name===p.name)));
+    const bench = own?.bench || (exampleRoster && id==='practice' ? samplePool : []);
     const windows = presets[id].raidWindows.map((w) => ({ ...w }));
     return {
       people,
+      exampleRoster,
       tankEvidence: savedTankEvidence(id),
       bench: bench.filter(b => !people.some(p => p.name === b.name)),
-      rosterSource: saved ? '已保存的站位方案' : id === 'local' ? '本机导入的出战配置' : '',
+      rosterSource: own?.rosterSource || (saved ? '已保存的站位方案' : id === 'local' ? '本机导入的出战配置' : ''),
       locks: {},
       windows,
       raidLocks: {},
@@ -88,6 +95,10 @@
   }
   const current = () => drafts.get(preset),
     times = () => presets[preset].times;
+  function saveRoster() {
+    try { TacticsRoster.saveTeam(preset,current()); }
+    catch { current().rosterStatus='浏览器未能保存，请在离开前导出配置。'; }
+  }
   function annotate(container) {
     WBGlossary.decorate(container);
   }
@@ -126,7 +137,9 @@
     $('context-note').textContent = presets[preset].note;
     $('log-link').hidden = !presets[preset].url;
     if (presets[preset].url) $('log-link').href = presets[preset].url;
-    for (const section of views) $(section).hidden = view !== section;
+    const empty = !d.people.length && view!=='roster' && view!=='guide';
+    $('team-empty').hidden=!empty;
+    for (const section of views) $(section).hidden = empty || view !== section;
     if (view !== 'duties') $('duties').replaceChildren();
     if (view !== 'raid') {
       $('raid-rows').replaceChildren(); $('axis-extras-body').replaceChildren();
@@ -136,6 +149,7 @@
     document
       .querySelectorAll('[data-view]')
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+    if(empty) return;
     if (view === 'brief') {
       TacticsBrief.render(d, preset, TacticsTank.assignment(tankContext()), TacticsRaid.snapshot(d, preset));
       return;
@@ -149,6 +163,7 @@
         });
       }, people => {
         TacticsRoster.apply(d,people,'可编辑站位方案');
+        saveRoster();
         recalc('已载入站位方案的出战名单。');
       });
       return;
@@ -171,7 +186,7 @@
     $('out').innerHTML = d.people.map((p) => opt(p.name, p.name + ' · ' + p.spec)).join('');
     $('out').value = d.people.some((p) => p.name === out) ? out : d.people[2].name;
     $('in').innerHTML = d.bench.map((p) => opt(p.name, p.name + ' · ' + p.spec)).join('');
-    $('bench-note').hidden = !presets[preset].live;
+    $('bench-note').textContent=d.bench.length ? (d.exampleRoster ? '演练替补，仅供示例试换。' : '替补来自本团名单。') : '尚无可换入的替补。';
     if (d.bench.some((p) => p.name === sub)) $('in').value = sub;
     $('in').disabled = $('replace').disabled = !d.bench.length;
     $('changes').innerHTML = d.message;
@@ -429,9 +444,32 @@
     const d = current();
     $('roster-title').textContent = d.people.length + ' 名出战角色';
     $('roster-note').textContent =
-      (d.rosterSource ? '当前名单来自' + d.rosterSource + '。' : presets[preset].live ? '上场专精取自本次日志，姓名已匿名。' : '当前使用演练阵容。') +
+      (d.rosterSource ? '当前名单来自' + d.rosterSource + '。' : !d.people.length ? '先导入本团名单。' : presets[preset].live ? '上场专精取自本次日志，姓名已匿名。' : '当前使用演练阵容。') +
       ' 勾选本次出战可用的技能，供减伤、恢复、支援和主备分工使用。';
     $('roster-status').textContent = d.rosterStatus || '';
+    $('team-position').disabled=!d.people.length;
+    $('edit').disabled=$('save-roster').disabled=!d.people.length;
+    $('bench-count').textContent=d.bench.length+' 人';
+    $('bench-members').replaceChildren(...d.bench.map((p,i)=>{
+      const row=document.createElement('details'),summary=document.createElement('summary'),remove=document.createElement('button');
+      row.dataset.reserve=p.name;summary.textContent=p.name+' · '+p.spec;row.append(summary);
+      const select=document.createElement('select');select.setAttribute('aria-label','替补 '+p.name+' 的专精');TacticsRoster.specOptions(select,p.classHint,p.spec);
+      select.onchange=()=>{p.spec=select.value;if(p.spec!=='待确认')p.classHint=p.spec.split('·')[0];p.load=p.load.filter(l=>spellById.get(l.id)?.specs.includes(p.spec));saveRoster();renderRoster();$('bench-members').children[i].open=true;};
+      const skills=document.createElement('div');
+      skills.innerHTML=TacticsLibrary.rosterSkills(spells.filter(s=>s.specs.includes(p.spec)),p,i,html,true);
+      skills.onchange=e=>{
+        const input=e.target;
+        if(input.hasAttribute('data-bench-aura')){
+          const s=p.load.find(l=>l.id===31821);if(s)s.devotion=input.checked;
+        }else if(input.hasAttribute('data-bench-skill')){
+          const id=Number(input.dataset.spell);p.load=p.load.filter(l=>l.id!==id);
+          if(input.checked)p.load.push({id,cd:TacticsData.baseCd(spellById.get(id),p.spec),charges:1});
+        }else return;
+        saveRoster();renderRoster();$('bench-members').children[i].open=true;
+      };
+      remove.type='button';remove.textContent='移除替补';remove.setAttribute('aria-label','移除替补 '+p.name);
+      remove.onclick=()=>{d.bench.splice(i,1);saveRoster();renderRoster();};row.append(select,skills,remove);return row;
+    }));
     $('members').innerHTML = d.people
       .map((p, i) => {
         const allowed = spells.filter((s) => s.specs.includes(p.spec));
@@ -441,13 +479,13 @@
         const portrait = specArt || classArt;
         const icon = portrait ? '<span class="roster-portrait"><img src="../../' + portrait + '" width="32" height="32" alt="">' +
           (specArt && classArt ? '<img class="class-corner" src="../../' + classArt + '" alt="">' : '') + '</span>' : '';
-        const mastery = p.load.find((l) => l.id === 31821);
-        const aura = mastery
-          ? `<label><input type="checkbox" data-aura="${i}" ${mastery.devotion ? 'checked' : ''}>使用虔诚光环</label>`
-          : '';
-        return `<div class="member"><div class="roster-identity">${icon}<div><strong data-wb-skip>${html(p.name)}</strong><small style="color:${IconMap.classColor(cls) || 'var(--dim)'}">${html(cls && spec === '待确认' ? cls + ' · 专精待确认' : p.spec)}</small></div></div>${allowed.map((s) => `<div class="member-skill"><input type="checkbox" aria-label="确认${html(p.name)}的${s.name}" data-member="${i}" data-spell="${s.id}" ${p.load.some((l) => l.id === s.id) ? 'checked' : ''}><span>${s.name}</span></div>`).join('')}${aura}</div>`;
+        return `<div class="member"><div class="roster-identity">${icon}<div><strong data-wb-skip>${html(p.name)}</strong><small style="color:${IconMap.classColor(cls) || 'var(--dim)'}">${html(cls && spec === '待确认' ? cls + ' · 专精待确认' : p.spec)}</small></div></div><select data-member-spec="${i}" aria-label="修改${html(p.name)}的专精"></select>${TacticsLibrary.rosterSkills(allowed,p,i,html)}</div>`;
       })
       .join('');
+    for(const select of $('members').querySelectorAll('[data-member-spec]')) {
+      const p=d.people[Number(select.dataset.memberSpec)];
+      TacticsRoster.specOptions(select,p.classHint,p.spec);
+    }
     annotate($('members'));
   }
   function selectPreset(k) {
@@ -459,12 +497,10 @@
     $('error').textContent = '';
     render();
   }
-  $('preset').innerHTML = Object.entries(presets)
-    .map(([k, v]) => opt(k, v.name))
-    .join('');
+  $('preset').innerHTML = opt('team','我的团队')+'<optgroup label="演练与日志示例">'+Object.entries(presets).filter(([k])=>k!=='team').map(([k,v])=>opt(k,v.name)).join('')+'</optgroup>';
   $('preset').onchange = () => {
     const url = new URL(location.href);
-    if (view === 'formation' || url.searchParams.has('preset')) {
+    {
       url.searchParams.set('preset', $('preset').value);
       history.replaceState(history.state, '', url);
     }
@@ -570,19 +606,55 @@
       added = d.bench[j];
     d.people[i] = added;
     d.bench[j] = removed;
+    saveRoster();
     recalc(`${removed.name} 下场，${added.name} 上场。`);
   };
   const openFormationRoster = TacticsRoster.connect({
-    current, recalc, editingRoster: () => view === 'roster', presetName: () => presets[preset].name,
+    current, recalc: message=>{saveRoster();recalc(message);}, editingRoster: () => view === 'roster', presetName: () => presets[preset].name,
   });
+  $('team-start').onclick=()=>{showView('roster');openFormationRoster(()=>showView('formation'));};
+  $('team-example').onclick=()=>{$('preset').value='practice';$('preset').onchange();};
+  $('team-position').onclick=()=>showView('formation');
+  $('team-open-plan').onclick=()=>$('team-plan-file').click();
+  $('team-plan-file').onchange=async event=>{
+    const file=event.target.files[0],d=current(),id=preset;event.target.value='';
+    if(!file) return;
+    try {
+      if(file.size>192*1024) throw Error('请选择 192 KB 以内的含名单方案。');
+      const loaded=await TacticsFormation.readFile(JSON.parse(await file.text()));
+      if(!loaded.people) throw Error('请使用「导出含名单方案」生成的文件。');
+      if(d!==current() || $('team-empty').hidden) return;
+      const st=TacticsFormation.read(id);
+      Object.assign(st,{template:loaded.template,assigned:loaded.assigned,locks:loaded.locks,dirty:true});
+      TacticsRoster.apply(d,loaded.people,'含名单方案');saveRoster();recalc('已载入含名单方案。');showView('formation');
+    } catch(e) { $('team-start-status').textContent=e.message; }
+  };
+  TacticsRoster.specOptions($('bench-spec'));
+  $('manage-bench').onclick=e=>{e.preventDefault();showView('roster');$('bench-editor').open=true;$('bench-name').focus();};
+  $('bench-add').onsubmit=e=>{
+    e.preventDefault();const d=current(), name=$('bench-name').value.trim();
+    if(!TacticsRoster.validName(name) || [...d.people,...d.bench].some(p=>p.name===name) || d.bench.length>=40){
+      $('bench-status').textContent='请核对角色名与同名成员，替补最多 40 人。';return;
+    }
+    d.bench.push({name,spec:$('bench-spec').value,load:[]});saveRoster();$('bench-add').reset();
+    renderRoster();$('bench-status').textContent='已添加 '+name+'。';
+  };
   $('members').onchange = (e) => {
+    if(e.target.matches('[data-member-spec]')) {
+      const p=current().people[Number(e.target.dataset.memberSpec)];
+      p.spec=e.target.value;if(p.spec!=='待确认')p.classHint=p.spec.split('·')[0];
+      p.load=p.load.filter(l=>spellById.get(l.id)?.specs.includes(p.spec));
+      saveRoster();recalc('已更新 '+p.name+' 的专精。');
+      $('members').querySelector('[data-member-spec="'+e.target.dataset.memberSpec+'"]')?.focus();
+      return;
+    }
     if (e.target.matches('[data-aura]')) {
       const i = e.target.dataset.aura,
         ability = current().people[i].load.find((l) => l.id === 31821);
       if (e.target.checked) ability.devotion = true;
       else delete ability.devotion;
       $('editor').hidden = true;
-      recalc('已更新虔诚光环配置。');
+      saveRoster();recalc('已更新虔诚光环配置。');
       $('members')
         .querySelector('[data-aura="' + i + '"]')
         .focus();
@@ -594,7 +666,7 @@
     p.load = p.load.filter((l) => l.id !== id);
     if (e.target.checked) p.load.push({ id, cd: TacticsData.baseCd(spellById.get(id), p.spec), charges: 1 });
     $('editor').hidden = true;
-    recalc('已重新核对 ' + p.name + ' 的技能。');
+    saveRoster();recalc('已重新核对 ' + p.name + ' 的技能。');
     $('members')
       .querySelector(`[data-member="${current().people.indexOf(p)}"][data-spell="${id}"]`)
       ?.focus();
@@ -680,7 +752,7 @@
         main.removeAttribute('aria-busy');
       }
     }
-    const entryPreset = Object.hasOwn(presets, entry.get('preset')) ? entry.get('preset') : 'practice';
+    const entryPreset = Object.hasOwn(presets, entry.get('preset')) ? entry.get('preset') : 'team';
     selectPreset(entryPreset);
     $('preset').value = entryPreset;
     if (view === 'duties' && entry.get('scenario') === 'm7') {

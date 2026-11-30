@@ -4,11 +4,13 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
 const review = pathToFileURL(path.resolve(__dirname, '../design-plans/req219-tactics/index.html')).href;
-const target = process.argv[2] || review;
+const entryUrl = new URL(process.argv[2] || review);
+if (!entryUrl.searchParams.has('preset')) entryUrl.searchParams.set('preset', 'practice');
+const target = entryUrl.href;
 const expectedSkillIds = [
-  118, 339, 408, 740, 774, 871, 2139, 5782, 6940, 8122, 15487, 22812, 22842, 29166, 31821,
-  33206, 45524, 46968, 48792, 49576, 51052, 57994, 61336, 62618, 97462, 98008,
-  102342, 115078, 115310, 116844, 119381, 179057, 187650, 217832, 358385, 1234195,
+  118, 339, 408, 740, 774, 871, 1766, 2139, 5782, 6552, 6940, 8122, 15487, 22812, 22842, 29166, 31821,
+  33206, 45524, 46968, 48792, 49576, 51052, 57994, 61336, 62618, 64843, 97462, 98008,
+  102342, 115078, 115310, 116705, 116844, 119381, 147362, 179057, 187650, 196718, 217832, 358385, 1234195,
 ];
 
 async function verifyUnitHud(page, ids) {
@@ -716,6 +718,11 @@ async function verify() {
     assert.match(await at('.axis-row').first().innerText(), /光环掌握|待补位/);
     assert.doesNotMatch(await at('.axis-row').first().locator('p').first().innerText(), /灵魂链接图腾/);
     await page.reload();
+    assert.equal(await at('#preset').inputValue(), 'pull5');
+    // The next exercise starts from a fresh training roster. Preset and lineup
+    // now survive a normal reload, so explicitly reset this isolated QA context.
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(target);
     await view('plan');
     assert.match(await value('#coverage'), /3 \/ 3/);
     await round(1).click();
@@ -761,9 +768,19 @@ async function verify() {
     assert.match(await round(0).innerText(), /牺牲祝福[\s\S]*第二层保护待核实/);
     await round(1).click();
     assert.match(await value('#details'), /还差 50 秒/);
+    // A log supplies its participants only. Enter the reserve before swapping.
+    await view('roster');
+    await at('#bench-editor > summary').click();
+    await at('#bench-name').fill('溪桥');
+    await at('#bench-spec').selectOption('德鲁伊·恢复');
+    await at('#bench-add button[type="submit"]').click();
+    await view('plan');
     await at('#out').selectOption('角色03');
     await at('#in').selectOption('溪桥');
     await at('#replace').click();
+    await view('roster');
+    await at('[data-member="2"][data-spell="102342"]').check();
+    await view('plan');
     assert.match(await value('#coverage'), /1 \/ 2/);
     assert.match(await round(1).innerText(), /铁木树皮|牺牲祝福/);
     await at('#preset').selectOption('pull4');
@@ -1017,7 +1034,7 @@ async function verify() {
     await verifyDutiesAndEvidence(browser);
     assert.deepEqual(errors, []);
     console.log(
-      'Chrome passed: tank and raid assignments, unified impact protection and recovery, cooldown conflicts, recorded tank hits and comparable fights, M8 interrupts and M7 control, roster and DFT/JSON import, 36 skills and talent/hero/S2 set previews isolated from scheduling, journal filters and deep links, HUD scenarios, reduced-motion timers, Chinese chapters and fallback, creature zoom and narrow layouts.',
+      'Chrome passed: tank and raid assignments, unified impact protection and recovery, cooldown conflicts, recorded tank hits and comparable fights, M8 interrupts and M7 control, roster and DFT/JSON import, 42 skills and talent/hero/S2 set previews isolated from scheduling, journal filters and deep links, HUD scenarios, reduced-motion timers, Chinese chapters and fallback, creature zoom and narrow layouts.',
     );
   } finally {
     await browser.close();

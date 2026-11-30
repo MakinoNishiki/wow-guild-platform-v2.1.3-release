@@ -33,8 +33,12 @@ const TacticsFormationFloor = (() => {
     <path d="m282 293 18 17 18-17-10 24-8 9-8-9Zm8 30 10 11 10-11"/></g>
     </svg>`;
   return {
-    layer(skin) {
-      if (skin === 'tactical') return tactical;
+    preferred() {
+      try { return localStorage.getItem('wb:req219:floor') === 'tactical' ? 'tactical' : 'game'; }
+      catch { return 'game'; }
+    },
+    layer(skin, prefix = 'fm-') {
+      if (skin === 'tactical') return tactical.replaceAll('fm-',prefix);
       return `<image ${bounds} preserveAspectRatio="none" href="art/ulatek-platform.jpg" aria-hidden="true"/>
         <rect ${bounds} fill="#0b171b" opacity=".34" pointer-events="none"/>`;
     },

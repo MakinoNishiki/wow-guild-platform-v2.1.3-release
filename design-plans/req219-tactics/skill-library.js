@@ -119,6 +119,14 @@
         if (!id.startsWith('role.')) tags.append(tagButton(id));
       }
       card.querySelector('.spec-family').after(tags);
+      if (spell.cast?.learnedLevel || spell.cast?.talent) {
+        const source = document.createElement('p');
+        source.className = 'muted';
+        source.textContent = spell.cast.learnedLevel
+          ? spell.cast.learnedLevel + '级默认习得，按出战专精自动计入。'
+          : '天赋技能，可在出战名单中确认是否已点。';
+        tags.after(source);
+      }
       if (spell.conditions || spell.target) {
         const more = document.createElement('details'), title = document.createElement('summary');
         title.textContent = '目标与限制';
@@ -131,5 +139,50 @@
       TacticsModifiers.mount(card, spell);
     }
   }
-  window.TacticsLibrary = { init, results, decorateCards };
+  const rosterGroups = {
+    protection:'团队保护', recovery:'团队抬血', external:'单体外部减伤', mana:'法力支援',
+    interrupt:'打断', areaControl:'群体控制', singleControl:'单体控制', personal:'自身防护与治疗', other:'其他辅助',
+  };
+  function rosterGroup(spell) {
+    if (TacticsAssignment.raidGroups.includes(spell.group)) return 'protection';
+    if (spell.group === '团队治疗') return 'recovery';
+    if (spell.group === '外部减伤') return 'external';
+    if (spell.group === '法力支援') return 'mana';
+    if (spell.group === '打断') return 'interrupt';
+    if (spell.roles.includes('控制')) return spell.area && spell.cardinality === 'many' ? 'areaControl' : 'singleControl';
+    if (spell.targetSide === '友方' && spell.scope === '自身') return 'personal';
+    return 'other';
+  }
+  const openSections = new Set();
+  document.addEventListener('toggle', e => {
+    const key = e.target.dataset?.memberSkillSection;
+    if (!key || !e.target.isConnected) return;
+    if (e.target.open) openSections.add(key); else openSections.delete(key);
+  }, true);
+  function rosterSkills(allowed, person, i, html, bench = false) {
+    const groups = new Map();
+    for (const spell of allowed) {
+      const key = rosterGroup(spell);
+      if (!groups.has(key)) groups.set(key, []);
+      const known = TacticsData.alwaysKnown(spell, person.spec);
+      const selected = person.load.find(l => l.id === spell.id);
+      const attr = bench ? 'data-bench-skill' : 'data-member';
+      const aura = spell.id === 31821 && selected
+        ? '<label class="member-skill"><input type="checkbox" '+(bench ? 'data-bench-aura' : 'data-aura')+'="'+i+'" '+(selected.devotion?'checked':'')+'>使用虔诚光环</label>'
+        : '';
+      groups.get(key).push('<label class="member-skill"><input type="checkbox" aria-label="确认'+html(person.name)+'的'+spell.name+
+        '" '+attr+'="'+i+'" data-spell="'+spell.id+'" '+(known?'checked disabled':selected?'checked':'')+'><span>'+spell.name+
+        (known?' · 默认已学':'')+'</span></label>'+aura);
+    }
+    return Object.entries(rosterGroups).filter(([key])=>groups.has(key)).map(([key,label])=>{
+      const content = groups.get(key).join('');
+      if (key === 'personal' || key === 'other' || key === 'singleControl') {
+        const section = JSON.stringify([bench,person.name,person.spec,key]);
+        return '<details class="member-use" data-use="'+key+'" data-member-skill-section="'+html(section)+'" '+
+          (openSections.has(section)?'open':'')+'><summary>'+label+'（'+groups.get(key).length+'）</summary>'+content+'</details>';
+      }
+      return '<div class="member-use" data-use="'+key+'" role="group" aria-label="'+label+'"><small>'+label+'</small>'+content+'</div>';
+    }).join('');
+  }
+  window.TacticsLibrary = { init, results, decorateCards, rosterSkills };
 })();

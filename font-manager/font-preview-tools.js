@@ -2,11 +2,48 @@
 (() => {
   'use strict';
   const data = window.WB_SCENE_DATA;
+  if (!data || !data.sets || !data.sets.sc || !data.sets.tc) return;
   const simplified = Array.from(data.sets.sc, c => c.codePointAt(0));
   const traditional = Array.from(data.sets.tc, c => c.codePointAt(0));
   const combined = [...new Set([...simplified, ...traditional])];
   const coverageCache = new WeakMap();
   let fontSequence = 0;
+
+  const samplePacks = new Map();
+  const loadingPacks = new Map();
+  function acceptSamples(key, samples) {
+    samplePacks.set(key, samples);
+  }
+  // Standard script tags also work when the offline review is opened via file://.
+  async function loadSample(font) {
+    if (font.r) return;
+    const key = font.pack;
+    if (!/^[a-f0-9]{14}$/.test(key)) throw new Error('字体样张索引无效。');
+    if (!samplePacks.has(key)) {
+      if (!loadingPacks.has(key)) {
+        const request = new Promise((resolve,reject) => {
+          const script = document.createElement('script');
+          const finish = ok => {
+            clearTimeout(timer);
+            script.onload = script.onerror = null;
+            script.remove();
+            if (ok) resolve(); else reject(new Error('未能读取此字体的样张。'));
+          };
+          const timer = setTimeout(() => finish(false), 20000);
+          script.onload = () => finish(samplePacks.has(key));
+          script.onerror = () => finish(false);
+          script.src = 'samples/' + key + '.js';
+          document.head.append(script);
+        }).finally(() => loadingPacks.delete(key));
+        loadingPacks.set(key, request);
+      }
+      await loadingPacks.get(key);
+    }
+    const sample = samplePacks.get(key)[font.n];
+    if (!sample || !Array.isArray(sample.r) || !sample.p || sample.ink?.length !== 3)
+      throw new Error('字体样张数据不完整。');
+    Object.assign(font, sample);
+  }
 
   function hasGlyph(ranges, code) {
     let lo = 0, hi = ranges.length / 2;
@@ -169,7 +206,7 @@
     if(original) return frame;
     if(font.file) {frame.append(localInk(font,i));return frame;}
     const [x,y,right,bottom]=data.crops[i], ink=document.createElement('img');
-    ink.alt='';ink.className='scene-ink';ink.src='data:image/webp;base64,'+data.ink[font.n][i];
+    ink.alt='';ink.className='scene-ink';ink.src='data:image/webp;base64,'+font.ink[i];
     Object.assign(ink.style,{left:x/640*100+'%',top:y/360*100+'%',width:(right-x)/640*100+'%',height:(bottom-y)/360*100+'%'});
     frame.append(ink);return frame;
   }
@@ -188,5 +225,5 @@
     }
     return versions;
   }
-  window.WBFontPreview={coverage,hasGlyph,loadLocal,language,scene,inspectGame,editions,previewEditions};
+  window.WBFontPreview={coverage,hasGlyph,loadLocal,loadSample,acceptSamples,language,scene,inspectGame,editions,previewEditions};
 })();

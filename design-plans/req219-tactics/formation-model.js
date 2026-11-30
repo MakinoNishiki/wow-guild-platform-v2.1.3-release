@@ -50,7 +50,7 @@
   const slotLabel = (s, t) => s.egg ? FormationScene.sectorOf(s).name + ' · ' + (t?.pieces?.[s.egg]?.label || FormationScene.seeds[s.egg]?.[1] || '自定蛋') + '搬运' : s.id === 'p9' ? '首领坦' : s.id === 'p10' ? '响尾坦' : roleNames[s.kind] + '位 ' + s.id.slice(1);
   function requirements(s, p) {
     const role = roleMap.get(p?.spec);
-    if (s.skill && !p?.load.some((l) => l.id === s.skill)) return false;
+    if (s.skill && (!p || !TacticsAssignment.availableLoad(p).some((l) => l.id === s.skill))) return false;
     if (s.kind === 'tank') return role === 'TANK';
     if (s.kind === 'healer') return role === 'HEALER';
     if (s.kind === 'carrier') return !!role && role !== 'TANK';

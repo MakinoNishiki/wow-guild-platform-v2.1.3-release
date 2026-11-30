@@ -97,7 +97,7 @@ async function verify() {
     await page.locator('#page-home.page.active').waitFor();
     await verifyHeading(page, headings.home);
     await page.locator('.ia-tabs a[href="/raid-planner/"]').click();
-    await page.locator('#fm-detail h3').waitFor();
+    await page.locator('#team-empty').waitFor();
     await verifyHeading(page, headings.tactics);
     await page.waitForFunction(() => window.testVisits.length > 0);
     const plannerVisits = await page.evaluate(async () => (await Promise.all(window.testVisits)).map(e => [e.page, e.event]));

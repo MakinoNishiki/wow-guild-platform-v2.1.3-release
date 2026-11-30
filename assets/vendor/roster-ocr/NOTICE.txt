@@ -1,0 +1,13 @@
+Tesseract.js 6.0.1 (Apache-2.0)
+https://github.com/naptha/tesseract.js
+Browser and worker distributions from npm tesseract.js 6.0.1.
+Bundled third-party notices accompany each minified file.
+
+Tesseract.js-core 6.1.2 (Apache-2.0)
+https://github.com/naptha/tesseract.js-core
+The LSTM-only WebAssembly runtime is embedded in tesseract-core-lstm.wasm.js.
+
+English and Simplified Chinese recognition data (Apache-2.0)
+https://github.com/tesseract-ocr/tessdata_best
+From npm @tesseract.js-data/eng and @tesseract.js-data/chi_sim 1.0.0,
+4.0.0_best_int. See LICENSE for the Apache License, version 2.0.

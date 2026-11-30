@@ -2,6 +2,13 @@
   'use strict';
   const { raidGroups, candidates, remaining, windowIssue, protectionTime, schoolFor, continues, spellById, raidPlan } = TacticsAssignment;
   const formationNames = { stack: '同一集合点', spread: '分散 · 光环范围内' };
+  const effectNames={all:'全部用途',reduce:'伤害减免',life:'提高生命上限',chance:'概率规避',heal:'团队抬血',mana:'法力支援'};
+  const filterByDraft=new WeakMap();
+  function protectionEffect(group) {
+    if (group==='团队生命上限') return 'life';
+    if (group==='区域概率规避') return 'chance';
+    return 'reduce';
+  }
   // Older reviews let a leader pin the same pre-impact slot in either workspace.
   // A main-axis pin remains authoritative. Keep the original sheet for readback.
   function prepare(d) {
@@ -58,6 +65,7 @@
           durationSeconds: s.duration,
           group:s.group,
           condition: s.group === '团队生命上限' ? '提高40码内队友生命上限，不降低伤害' :
+            s.group === '区域概率规避' ? '队员须留在8码黑暗内，每次受击有15%几率规避，仍需准备承伤' :
             s.group === '团队光环' ? '已确认虔诚光环，队员须在光环范围内' :
             s.group === '区域魔法减伤' ? '队员留在领域内，仅减免魔法伤害' : '队员全程站在技能区域内',
           active,
@@ -135,7 +143,10 @@
       (protectionSkipped ? '（跳过 '+protectionSkipped+'）' : '') + ' · 伤后抬血 ' + recovered + ' / ' + recoveryRows.length +
       (recoverySkipped ? '（跳过 '+recoverySkipped+'）' : '');
     el('raid-coverage').classList.toggle('warn', count(d.raidPlan) < protectionRows.length || recovered < recoveryRows.length);
-    el('raid-rows').innerHTML = rows
+    const filter=filterByDraft.get(d) || 'all';
+    const box=el('raid-rows');
+    const picker='<label>筛选用途 <select data-axis-filter>'+Object.entries(effectNames).map(([key,name])=>opt(key,name)).join('')+'</select></label>';
+    box.innerHTML = picker + (filter==='mana'?'':rows
       .slice().sort((a,b)=>a.start-b.start).map((r) => {
         const i=r.index;
         const chosen = r.chosen;
@@ -156,7 +167,8 @@
           : r.lock
             ? '原指定人员或技能在本窗不可用，解除指定后可重新匹配。'
             : '请核对人选、天赋与站位。';
-        const alternatives = r.choices
+        const matching = r.choices.filter(c => filter==='all' || protectionEffect(c.group)===filter);
+        const alternatives = matching
           .map(
             (c) =>
               '<li>' +
@@ -176,15 +188,18 @@
           .join('');
         const opts = [
           opt('', '自动分配'),
-          ...r.choices.map((c) => opt(c.key, c.actor + ' · ' + c.spell, c.id)),
+          ...matching.map((c) => opt(c.key, c.actor + ' · ' + c.spell, c.id)),
         ];
         if (r.lock && !r.choices.some((c) => c.key === r.lock))
           opts.push(opt(r.lock, label(r.lock) + ' · 已离场', JSON.parse(r.lock)[1]));
+        else if (r.lock && !matching.some(c=>c.key===r.lock))
+          opts.push(opt(r.lock, label(r.lock) + ' · 当前指定', JSON.parse(r.lock)[1]));
         const mechanic = TacticsData.byEvent(r.spellId);
         const healing = r.recovery ? '<div class="axis-recovery"><b>受击后 · 团队抬血</b><time>'+time(r.recovery.at)+'</time> '+
           (r.recovery.outcome==='skip'?'本轮跳过':TacticsDuties.displayCast(r.recovery.used))+
           ' <button type="button" data-edit-recovery="'+i+'" aria-expanded="'+(d.openRecovery===i)+'">调整回血</button></div>'+
           (d.openRecovery===i?'<div data-recovery-editor="'+i+'"></div>':'') : '';
+        if (filter==='heal') return r.recovery ? '<article class="axis-row"><div class="axis-head"><time>'+time(r.end)+'</time><h3>'+html(r.name)+'</h3></div>'+healing+'</article>' : '';
         return (
           '<article class="axis-row"><div class="axis-head"><time>' +
           time(r.start) +
@@ -193,7 +208,7 @@
           html(r.name) +
           '</h3><span>'+html(r.school)+'伤害</span><span data-axis-term>' + (mechanic?TacticsGuide.badges(mechanic):'') + '</span></div><p class="' +
           (chosen ? 'positive' : 'warn') +
-          '"><span class="axis-decision">受击前 · ' + (chosen?.group === '团队生命上限' ? '提高生命上限' : '伤害减免') + ' · ' + (r.lock ? '团长指定' : '自动安排') + '</span> <b>' +
+          '"><span class="axis-decision">受击前 · ' + (chosen?.group === '团队生命上限' ? '提高生命上限' : chosen?.group === '区域概率规避' ? '概率规避' : '伤害减免') + ' · ' + (r.lock ? '团长指定' : '自动安排') + '</span> <b>' +
           assigned +
           '</b></p><p class="muted">' +
           info +
@@ -208,20 +223,28 @@
           opts.join('') +
           '</select></label><label>受击时间<input data-impact-time="'+i+'" value="'+time(r.start)+'" aria-label="第'+(i+1)+'窗受击时间"></label></div><p id="axis-error-' + i + '" class="assignment-error" role="status"></p>' +
           (r.legacyDuty ? '<p>已沿用原方案的施放时间与指定。 <button type="button" data-clear-legacy="'+i+'">恢复自动保护</button></p>' : '') +
-          healing + (r.custom ? '<button type="button" data-remove-window="'+i+'">移除此窗口</button> ' : '') + (mechanic ? '<button type="button" class="study-mechanic" data-study="' +
+          (filter==='all'?healing:'') + (r.custom ? '<button type="button" data-remove-window="'+i+'">移除此窗口</button> ' : '') + (mechanic ? '<button type="button" class="study-mechanic" data-study="' +
           mechanic.id + '" data-window="' + i + '">查看机制推演 →</button>' : '') +'<details><summary>候选与冷却依据</summary><ul>' +
-          (alternatives || '<li>当前阵容尚无已确认的团队减伤。</li>') +
+          (alternatives || '<li>此用途尚无可选技能。请核对本次出战成员与天赋。</li>') +
           '</ul></details></article>'
         );
       })
-      .join('');
+      .join(''));
+    const select=box.querySelector('[data-axis-filter]');
+    select.value=filter;
+    select.onchange=()=>{
+      filterByDraft.set(d,select.value);
+      display(d,helpers);
+      box.querySelector('[data-axis-filter]').focus({preventScroll:true});
+    };
     el('raid-rows')
       .querySelectorAll('[data-axis-term]')
       .forEach((node) => WBGlossary.decorate(node));
     rows.forEach((r, i) => {
       const box = el('raid-rows');
-      box.querySelector('[data-position="' + i + '"]').value = r.formation;
       const assignee = box.querySelector('[data-assignee="' + i + '"]');
+      if (!assignee) return;
+      box.querySelector('[data-position="' + i + '"]').value = r.formation;
       assignee.value = r.lock || '';
       assignee.style.color = assignee.selectedOptions[0]?.style.color || '';
     });
@@ -229,11 +252,16 @@
     const editor = el('raid-rows').querySelector('[data-recovery-editor]');
     if (editor) TacticsDuties.render(editor,d,{...dutyOptions,eventId:'w'+editor.dataset.recoveryEditor+'heal'});
     const extras=el('axis-extras');
-    extras.querySelector('summary').textContent='资源支援与额外回血';
-    if(extras.open) TacticsDuties.render(el('axis-extras-body'),d,dutyOptions);
+    extras.hidden=!['all','mana','heal'].includes(filter);
+    el('axis-add').hidden=filter==='mana' || filter==='heal';
+    const extraNeed=filter==='mana'||filter==='heal' ? filter : null;
+    extras.querySelector('summary').textContent=extraNeed==='mana'?'法力支援':extraNeed==='heal'?'额外回血':'资源支援与额外回血';
+    if(extraNeed) extras.open=true;
+    const extraOptions={...dutyOptions,needFilter:extraNeed};
+    if(extras.open) TacticsDuties.render(el('axis-extras-body'),d,extraOptions);
     else el('axis-extras-body').replaceChildren();
     extras.ontoggle = () => {
-      if (extras.open) TacticsDuties.render(el('axis-extras-body'),d,dutyOptions);
+      if (extras.open) TacticsDuties.render(el('axis-extras-body'),d,extraOptions);
       else el('axis-extras-body').replaceChildren();
     };
   }

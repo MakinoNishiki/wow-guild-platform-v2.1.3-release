@@ -64,15 +64,27 @@
     select.replaceChildren(...people.map(p => new Option(p.name, p.name)));
     if (people.some(p => p.name === preferred)) select.value = preferred;
   }
-  function drawMap(sheet) {
+  function drawMap(sheet, formation, draft, state) {
     const caption = textNode('p', sheet.caption, 'brief-caption');
     const field = textNode('div', '', 'brief-field');
-    const boss = textNode('div', '血腥响尾 · 幽魂盘卷', 'brief-boss');
-    const icon = document.createElement('img');
-    icon.src = TacticsData.byId.get(1287265).image;
-    icon.width = icon.height = 28;
-    icon.alt = '';
-    boss.prepend(icon);
+    const controls=textNode('div','','brief-controls');
+    const maps=textNode('div','','brief-positions');
+    const steps=['first','second'];
+    const changeStep=(i)=>{
+      state.step=i;
+      Array.from(controls.children).forEach((button,index)=>button.setAttribute('aria-pressed',String(index===i)));
+      Array.from(maps.children).forEach((panel,index)=>{panel.hidden=index!==i;});
+    };
+    steps.forEach((step,i)=>{
+      const button=textNode('button',sheet.labels[i]);
+      button.type='button';
+      button.onclick=()=>changeStep(i);
+      const panel=textNode('div','','brief-position');
+      maps.append(panel);
+      controls.append(button);
+      BriefPosition.render(panel,formation,draft.people,step);
+    });
+    changeStep(state.step || 0);
     const zones = textNode('div', '', 'brief-groups');
     sheet.teams.forEach((people, i) => {
       const zone = textNode('section', '', 'brief-group');
@@ -80,8 +92,19 @@
       zone.append(textNode('h3', sheet.labels[i]), textNode('small', '冲击点 10 码内 · ' + people.length + ' 人 · 搬蛋 ' + carriers + ' 人'));
       const list = textNode('ul', '');
       for (const p of people) {
-        const item = textNode('li', p.name);
+        const item = textNode('li', '');
+        const nameButton=textNode('button', p.name,'brief-member-name');
+        nameButton.type='button';
+        nameButton.setAttribute('aria-label','查看'+p.name+'的个人分工');
+        nameButton.onclick=()=>{
+          const select=el('brief-member');
+          select.value=p.name;
+          select.dispatchEvent(new Event('change'));
+        };
+        item.append(nameButton);
         item.dataset.briefName = p.name;
+        item.dataset.group = i;
+        item.draggable = true;
         item.title = p.spec;
         const dot = textNode('i', '', 'brief-dot');
         dot.style.setProperty('--class', classColor(p));
@@ -93,11 +116,12 @@
       zone.append(list);
       zones.append(zone);
     });
-    field.append(boss, zones);
-    el('brief-map').replaceChildren(caption, field);
+    field.append(textNode('p','拖动一名团员到另一组的团员姓名上，可互换两人的分摊轮次。','muted'), zones);
+    el('brief-map').replaceChildren(caption, controls, maps, field);
+    return Array.from(maps.querySelectorAll('svg[data-brief-step]'));
   }
 
-  function imageOf(sheet) {
+  function imageOf(sheet, maps) {
     const width = 880, margin = 32, gutter = 18, column = (width - margin * 2 - gutter) / 2;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
@@ -124,7 +148,10 @@
     const entryHeight = e => e.lines.length * 29 + 31;
     const tableHeight = 72 + Math.max(...entries.map(team => team.reduce((n, e) => n + entryHeight(e), 0)));
     const orderLines = sheet.orders.map(o => wrap(o.line, width - margin * 2 - 16, 20));
-    const orderTop = 237 + tableHeight;
+    const mapWidth=width-2*margin, mapHeight=mapWidth*740/960;
+    const mapBlock=mapHeight+46;
+    const groupTop=178+maps.length*mapBlock;
+    const orderTop = groupTop + tableHeight + 16;
     const height = orderTop + 96 + orderLines.reduce((n, l) => n + 30 * l.length + 10, 0);
     canvas.width = width * 2;
     canvas.height = height * 2;
@@ -144,17 +171,18 @@
     label('首轮幽魂盘卷分摊作业', margin, 89, 36, '#f0e8d5', true);
     label(sheet.caption, margin, 122, 17, '#b5c2c5');
     label(instruction, margin, 151, 18, '#d8e1df');
-    rect(margin - 8, 170, width - 2 * margin + 16, tableHeight + 59, '#19292a');
-    ctx.textAlign = 'center';
-    label('乌拉特克', width / 2, 205, 22, '#ead2c0', true);
-    ctx.textAlign = 'left';
+    maps.forEach((map,i)=>{
+      const y=172+i*mapBlock;
+      label(sheet.labels[i],margin,y+21,21,i?'#91c7d5':'#ddb879',true);
+      ctx.drawImage(map,margin,y+28,mapWidth,mapHeight);
+    });
     entries.forEach((team, i) => {
       const x = margin + i * (column + gutter);
       const accent = i ? '#91c7d5' : '#ddb879';
-      rect(x, 223, column, tableHeight, i ? '#202f34' : '#29302a');
-      rect(x, 223, column, 3, accent);
-      label(sheet.labels[i] + '  ·  ' + team.length + ' 人', x + 18, 263, 24, accent, true);
-      let y = 302;
+      rect(x, groupTop, column, tableHeight, i ? '#202f34' : '#29302a');
+      rect(x, groupTop, column, 3, accent);
+      label(sheet.labels[i] + '  ·  ' + team.length + ' 人', x + 18, groupTop+40, 24, accent, true);
+      let y = groupTop+79;
       for (const entry of team) {
         rect(x + 18, y - 15, 6, 16, entry.color);
         for (const line of entry.lines) {
@@ -195,7 +223,7 @@
     if (reserve.length) sheet.orders.push({names:reserve.map(p=>p.name),line:'留守或待分配 · '+reserve.map(p=>p.name).join('、')});
     const gaps = formation.template.slots.filter(s=>!formation.assigned[s.id]);
     if (gaps.length) sheet.orders.push({names:[],line:'待补位 · '+gaps.map(s=>TacticsFormation.slotLabel(s,formation.template)).join('、')});
-    drawMap(sheet);
+    const maps=drawMap(sheet,formation,draft,state);
     function orderItem(order) {
       const item = textNode('li', '');
       // Leave character names literal, even when a character shares the name of a spell.
@@ -218,6 +246,15 @@
     updateOptions(el('brief-member'), draft.people, state.member);
     const status = el('brief-status');
     status.textContent = '';
+    const save=el('brief-save');
+    save.disabled=!formation.dirty;
+    save.onclick=()=>{
+      try {
+        TacticsFormation.save(presetId,formation,draft.people);
+        save.disabled=true;
+        status.textContent='本机方案已保存。';
+      } catch (error) { status.textContent=error.message; }
+    };
     function selectMember() {
       state.member = el('brief-member').value;
       const lane = state.teams.get(state.member);
@@ -233,20 +270,64 @@
       for (const item of el('brief-map').querySelectorAll('[data-brief-name]')) {
         item.setAttribute('aria-current', String(item.dataset.briefName === state.member));
       }
+      for (const player of el('brief-map').querySelectorAll('[data-brief-player]')) {
+        player.classList.toggle('brief-current-player',player.dataset.briefPlayer===state.member);
+      }
       status.textContent = '';
     }
     selectMember();
     el('brief-member').onchange = selectMember;
     el('brief-swap').disabled = !teams[0].length || !teams[1].length;
-    el('brief-swap').onclick = () => {
-      const a = el('brief-a').value, b = el('brief-b').value;
-      for (const s of formation.template.slots) {
-        if (formation.assigned[s.id] === a) s.impact = 'second';
-        if (formation.assigned[s.id] === b) s.impact = 'first';
+    function swap(a,b) {
+      const t=formation.template, left=sheet.duties.get(a), right=sheet.duties.get(b);
+      if (left?.impact!=='first' || right?.impact!=='second') return;
+      // Manual overrides for the impact steps follow the physical spot. Opening egg duties stay with their carriers.
+      for (const phase of ['first','second','adds']) {
+        const points=t.frames[phase].positions;
+        const from = points[left.id], to = points[right.id];
+        // An unset position must keep following the impact point when the tail changes sides.
+        if (to === undefined) delete points[left.id];
+        else points[left.id] = to;
+        if (from === undefined) delete points[right.id];
+        else points[right.id] = from;
       }
+      left.impact='second';
+      right.impact='first';
       formation.dirty = true;
       render(draft, presetId, tank, raid);
       status.textContent = b + ' 接第一击，' + a + ' 接第二击。';
+    }
+    el('brief-swap').onclick = () => swap(el('brief-a').value,el('brief-b').value);
+    const zones=el('brief-map').querySelector('.brief-groups');
+    let dragging;
+    let target;
+    function markTarget(next) {
+      target?.classList.remove('brief-drop');
+      target=next;
+      target?.classList.add('brief-drop');
+    }
+    zones.ondragstart=e=>{
+      dragging=e.target.closest('[data-brief-name]');
+      if (!dragging) return;
+      e.dataTransfer.setData('text/plain',dragging.dataset.briefName);
+      e.dataTransfer.effectAllowed='move';
+    };
+    zones.ondragend=()=>{dragging=null;markTarget(null);};
+    zones.ondragleave=e=>{if (!target?.contains(e.relatedTarget)) markTarget(null);};
+    zones.ondragover=e=>{
+      const dest=e.target.closest('[data-brief-name]');
+      if (dragging && dest && dest.dataset.group!==dragging.dataset.group) {
+        e.preventDefault();
+        markTarget(dest);
+        e.dataTransfer.dropEffect='move';
+      }
+    };
+    zones.ondrop=e=>{
+      const dest=e.target.closest('[data-brief-name]');
+      if (!dragging || !dest || dest.dataset.group===dragging.dataset.group) return;
+      e.preventDefault();
+      const pair=[dragging,dest].sort((a,b)=>Number(a.dataset.group)-Number(b.dataset.group));
+      swap(pair[0].dataset.briefName,pair[1].dataset.briefName);
     };
     el('brief-copy').onclick = async () => {
       const note = el('brief-personal');
@@ -262,17 +343,20 @@
         status.textContent = '已选中个人作业，可直接复制。';
       }
     };
-    el('brief-png').onclick = () => {
-      imageOf(sheet).toBlob(blob => {
-        if (!blob) { status.textContent = '长图生成失败，请重试。'; return; }
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = '乌拉特克-P1-幽魂盘卷-' + preset.name + '.png';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
-        status.textContent = '已生成当前 ' + draft.people.length + ' 人的分工长图。';
-      }, 'image/png');
+    el('brief-png').onclick = async () => {
+      try {
+        const pictures=await Promise.all(maps.map(board=>FormationImage.rasterize(board)));
+        imageOf(sheet,pictures).toBlob(blob => {
+          if (!blob) { status.textContent = '长图生成失败，请重试。'; return; }
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = '乌拉特克-P1-幽魂盘卷-' + preset.name + '.png';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 30000);
+          status.textContent = '已生成含两击站位和 '+draft.people.length+' 人分工的长图。';
+        }, 'image/png');
+      } catch {status.textContent='站位图素材未能载入，请重试下载。';}
     };
   }
   window.TacticsBrief = { render };

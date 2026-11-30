@@ -22,8 +22,7 @@
     unit = 'p1',
     drag;
   let placing = false, newKind = null, peopleBySlot = {}, paintEggs, children = new Map();
-  let skin = 'game';
-  try { if (localStorage.getItem('wb:req219:floor') === 'tactical') skin = 'tactical'; } catch {}
+  let skin = TacticsFormationFloor.preferred();
   const lastStep = M.steps.length - 1;
   const stepDuration = 2300;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -396,6 +395,10 @@
     el('fm-status').textContent = st.notice;
     el('fm-save').textContent = st.dirty ? '保存本机方案 *' : '保存本机方案';
     const gaps = t.slots.filter((s) => !st.assigned[s.id]);
+    const missingSpecs = draft.people.filter(p => p.spec === '待确认').length;
+    const missingNotice = el('fm-missing-specs');
+    missingNotice.hidden = missingSpecs === 0;
+    missingNotice.firstElementChild.textContent = missingSpecs + ' 人还需确认专精。补齐后系统会重算坦克、治疗、搬蛋人及开场落点。';
     const conflicts = t.slots.filter(s => {
       const person = draft.people.find(p => p.name === st.assigned[s.id]);
       return person && !M.requirements(s, person);

@@ -6,7 +6,7 @@ const FormationImage = (() => {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
-  async function capture(board, title, phase, instruction) {
+  async function rasterize(board) {
     const svg = board.cloneNode(true);
     svg.setAttribute('viewBox','0 0 960 740');
     svg.setAttribute('width','960');
@@ -15,7 +15,7 @@ const FormationImage = (() => {
     // Inline the screen's typography before detaching from the site stylesheet.
     // Mechanic labels can have distinct alignment, sizes and alert colours.
     const styles = ['font-family','font-size','font-weight','text-anchor','dominant-baseline',
-      'fill','stroke','stroke-width','stroke-linejoin','paint-order','letter-spacing'];
+      'fill','stroke','stroke-width','stroke-linejoin','paint-order','letter-spacing','visibility'];
     const originals = board.querySelectorAll('text'), labels = svg.querySelectorAll('text');
     for (let i=0; i<labels.length; i++) {
       const computed = getComputedStyle(originals[i]);
@@ -39,19 +39,23 @@ const FormationImage = (() => {
       const img = new Image();
       img.src = src;
       await img.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width=1920;
-      canvas.height=1672;
-      const ctx=canvas.getContext('2d');
-      ctx.scale(2,2);
-      ctx.fillStyle='#131e22'; ctx.fillRect(0,0,960,836);
-      ctx.fillStyle='#edcc85'; ctx.font="bold 21px 'Microsoft YaHei',sans-serif";
-      ctx.fillText(title+' · '+phase,18,33,925);
-      ctx.drawImage(img,0,51,960,740);
-      ctx.fillStyle='#d9e2df'; ctx.font="16px 'Microsoft YaHei',sans-serif";
-      ctx.fillText(instruction,18,819,925);
-      return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob ? resolve(blob) : reject(Error('图片导出失败。')),'image/png'));
+      return img;
     } finally { URL.revokeObjectURL(src); }
   }
-  return {capture};
+  async function capture(board, title, phase, instruction) {
+    const img = await rasterize(board);
+    const canvas = document.createElement('canvas');
+    canvas.width=1920;
+    canvas.height=1672;
+    const ctx=canvas.getContext('2d');
+    ctx.scale(2,2);
+    ctx.fillStyle='#131e22'; ctx.fillRect(0,0,960,836);
+    ctx.fillStyle='#edcc85'; ctx.font="bold 21px 'Microsoft YaHei',sans-serif";
+    ctx.fillText(title+' · '+phase,18,33,925);
+    ctx.drawImage(img,0,51,960,740);
+    ctx.fillStyle='#d9e2df'; ctx.font="16px 'Microsoft YaHei',sans-serif";
+    ctx.fillText(instruction,18,819,925);
+    return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob ? resolve(blob) : reject(Error('图片导出失败。')),'image/png'));
+  }
+  return {capture,rasterize};
 })();

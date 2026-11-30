@@ -30,6 +30,8 @@
     return { roles, tags, scope, cardinality, area, targetSide, target, conditions };
   }
   const profiles = {
+    196718: profile(['减伤','生存'], ['概率规避'], '范围', 'many', true, '友方', '施法者周围8码黑暗内的友方', '团队中每次攻击有15%几率规避，无法保证挡下某一击。离开黑暗区域即失去保护。'),
+    64843: profile(['治疗'], ['治疗','提高受到的治疗'], '团队', 'many', true, '友方', '40码内的小队和团队成员', '5秒引导分次抬血，超过5个目标时治疗量降低。引导期间施法者获得守护之魂。'),
     740: profile(['治疗'], ['治疗'], '团队', 'many', true, '友方', '40码内的所有盟友', '引导期间分次治疗；超过5名目标时治疗效果降低。引导时的吸收盾与击退免疫仅作用于施法者。'),
     774: profile(['治疗'], ['治疗'], '单体', 'one', false, '友方', '一名友方目标', '治疗分12秒生效，恢复德的当季套装可由回春术触发源生。'),
     48792: profile(['减伤','生存'], ['伤害减免','免疫昏迷'], '自身', 'one', false, '友方', '施法者本人', '持续期间免疫昏迷，可覆盖各伤害类型。'),
@@ -67,7 +69,22 @@
     45524: profile(['控制'], ['减速'], '单体', 'one', false, '敌方', '一名敌人', '消耗1个符文；只降低移动速度，不限制施法。'),
     15487: profile(['控制','打断'], ['沉默','打断','法术系封锁'], '单体', 'one', false, '敌方', '一名敌人', '对非玩家敌人还能打断正在施放的法术并封锁同系4秒；沉默受目标免疫影响。'),
   };
+  function interrupt(id,name,cd,lock,specs,cast) {
+    return {...spell(id,name,'interrupt','打断',cd,lock,specs,
+      '打断当前施法，并封锁同系法术'+lock+'秒。',cast),
+      ...profile(['打断'],['打断','法术系封锁'],'单体','one',false,'敌方','正在施放可打断法术的一名敌人',
+        cast.range ? '需要远程武器，距离不超过'+cast.range+'码。' : '需要进入近战范围。'),
+      verified:'2026-11-30'};
+  }
   const spells = [
+    {...spell(196718,'黑暗','shadow','区域概率规避',300,8,dh,
+      '在自身周围制造持续8秒的黑暗。团队中，8码内盟友受到攻击时有15%几率避开伤害。',{method:'瞬发',talent:true}),verified:'2026-11-30'},
+    {...spell(64843,'神圣赞美诗','holy','团队治疗',180,5,atSpecs('牧师','神圣'),
+      '引导5秒，治疗40码内的队友。每次治疗使目标受到的治疗提高4%，持续15秒，可叠加。',{method:'引导 5 秒',talent:true,range:40,mana:4.4}),verified:'2026-11-30'},
+    interrupt(147362,'反制射击',24,5,atSpecs('猎人','野兽控制','射击'),{method:'瞬发',talent:true,range:40}),
+    interrupt(6552,'拳击',15,5,warrior,{method:'瞬发',learnedLevel:7}),
+    interrupt(1766,'脚踢',15,6,atSpecs('盗贼','刺杀','狂徒','敏锐'),{method:'瞬发',learnedLevel:6}),
+    interrupt(116705,'切喉手',15,5,atSpecs('武僧','酒仙','踏风'),{method:'瞬发',talent:true}),
     spell(774, '回春术', 'nature', '持续治疗', 0, 12, druid,
       '为一名友方目标施加持续12秒的治疗。', { method: '瞬发', range: 40, mana: 5, talent: true }),
     spell(48792, '冰封之韧', 'shield', '个人减伤', 120, 8, dk,
@@ -219,6 +236,7 @@
   function baseCd(spell, spec) {
     return spell.id === 57994 && spec === '萨满·恢复' ? 30 : spell.cd;
   }
+  const alwaysKnown = (spell,spec) => !!spell.cast?.learnedLevel && spell.specs.includes(spec);
   // Journal sections and log events may have different IDs for the same mechanic.
   const flags = {
     tank: { name: '坦克预警', icon: 'tank-alert', detail: '坦克需要留意的机制。具体处理看该技能的击退、站位或承伤条件。' },
@@ -404,5 +422,5 @@
       url: report + '?fight=4',
     },
   };
-  window.TacticsData = { spells, baseCd, stages, roster, presets, journal, flags, byId, byEvent };
+  window.TacticsData = { spells, baseCd, alwaysKnown, stages, roster, presets, journal, flags, byId, byEvent };
 })();

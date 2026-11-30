@@ -14,13 +14,22 @@ async function run() {
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => {
       const original = CanvasRenderingContext2D.prototype.fillText;
+      const originalImage = CanvasRenderingContext2D.prototype.drawImage;
+      window.drawnMaps = [];
+      CanvasRenderingContext2D.prototype.drawImage = function (img, ...args) {
+        if (img.naturalWidth === 960 && img.naturalHeight === 740) window.drawnMaps.push(args);
+        return originalImage.call(this, img, ...args);
+      };
       window.drawnText = [];
       CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
         window.drawnText.push(text);
         return original.call(this, text, ...args);
       };
     });
-    await page.goto(url + '#view-brief');
+    const practice=new URL(url);
+    practice.searchParams.set('preset','practice');
+    practice.hash='view-brief';
+    await page.goto(practice.href);
     const teams = page.locator('.brief-group');
     assert.equal(await teams.count(), 2);
     const names = async i => teams.nth(i).locator('li').evaluateAll(items => items.map(item => item.dataset.briefName));
@@ -29,6 +38,25 @@ async function run() {
     assert.equal(groupB.length, 9);
     assert.equal(await teams.locator('li small').count(),8);
     assert.equal(new Set([...groupA, ...groupB]).size, 19);
+    const map = page.locator('[data-brief-step="first"]');
+    assert.equal(await map.locator('[data-brief-player]').count(),20);
+    const xy = async (locator,attrs) => locator.evaluate((el,keys)=>keys.map(k=>el.getAttribute(k)),attrs);
+    const ring=map.locator('[data-brief-ring="first"]');
+    const east=await xy(ring,['cx','cy']);
+    await page.locator('[data-view="formation"]').click();
+    await page.selectOption('#fm-side','west');
+    await page.locator('#fm-steps [data-step="first"]').click();
+    const west=await xy(page.locator('#fm-board [data-ring="first"]'),['cx','cy']);
+    assert.notDeepEqual(west,east);
+    await page.locator('[data-view="brief"]').click();
+    assert.deepEqual(await xy(ring,['cx','cy']),west);
+    await page.locator('#brief-map button').nth(1).click();
+    assert(await page.locator('[data-brief-step="second"]').isVisible());
+    const a=teams.locator('li').filter({hasText:groupA[0]}), b=teams.locator('li').filter({hasText:groupB[0]});
+    await a.dragTo(b);
+    assert((await names(0)).includes(groupB[0]) && (await names(1)).includes(groupA[0]));
+    await b.dragTo(a);
+    assert((await names(0)).includes(groupA[0]));
     assert((await page.locator('#brief-orders').textContent()).includes('留守'));
     const orders = await page.locator('#brief-orders li').allTextContents();
     assert(orders.some(t => t.includes('蛇母之怒')));
@@ -41,6 +69,11 @@ async function run() {
     await page.selectOption('#brief-member', groupA[0]);
     assert((await names(1)).includes(groupA[0]));
     assert((await names(0)).includes(groupB[0]));
+    await page.locator('#brief-save').click();
+    await page.reload();
+    assert((await names(1)).includes(groupA[0]));
+    assert.deepEqual(await xy(ring,['cx','cy']),west);
+    await page.selectOption('#brief-member', groupA[0]);
     await page.click('#brief-copy');
     const copy = await page.evaluate(() => navigator.clipboard.readText());
     assert(copy.includes(groupA[0]) && copy.includes('第二击  00:49'));
@@ -78,6 +111,9 @@ async function run() {
     assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
     assert.equal(bytes.readUInt32BE(16), 1760);
     assert(bytes.readUInt32BE(20) > bytes.readUInt32BE(16));
+    const pictures = await page.evaluate(() => window.drawnMaps);
+    assert.equal(pictures.length,2);
+    assert(pictures[1][1] >= pictures[0][1] + pictures[0][3], '两张地图应在长图中完整、分开呈现');
     const drawn = await page.evaluate(() => window.drawnText);
     for (const name of [...await names(0), ...await names(1)]) assert(drawn.includes(name));
     assert(drawn.some(text=>/区搬蛋/.test(text)));

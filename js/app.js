@@ -5,7 +5,8 @@ const STORAGE_KEY = 'wow_raid_attendance_data';
 const releaseNov27 = { version: 'v3.2.0', date: '2026-11-27' };
 const releaseNov28 = { version: 'v3.3.0', date: '2026-11-28' };
 const releaseNov30 = { version: 'v3.4.0', date: '2026-11-30' };
-const APP_VERSION = releaseNov30.version;
+const releaseFeedback3 = { version: 'v3.4.1', date: '2026-11-30' };
+const APP_VERSION = releaseFeedback3.version;
 
 let appData = {
   members: [],
@@ -9110,6 +9111,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req219-feedback-import',...releaseFeedback3,type:'feature',typeLabel:'新增功能',title:'从名单截图核对出战阵容',summary:'可粘贴或选择截图，在浏览器内框选角色名，核对名字并补选专精。团长可单独添加本团替补，再生成开荒站位。',details:[]},
+  {id:'req219-feedback-brief',...releaseFeedback3,type:'improve',typeLabel:'功能优化',title:'把两击站位和个人分工一起发给队友',summary:'首轮盘卷分工页可切换两次冲击，拖动姓名对调轮次并保存。下载的团队长图带有团长调整后的地图、两组名单和口令。',details:[]},
+  {id:'req215-feedback-start',...releaseFeedback3,type:'fix',typeLabel:'修复BUG',title:'打开字体管理器即可查看游戏预览',summary:'首次打开先显示游戏场景。字体样张按需加载，网络中断时可以在页面重试。',details:[]},
+  {id:'req219-feedback-skills',...releaseFeedback3,type:'refactor',typeLabel:'模块调整',title:'按技能作用核对团队安排',summary:'团队轴可按减伤、提高生命上限、概率规避或伤后抬血等作用筛选。打断与控制在独立轮次中安排。首页同步更新工具介绍。',details:[]},
   {id:'req219-raid-planner',...releaseNov30,type:'feature',typeLabel:'新增功能',title:'按出战名单生成乌拉特克首轮站位图',summary:'从首页打开战术规划器，导入团队配置，即可查看史诗乌拉特克第一阶段首轮幽魂盘卷的找蛋分区、进罩与两击分摊。团长可拖动单位、放置地标或从空白模板开始。',details:[]},
   {id:'req219-egg-playback',...releaseNov30,type:'improve',typeLabel:'功能优化',title:'逐步播放搬蛋，核对两击实际分工',summary:'推演中可看到硬化盾、搬运人身上的蛋和孵出的敌人。调整团员站位后，可核对谁会错过分摊、哪两名持蛋人相距过近，再把分区和轮次发给队友。',details:[]},
   {id:'req219-egg-positions',...releaseNov30,type:'fix',typeLabel:'修复BUG',title:'修正首轮卵位与响尾两侧分摊位置',summary:'地面卵采用一把实战的随机落点作为示例。两个分摊圈跟随血腥响尾的位置，拾起的蛋跟随搬运人，留在圈外的搬运人继续持蛋。',details:[]},

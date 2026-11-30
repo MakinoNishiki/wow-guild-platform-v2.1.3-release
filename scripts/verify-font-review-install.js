@@ -21,7 +21,8 @@ async function run() {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await context.route('http://127.0.0.1:57983/**', route => {
-      const asset = path.join(folder, path.basename(new URL(route.request().url()).pathname));
+      const pathname = new URL(route.request().url()).pathname;
+      const asset = path.join(folder,pathname.replace(/^\/font-manager\//,''));
       return fs.existsSync(asset) ? route.fulfill({path:asset}) : route.fulfill({status:404, body:''});
     });
     await page.addInitScript(() => {

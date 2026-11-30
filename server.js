@@ -63,6 +63,7 @@ const ALLOWED_CORS_ORIGINS = new Set(
 );
 
 const MIME = {
+  ".gz": "application/gzip",
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",

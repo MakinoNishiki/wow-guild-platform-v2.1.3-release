@@ -1,5 +1,6 @@
 // The first screen reflects the five files read from the chosen game, independent of library selection.
 const currentFonts = (() => {
+  if (typeof el !== 'function' || !window.WBFontInstall) return null;
   const samples = new Map([
     ['FRIZQT__.TTF', '训练假人'], ['ARKai_C.TTF', '38,327'],
     ['ARKai_T.TTF', '[公会] 今晚集合'], ['ARIALN.TTF', '82.5%'], ['ARHei.TTF', '装备：提高精通']

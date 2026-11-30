@@ -1,5 +1,6 @@
 const fontActions = (() => {
   const installer = window.WBFontInstall;
+  if (!installer || !window.WBFontPreview || typeof currentFonts === 'undefined' || !currentFonts) return null;
   const scope = el('installSlot'), apply = el('applyFont'), remove = el('deleteFont');
   const message = el('installStatus'), dialog = el('installConfirm');
   const originals = new WeakMap();
@@ -57,7 +58,7 @@ const fontActions = (() => {
     for(const button of el('editionInfo').querySelectorAll('button')) button.disabled=locked || (!game && !!remembered?.rootHandle);
     scope.disabled = el('pickGame').disabled = el('forgetGame').disabled = el('rescanGame').disabled = el('resumeGame').disabled = locked;
     remove.disabled = !ready || locked || !installed;
-    apply.disabled = !ready || locked || !!selected.error || ((selected.file || selected.systemRef) && !selected.face);
+    apply.disabled = !ready || locked || !selected.r || !!selected.error || ((selected.file || selected.systemRef) && !selected.face);
   }
   async function fontsDirectory(target, create = false) {
     if (target.direct) return target.handle;

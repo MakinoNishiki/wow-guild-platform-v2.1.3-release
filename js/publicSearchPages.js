@@ -2,7 +2,7 @@
 const PublicSearchPages = {
   home: {
     path: '/', route: '#/home', title: '魔兽管家 WoW Butler｜魔兽世界国服玩家工具',
-    description: '魔兽管家为魔兽世界国服玩家提供家宅家具图鉴、国服大秘境与 PvP 排行榜、副本掉落查询，以及公会考勤和装备分配工具。'
+    description: '魔兽管家帮魔兽世界国服团长按出战阵容排站位、分减伤、发团队作业。玩家也能查副本掉落、找家宅家具、更换游戏字体。'
   },
   decor: {
     path: '/housing-decor', route: '#/house/decor', title: '魔兽世界家宅家具图鉴｜获取方式与价格｜魔兽管家',

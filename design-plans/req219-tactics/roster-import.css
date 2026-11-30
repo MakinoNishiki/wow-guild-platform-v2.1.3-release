@@ -47,3 +47,15 @@
   position: absolute; right: 0; bottom: 0;
   width: 16px; height: 16px; border: 1px solid #13191d;
 }
+#team-empty p, #roster-image-status { margin: 8px 0; }
+#roster-crop-stage { width: fit-content; max-width: 100%; position: relative; cursor: crosshair; touch-action: none; margin: 8px 0; }
+#roster-crop-image { display:block; max-width: min(100%, 600px); max-height: 360px; border:1px solid var(--edge); }
+#roster-crop-box { position:absolute; pointer-events:none; border:2px solid var(--gold); background:#edbd4822; }
+#bench-editor { margin-top:16px; padding-top:12px; border-top:1px solid var(--edge); }
+#bench-editor summary {cursor:pointer;color:var(--gold);}
+#bench-members {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px;align-items:start;margin:8px 0;}
+#bench-members > details {padding:6px 10px;border:1px solid var(--edge);border-radius:4px;}
+#bench-members > details > select {margin:6px 0;max-width:100%;}
+#bench-add {margin-top:8px;}
+#bench-add label {display:grid;gap:4px;}
+#roster .member select {max-width:100%;margin:0 0 6px;}

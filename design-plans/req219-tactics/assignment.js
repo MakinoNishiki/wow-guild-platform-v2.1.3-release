@@ -11,7 +11,7 @@
   );
   // Both names are used by teams for Fury. Follow the guild dictionary when allocating.
   if (specClasses.has('战士·狂怒')) specClasses.set('战士·狂暴', specClasses.get('战士·狂怒'));
-  function parseList(text) {
+  function parseList(text, expectedCount = 20) {
     const people = [],
       seen = new Set();
     for (const line of text.trim().split(/\r?\n/)) {
@@ -38,7 +38,7 @@
       seen.add(name);
       people.push({ name, spec, load });
     }
-    if (people.length !== 20) throw Error(`当前 ${people.length} 名角色，需要 20 名。`);
+    if (people.length !== expectedCount) throw Error(`当前 ${people.length} 名角色，需要 ${expectedCount} 名。`);
     return people;
   }
   function stringify(people) {
@@ -53,9 +53,14 @@
       )
       .join('\n');
   }
+  function availableLoad(person) {
+    const known = new Set(person.load.map(entry=>entry.id));
+    const innate = spells.filter(s=>TacticsData.alwaysKnown(s,person.spec) && !known.has(s.id));
+    return person.load.concat(innate.map(s=>({id:s.id,cd:TacticsData.baseCd(s,person.spec),charges:1})));
+  }
   function candidates(people, groups = ['外部减伤']) {
     return people.flatMap((p) =>
-      p.load
+      availableLoad(p)
         .filter(
           (l) => groups.includes(spellById.get(l.id)?.group) && spellById.get(l.id).specs.includes(p.spec),
         )
@@ -73,7 +78,7 @@
     const future = queue.filter((t) => t > time);
     return future.length < c.charges ? 0 : Math.ceil((future[0] - time) / 1000);
   }
-  const raidGroups = ['区域减伤', '团队光环', '区域魔法减伤', '团队生命上限'];
+  const raidGroups = ['区域减伤', '团队光环', '区域魔法减伤', '团队生命上限', '区域概率规避'];
   const magicSchools = new Set(['自然','奥术','冰霜','暗影','神圣','火焰','混乱','宇宙']);
   function schoolFor(w) {
     return w.school || ([1287265,1299010,1296301].includes(w.spellId) ? '自然' : '待核');
@@ -84,7 +89,7 @@
     if (w.skip) return '团长已跳过本轮受击前保护';
     if (spell.group === '团队光环' && !candidate.devotion) return '虔诚光环待确认';
     if (spell.group === '区域魔法减伤' && !magicSchools.has(schoolFor(w))) return '仅能减免已确认的魔法伤害';
-    if (['区域减伤','区域魔法减伤'].includes(spell.group) && w.formation !== 'stack') return '需要目标留在同一集合点';
+    if (['区域减伤','区域魔法减伤','区域概率规避'].includes(spell.group) && w.formation !== 'stack') return '需要目标留在同一集合点';
     if (w.requiredGroup && w.requiredGroup !== spell.group) return '与本轮指定效果不同';
     const at = protectionTime(w);
     return at > w.start || at + spell.duration * 1000 <= w.end ? '技能时间无法覆盖完整受击窗口' : '';
@@ -188,6 +193,7 @@
     parseList,
     stringify,
     candidates,
+    availableLoad,
     remaining,
     solve,
     spellById,

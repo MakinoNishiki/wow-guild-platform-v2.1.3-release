@@ -11,6 +11,8 @@ const shared = new Set(['/css/main.css', '/css/wb-glossary.css', '/js/wbGlossary
   '/js/masterDataSnapshot.js', '/js/wbSkillTags.js', '/js/track.js', '/js/cloud.js',
   '/assets/vendor/supabase-js-2.js', '/assets/brand/wb-shield.svg', '/assets/icons/nav/members.svg']);
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp':'image/webp' };
+for (const file of ['tesseract.min.js','worker.min.js','tesseract-core-lstm.wasm.js','chi_sim.traineddata.gz','eng.traineddata.gz']) shared.add('/assets/vendor/roster-ocr/'+file);
+mime['.gz'] = 'application/gzip';
 const port = Number(process.argv[2] || 65370);
 const origin = 'http://127.0.0.1:' + port;
 const inFlight = new Map();

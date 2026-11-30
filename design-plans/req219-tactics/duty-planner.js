@@ -2,7 +2,7 @@
   'use strict';
   const { candidates, remaining, spellById } = TacticsAssignment;
   const needs = {
-    heal: { name: '团队抬血', groups: ['团队治疗'], aim: '受击后恢复团队生命。宁静需要连续引导，还魂术为瞬发并会驱散。' },
+    heal: { name: '团队抬血', groups: ['团队治疗'], aim: '还魂术可瞬发抬血、驱散。神圣赞美诗和宁静需要连续引导，施放时预留站定时间。' },
     mana: { name: '治疗回蓝', groups: ['法力支援'], aim: '为指定治疗者恢复法力，提前与对方确认用蓝节奏。' },
     kick: { name: '打断读条', groups: ['打断'], aim: '主断先手，备断待命。优先使用专门打断，保留可兼作沉默控制的技能。' },
     cc: { name: '群体控制', aim: '用范围击退隔开目标，或用范围昏迷接控。以目标能否被击退、昏迷为前提。' },
@@ -151,7 +151,8 @@
   function render(root, d, options = {}) {
     const preset = options.preset || 'practice', raid = Boolean(options.raid), { state, sheet, scenario } = workspace(d, raid);
     const { rows } = evaluate(d, preset, raid), selection = raid ? 'supportSelected' : 'selected';
-    const shown = !raid ? rows : options.eventId ? rows.filter(r=>r.id===options.eventId) : rows.filter(r=>r.timing!=='after');
+    const shown = !raid ? rows : options.eventId ? rows.filter(r=>r.id===options.eventId) :
+      rows.filter(r=>r.timing!=='after' && (!options.needFilter || r.need===options.needFilter));
     const event = shown.find((r) => r.id === sheet[selection]) || shown[0];
     if (event && !options.eventId) sheet[selection] = event.id;
     const isM7 = scenario === 'm7';
@@ -167,7 +168,7 @@
         '"><time>' + fmt(r.at) + '</time><span><strong>' + escape(r.name) + '</strong><small>' + needs[r.need].name + '</small></span><span>' +
         (r.outcome === 'skip' ? '本轮跳过' : displayCast(r.used)) + (r.used && r.used === r.backup ? '<small>备份接手</small>' : '') + '</span></button>').join('') +
       '</div><div class="duty-editor"></div></div><form class="duty-add"><label>新增应对<select data-duty-template>' +
-      (raid ? ['mana','heal'] : isM7 ? ['cc'] : ['malice','echo']).map((key) => opt(key, patterns[key].name + ' · ' + needs[patterns[key].need].name)).join('') +
+      (raid ? (options.needFilter ? [options.needFilter] : ['mana','heal']) : isM7 ? ['cc'] : ['malice','echo']).map((key) => opt(key, patterns[key].name + ' · ' + needs[patterns[key].need].name)).join('') +
       '</select></label><label>开怪后 <input data-duty-newtime value="' + fmt((rows.at(-1)?.at || 0) + 15000) + '" placeholder="分:秒"></label>' +
       '<button type="submit">添加轮次</button><span class="duty-error" role="alert" data-add-error></span></form>');
     const draw = () => render(root, d, options);
