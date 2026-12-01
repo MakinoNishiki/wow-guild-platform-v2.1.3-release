@@ -302,6 +302,7 @@
   }
   #page-home .home-hero-sub {
     margin-top: 8px;
+    padding-inline-end: 96px;
   }
   #page-home .home-hero .home-signature {
     display: block;

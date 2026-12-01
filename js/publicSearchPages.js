@@ -1,8 +1,8 @@
 // 仅列访客可直接使用的公开入口。服务端和前端共用正式地址与页面说明。
 const PublicSearchPages = {
   home: {
-    path: '/', route: '#/home', title: '魔兽管家 WoW Butler｜魔兽世界国服玩家工具',
-    description: '魔兽管家帮魔兽世界国服团长按出战阵容排站位、分减伤、发团队作业。玩家也能查副本掉落、找家宅家具、更换游戏字体。'
+    path: '/', route: '#/home', title: '魔兽管家｜魔兽世界玩家的冒险手册与公会大厅',
+    description: '在魔兽管家，给角色列装备心愿，和公会排战术、写首杀战报，也能晒出自己的家宅。我们还在规划角色档案馆和双向招募，让玩家找到合拍的战友和固定团。'
   },
   decor: {
     path: '/housing-decor', route: '#/house/decor', title: '魔兽世界家宅家具图鉴｜获取方式与价格｜魔兽管家',

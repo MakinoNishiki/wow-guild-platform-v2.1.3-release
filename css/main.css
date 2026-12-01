@@ -4874,6 +4874,9 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 .search-decor-intro a { color: var(--gold); }
 .home-hero-gold { color: var(--gold); }
 .home-hero-sub { margin-top: 12px; font-size: 14px; color: var(--text-secondary); line-height: 1.7; }
+.home-hero-sub a { color: var(--gold); text-underline-offset: 3px; }
+.home-hero-sub p { margin: 0; }
+.home-hero-sub p + p { margin-top: 6px; }
 .home-entry-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));

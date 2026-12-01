@@ -32,6 +32,17 @@ async function verify() {
       const mainTitle = info.route ? '#page-' + key + '.page.active h1' : 'h1';
       assert.ok(await staticPage.locator(mainTitle).isVisible(), key);
       await verifyHeading(staticPage, headings[key]);
+      if (key === 'home') {
+        const intro = staticPage.locator('#page-home .home-hero-sub');
+        const beforeAuth = await intro.evaluate(element =>
+          Boolean(element.compareDocumentPosition(document.getElementById('authOverlay')) & Node.DOCUMENT_POSITION_FOLLOWING));
+        assert.ok(beforeAuth, '首页产品介绍应先于登录表单出现在源码');
+        assert.equal(await intro.getByRole('link', {name:'排团队战术'}).getAttribute('href'), pages.tactics.path);
+        assert.match(await intro.innerText(), /公会战报.*装备心愿单.*战友新布置的家/s);
+        for (const copy of [info.description, await intro.innerText()]) {
+          assert.match(copy, /规划角色档案馆和双向招募/);
+        }
+      }
     }
     const page = await browser.newPage();
     // Chrome 不向自动化工具暴露 Blob beacon 的消息体，在浏览器中读取隔离测试事件。
@@ -45,6 +56,15 @@ async function verify() {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(origin);
+    await verifyHeading(page, headings.home);
+    await page.locator('#page-home').getByRole('link', {name:'排团队战术'}).click();
+    await verifyHeading(page, headings.tactics);
+    await page.getByRole('link', {name:'返回魔兽管家首页'}).click();
+    await page.locator('#iaLoginBtn').click();
+    await page.locator('#authLoginForm').getByText('立即注册').click();
+    await page.locator('#authRegisterForm').getByRole('button', {name:'返回登录'}).click();
+    assert.ok(await page.locator('#authEmail').isVisible());
+    await page.reload();
     await verifyHeading(page, headings.home);
     for (const name of ['家宅图鉴','副本掉落','家宅分享']) {
       const card = page.locator('#page-home').getByRole('link', {name:new RegExp(name)});
