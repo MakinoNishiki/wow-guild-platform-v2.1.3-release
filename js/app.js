@@ -8,7 +8,8 @@ const releaseNov30 = { version: 'v3.4.0', date: '2026-11-30' };
 const releaseFeedback3 = { version: 'v3.4.1', date: '2026-11-30' };
 const releaseRoster = { version: 'v3.4.2', date: '2026-11-30' };
 const releaseStages = { version: 'v3.5.0', date: '2026-12-01' };
-const APP_VERSION = releaseStages.version;
+const releaseFonts = { version: 'v3.5.1', date: '2026-12-01' };
+const APP_VERSION = releaseFonts.version;
 
 let appData = {
   members: [],
@@ -9113,6 +9114,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req215-chinese-library',...releaseFonts,type:'improve',typeLabel:'功能优化',title:'字体库扩充，按简中、繁中和外文选字体',summary:'新增字体归入原有语种分类。可按 Word 常用字体名搜索，查看实际字体、简繁常用字覆盖和游戏场景预览。选好办公字体即可从本站应用到游戏。',details:[]},
   {id:'req219-kill-positions',...releaseStages,type:'feature',typeLabel:'新增功能',title:'在乌拉特克站位图对照公开击杀',summary:'双廊首次破盾可在游戏地图查看站位热区，前两块碎台可查看相对于施法首领的分布。按职责筛选，点选区域即可核对人数、击杀场数及来源回放。',details:[]},
   {id:'req219-position-target',...releaseStages,type:'fix',typeLabel:'修复BUG',title:'双廊搬蛋和碎台分工对到具体目标',summary:'双廊逐枚标出小蛋、搬运人和携带状态，分工图可放大左右两侧。碎台的接毒位、泡罩和转火目标会带动对应队员的预排位置。',details:[]},
   {id:'req219-stage-formation',...releaseStages,type:'feature',typeLabel:'新增功能',title:'按本团阵容生成乌拉特克全程站位',summary:'首轮盘卷之后可继续排第二轮蛋、双廊、转阶段和四块碎台。各阶段可选分支、拖动单位、对调职责，保存和导出沿用同一份名单。',details:[]},

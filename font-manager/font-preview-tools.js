@@ -158,16 +158,21 @@
     }
     return '';
   }
+  async function inspectLocal(font, sourceBytes) {
+    const bytes=sourceBytes || await font.file.arrayBuffer();
+    const sig=new DataView(bytes).getUint32(0);
+    if(![0x10000,0x4f54544f,0x74727565].includes(sig))throw Error('请选择单字体 TTF 或 OTF 文件。');
+    const ranges=unicodeRanges(bytes);
+    const report=coverage({r:ranges});
+    font.s=simplified.length-report.sc; font.b=traditional.length-report.tc;
+    font.bothHits=report.base-report.total;
+    font.hanCount=window.WBFontHan.count(ranges);
+    return {bytes,ranges};
+  }
   async function loadLocal(font, sourceBytes) {
     if(font.face) return;
     if(!font.loading) font.loading=(async () => {
-      if(!font.file && font.systemRef) {
-        const blob=await font.systemRef.blob();
-        const signature=await blob.slice(0,4).text();
-        font.file=new File([blob],font.systemRef.postscriptName+(signature==='OTTO'?'.otf':'.ttf'));
-      }
-      const bytes=sourceBytes || await font.file.arrayBuffer();
-      const ranges=unicodeRanges(bytes);
+      const {bytes,ranges}=await inspectLocal(font,sourceBytes);
       const faceName='WBLocal'+(++fontSequence);
       const face=await new FontFace(faceName,bytes).load();
       document.fonts.add(face);
@@ -225,5 +230,5 @@
     }
     return versions;
   }
-  window.WBFontPreview={coverage,hasGlyph,loadLocal,loadSample,acceptSamples,language,scene,inspectGame,editions,previewEditions};
+  window.WBFontPreview={coverage,hasGlyph,loadLocal,inspectLocal,loadSample,acceptSamples,language,scene,inspectGame,editions,previewEditions};
 })();

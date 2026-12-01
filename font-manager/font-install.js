@@ -95,14 +95,18 @@ window.WBFontInstall = (() => {
   async function getSource(font, supplied) {
     if (font.file) return font.file;
     const [digest, url] = window.WBFontSources[font.n];
+    const bundled = window.WBOfficeFonts?.[font.n]?.file;
     let blob = supplied;
     if (!blob) {
-      if (!/\.(ttf|otf)$/i.test(url)) throw new Error('此字体由作者以压缩包发行。请解压后选择对应字体文件。');
-      const response = await fetch(url, {credentials:'omit', signal:AbortSignal.timeout(25000)});
+      if (!bundled && !/\.(ttf|otf)$/i.test(url)) throw new Error('此字体由作者以压缩包发行。请解压后选择对应字体文件。');
+      const source = bundled ? bundled + '?v=' + digest : url;
+      const response = await fetch(source, {credentials:'omit', signal:AbortSignal.timeout(bundled ? 300000 : 25000)});
       if (!response.ok) throw new Error('暂时无法下载字体原件。');
       blob = await response.blob();
     }
-    if (await hash(blob) !== digest) throw new Error('文件与本页预览的字体版本不一致，请选择对应的字体原件。');
+    if (await hash(blob) !== digest) throw new Error(bundled
+      ? '站内字体文件校验失败。'
+      : '文件与本页预览的字体版本不一致，请选择对应的字体原件。');
     return blob;
   }
   return {slots, inspect, getSource, change:(dir, slot, desired, expected) => {

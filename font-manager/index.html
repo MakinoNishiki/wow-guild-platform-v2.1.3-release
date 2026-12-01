@@ -22,6 +22,13 @@ h1,h2,h3,p{margin:0}h1{font-size:29px;letter-spacing:.025em;margin-bottom:5px}h2
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .font-list{max-height:62vh;overflow-y:auto;margin-top:8px}.font-list button{display:block;width:100%;text-align:left;padding:7px 11px;background:none;border:1px solid transparent;border-left:2px solid transparent;border-radius:3px}
 .font-list button:hover{background:#222b32}.font-list button[aria-current=true]{border-left-color:var(--gold);background:#302d26;color:#f3d08d}
+.catalog-controls{display:grid;grid-template-columns:1fr 1fr;gap:6px 9px}.catalog-controls label{display:flex;flex-direction:column;font-size:13px}.catalog-controls select,#fontOrder{max-width:100%;min-width:0;padding:5px 6px;border:1px solid #46505a;background:#11171c;color:var(--fg);border-radius:4px}
+.catalog-order{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:12px 0 0}.catalog-order small{font-size:12px}.font-list button{display:flex;align-items:center;justify-content:space-between;gap:8px}.font-list .font-coverage-label{flex:none;color:#ade1c9;font-size:11px}
+.catalog-help{font-size:12px;line-height:1.5;color:var(--muted)}.catalog-help:empty{display:none}#coverVerdict{color:#ade1c9;font-size:14px}#measureLocal{margin-top:6px}
+.font-row-name{min-width:0;overflow-wrap:anywhere}.font-row-name small{display:block;font:12px/1.45 "Microsoft YaHei UI",sans-serif;color:var(--muted);margin-top:2px}
+#officeReference{color:#c5d0d9;font-size:14px;margin-top:3px}#officeReference:empty{display:none}
+@media(min-width:701px){.side{display:flex;flex-direction:column;max-height:calc(100dvh - 24px);overflow-y:auto}.side>:not(.font-list){flex-shrink:0}.font-list{min-height:100px}}
+#archiveFile{overflow-wrap:anywhere}
 .detail{overflow:hidden}.head{background:linear-gradient(110deg,#302c24,#1b232a 60%);padding:20px 23px 17px;border-bottom:1px solid var(--border)}
 .meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px 15px;font-size:13px;color:#c6cbd0}
 .identity{padding:15px 23px;display:grid;grid-template-columns:minmax(170px,320px) 1fr;gap:18px;align-items:end;border-bottom:1px solid var(--border)}
@@ -41,7 +48,8 @@ figure{margin:0}figcaption{font-size:12px;color:var(--muted);margin-top:5px}
 .framed::before,.framed::after{z-index:1}
 .dirbar{margin-top:16px;display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}
 .dirbar button,.view-mode button{background:#1e262d;color:var(--fg);border:1px solid #49515a;border-radius:4px;padding:6px 12px}
-.side-actions button:first-child,.current-tools .dirbar:has(#resumeGame[hidden]):has(#rescanGame[hidden]) #pickGame{background:#332b1f;border-color:var(--rim);color:var(--gold)}
+.side-actions [aria-pressed=true]{background:#332d22;border-color:var(--rim);color:var(--gold)}
+.current-tools .dirbar:has(#resumeGame[hidden]):has(#rescanGame[hidden]) #pickGame{background:#332b1f;border-color:var(--rim);color:var(--gold)}
 .current-tools :is(#resumeGame,#rescanGame){background:var(--gold);border-color:var(--gold);color:#221c10;font-weight:700}
 .current-tools :is(#resumeGame,#rescanGame):enabled:hover{background:#ffcf77}
 .current-tools button:disabled{opacity:.6;cursor:default}
@@ -117,18 +125,22 @@ html:not(.font-ready) .current-panel,html:not(.font-ready) .layout,html:not(.fon
 <dl id="currentSlots" aria-label="所选版本各用途的当前字体" hidden></dl>
 </section>
 <div class="layout">
-<aside class="panel side"><label>查找字体<input id="find" type="search" placeholder="输入字体名称"></label>
-<div class="dirbar side-actions"><button id="pickFonts" type="button">导入本地字体目录</button><button id="systemFontButton" type="button" hidden>读取电脑字体</button></div><p id="libraryStatus" role="status" class="note"></p>
-<div class="filters" aria-label="按来源语种筛选"><button data-type="全部">全部</button><button data-type="简中">简中</button><button data-type="繁中">繁中</button><button data-type="外文">外文</button><button data-type="本地" hidden>本地</button><button data-type="电脑" hidden>电脑字体</button></div>
-<small id="count"></small><div class="font-list" id="fonts"></div></aside>
+<aside class="panel side"><label>查找字体<input id="find" type="search" placeholder="字体名称、别名或 Word 字体名"></label>
+<div class="filters" aria-label="按字体语种筛选"><button data-type="全部">全部</button><button data-type="简中">简中</button><button data-type="繁中">繁中</button><button data-type="外文">外文</button></div>
+<div class="catalog-controls"><label>字表覆盖<select id="coverFilter"><option value="all">不限覆盖</option><option value="both">简繁均全</option><option value="sc">简中全覆盖</option><option value="tc">繁中全覆盖</option></select></label>
+<label>字体风格<select id="styleFilter"><option value="">全部风格</option></select></label></div>
+<button type="button" class="close" id="measureLocal" hidden>检测已导入字体覆盖</button>
+<div class="catalog-order"><small id="count"></small><select id="fontOrder" aria-label="字体排序"><option value="catalog">默认排序</option><option value="coverage">覆盖字数优先</option></select></div><div class="font-list" id="fonts"></div>
+<div class="dirbar side-actions"><button id="pickFonts" type="button" title="读取所选目录中的单字体 TTF 或 OTF 文件">导入本地字体目录</button><button type="button" data-type="本地" hidden>已导入字体</button></div>
+<p id="libraryStatus" role="status" class="note"></p></aside>
 <section class="panel detail" id="detail">
-<div class="head"><p class="preview-label">正在试看的字体</p><h2 id="family"></h2><div class="stats" id="coverage" aria-live="polite"><strong id="missingTotal"></strong><span id="missingSC"></span><span id="missingTC"></span></div><div class="meta"><span id="familyType"></span><a id="source" target="_blank" rel="noopener">字体来源</a><a id="license" target="_blank" rel="noopener">授权</a></div>
+<div class="head"><p class="preview-label">正在试看的字体</p><h2 id="family"></h2><p id="officeReference"></p><p id="coverVerdict"></p><div class="stats" id="coverage" aria-live="polite"><strong id="missingTotal"></strong><span id="missingSC"></span><span id="missingTC"></span></div><div class="meta"><span id="familyType"></span><a id="source" target="_blank" rel="noopener">字体来源</a><a id="license" target="_blank" rel="noopener">授权</a></div>
 <p class="sample-status" id="sampleStatus" role="status" hidden><span></span><button type="button" class="close" id="retrySample" hidden>重新读取此字体</button></p></div>
 <section class="install" aria-label="管理游戏字体">
 <div class="install-row"><label for="installSlot">应用位置 · <span id="installEdition">国服简中</span><select id="installSlot"></select></label>
 <div class="install-actions"><button class="apply" id="applyFont" disabled>应用到游戏</button><button id="deleteFont" disabled>删除已应用字体</button><button id="forgetFont" hidden>从本地列表移除</button></div></div>
 <p class="install-status" id="installStatus" role="status"></p>
-<div id="sourceFallback" hidden><a id="downloadOriginal" target="_blank" rel="noopener">下载作者原件</a>　<button type="button" id="supplyFont">选择已下载的字体文件</button><input hidden style="display:none" type="file" id="sourceFile" accept=".ttf,.otf"></div>
+<div id="sourceFallback" hidden><p id="archiveFile" class="catalog-help"></p><a id="downloadOriginal" target="_blank" rel="noopener">下载作者原件</a>　<button type="button" id="supplyFont">选择已下载的字体文件</button><input hidden style="display:none" type="file" id="sourceFile" accept=".ttf,.otf"></div>
 </section>
 <div class="identity"><label>检查角色名（可简繁混填）<input id="name" value="雲梦𠮷" maxlength="60" autocomplete="off"></label><p id="check" aria-live="polite"></p></div>
 <p class="intro note">场景模拟将所选字体排进游戏画面。可放大，或切换到拍摄时的原图对照。</p>
@@ -136,18 +148,21 @@ html:not(.font-ready) .current-panel,html:not(.font-ready) .layout,html:not(.fon
 <div class="scene-nav" id="modes" aria-label="预览场景"></div>
 <div id="scenes"></div>
 </section></div>
-<p class="foot">缺字总数按两份测试字表的并集计算，同一个汉字只计一次。简中检查 GB 2312 的 6763 字，繁中检查 Big5 常用区的 5401 字。生僻角色名可在上方单独检查。</p>
+<p class="foot">简中测试 GB 2312 的 6,763 字，繁中测试 Big5 常用区的 5,401 字，两表去重共 8,836 字。按覆盖排序时先比较两表去重命中数，同分再比较字体含有字形的 Unicode 统一表意文字码点数。生僻角色名可在上方单独检查。</p>
 </main>
 <dialog id="light" aria-labelledby="caption"><div class="dialog-head"><b id="caption"></b><button class="close">关闭</button></div><div id="dialogModes" class="view-mode" aria-label="放大图显示方式"></div><div id="dialogPicture"></div><small id="dialogLegend"></small></dialog>
 <dialog id="installConfirm" aria-labelledby="actionTitle" aria-describedby="actionTarget actionEffect"><h3 id="actionTitle"></h3><p id="actionTarget"></p><p id="actionEffect" class="note"></p><div class="confirm-actions"><button id="cancelInstall" autofocus>取消</button><button class="apply" id="confirmInstall"></button></div></dialog>
-<script defer src="font-review-data.js?v=20261130.1"></script>
-<script defer src="scene-samples.js?v=20261130.1"></script>
-<script defer src="font-preview-tools.js?v=20261130.1"></script>
-<script defer src="font-install-sources.js?v=20261130.1"></script>
-<script defer src="font-install.js?v=20261130.1"></script>
-<script defer src="font-browser.js?v=20261130.1"></script>
-<script defer src="font-current.js?v=20261130.1"></script>
-<script defer src="font-install-panel.js?v=20261130.1"></script>
-<script defer src="font-start.js?v=20261130.1"></script>
+<script defer src="font-review-data.js?v=20261201.191"></script>
+<script defer src="scene-samples.js?v=20261201.191"></script>
+<script defer src="font-han.js?v=20261201.191"></script>
+<script defer src="font-preview-tools.js?v=20261201.191"></script>
+<script defer src="font-install-sources.js?v=20261201.191"></script>
+<script defer src="font-install.js?v=20261201.191"></script>
+<script defer src="fonts-office.js?v=20261201.191"></script>
+<script defer src="font-catalog-tags.js?v=20261201.191"></script>
+<script defer src="font-browser.js?v=20261201.191"></script>
+<script defer src="font-current.js?v=20261201.191"></script>
+<script defer src="font-install-panel.js?v=20261201.191"></script>
+<script defer src="font-start.js?v=20261201.191"></script>
 <script async src="../js/track.js?v=20261128.181" onload="if (/^https?:$/.test(location.protocol)) window.WBTrack?.pageView('index:font-manager')"></script>
 </html>

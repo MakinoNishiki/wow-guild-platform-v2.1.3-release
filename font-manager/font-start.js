@@ -8,7 +8,7 @@
       throw new Error('此浏览器可查看实拍。字体管理功能需要较新版本的 Chrome 或 Edge。');
     }
     if (!Array.isArray(window.FONT_REVIEW) || !window.FONT_REVIEW.length ||
-        !window.WBFontPreview || !window.WBFontSources || !window.WBFontInstall ||
+        !window.WBFontPreview || !window.WBFontSources || !window.WBFontInstall || !window.WBFontTags || !window.WBFontHan ||
         typeof currentFonts === 'undefined' || !currentFonts || typeof fontActions === 'undefined' || !fontActions) {
       throw new Error('字体工具的部分文件未能加载。可先查看实拍，再重新加载。');
     }

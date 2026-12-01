@@ -8,8 +8,18 @@ const slots = [
   {name:'战斗数字', file:'game-damage.png', label:'战斗飘字 · 2024.08.08'},
   {name:'聊天频道'}
 ];
-let filter = '简中', selected = catalog[0], sceneFilter = '场景总览';
+const linkedCoverage=new URLSearchParams(location.search).get('coverage');
+const hasCoverLink=['both','sc','tc'].includes(linkedCoverage);
+let filter = '全部', selected = catalog[0], sceneFilter = '场景总览';
 let original = false, zoomIndex = 0;
+let measuring=false;
+function fullCoverage(f) {
+  const sc=f.s===6763, tc=f.b===5401;
+  if(sc && tc)return '简繁均全';
+  if(sc)return '简中全覆盖';
+  if(tc)return '繁中全覆盖';
+  return '';
+}
 function checkName(){
   const sample = el('name').value.trim(), chars = [...new Set(Array.from(sample))];
   if(!selected.r){el('check').textContent='';el('check').title='';return;}
@@ -45,11 +55,18 @@ function renderDetails(){
     button.disabled=button.dataset.original==='false' && !f.r;
     button.setAttribute('aria-pressed',String((button.dataset.original==='true')===useOriginal));
   });
-  el('family').textContent=f.n;
+  const tags=window.WBFontTags.tags(f);
+  el('family').textContent=tags.label;
   el('forgetFont').hidden=f.t!=='本地';
-  el('source').hidden=el('license').hidden=!!(f.file||f.systemRef);
-  if(!f.file&&!f.systemRef){el('source').href=f.h;el('license').href=f.u;el('license').textContent=f.l}
-  el('familyType').textContent=f.systemRef?'电脑已安装':f.file?'本地字体 · '+f.file.name:f.t;
+  el('source').hidden=el('license').hidden=!!f.file;
+  if(!f.file){el('source').href=f.h;el('license').href=tags.office?.license || f.u;el('license').textContent=f.l}
+  const origin=f.file?'本地字体 · '+f.file.name:f.t;
+  el('familyType').textContent=[tags.label!==f.n?f.n:'',origin,tags.style].filter(Boolean).join(' · ');
+  el('officeReference').textContent=tags.office ? (tags.office.relation==='Office 同款家族'
+    ? 'Office 同款家族，可直接应用到游戏。'
+    : 'Word '+tags.office.relation+' · '+tags.office.names.join(' / ')+'。应用到游戏时使用「'+f.n+'」。') : '';
+  const badge=fullCoverage(f);
+  el('coverVerdict').textContent=[badge && '常用字表 · '+badge,Number.isFinite(f.hanCount)?'实测汉字 '+f.hanCount.toLocaleString()+' 字':''].filter(Boolean).join('　');
   el('scenes').replaceChildren();
   const m=f.r?tools.coverage(f):null;
   el('missingTotal').textContent=m?'去重缺字 '+m.total.toLocaleString()+' / '+m.base.toLocaleString():'';
@@ -96,30 +113,119 @@ async function choose(f){
   if(!f.r){
     renderDetails();
     try{
-      if(f.file || f.systemRef)await tools.loadLocal(f);
+      if(f.file)await tools.loadLocal(f);
       else await tools.loadSample(f);
     }catch(e){
-      f.error=(f.file || f.systemRef)?'本机字体未能读取。请检查字体访问权限或使用带 Unicode 字符表的 TTF、OTF 文件。':'未能读取此字体的样张，可查看游戏实拍或重试。';
+      f.error=f.file?'未能读取这个文件，请使用带 Unicode 字符表的单字体 TTF 或 OTF。':'未能读取此字体的样张，可查看游戏实拍或重试。';
     }
     if(selected!==f)return;
+    if(f.file){
+      if(f.r && el('fontOrder').value==='coverage'){list();return;}
+      const button=Array.from(el('fonts').children).find(b=>b.fontEntry===f);
+      if(button)paintButton(button,f);
+      measureButton();
+    }
     fontActions.refresh();
   }
   renderDetails();
 }
-function list(){
+function candidates(){
   const q=el('find').value.trim().toLowerCase();
-  const matches=catalog.filter(f=>(filter==='全部'||f.t.startsWith(filter))&&f.n.toLowerCase().includes(q));
-  el('count').textContent=matches.length+' 项 · 字库 '+librarySize+' 个家族';
+  const style=el('styleFilter').value;
+  return catalog.filter(f=>{
+    if(f.file ? filter!=='本地' : filter!=='全部' && !f.t.startsWith(filter))return false;
+    const tags=window.WBFontTags.tags(f);
+    return (!style || tags.style===style) && tags.search.includes(q);
+  });
+}
+function fitsCoverage(f) {
+  switch(el('coverFilter').value){
+    case 'both': return f.s===6763 && f.b===5401;
+    case 'sc': return f.s===6763;
+    case 'tc': return f.b===5401;
+    default: return true;
+  }
+}
+function paintButton(button,font) {
+  const tags=window.WBFontTags.tags(font);
+  const name=document.createElement('span');name.textContent=tags.label;name.className='font-row-name';
+  if(tags.office){
+    const reference=document.createElement('small');
+    const query=el('find').value.trim().toLowerCase();
+    const term=tags.office.names.find(value=>value.toLowerCase().includes(query)) || tags.office.names[0];
+    reference.textContent=tags.office.relation==='Office 同款家族'?tags.office.relation:term+' · '+tags.office.relation;
+    name.append(reference);
+  }
+  button.replaceChildren(name);
+  const label=fullCoverage(font);
+  if(label){
+    const badge=document.createElement('span');badge.className='font-coverage-label';badge.textContent=label;
+    button.append(badge);
+  }
+  button.setAttribute('aria-label',tags.label===font.n?font.n:tags.label+' '+font.n);
+  button.title=[font.n,tags.style,label && label+'（常用字表）'].filter(Boolean).join(' · ');
+  button.setAttribute('aria-description',[button.title,name.querySelector('small')?.textContent].filter(Boolean).join(' · '));
+}
+function updateStyles() {
+  const menu=el('styleFilter'),value=menu.value;
+  const styles=new Set(catalog.map(f=>window.WBFontTags.tags(f).style).filter(Boolean));
+  menu.replaceChildren(new Option('全部风格',''));
+  for(const style of [...styles].sort((a,b)=>a.localeCompare(b,'zh-CN')))menu.add(new Option(style,style));
+  if(styles.has(value))menu.value=value;
+}
+function pendingLocal(rows) {
+  return rows.filter(f=>f.file && !Number.isFinite(f.bothHits));
+}
+function measureButton(rows=candidates()){
+  const btn=el('measureLocal'), count=pendingLocal(rows).length;
+  btn.hidden=!count && !measuring;
+  btn.disabled=measuring;
+  if(!measuring)btn.textContent='检测已导入字体覆盖（'+count+'）';
+}
+function list(){
+  const rows=candidates(), matches=rows.filter(fitsCoverage);
+  if(el('fontOrder').value==='coverage')matches.sort((a,b)=>(b.bothHits??-1)-(a.bothHits??-1)||(b.hanCount??-1)-(a.hanCount??-1));
+  else {
+    const q=el('find').value.trim().toLowerCase();
+    if(q) {
+      const exact=new Set(matches.filter(f=>{
+        const tags=window.WBFontTags.tags(f);
+        return [f.n,tags.label,...(tags.office?.names || [])].some(name=>name.toLowerCase()===q);
+      }));
+      matches.sort((a,b)=>Number(exact.has(b))-Number(exact.has(a)));
+    }
+  }
+  measureButton(rows);
+  el('count').textContent=matches.length+' 项 · '+(filter==='本地'?'已导入 '+(catalog.length-librarySize)+' 款':'字库 '+librarySize+' 个家族');
   document.querySelectorAll('[data-type]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.type===filter)));
   el('fonts').replaceChildren();el('detail').hidden=!matches.length;
-  if(!matches.length){el('fonts').textContent='没有符合条件的字体';return}
+  if(!matches.length){el('fonts').textContent='没有符合条件的字体';return;}
   if(!matches.includes(selected))selected=matches[0];
-  matches.forEach(f=>{const b=document.createElement('button');b.textContent=f.n;b.fontEntry=f;b.onclick=()=>choose(f);el('fonts').append(b)});
+  const buttons=document.createDocumentFragment();
+  matches.forEach(f=>{const b=document.createElement('button');paintButton(b,f);b.fontEntry=f;b.onclick=()=>choose(f);buttons.append(b)});
+  el('fonts').append(buttons);
   choose(selected);
 }
-el('name').oninput=checkName;el('find').oninput=list;
+el('name').oninput=checkName;
+el('find').oninput=()=>{selected=null;list();};
+for(const id of ['coverFilter','styleFilter','fontOrder'])el(id).onchange=list;
+el('measureLocal').onclick=async()=>{
+  if(measuring)return;
+  const rows=pendingLocal(candidates());let failures=0;
+  measuring=true;measureButton();
+  try {
+    for(const [i,font] of rows.entries()){
+      el('measureLocal').textContent='检测中 '+(i+1)+' / '+rows.length;
+      try {await tools.inspectLocal(font);} catch {failures++;}
+      if(i%8===0)await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    el('libraryStatus').textContent='已检测 '+(rows.length-failures)+' 款字体。'+(failures?'另有 '+failures+' 款未能读取。':'');
+  } finally {measuring=false;list();}
+};
 el('retrySample').onclick=()=>choose(selected);
-document.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{filter=b.dataset.type;list()});
+document.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{
+  filter=b.dataset.type;list();
+});
 el('light').querySelector('button').onclick=()=>el('light').close();
 el('light').addEventListener('click',e=>{if(e.target===el('light'))el('light').close()});
 function setImageMode(value){
@@ -163,6 +269,7 @@ el('fontFolder').onchange=e=>{
   local.sort((a,b)=>a.n.localeCompare(b.n,'zh-CN'));catalog.push(...local);
   el('libraryStatus').textContent='已从「'+matches[0].webkitRelativePath.split('/')[0]+'」读取 '+local.length+' 款本地字体。';
   filter='本地';selected=local[0];original=false;setImageMode(false);el('find').value='';
+  updateStyles();el('styleFilter').value='';el('coverFilter').value='all';
   document.querySelector('[data-type="本地"]').hidden=false;list();
 };
 for(const name of ['场景总览',...slots.map(s=>s.name)]){
@@ -173,37 +280,12 @@ for(const name of ['场景总览',...slots.map(s=>s.name)]){
 }
 
 function startFontBrowser(){
+  updateStyles();
+  if(hasCoverLink){
+    el('coverFilter').value=linkedCoverage;
+    el('fontOrder').value='coverage';
+  }
+  if(hasCoverLink)selected=null;
   list();
   fontActions.restore();
-  if(typeof window.queryLocalFonts==='function'){
-    const button=el('systemFontButton');
-    button.hidden=false;
-    let touched=false,enumerating=false;
-    document.addEventListener('pointerdown',()=>{touched=true},{once:true,capture:true});
-    document.addEventListener('keydown',()=>{touched=true},{once:true,capture:true});
-    async function readSystem(automatic){
-      if(enumerating)return;
-      enumerating=true;button.disabled=true;
-      try{
-        const refs=await window.queryLocalFonts();
-        if(!refs.length){if(!automatic)el('libraryStatus').textContent='浏览器未返回电脑字体，可使用「导入本地字体目录」。';return;}
-        const existing=new Set(catalog.filter(f=>f.systemRef).map(f=>f.systemRef.postscriptName));
-        const entries=refs.filter(ref=>!existing.has(ref.postscriptName)).map(ref=>({n:ref.fullName||ref.postscriptName,t:'电脑',systemRef:ref}));
-        entries.sort((a,b)=>a.n.localeCompare(b.n,'zh-CN'));
-        catalog.push(...entries);
-        document.querySelector('[data-type="电脑"]').hidden=false;
-        button.hidden=true;
-        if(!automatic||(!touched && filter==='简中' && selected===catalog[0])){
-          filter='电脑';el('find').value='';list();
-        }
-      }catch{
-        if(!automatic)el('libraryStatus').textContent='尚未读取电脑字体。可重新允许访问，或导入自己的字体目录。';
-      }finally{enumerating=false;button.disabled=false;}
-    }
-    button.onclick=()=>readSystem(false);
-    // Managed browsers can expose local fonts while disabling permission queries.
-    Promise.resolve().then(()=>navigator.permissions?.query?.({name:'local-fonts'})).then(p=>{
-      if(p?.state==='granted')return readSystem(true);
-    }).catch(()=>{});
-  }
 }

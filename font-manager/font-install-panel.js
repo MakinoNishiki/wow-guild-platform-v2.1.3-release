@@ -58,7 +58,7 @@ const fontActions = (() => {
     for(const button of el('editionInfo').querySelectorAll('button')) button.disabled=locked || (!game && !!remembered?.rootHandle);
     scope.disabled = el('pickGame').disabled = el('forgetGame').disabled = el('rescanGame').disabled = el('resumeGame').disabled = locked;
     remove.disabled = !ready || locked || !installed;
-    apply.disabled = !ready || locked || !selected.r || !!selected.error || ((selected.file || selected.systemRef) && !selected.face);
+    apply.disabled = !ready || locked || !selected?.r || !!selected.error || (selected.file && !selected.face);
   }
   async function fontsDirectory(target, create = false) {
     if (target.direct) return target.handle;
@@ -290,6 +290,10 @@ const fontActions = (() => {
         try { blob = await installer.getSource(font, originals.get(font)); }
         catch (e) {
           originals.delete(font);
+          if (!font.file && window.WBOfficeFonts?.[font.n]) {
+            const reason=e.message.includes('校验失败')?'站内字体文件校验失败。':'暂时未能下载站内字体。';
+            throw new Error(reason+'可点击「应用到游戏」重试。');
+          }
           fallback = !font.file;
           throw new Error((e.name === 'TypeError' || e.name === 'TimeoutError' ? '未能从作者站点取得字体。' : e.message) + ' 可选择已下载的同版 TTF 或 OTF。');
         }
@@ -311,6 +315,7 @@ const fontActions = (() => {
     status(result, kind);
     if (fallback) {
       el('downloadOriginal').href = window.WBFontSources[font.n][1];
+      el('archiveFile').textContent = font.sourceFile ? '解压后选择 '+font.sourceFile : '';
       el('sourceFallback').hidden = false;
     }
   }

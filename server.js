@@ -78,6 +78,8 @@ const MIME = {
   ".ico": "image/x-icon",
   ".woff": "font/woff",
   ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
 };
 
 // Load Supabase env vars
@@ -1584,6 +1586,18 @@ function serveFile(res, filePath, req, searchKey) {
         res.end();
         return;
       }
+    }
+    if (ext === ".ttf" || ext === ".otf") {
+      headers["Content-Length"] = stats.size;
+      if (req.method === "HEAD") { res.writeHead(200, headers); res.end(); return; }
+      const stream = fs.createReadStream(filePath);
+      stream.on("error", () => {
+        if (res.headersSent) res.destroy();
+        else { res.writeHead(500); res.end(); }
+      });
+      res.on("close", () => stream.destroy());
+      stream.once("open", () => { res.writeHead(200, headers); stream.pipe(res); });
+      return;
     }
     fs.readFile(filePath, (err, data) => {
       if (err) {

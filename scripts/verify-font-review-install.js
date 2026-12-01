@@ -150,7 +150,24 @@ async function run() {
     assert.equal(await exists('ARKai_C.TTF'), false);
     assert.match(await current.locator('[data-slot="ARKai_C.TTF"]').innerText(),/游戏默认/);
     assert.equal(await readText('untouched.ttf'), 'keep');
+    // Bundled originals apply from their regular language tab and retry a bad delivery.
+    await page.locator('[data-type="外文"]').click();
+    await page.locator('#find').fill('Calibri');
+    await page.getByRole('button',{name:'Carlito',exact:true}).click();
+    const bundledPath=await page.evaluate(()=>WBOfficeFonts.Carlito.file);
+    const bundlePattern='**/'+bundledPath+'*';
+    await page.route(bundlePattern,r=>r.fulfill({body:'incorrect site file'}));
+    await act(apply,'校验失败');
+    assert.equal(await page.locator('#sourceFallback').isVisible(),false);
+    assert.equal(await exists('ARKai_C.TTF'),false);
+    await page.unroute(bundlePattern);
+    await act(apply,'已应用「Carlito」');
+    assert.equal(await digest('ARKai_C.TTF'),await page.evaluate(()=>WBFontSources.Carlito[0]));
+    await act(remove,'已删除已应用字体');
+    assert.equal(await exists('ARKai_C.TTF'),false);
+    await page.locator('#find').fill('');
     await page.locator('[data-type="简中"]').click();
+    await page.getByRole('button',{name:'ZCOOL KuaiLe',exact:true}).click();
     await page.route('https://raw.githubusercontent.com/**', r => r.fulfill({body:'different file', headers:{'Access-Control-Allow-Origin':'*'}}));
     await act(apply, '文件与本页预览');
     assert.equal(await page.locator('#sourceFallback').isVisible(), true);
