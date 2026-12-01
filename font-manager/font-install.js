@@ -1,9 +1,20 @@
 /* One selected zhCN slot at a time. Keep the original outside the game's font slots. */
 window.WBFontInstall = (() => {
+  // File names are also the keys of existing on-disk backups. Multiple widgets share a file.
   const slots = new Map([
-    ['ARKai_T.TTF', '聊天与任务正文'], ['FRIZQT__.TTF', '姓名板与主界面'],
-    ['ARKai_C.TTF', '战斗数字'], ['ARIALN.TTF', '常规数字'], ['ARHei.TTF', '物品与技能说明']
+    ['ARKai_T.TTF', '中文界面、姓名与任务'],
+    ['ARHei.TTF', '中文聊天与提示正文'],
+    ['ARKai_C.TTF', '中文战斗与界面数字'],
+    ['FRIZQT__.TTF', '西文界面与姓名'],
+    ['ARIALN.TTF', '西文聊天与数字']
   ]);
+  const uses = {
+    'ARKai_T.TTF':'角色选择、世界中的中文姓名、任务标题及部分界面文字共用此文件。使用默认界面字体的插件也可能跟随。',
+    'ARHei.TTF':'默认中文聊天正文和部分物品、技能提示正文共用此文件。插件可自行指定聊天或提示字体。',
+    'ARKai_C.TTF':'用于部分战斗飘字、价格和带轮廓的界面数字。战斗文字插件可另设字体。',
+    'FRIZQT__.TTF':'用于西文字母的部分界面和世界姓名。简中客户端会按文字和控件选择字体。',
+    'ARIALN.TTF':'用于西文聊天及部分数字字体。简中客户端的数字也可能使用中文字体文件。'
+  };
   const backupName = 'WoWButler-FontBackups';
   const fingerprint = /^[a-f0-9]{64}$/;
   async function hash(file) {
@@ -92,24 +103,16 @@ window.WBFontInstall = (() => {
     if (next) await write(backup, slot + '.json', JSON.stringify({...rec, current:next, next:null, pending:false}));
     else await backup.removeEntry(slot + '.json');
   }
-  async function getSource(font, supplied) {
+  async function getSource(font) {
     if (font.file) return font.file;
-    const [digest, url] = window.WBFontSources[font.n];
-    const bundled = window.WBOfficeFonts?.[font.n]?.file;
-    let blob = supplied;
-    if (!blob) {
-      if (!bundled && !/\.(ttf|otf)$/i.test(url)) throw new Error('此字体由作者以压缩包发行。请解压后选择对应字体文件。');
-      const source = bundled ? bundled + '?v=' + digest : url;
-      const response = await fetch(source, {credentials:'omit', signal:AbortSignal.timeout(bundled ? 300000 : 25000)});
-      if (!response.ok) throw new Error('暂时无法下载字体原件。');
-      blob = await response.blob();
-    }
-    if (await hash(blob) !== digest) throw new Error(bundled
-      ? '站内字体文件校验失败。'
-      : '文件与本页预览的字体版本不一致，请选择对应的字体原件。');
+    const [digest,,file] = window.WBFontSources[font.n];
+    const response = await fetch(file + '?v=' + digest, {mode:'same-origin', signal:AbortSignal.timeout(300000)});
+    if (!response.ok) throw new Error('暂时无法取得站内字体。');
+    const blob = await response.blob();
+    if (await hash(blob) !== digest) throw new Error('站内字体文件校验失败。');
     return blob;
   }
-  return {slots, inspect, getSource, change:(dir, slot, desired, expected) => {
+  return {slots, uses, inspect, getSource, change:(dir, slot, desired, expected) => {
     const run = () => change(dir, slot, desired, expected);
     return navigator.locks ? navigator.locks.request('wb-font-installer-' + slot, run) : run();
   }};

@@ -59,7 +59,7 @@ function renderDetails(){
   el('family').textContent=tags.label;
   el('forgetFont').hidden=f.t!=='本地';
   el('source').hidden=el('license').hidden=!!f.file;
-  if(!f.file){el('source').href=f.h;el('license').href=tags.office?.license || f.u;el('license').textContent=f.l}
+  if(!f.file){el('source').href=f.h;el('license').href=window.WBFontSources[f.n][3];el('license').textContent=f.l}
   const origin=f.file?'本地字体 · '+f.file.name:f.t;
   el('familyType').textContent=[tags.label!==f.n?f.n:'',origin,tags.style].filter(Boolean).join(' · ');
   el('officeReference').textContent=tags.office ? (tags.office.relation==='Office 同款家族'

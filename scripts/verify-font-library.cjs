@@ -43,15 +43,21 @@ for(const f of catalog) {
   const han=window.WBFontHan.count(sample.r);
   if(update) f.hanCount=han;
   else assert.equal(f.hanCount,han,f.n+' ideograph count');
-  const [sha,url]=window.WBFontSources[f.n] || [];
+  const [sha,url,file,license]=window.WBFontSources[f.n] || [];
   assert.match(sha || '',/^[a-f\d]{64}$/,f.n);
+  assert.match(file || '',/^(?:office|originals)\/[\w.-]+\.(ttf|otf)$/i,f.n+' needs a directly installable site file');
+  assert.match(license || '',/^(?:office|originals)\/licenses\/[\w.-]+\.txt$/,f.n+' needs its license');
+  const original=fs.readFileSync(path.join(dir,file));
+  assert.ok(['00010000','4f54544f'].includes(original.subarray(0,4).toString('hex')),f.n+' SFNT header');
+  assert.equal(createHash('sha256').update(original).digest('hex'),sha,f.n+' full font');
+  assert.match(fs.readFileSync(path.join(dir,license),'utf8'),/DISCLAIMER|disclaim|NO WARRANTY/i,f.n+' license text');
   assert.equal(new URL(url).protocol,'https:',f.n);
   assert.equal(new URL(f.h).protocol,'https:',f.n);
   assert.equal(new URL(f.u).protocol,'https:',f.n);
   assert.ok(f.l,f.n+' license label');
 }
 const chinese=catalog.filter(f=>f.t.startsWith('简中')||f.t.startsWith('繁中'));
-console.log('PASS',catalog.length,'families,',chinese.length,'Chinese families,',catalog.filter(f=>f.bothHits===combined.length).length,'cover both test sets');
+console.log('PASS',catalog.length,'same-origin full fonts and licenses,',chinese.length,'Chinese families,',catalog.filter(f=>f.bothHits===combined.length).length,'cover both test sets');
 load('fonts-office.js');
 const office=Object.entries(window.WBOfficeFonts);
 assert.ok(office.length);
@@ -60,9 +66,8 @@ for(const [family,entry] of office) {
   assert.ok(entry.names.length && entry.relation,family);
   assert.match(entry.file,/^office\/[\w.-]+\.(?:ttf|otf)$/i);
   assert.match(entry.license,/^office\/licenses\/[\w.-]+\.txt$/i);
-  const bytes=fs.readFileSync(path.join(dir,entry.file));
-  assert.equal(createHash('sha256').update(bytes).digest('hex'),window.WBFontSources[family][0],family+' bundled font');
-  assert.ok(fs.readFileSync(path.join(dir,entry.license),'utf8').length>1000,family+' license');
+  assert.equal(entry.file,window.WBFontSources[family][2],family+' office original');
+  assert.equal(entry.license,window.WBFontSources[family][3],family+' office license');
 }
 console.log('PASS',office.length,'same-origin office fonts with matching source fingerprints and licenses');
 if(update) fs.writeFileSync(path.join(dir,'font-review-data.js'),'window.FONT_REVIEW='+JSON.stringify(catalog)+';\n');

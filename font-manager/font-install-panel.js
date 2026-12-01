@@ -3,8 +3,7 @@ const fontActions = (() => {
   if (!installer || !window.WBFontPreview || typeof currentFonts === 'undefined' || !currentFonts) return null;
   const scope = el('installSlot'), apply = el('applyFont'), remove = el('deleteFont');
   const message = el('installStatus'), dialog = el('installConfirm');
-  const originals = new WeakMap();
-  let game = null, installed = null, revision = 0, busy = false, pending = null, requestedSource = null;
+  let game = null, installed = null, revision = 0, busy = false, pending = null;
   let remembered = null, directoryRevision = 0, readOnlyView = false;
   let checkingDirectory = true, resuming = false, changingTarget = false;
   for (const [key, label] of installer.slots) scope.add(new Option(label, key));
@@ -18,6 +17,11 @@ const fontActions = (() => {
   }
   function editionLabel(target) {
     return tools.editions[editionKey(target)] || '版本待确认';
+  }
+  function slotEffect(slot) {
+    const key = editionKey(game || remembered);
+    if (key && key !== '_retail_') return '此版本使用同一文件的界面会一起改变。实际范围取决于客户端和插件。';
+    return (key === '_retail_' ? '' : '正式服简中参考：') + installer.uses[slot];
   }
   function accessHandle(target) {
     return target.rootHandle || target.handle;
@@ -68,7 +72,7 @@ const fontActions = (() => {
   async function refresh() {
     const request = ++revision;
     installed = null;
-    el('sourceFallback').hidden = true;
+    el('slotEffect').textContent = scope.value + ' · ' + slotEffect(scope.value);
     controls(false);
     if (busy) return;
     if (!game) {
@@ -266,8 +270,9 @@ const fontActions = (() => {
     el('actionTarget').textContent = (game.direct?'请确认所选 Fonts 属于目标简中游戏版本':editionLabel(game)) + ' · ' + label + ' · ' + game.path + '/' + slot;
     const effect = deleting ? (entry.original ? '将恢复首次应用前的原字体。' : '将移除本工具添加的文件，恢复游戏默认字体。')
       : '如已有自定义字体，将先备份原文件。' + (entry ? '此位置当前使用「' + entry.name + '」。' : '');
-    const warning = !deleting && font.r && slot !== 'ARIALN.TTF' && tools.coverage(font).sc > 0 ? '此字体缺少部分简中用字，游戏里可能显示方框。' : '';
-    el('actionEffect').textContent = effect + warning + '请先退出游戏，完成后重新启动。';
+    const chineseSlot = ['ARKai_T.TTF','ARHei.TTF','ARKai_C.TTF'].includes(slot);
+    const warning = !deleting && chineseSlot && font.r && tools.coverage(font).sc > 0 ? '此字体缺少部分简中用字，游戏里可能显示方框。' : '';
+    el('actionEffect').textContent = slotEffect(slot) + effect + warning + '请先退出游戏，完成后重新启动。';
     el('confirmInstall').textContent = deleting ? '确认删除' : '确认应用';
     dialog.showModal();
   }
@@ -280,29 +285,24 @@ const fontActions = (() => {
     controls(false);
     const {slot, font, target, expected, deleting} = action;
     status('正在检查所选目录的写入权限…');
-    let result, kind = 'success', fallback = false;
+    let result, kind = 'success';
     try {
       if (await target.handle.requestPermission({mode:'readwrite'}) !== 'granted')
         throw new Error('未获得写入权限，字体没有变更。');
       let blob;
       if (!deleting) {
         status('正在准备「' + font.n + '」的字体文件…');
-        try { blob = await installer.getSource(font, originals.get(font)); }
+        try { blob = await installer.getSource(font); }
         catch (e) {
-          originals.delete(font);
-          if (!font.file && window.WBOfficeFonts?.[font.n]) {
-            const reason=e.message.includes('校验失败')?'站内字体文件校验失败。':'暂时未能下载站内字体。';
-            throw new Error(reason+'可点击「应用到游戏」重试。');
-          }
-          fallback = !font.file;
-          throw new Error((e.name === 'TypeError' || e.name === 'TimeoutError' ? '未能从作者站点取得字体。' : e.message) + ' 可选择已下载的同版 TTF 或 OTF。');
+          const reason = e.message.includes('校验失败') ? e.message : '暂时无法读取字体文件。';
+          throw new Error(reason + '可点击「应用到游戏」重试。');
         }
       }
       const dir = await fontsDirectory(target, !deleting);
       if (!dir) throw new Error('原来的 Fonts 目录已移走，请重新选择游戏目录。');
       status(deleting ? '正在恢复并核对原文件…' : '正在备份、写入并核对字体…');
       await installer.change(dir, slot, deleting ? null : {name:font.n, blob}, expected);
-      result = '已' + (deleting ? '删除已应用字体，已恢复此前设置' : '应用「' + font.n + '」') + ' · ' + installer.slots.get(slot) + '。重新启动游戏后查看。';
+      result = '已' + (deleting ? '删除已应用字体，已恢复此前设置' : '应用「' + font.n + '」') + ' · ' + installer.slots.get(slot) + '（' + slot + '）。重新启动游戏后查看。';
     } catch (e) {
       kind = 'error';
       result = e.name === 'NotAllowedError' ? '浏览器未允许写入，请检查所选目录权限。' : e.message;
@@ -313,11 +313,6 @@ const fontActions = (() => {
     }
     if (target !== game || scope.value !== slot || selected !== font) return;
     status(result, kind);
-    if (fallback) {
-      el('downloadOriginal').href = window.WBFontSources[font.n][1];
-      el('archiveFile').textContent = font.sourceFile ? '解压后选择 '+font.sourceFile : '';
-      el('sourceFallback').hidden = false;
-    }
   }
   scope.onchange = refresh;
   apply.onclick = () => ask(false);
@@ -381,18 +376,5 @@ const fontActions = (() => {
   el('cancelInstall').onclick = () => dialog.close();
   dialog.addEventListener('close', () => { pending = null; });
   el('confirmInstall').onclick = commit;
-  el('supplyFont').onclick = () => { requestedSource = selected; el('sourceFile').click(); };
-  el('sourceFile').onchange = async e => {
-    const file = e.target.files[0], font = requestedSource;
-    e.target.value = '';
-    if (!file || selected !== font) return;
-    try {
-      await installer.getSource(font, file);
-      if (selected !== font) return;
-      originals.set(font, file);
-      el('sourceFallback').hidden = true;
-      await ask(false);
-    } catch (err) { if (selected === font) status(err.message, 'error'); }
-  };
   return {refresh,restore};
 })();

@@ -2,8 +2,8 @@
 const currentFonts = (() => {
   if (typeof el !== 'function' || !window.WBFontInstall) return null;
   const samples = new Map([
-    ['FRIZQT__.TTF', '训练假人'], ['ARKai_C.TTF', '38,327'],
-    ['ARKai_T.TTF', '[公会] 今晚集合'], ['ARIALN.TTF', '82.5%'], ['ARHei.TTF', '装备：提高精通']
+    ['ARKai_T.TTF', '任务日志 · 训练假人'], ['ARHei.TTF', '[公会] 今晚集合'],
+    ['ARKai_C.TTF', '38,327'], ['FRIZQT__.TTF', 'Training Dummy'], ['ARIALN.TTF', '82.5%']
   ]);
   let generation = 0, faces = new Map();
   function release(map) {
@@ -13,6 +13,7 @@ const currentFonts = (() => {
     const card = document.createElement('div'), use = document.createElement('dt'), value = document.createElement('dd');
     card.dataset.slot = slot;
     use.textContent = WBFontInstall.slots.get(slot);
+    use.title = slot;
     value.textContent = label;
     card.append(use,value);
     if (font) {

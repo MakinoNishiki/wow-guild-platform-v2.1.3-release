@@ -20,6 +20,7 @@ async function run() {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    await context.route(/^https:\/\//, route => route.abort());
     await context.route('http://127.0.0.1:57983/**', route => {
       const pathname = new URL(route.request().url()).pathname;
       const asset = path.join(folder,pathname.replace(/^\/font-manager\//,''));
@@ -158,7 +159,7 @@ async function run() {
     const bundlePattern='**/'+bundledPath+'*';
     await page.route(bundlePattern,r=>r.fulfill({body:'incorrect site file'}));
     await act(apply,'校验失败');
-    assert.equal(await page.locator('#sourceFallback').isVisible(),false);
+    assert.equal(await page.locator('#sourceFallback').count(),0);
     assert.equal(await exists('ARKai_C.TTF'),false);
     await page.unroute(bundlePattern);
     await act(apply,'已应用「Carlito」');
@@ -167,11 +168,27 @@ async function run() {
     assert.equal(await exists('ARKai_C.TTF'),false);
     await page.locator('#find').fill('');
     await page.locator('[data-type="简中"]').click();
-    await page.getByRole('button',{name:'ZCOOL KuaiLe',exact:true}).click();
-    await page.route('https://raw.githubusercontent.com/**', r => r.fulfill({body:'different file', headers:{'Access-Control-Allow-Origin':'*'}}));
-    await act(apply, '文件与本页预览');
-    assert.equal(await page.locator('#sourceFallback').isVisible(), true);
-    assert.equal(await exists('ARKai_C.TTF'), false);
+    await page.locator('#installSlot').selectOption('ARKai_T.TTF');
+    assert.match(await page.locator('#slotEffect').innerText(),/ARKai_T.TTF.*世界中的中文姓名/);
+    for (const [language, family] of [['简中','得意黑'],['简中','寒蝉团圆体'],['繁中','隨峰體 Plus'],['外文','Averia Serif Libre']]) {
+      await page.locator('[data-type="'+language+'"]').click();
+      await page.locator('#find').fill(family);
+      await page.locator('#fonts button').first().click();
+      assert.equal(await page.locator('#family').innerText(),family);
+      await apply.click();
+      assert.match(await page.locator('#actionEffect').innerText(),/世界中的中文姓名/);
+      await confirm.click(); await waitFor('已应用「'+family+'」');
+      assert.equal(await digest('ARKai_T.TTF'),await page.evaluate(n=>WBFontSources[n][0],family));
+      assert.equal(await exists('ARKai_C.TTF'),false);
+      await act(remove,'已删除已应用字体');
+      assert.equal(await readText('ARKai_T.TTF'),'original-file');
+    }
+    await page.locator('#installSlot').selectOption('ARHei.TTF');
+    assert.match(await page.locator('#slotEffect').innerText(),/ARHei.TTF.*默认中文聊天正文/);
+    await act(apply,'已应用「Averia Serif Libre」');
+    assert.equal(await readText('ARKai_T.TTF'),'original-file');
+    assert.equal(await digest('ARHei.TTF'),await page.evaluate(()=>WBFontSources['Averia Serif Libre'][0]));
+    await act(remove,'已删除已应用字体');
     await page.evaluate(() => { FileSystemHandle.prototype.requestPermission = async () => 'denied'; });
     await act(apply, '未获得写入权限'); assert.equal(await exists('ARKai_C.TTF'), false);
     // Old records retained the child, even when the picker had listed its siblings.
@@ -270,7 +287,7 @@ async function run() {
     await reopened.locator('#pickGame:enabled').waitFor();
     assert.equal(await resume.isVisible(),false);
     assert.deepEqual(errors, []);
-    console.log('PASS: five editions, scoped files and restores, persisted switch without picker, legacy and non-retail directories, approval, two slots, source and file checks.');
+    console.log('PASS: five editions, original-file restoration, confirmed slot scope, same-origin application across three language tabs, archives, retry, denied permission and external edits.');
   } finally {
     await browser.close();
     fs.unlinkSync(sample); fs.rmdirSync(fixture);

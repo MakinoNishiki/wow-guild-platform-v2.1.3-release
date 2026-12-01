@@ -77,7 +77,7 @@ figure{margin:0}figcaption{font-size:12px;color:var(--muted);margin-top:5px}
 .install{padding:14px 23px 15px;background:#181f26;border-bottom:1px solid var(--border)}
 .install-row,.install-actions{display:flex;align-items:end;gap:8px 12px;flex-wrap:wrap}.install-row{justify-content:space-between}
 .install label{font-size:13px}.install select{display:block;background:#11171c;color:var(--fg);font:inherit;min-height:36px;border:1px solid #495660;border-radius:4px;padding:4px 26px 4px 10px}
-.install-actions button,.confirm-actions button,#supplyFont{border:1px solid #52606b;border-radius:4px;background:#202831;color:var(--fg);padding:6px 12px;min-height:36px}
+.install-actions button,.confirm-actions button{border:1px solid #52606b;border-radius:4px;background:#202831;color:var(--fg);padding:6px 12px;min-height:36px}
 button.apply{background:#eec066;color:#221c10;border-color:#eec066;font-weight:700}
 .install-actions button:disabled{opacity:.52;cursor:default}.install button:enabled:hover,.confirm-actions button:hover{filter:brightness(1.13)}
 .install button:enabled:active,.confirm-actions button:active{filter:brightness(.88)}
@@ -90,7 +90,7 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .current-panel dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:14px 0 8px;gap:9px}
 .current-panel dl div{padding:8px 12px;border-left:2px solid var(--rim);background:var(--deep);overflow-wrap:anywhere}
 .current-panel dt,.preview-label{font-size:13px;color:var(--muted)}.current-panel dd{margin:3px 0 0;font-weight:600}
-.current-panel .current-sample{color:#e7d3a7;font-size:20px;font-weight:400}.current-panel [data-slot="ARKai_T.TTF"] .current-sample{color:#40ff40}
+.current-panel .current-sample{color:#e7d3a7;font-size:20px;font-weight:400}.current-panel [data-slot="ARHei.TTF"] .current-sample{color:#40ff40}
 .current-panel [data-slot="ARKai_C.TTF"] .current-sample{color:#f8cb52}
 .current-panel p,.side-actions{font-size:13px;color:var(--muted)}.side-actions{margin:8px 0;gap:6px}
 @media(max-width:950px){.current-panel dl{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -137,10 +137,10 @@ html:not(.font-ready) .current-panel,html:not(.font-ready) .layout,html:not(.fon
 <div class="head"><p class="preview-label">正在试看的字体</p><h2 id="family"></h2><p id="officeReference"></p><p id="coverVerdict"></p><div class="stats" id="coverage" aria-live="polite"><strong id="missingTotal"></strong><span id="missingSC"></span><span id="missingTC"></span></div><div class="meta"><span id="familyType"></span><a id="source" target="_blank" rel="noopener">字体来源</a><a id="license" target="_blank" rel="noopener">授权</a></div>
 <p class="sample-status" id="sampleStatus" role="status" hidden><span></span><button type="button" class="close" id="retrySample" hidden>重新读取此字体</button></p></div>
 <section class="install" aria-label="管理游戏字体">
-<div class="install-row"><label for="installSlot">应用位置 · <span id="installEdition">国服简中</span><select id="installSlot"></select></label>
+<div class="install-row"><label for="installSlot">替换字体文件 · <span id="installEdition">国服简中</span><select id="installSlot" aria-describedby="slotEffect"></select></label>
 <div class="install-actions"><button class="apply" id="applyFont" disabled>应用到游戏</button><button id="deleteFont" disabled>删除已应用字体</button><button id="forgetFont" hidden>从本地列表移除</button></div></div>
+<p class="note" id="slotEffect"></p>
 <p class="install-status" id="installStatus" role="status"></p>
-<div id="sourceFallback" hidden><p id="archiveFile" class="catalog-help"></p><a id="downloadOriginal" target="_blank" rel="noopener">下载作者原件</a>　<button type="button" id="supplyFont">选择已下载的字体文件</button><input hidden style="display:none" type="file" id="sourceFile" accept=".ttf,.otf"></div>
 </section>
 <div class="identity"><label>检查角色名（可简繁混填）<input id="name" value="雲梦𠮷" maxlength="60" autocomplete="off"></label><p id="check" aria-live="polite"></p></div>
 <p class="intro note">场景模拟将所选字体排进游戏画面。可放大，或切换到拍摄时的原图对照。</p>
@@ -152,17 +152,17 @@ html:not(.font-ready) .current-panel,html:not(.font-ready) .layout,html:not(.fon
 </main>
 <dialog id="light" aria-labelledby="caption"><div class="dialog-head"><b id="caption"></b><button class="close">关闭</button></div><div id="dialogModes" class="view-mode" aria-label="放大图显示方式"></div><div id="dialogPicture"></div><small id="dialogLegend"></small></dialog>
 <dialog id="installConfirm" aria-labelledby="actionTitle" aria-describedby="actionTarget actionEffect"><h3 id="actionTitle"></h3><p id="actionTarget"></p><p id="actionEffect" class="note"></p><div class="confirm-actions"><button id="cancelInstall" autofocus>取消</button><button class="apply" id="confirmInstall"></button></div></dialog>
-<script defer src="font-review-data.js?v=20261201.191"></script>
-<script defer src="scene-samples.js?v=20261201.191"></script>
-<script defer src="font-han.js?v=20261201.191"></script>
-<script defer src="font-preview-tools.js?v=20261201.191"></script>
-<script defer src="font-install-sources.js?v=20261201.191"></script>
-<script defer src="font-install.js?v=20261201.191"></script>
-<script defer src="fonts-office.js?v=20261201.191"></script>
-<script defer src="font-catalog-tags.js?v=20261201.191"></script>
-<script defer src="font-browser.js?v=20261201.191"></script>
-<script defer src="font-current.js?v=20261201.191"></script>
-<script defer src="font-install-panel.js?v=20261201.191"></script>
-<script defer src="font-start.js?v=20261201.191"></script>
+<script defer src="font-review-data.js?v=20261202.194"></script>
+<script defer src="scene-samples.js?v=20261202.194"></script>
+<script defer src="font-han.js?v=20261202.194"></script>
+<script defer src="font-preview-tools.js?v=20261202.194"></script>
+<script defer src="font-install-sources.js?v=20261202.194"></script>
+<script defer src="font-install.js?v=20261202.194"></script>
+<script defer src="fonts-office.js?v=20261202.194"></script>
+<script defer src="font-catalog-tags.js?v=20261202.194"></script>
+<script defer src="font-browser.js?v=20261202.194"></script>
+<script defer src="font-current.js?v=20261202.194"></script>
+<script defer src="font-install-panel.js?v=20261202.194"></script>
+<script defer src="font-start.js?v=20261202.194"></script>
 <script async src="../js/track.js?v=20261128.181" onload="if (/^https?:$/.test(location.protocol)) window.WBTrack?.pageView('index:font-manager')"></script>
 </html>

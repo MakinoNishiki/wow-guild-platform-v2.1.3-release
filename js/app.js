@@ -10,7 +10,8 @@ const releaseRoster = { version: 'v3.4.2', date: '2026-11-30' };
 const releaseStages = { version: 'v3.5.0', date: '2026-12-01' };
 const releaseFonts = { version: 'v3.5.1', date: '2026-12-01' };
 const releaseSearchIntro = { version: 'v3.5.2', date: '2026-12-01' };
-const APP_VERSION = releaseSearchIntro.version;
+const releaseFontSlots = { version: 'v3.5.3', date: '2026-12-02' };
+const APP_VERSION = releaseFontSlots.version;
 
 let appData = {
   members: [],
@@ -9115,6 +9116,8 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug140-font-originals',...releaseFontSlots,type:'fix',typeLabel:'修复BUG',title:'字库里的每款字体都能在站内应用',summary:'简中、繁中和外文共 267 款字体都随站提供完整原件，点击应用后自动校验并写入所选文件。',details:[]},
+  {id:'bug141-font-slots',...releaseFontSlots,type:'improve',typeLabel:'功能优化',title:'应用前看清哪些游戏文字会一起变',summary:'按客户端字体文件显示用途。正式服简中分别列出中文界面、世界姓名和任务共用的文件，以及聊天和提示正文共用的文件。',details:[]},
   {id:'req217-search-intro',...releaseSearchIntro,type:'improve',typeLabel:'功能优化',title:'从首页了解魔兽管家的玩法与规划',summary:'首页和搜索摘要介绍角色心愿、公会战术与战报、家宅分享，也说明了角色档案馆和固定团双向招募的规划。',details:[]},
   {id:'req215-chinese-library',...releaseFonts,type:'improve',typeLabel:'功能优化',title:'字体库扩充，按简中、繁中和外文选字体',summary:'新增字体归入原有语种分类。可按 Word 常用字体名搜索，查看实际字体、简繁常用字覆盖和游戏场景预览。选好办公字体即可从本站应用到游戏。',details:[]},
   {id:'req219-kill-positions',...releaseStages,type:'feature',typeLabel:'新增功能',title:'在乌拉特克站位图对照公开击杀',summary:'双廊首次破盾可在游戏地图查看站位热区，前两块碎台可查看相对于施法首领的分布。按职责筛选，点选区域即可核对人数、击杀场数及来源回放。',details:[]},

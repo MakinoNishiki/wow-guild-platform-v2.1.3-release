@@ -37,4 +37,32 @@
 
 Chrome 从旧评审链接进入全库，核对三个语种列表的并集覆盖完整目录，每个字体只出现在一个语种中。选字与预览按需加载样张。在外文列表点击「应用到游戏」后，读取本站的 Source Sans Pro，验证隔离目录文件指纹。刷新后选择「删除已应用字体」恢复原文件。另验证传输内容不符时禁止写入，点击重试能应用 Carlito。
 
-本次无 SQL。本地 v3.5.1 待运营点验，未提交、未推送、未上线。[简繁覆盖榜截图](../docs/evidence/req215-font-coverage.png) · [原分类内选用办公字体截图](../docs/evidence/req215-font-office.png)
+本次无 SQL。字体改动已随 `161f68b` 推送。12 月 2 日运营确认「字体管理器已经走查过了，没问题」，本轮点验通过。该提交的独立部署任务已取消，生产发布状态单独跟踪。[部署记录](https://github.com/MakinoNishiki/wow-guild-platform-v2.1.3-release/actions/runs/46674969935) · [简繁覆盖榜截图](../docs/evidence/req215-font-coverage.png) · [原分类内选用办公字体截图](../docs/evidence/req215-font-office.png)
+
+
+## 2026-12-02 字体原件与正式服简中槽位
+
+运营重新打开验收。上线前的两项遗漏为 BUG-140 和 BUG-141。旧交互给外链失败的玩家显示「下载作者原件」，用户还需解压选文件。旧用途名照搬竞品的场景分类，漏掉多个控件共享同一字体文件的行为。
+
+### 在玩家端的变化
+
+三个语种中的 267 款字体沿用原家族、原样张和原始 SHA-256。原有 15 份办公字体继续使用原路径，补齐其余 252 份完整游戏字体和对应许可，压缩发行的字体在入库时取出。列表和场景预览仍按需加载，玩家在已经授权的游戏目录点「应用到游戏」并确认即可。网络错误或校验失败可在同一按钮重试。自备字体目录仍是独立的可选入口。
+
+应用下拉框、确认框、写入回执和当前文件卡按文件解释用途。已有备份仍以原文件名寻址。正式服简中参考如下，插件可覆盖默认字体，其他版本单独提示以客户端为准。
+
+| 文件 | 对应依据 |
+| --- | --- |
+| ARKai_T.TTF | SystemFont_World、SystemFont_Med1、QuestFont_Large、GameTooltipHeader 的简中成员。玩家实测角色选择及部分任务界面也受影响。 |
+| ARHei.TTF | ChatFontNormal 和 ChatFontSmall 分别继承 NumberFont_Shadow_Med 和 NumberFont_Shadow_Small，两者的简中成员均用此文件。Tooltip_Med 和 Tooltip_Small 也使用它。 |
+| ARKai_C.TTF | 包括正式服 PriceFont、SystemFont_Outline 的简中成员及战斗数字用途。 |
+| FRIZQT__.TTF | SystemFont_World、SystemFont_Med1 等字体的 roman 成员。 |
+| ARIALN.TTF | PriceFont、NumberFont_Shadow_Med 等字体的 roman 成员。 |
+
+[暴雪界面共享字体定义](https://github.com/Gethe/wow-ui-source/blob/24eddc041c9e1a3786a55c0e7609965af6f71be8/Interface/AddOns/Blizzard_Fonts_Shared/Shared/Fonts.xml) · [正式服聊天继承的字体定义](https://github.com/Gethe/wow-ui-source/blob/24eddc041c9e1a3786a55c0e7609965af6f71be8/Interface/AddOns/Blizzard_Fonts_Shared/Mainline/Fonts.xml) · [界面数字与价格定义](https://github.com/Gethe/wow-ui-source/blob/24eddc041c9e1a3786a55c0e7609965af6f71be8/Interface/AddOns/Blizzard_Fonts_Shared/Mainline/GameFonts.xml)
+
+### 复核与发布
+
+- 已发布的是此前推送的 `161f68b`。第一次生产任务在 Deploy 步骤取消，重跑的中国站任务成功。回取正式站目录、安装脚本、分类脚本与 Carlito 原件，核对版本和内容。Chrome 从正式站的外文列表选 Carlito，应用至隔离目录后核对哈希并删除恢复。[发布任务与两次尝试](https://github.com/MakinoNishiki/wow-guild-platform-v2.1.3-release/actions/runs/46674969935)
+- 本次补丁在本机公开入口以隔离目录逐款点选 267 个家族，确认应用，回读 SHA-256，再删除并核对原文件；全程无站外字体请求。分别验证过得意黑、寒蝉团圆体、隨峰體 Plus 的压缩发行原件，中文界面和中文聊天两个槽位分别写入与恢复。另覆盖五版本切换、取消授权、文件损坏和重试。真实游戏目录只读核对，插件每个控件的最终字体仍取决于插件设置。
+- 复核命令为 `node scripts/verify-font-library.cjs`、`node scripts/verify-font-review-install.js`、`node scripts/verify-font-preview-resilience.cjs`。启动本站后，执行 `node scripts/verify-font-catalog-install.cjs http://127.0.0.1:65418/font-manager/` 可重跑逐款点击。
+- 本次无 SQL，本地补丁待运营点验、提交和发布。[本机交互稿](http://127.0.0.1:65418/font-manager/)
