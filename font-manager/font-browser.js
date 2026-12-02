@@ -15,9 +15,9 @@ let original = false, zoomIndex = 0;
 let measuring=false;
 function fullCoverage(f) {
   const sc=f.s===6763, tc=f.b===5401;
-  if(sc && tc)return '简繁均全';
-  if(sc)return '简中全覆盖';
-  if(tc)return '繁中全覆盖';
+  if(sc && tc)return '简繁常用字齐全';
+  if(sc)return '简中常用字齐全';
+  if(tc)return '繁中常用字齐全';
   return '';
 }
 function checkName(){
@@ -25,15 +25,18 @@ function checkName(){
   if(!selected.r){el('check').textContent='';el('check').title='';return;}
   const absent = chars.filter(c=>!tools.hasGlyph(selected.r,c.codePointAt(0)));
   el('check').classList.toggle('missing',absent.length>0);
-  const details=absent.map(c=>c+' (U+'+c.codePointAt(0).toString(16).toUpperCase()+')');
-  el('check').textContent = !sample?'输入名字查看字形覆盖':absent.length?'该名字缺 '+absent.length+' 个字：「'+absent.join('、')+'」，游戏中可能显示方框。':'这个名字的每个字都有字形。';
-  el('check').title=details.join('、');
+  const details=absent.map(c=>{
+    const code=c.codePointAt(0), scope=tools.inCommonSet(code)?'常用字表内':'常用字表外';
+    return c+'（U+'+code.toString(16).toUpperCase()+'，'+scope+'）';
+  });
+  el('check').textContent = !sample?'':absent.length?'字体缺 '+absent.length+' 个字：'+details.join('、')+'。游戏中可能显示方框。':'这个名字的每个字都有字形。';
 }
 function renderZoom(){
   const slot=slots[zoomIndex], useOriginal=original || !selected.r;
   el('caption').textContent=slot.name+' · '+(useOriginal?'实拍原图':selected.n);
   el('dialogPicture').replaceChildren(tools.scene(slot,zoomIndex,selected,useOriginal));
-  el('dialogLegend').textContent=(useOriginal?slot.label+' · 历史实拍':'字体场景模拟')+' · 640 × 360';
+  const weight=selected.defaultWeight?' · 文件默认字重 '+selected.defaultWeight:'';
+  el('dialogLegend').textContent=useOriginal?slot.label+' · 历史实拍':'字形模拟'+weight+' · 游戏内字号和描边由控件决定';
 }
 function showPicture(i){zoomIndex=i;renderZoom();el('light').showModal()}
 function localLines(box,font,i){
@@ -45,6 +48,7 @@ function localLines(box,font,i){
     lang===8?['[Guild] Raid tonight','[Party] Ready','[Raid] Pulling']:lang===7?['[公會] 今晚集合','[隊伍] 我到了','[團隊] 準備開怪']:['[公会] 今晚集合','[队伍] 我到了','[团队] 准备开怪']
   ][i];
   box.className+=' local-lines';box.style.fontFamily=font.face;
+  box.style.fontWeight=String(font.defaultWeight || 400);
   lines.forEach((t,j)=>{const p=document.createElement('div');p.textContent=Array.from(t,c=>tools.hasGlyph(font.r,c.codePointAt(0))?c:'□').join('');
     p.style.color=i===3?['#40FF40','#AAAAFF','#FF7F00'][j]:i===2?'#f8cb52':'inherit';p.style.fontSize=i===3?'16px':'22px';box.append(p)});
 }
@@ -66,10 +70,10 @@ function renderDetails(){
     ? 'Office 同款家族，可直接应用到游戏。'
     : 'Word '+tags.office.relation+' · '+tags.office.names.join(' / ')+'。应用到游戏时使用「'+f.n+'」。') : '';
   const badge=fullCoverage(f);
-  el('coverVerdict').textContent=[badge && '常用字表 · '+badge,Number.isFinite(f.hanCount)?'实测汉字 '+f.hanCount.toLocaleString()+' 字':''].filter(Boolean).join('　');
+  el('coverVerdict').textContent=[badge,Number.isFinite(f.hanCount)?'实测汉字 '+f.hanCount.toLocaleString()+' 字':''].filter(Boolean).join('　');
   el('scenes').replaceChildren();
   const m=f.r?tools.coverage(f):null;
-  el('missingTotal').textContent=m?'去重缺字 '+m.total.toLocaleString()+' / '+m.base.toLocaleString():'';
+  el('missingTotal').textContent=m?'常用字表缺字 '+m.total.toLocaleString()+' / '+m.base.toLocaleString():'';
   el('missingSC').textContent=m?'简中缺 '+m.sc.toLocaleString()+' / 6,763':'';
   el('missingTC').textContent=m?'繁中缺 '+m.tc.toLocaleString()+' / 5,401':'';
   el('sampleStatus').hidden=!!f.r;
@@ -163,7 +167,7 @@ function paintButton(button,font) {
     button.append(badge);
   }
   button.setAttribute('aria-label',tags.label===font.n?font.n:tags.label+' '+font.n);
-  button.title=[font.n,tags.style,label && label+'（常用字表）'].filter(Boolean).join(' · ');
+  button.title=[font.n,tags.style,label].filter(Boolean).join(' · ');
   button.setAttribute('aria-description',[button.title,name.querySelector('small')?.textContent].filter(Boolean).join(' · '));
 }
 function updateStyles() {

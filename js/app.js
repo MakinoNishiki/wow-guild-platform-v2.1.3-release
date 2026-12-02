@@ -11,7 +11,8 @@ const releaseStages = { version: 'v3.5.0', date: '2026-12-01' };
 const releaseFonts = { version: 'v3.5.1', date: '2026-12-01' };
 const releaseSearchIntro = { version: 'v3.5.2', date: '2026-12-01' };
 const releaseFontSlots = { version: 'v3.5.3', date: '2026-12-02' };
-const APP_VERSION = releaseFontSlots.version;
+const releaseFontPreview = { version: 'v3.5.4', date: '2026-12-03' };
+const APP_VERSION = releaseFontPreview.version;
 
 let appData = {
   members: [],
@@ -9116,6 +9117,8 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug142-font-preview',...releaseFontPreview,type:'fix',typeLabel:'修复BUG',title:'字体样张使用游戏字体文件的默认字重',summary:'任务正文、姓名及数字预览按字体原件排印。检查角色名时，缺字旁会标出字码及是否属于简繁常用字表。',details:[]},
+  {id:'req217-home-description',...releaseFontPreview,type:'improve',typeLabel:'功能优化',title:'首页搜索简介补充团队战术和玩家工具',summary:'首页摘要列出按阵容排站位与减伤、查榜、查家具和换字体，并注明角色档案馆和双向招募仍在规划中。',details:[]},
   {id:'bug140-font-originals',...releaseFontSlots,type:'fix',typeLabel:'修复BUG',title:'字库里的每款字体都能在站内应用',summary:'简中、繁中和外文共 267 款字体都随站提供完整原件，点击应用后自动校验并写入所选文件。',details:[]},
   {id:'bug141-font-slots',...releaseFontSlots,type:'improve',typeLabel:'功能优化',title:'应用前看清哪些游戏文字会一起变',summary:'按客户端字体文件显示用途。正式服简中分别列出中文界面、世界姓名和任务共用的文件，以及聊天和提示正文共用的文件。',details:[]},
   {id:'req217-search-intro',...releaseSearchIntro,type:'improve',typeLabel:'功能优化',title:'从首页了解魔兽管家的玩法与规划',summary:'首页和搜索摘要介绍角色心愿、公会战术与战报、家宅分享，也说明了角色档案馆和固定团双向招募的规划。',details:[]},

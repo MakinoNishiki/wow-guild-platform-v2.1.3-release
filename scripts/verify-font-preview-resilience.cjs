@@ -46,6 +46,26 @@ async function run() {
     const requested=await page.evaluate(()=>performance.getEntriesByType('resource').filter(row=>row.name.includes('/samples/')).length);
     assert.equal(requested,1,'opening the page should fetch only the chosen font pack');
 
+    await page.getByRole('button',{name:'Noto Sans SC',exact:true}).click();
+    const name=page.locator('#name'), check=page.locator('#check');
+    assert.equal(await name.inputValue(),'');
+    assert.match(await page.locator('#missingTotal').innerText(),/常用字表缺字 0 \/ 8,836/);
+    await name.fill('雲梦𠮷𠮷');
+    assert.match(await check.innerText(),/缺 1 个字：𠮷（U\+20BB7，常用字表外）/);
+    await name.fill('雲梦吉');
+    assert.match(await check.innerText(),/每个字都有字形/);
+    await page.getByRole('button',{name:'放大任务正文'}).click();
+    assert.match(await page.locator('#dialogLegend').innerText(),/文件默认字重 100/);
+    await page.locator('#dialogModes').getByRole('button',{name:'实拍原图'}).click();
+    assert.match(await page.locator('#dialogLegend').innerText(),/历史实拍/);
+    await page.locator('#light .close').click();
+    await name.fill('吉𠮷');
+    await page.getByRole('button',{name:'Carlito',exact:true}).click();
+    await page.waitForFunction(()=>document.getElementById('check').textContent.includes('常用字表内'));
+    assert.match(await check.innerText(),/缺 2 个字：吉（U\+5409，常用字表内）、𠮷（U\+20BB7，常用字表外）/);
+    await name.fill('');
+    assert.equal(await check.innerText(),'');
+
     // The mixed-script shortlist crosses the Simplified/Traditional source tabs.
     await page.goto(address+'?coverage=both');
     await page.waitForSelector('#scenes .scene-ink');

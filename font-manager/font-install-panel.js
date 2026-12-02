@@ -302,7 +302,7 @@ const fontActions = (() => {
       if (!dir) throw new Error('原来的 Fonts 目录已移走，请重新选择游戏目录。');
       status(deleting ? '正在恢复并核对原文件…' : '正在备份、写入并核对字体…');
       await installer.change(dir, slot, deleting ? null : {name:font.n, blob}, expected);
-      result = '已' + (deleting ? '删除已应用字体，已恢复此前设置' : '应用「' + font.n + '」') + ' · ' + installer.slots.get(slot) + '（' + slot + '）。重新启动游戏后查看。';
+      result = '已' + (deleting ? '删除已应用字体，已恢复此前设置' : '应用「' + font.n + '」') + ' · ' + installer.slots.get(slot) + '（' + slot + '）。文件已回读核对，完全退出并重新打开游戏后查看。';
     } catch (e) {
       kind = 'error';
       result = e.name === 'NotAllowedError' ? '浏览器未允许写入，请检查所选目录权限。' : e.message;

@@ -5,7 +5,7 @@
   if (!data || !data.sets || !data.sets.sc || !data.sets.tc) return;
   const simplified = Array.from(data.sets.sc, c => c.codePointAt(0));
   const traditional = Array.from(data.sets.tc, c => c.codePointAt(0));
-  const combined = [...new Set([...simplified, ...traditional])];
+  const combined = new Set([...simplified, ...traditional]);
   const coverageCache = new WeakMap();
   let fontSequence = 0;
 
@@ -57,8 +57,12 @@
 
   function coverage(font) {
     if (!coverageCache.has(font)) {
-      const count = codes => codes.reduce((n, code) => n + Number(!hasGlyph(font.r, code)), 0);
-      coverageCache.set(font, {sc:count(simplified), tc:count(traditional), total:count(combined), base:combined.length});
+      function count(codes) {
+        let missing=0;
+        for(const code of codes) if(!hasGlyph(font.r,code)) missing++;
+        return missing;
+      }
+      coverageCache.set(font, {sc:count(simplified), tc:count(traditional), total:count(combined), base:combined.size});
     }
     return coverageCache.get(font);
   }
@@ -169,12 +173,31 @@
     font.hanCount=window.WBFontHan.count(ranges);
     return {bytes,ranges};
   }
+  function defaultWeight(bytes) {
+    const view=new DataView(bytes);
+    const tables=view.getUint16(4);
+    for(let i=0;i<tables;i++) {
+      const at=12+i*16;
+      if(view.getUint32(at)!==0x66766172) continue; // fvar
+      const start=view.getUint32(at+8), length=view.getUint32(at+12);
+      if(length<16 || start+length>bytes.byteLength) break;
+      const axes=start+view.getUint16(start+4);
+      const count=view.getUint16(start+8), stride=view.getUint16(start+10);
+      if(stride<20 || axes<start+16 || axes+stride*count>start+length) break;
+      for(let j=0;j<count;j++) {
+        const axis=axes+j*stride;
+        if(view.getUint32(axis)===0x77676874) return view.getInt32(axis+8)/65536; // wght
+      }
+    }
+    return null;
+  }
   async function loadLocal(font, sourceBytes) {
     if(font.face) return;
     if(!font.loading) font.loading=(async () => {
       const {bytes,ranges}=await inspectLocal(font,sourceBytes);
       const faceName='WBLocal'+(++fontSequence);
-      const face=await new FontFace(faceName,bytes).load();
+      font.defaultWeight=defaultWeight(bytes);
+      const face=await new FontFace(faceName,bytes,{weight:String(font.defaultWeight || 400)}).load();
       document.fonts.add(face);
       font.r=ranges; font.face=faceName; font.loadedFace=face; font.internalName=faceLabel(bytes);
     })().finally(()=>{font.loading=null});
@@ -195,7 +218,7 @@
     const lang=language(font);
     for(const line of data.groups[i]){
       const [x,y,size,color,stroke,align]=line;
-      ctx.font=size+'px '+font.face; ctx.textAlign=align;
+      ctx.font=(font.defaultWeight || 400)+' '+size+'px '+font.face; ctx.textAlign=align;
       const value=Array.from(line[lang],c=>hasGlyph(font.r,c.codePointAt(0))?c:'□').join('');
       ctx.strokeStyle='#172026';ctx.lineWidth=stroke*2;ctx.strokeText(value,x,y);
       ctx.fillStyle=color;ctx.fillText(value,x,y);
@@ -230,5 +253,5 @@
     }
     return versions;
   }
-  window.WBFontPreview={coverage,hasGlyph,loadLocal,inspectLocal,loadSample,acceptSamples,language,scene,inspectGame,editions,previewEditions};
+  window.WBFontPreview={coverage,hasGlyph,inCommonSet:code=>combined.has(code),loadLocal,inspectLocal,loadSample,acceptSamples,language,scene,inspectGame,editions,previewEditions};
 })();

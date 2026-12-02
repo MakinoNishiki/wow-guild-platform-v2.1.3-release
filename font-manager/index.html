@@ -127,7 +127,7 @@ html:not(.font-ready) .current-panel,html:not(.font-ready) .layout,html:not(.fon
 <div class="layout">
 <aside class="panel side"><label>查找字体<input id="find" type="search" placeholder="字体名称、别名或 Word 字体名"></label>
 <div class="filters" aria-label="按字体语种筛选"><button data-type="全部">全部</button><button data-type="简中">简中</button><button data-type="繁中">繁中</button><button data-type="外文">外文</button></div>
-<div class="catalog-controls"><label>字表覆盖<select id="coverFilter"><option value="all">不限覆盖</option><option value="both">简繁均全</option><option value="sc">简中全覆盖</option><option value="tc">繁中全覆盖</option></select></label>
+<div class="catalog-controls"><label>常用字覆盖<select id="coverFilter"><option value="all">不限覆盖</option><option value="both">简繁常用字齐全</option><option value="sc">简中常用字齐全</option><option value="tc">繁中常用字齐全</option></select></label>
 <label>字体风格<select id="styleFilter"><option value="">全部风格</option></select></label></div>
 <button type="button" class="close" id="measureLocal" hidden>检测已导入字体覆盖</button>
 <div class="catalog-order"><small id="count"></small><select id="fontOrder" aria-label="字体排序"><option value="catalog">默认排序</option><option value="coverage">覆盖字数优先</option></select></div><div class="font-list" id="fonts"></div>
@@ -142,8 +142,8 @@ html:not(.font-ready) .current-panel,html:not(.font-ready) .layout,html:not(.fon
 <p class="note" id="slotEffect"></p>
 <p class="install-status" id="installStatus" role="status"></p>
 </section>
-<div class="identity"><label>检查角色名（可简繁混填）<input id="name" value="雲梦𠮷" maxlength="60" autocomplete="off"></label><p id="check" aria-live="polite"></p></div>
-<p class="intro note">场景模拟将所选字体排进游戏画面。可放大，或切换到拍摄时的原图对照。</p>
+<div class="identity"><label>检查角色名（可简繁混填）<input id="name" placeholder="例如：雲梦𠮷" maxlength="60" autocomplete="off"></label><p id="check" aria-live="polite"></p></div>
+<p class="intro note">各场景按字体文件的默认字形模拟。应用时只替换选中的游戏字体文件。切到「实拍原图」可看拍摄时的效果。</p>
 <div class="view-mode" id="imageModes" aria-label="场景图显示方式"></div>
 <div class="scene-nav" id="modes" aria-label="预览场景"></div>
 <div id="scenes"></div>
@@ -152,17 +152,17 @@ html:not(.font-ready) .current-panel,html:not(.font-ready) .layout,html:not(.fon
 </main>
 <dialog id="light" aria-labelledby="caption"><div class="dialog-head"><b id="caption"></b><button class="close">关闭</button></div><div id="dialogModes" class="view-mode" aria-label="放大图显示方式"></div><div id="dialogPicture"></div><small id="dialogLegend"></small></dialog>
 <dialog id="installConfirm" aria-labelledby="actionTitle" aria-describedby="actionTarget actionEffect"><h3 id="actionTitle"></h3><p id="actionTarget"></p><p id="actionEffect" class="note"></p><div class="confirm-actions"><button id="cancelInstall" autofocus>取消</button><button class="apply" id="confirmInstall"></button></div></dialog>
-<script defer src="font-review-data.js?v=20261202.194"></script>
-<script defer src="scene-samples.js?v=20261202.194"></script>
-<script defer src="font-han.js?v=20261202.194"></script>
-<script defer src="font-preview-tools.js?v=20261202.194"></script>
-<script defer src="font-install-sources.js?v=20261202.194"></script>
-<script defer src="font-install.js?v=20261202.194"></script>
-<script defer src="fonts-office.js?v=20261202.194"></script>
-<script defer src="font-catalog-tags.js?v=20261202.194"></script>
-<script defer src="font-browser.js?v=20261202.194"></script>
-<script defer src="font-current.js?v=20261202.194"></script>
-<script defer src="font-install-panel.js?v=20261202.194"></script>
-<script defer src="font-start.js?v=20261202.194"></script>
+<script defer src="font-review-data.js?v=20261203.195"></script>
+<script defer src="scene-samples.js?v=20261203.195"></script>
+<script defer src="font-han.js?v=20261203.195"></script>
+<script defer src="font-preview-tools.js?v=20261203.195"></script>
+<script defer src="font-install-sources.js?v=20261203.195"></script>
+<script defer src="font-install.js?v=20261203.195"></script>
+<script defer src="fonts-office.js?v=20261203.195"></script>
+<script defer src="font-catalog-tags.js?v=20261203.195"></script>
+<script defer src="font-browser.js?v=20261203.195"></script>
+<script defer src="font-current.js?v=20261203.195"></script>
+<script defer src="font-install-panel.js?v=20261203.195"></script>
+<script defer src="font-start.js?v=20261203.195"></script>
 <script async src="../js/track.js?v=20261128.181" onload="if (/^https?:$/.test(location.protocol)) window.WBTrack?.pageView('index:font-manager')"></script>
 </html>

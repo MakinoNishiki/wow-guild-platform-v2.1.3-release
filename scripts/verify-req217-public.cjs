@@ -39,9 +39,8 @@ async function verify() {
         assert.ok(beforeAuth, '首页产品介绍应先于登录表单出现在源码');
         assert.equal(await intro.getByRole('link', {name:'排团队战术'}).getAttribute('href'), pages.tactics.path);
         assert.match(await intro.innerText(), /公会战报.*装备心愿单.*战友新布置的家/s);
-        for (const copy of [info.description, await intro.innerText()]) {
-          assert.match(copy, /规划角色档案馆和双向招募/);
-        }
+        assert.match(info.description, /按团队阵容排站位和减伤.*换游戏字体.*角色档案馆和公会双向招募也在规划中/);
+        assert.match(await intro.innerText(), /规划角色档案馆和双向招募/);
       }
     }
     const page = await browser.newPage();

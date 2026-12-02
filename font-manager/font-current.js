@@ -20,6 +20,7 @@ const currentFonts = (() => {
       const sample = document.createElement('dd');
       sample.className = 'current-sample';
       sample.style.fontFamily = font.face;
+      sample.style.fontWeight = String(font.defaultWeight || 400);
       sample.textContent = Array.from(samples.get(slot), c => tools.hasGlyph(font.r,c.codePointAt(0)) ? c : '□').join('');
       sample.setAttribute('aria-label','本地字体样字：'+sample.textContent);
       card.append(sample);

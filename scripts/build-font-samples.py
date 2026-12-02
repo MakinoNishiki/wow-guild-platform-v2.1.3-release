@@ -90,26 +90,22 @@ def build(row, path, digest, scene, sets):
     with TTFont(io.BytesIO(original), checkChecksums=2) as font:
         codes = {c for c, glyph in font.getBestCmap().items()
                  if glyph not in (".notdef", ".null") and font.getGlyphID(glyph) > 0}
+        weight = next((int(axis.defaultValue) for axis in font["fvar"].axes
+                       if axis.axisTag == "wght"), None) if "fvar" in font else None
 
     language = 0 if row["t"].startswith("简中") else 1 if row["t"].startswith("繁中") else 2
     cache = {}
 
     def font_at(size):
         if size not in cache:
-            face = ImageFont.truetype(str(path), size)
-            try:
-                axes = face.get_variation_axes()
-            except OSError:
-                axes = []
-            if axes:
-                face.set_variation_by_axes([min(a["maximum"], max(a["minimum"], 400))
-                                            if a["name"].lower() == b"weight" else a["default"]
-                                            for a in axes])
-            cache[size] = face
+            # The installer copies this file unchanged. Use its default instance.
+            cache[size] = ImageFont.truetype(str(path), size)
         return cache[size]
 
     sample = {"r": unicode_ranges(codes), "p": specimen(font_at, language),
               "ink": scene_layers(font_at, language, scene)}
+    if weight is not None:
+        sample["defaultWeight"] = weight
     payload = compact({row["n"]: sample})
     key = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:14]
     (CATALOG / "samples" / (key + ".js")).write_text(
