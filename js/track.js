@@ -87,6 +87,11 @@
   function reportPageView(pageKey, props) {
     try {
       currentPage = pageKey || currentPage || derivePage();
+      var params = new URLSearchParams(location.search);
+      var source = params.get('utm_source') || params.get('from');
+      if (['nga', 'qq', 'wechat', 'bilibili'].includes(source)) {
+        props = Object.assign({}, props, {utm_source: source});
+      }
       send({
         event: "page_view",
         page: currentPage,
@@ -107,7 +112,7 @@
       var wrapped = function (pageName) {
         var ret = orig.apply(this, arguments);
         try {
-          if (typeof pageName === "string" && pageName) {
+          if (typeof pageName === "string" && pageName && pageName !== "analytics") {
             reportPageView("index:" + pageName);
           }
         } catch (e) { /* 静默 */ }

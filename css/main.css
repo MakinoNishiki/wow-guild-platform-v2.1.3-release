@@ -4777,6 +4777,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
   cursor: pointer;
 }
 .ia-tab:hover { color: var(--text-primary); }
+.ia-tab[hidden] { display: none; }
 .ia-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
 .ia-top-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .ia-login-btn { padding: 5px 14px; font-size: 13px; }

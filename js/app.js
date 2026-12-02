@@ -12,7 +12,8 @@ const releaseFonts = { version: 'v3.5.1', date: '2026-12-01' };
 const releaseSearchIntro = { version: 'v3.5.2', date: '2026-12-01' };
 const releaseFontSlots = { version: 'v3.5.3', date: '2026-12-02' };
 const releaseFontPreview = { version: 'v3.5.4', date: '2026-12-03' };
-const APP_VERSION = releaseFontPreview.version;
+const releaseTraffic = { version: 'v3.5.5', date: '2026-12-03' };
+const APP_VERSION = releaseTraffic.version;
 
 let appData = {
   members: [],
@@ -2290,6 +2291,7 @@ const pageTitles = {
   changelog: '更新日志',
   rankings: '排行榜',
   datacenter: '数据中心',
+  analytics: '访问统计',
   lootdrop: '副本掉落', // 任务书 #28 WP5（REQ-086）：原「数据公示」更名 + 双壳嵌入
   decor: '家宅图鉴', // 任务书 #51（REQ-137 一期）：双壳登录壳页签，只读
   'decor-plan': '我的方案单', // 任务书 #58-WP2-1：方案单独立页（形态B，「家宅」组内增量）
@@ -2444,6 +2446,7 @@ function updatePageHeading(activePage, title) {
 }
 
 function switchPage(pageName, routeHash) {
+  if (pageName === 'analytics' && !anxCanView()) pageName = 'home';
   Workspaces.show(pageName);
   if (pageName !== 'decor') window.DecorCatalog?.hideDetail();
   window.WowToken?.pageChanged();
@@ -2476,6 +2479,7 @@ function switchPage(pageName, routeHash) {
   if (pageName === 'changelog') {
     changelogRender();
   }
+  if (pageName === 'analytics') renderAnalytics(document.getElementById('analyticsPanel'));
   // 任务书 #14：数据中心仅超管可进（非超管即使绕过 tab 隐藏也被拦回）
   if (pageName === 'datacenter') {
     if (!window.MasterData || !MasterData.isSuperadmin()) {
@@ -2625,6 +2629,7 @@ function iaSetHash(h) {
 }
 
 function iaKeyToHash(key) {
+  if (key === 'analytics') return '#/analytics';
   if (key === 'rankings' || key === 'personal') return '#/' + key;
   if (['characters','claims','privacy','assets'].includes(key)) return '#/personal/' + key;
   if (key === 'home' || key === 'changelog' || key === 'lootdrop') return '#/' + key;
@@ -2639,7 +2644,7 @@ function iaTabOfPage(page) {
   if (['personal','characters','claims','privacy','assets'].includes(page)) return 'personal';
   if (page === 'decor' || page === 'decor-plan' || page === 'community') return 'house';
   if (page === 'home') return null;
-  if (page === 'changelog' || page === 'lootdrop' || page === 'rankings') return page;
+  if (['changelog', 'lootdrop', 'rankings', 'analytics'].includes(page)) return page;
   return 'team'; // 团队系 + team-guide
 }
 
@@ -2654,6 +2659,7 @@ function iaHasGuild() {
 
 // 访客显示登录入口，已登录用户使用头像菜单。
 function iaSyncTopRight() {
+  anxSyncAccess();
   window.DecorCatalog?.syncPersonalContext?.();
   const loggedIn = iaIsLoggedIn();
   const loginBtn = document.getElementById('iaLoginBtn');
@@ -2760,6 +2766,8 @@ function iaApplyRoute() {
     page = iaIsLoggedIn() ? h.split('/').at(-1) : 'personal'; tab = 'personal';
   } else if (h === '#/rankings' || /^#\/rankings\/pvp\/(2v2|3v3|battlegrounds|shuffle|blitz)$/.test(h)) {
     page = 'rankings'; tab = page;
+  } else if (h === '#/analytics' && anxCanView()) {
+    page = 'analytics'; tab = page;
   } else if (h === '#/changelog' || h === '#/lootdrop') {
     page = h.slice(2); tab = page;
   } else if (h === '#/house' || h === '#/house/') {
@@ -2817,10 +2825,11 @@ window.addEventListener('popstate', iaRestoreRoute);
 
 // 一级 tab 点击（埋点 level:1；导航内联不转调 iaGoKey，避免一次点击双事件）
 function iaSwitchTab(tab) {
-  if (window.WBTrack) WBTrack.event('tab_click', { level: 1, key: tab });
+  if (tab === 'analytics' && !anxCanView()) return;
+  if (window.WBTrack && tab !== 'analytics') WBTrack.event('tab_click', { level: 1, key: tab });
   if (tab === 'home') {
     iaSetHash('#/home'); // 任务书 #62 §1（BUG-109）：首页 tab / 品牌区回门户
-  } else if (tab === 'changelog' || tab === 'lootdrop' || tab === 'personal' || tab === 'rankings') {
+  } else if (['changelog', 'lootdrop', 'personal', 'rankings', 'analytics'].includes(tab)) {
     iaSetHash('#/' + tab);
   } else if (tab === 'house') {
     iaSetHash('#/house/decor');
@@ -9117,6 +9126,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req216-traffic',...releaseTraffic,type:'improve',typeLabel:'功能优化',title:'分享工具链接时可标记来源',summary:'首页、战术规划器、字体管理器等入口支持 QQ、微信、NGA 和哔哩哔哩的推广链接。',details:[]},
   {id:'bug142-font-preview',...releaseFontPreview,type:'fix',typeLabel:'修复BUG',title:'字体样张使用游戏字体文件的默认字重',summary:'任务正文、姓名及数字预览按字体原件排印。检查角色名时，缺字旁会标出字码及是否属于简繁常用字表。',details:[]},
   {id:'req217-home-description',...releaseFontPreview,type:'improve',typeLabel:'功能优化',title:'首页搜索简介补充团队战术和玩家工具',summary:'首页摘要列出按阵容排站位与减伤、查榜、查家具和换字体，并注明角色档案馆和双向招募仍在规划中。',details:[]},
   {id:'bug140-font-originals',...releaseFontSlots,type:'fix',typeLabel:'修复BUG',title:'字库里的每款字体都能在站内应用',summary:'简中、繁中和外文共 267 款字体都随站提供完整原件，点击应用后自动校验并写入所选文件。',details:[]},
@@ -15195,8 +15205,7 @@ async function renderDatacenter() {
   const renderers = {
     patches: mdRenderPatches, seasons: mdRenderSeasons, raids: mdRenderRaids,
     bosses: mdRenderBosses, loot: mdRenderLoot, dungeonloot: mdRenderDungeonLoot, tiersets: mdRenderTierSets,
-    dungeons: mdRenderDungeons, classes: mdRenderClasses, specs: mdRenderSpecs,
-    analytics: mdRenderAnalytics // 任务书 #55 WP2：访问统计看板（REQ-141）
+    dungeons: mdRenderDungeons, classes: mdRenderClasses, specs: mdRenderSpecs
   };
   (renderers[mdCurrentTab] || mdRenderPatches)(panel);
 }
@@ -16212,22 +16221,33 @@ async function mdImportDict() {
   }
 }
 
-// ==================== REQ-141 访问统计看板（任务书 #55 WP2，数据中心「访问统计」tab） ====================
-// 只读 analytics_events（POST /api/analytics/summary，服务端两段鉴权：JWT + 管理员 uid 白名单）。
-// 红线：任何查询失败不得影响数据中心其他 tab 与全站业务——四态（loading/正常/空/错误+重试/403 整块占位）面板内自含。
-let anxState = {
-  inited: false,      // 惰性首查标记（切回 tab 不自动重查，重查走「查询」按钮）
-  loading: false,
-  error: '',
-  forbidden: false,   // 403 → 整块占位，不弹错不闪屏不反复请求
-  range: '30d',       // today/7d/30d/90d/custom
-  grain: 'day',       // hour/day/week/month
-  appliedGrain: 'day', // 当前结果的粒度，独立于尚未点击查询的选项
-  sourceName: '', sourceOpen: false, sourcePage: 0,
-  page: 'all',        // all/index/decor/data
-  start: '', end: '', // YYYY-MM-DD 展示值（非自定义自动回填置灰，自定义可编辑）
-  data: null,
-};
+// 全站统计跟随当前网站超管的会话，退出后丢弃聚合结果。
+function newAnalyticsState(owner) {
+  return {
+    owner, inited: false, loading: false, error: '', forbidden: false, excludeSelf: true,
+    range: '30d', grain: 'day', appliedGrain: 'day',
+    sourceName: '', sourceOpen: false, sourcePage: 0,
+    page: 'all', start: '', end: '', data: null
+  };
+}
+let anxState = newAnalyticsState(null);
+
+function anxCanView() {
+  return !!window.MasterData?.isSuperadmin() && anxState.owner === CloudSync.getCachedUser()?.id && !anxState.forbidden;
+}
+
+function anxSyncAccess() {
+  const owner = window.MasterData?.isSuperadmin() ? CloudSync.getCachedUser()?.id : null;
+  if (anxState.owner !== owner) {
+    anxState = newAnalyticsState(owner);
+    document.getElementById('analyticsPanel').replaceChildren();
+  }
+  document.getElementById('analyticsTab').hidden = !anxCanView();
+  if (!anxCanView() && document.getElementById('page-analytics').classList.contains('active')) {
+    iaSetHash('#/home');
+    iaApplyRoute();
+  }
+}
 
 const ANX_RANGE_DAYS = { today: 0, '7d': 6, '30d': 29, '90d': 89 };
 const ANX_MAX_RANGE_MS = 92 * 24 * 3600 * 1000;
@@ -16265,7 +16285,7 @@ function anxFmtDate(d) {
 }
 
 // 控制条渲染（每次切 tab 重建 DOM，状态全部来自 anxState）
-function mdRenderAnalytics(panel) {
+function renderAnalytics(panel) {
   const rangeBtns = [['today', '今日'], ['7d', '近7天'], ['30d', '近30天'], ['90d', '近90天'], ['custom', '自定义']]
     .map(([k, label]) => `<button class="filter-btn anx-range-btn${anxState.range === k ? ' active' : ''}" data-range="${k}" onclick="anxSetRange('${k}')">${label}</button>`).join('');
   const grainOpts = [['hour', '小时'], ['day', '天'], ['week', '周'], ['month', '月']]
@@ -16289,11 +16309,12 @@ function mdRenderAnalytics(panel) {
         <input type="date" id="anxEnd" class="anx-date" value="${anxState.end}"${custom ? '' : ' disabled'} onchange="anxState.end=this.value">
       </span>
       <select id="anxGrain" class="form-select anx-select" aria-label="统计时间粒度" onchange="anxState.grain=this.value">${grainOpts}</select>
-      <select id="anxPage" class="form-select anx-select" onchange="anxState.page=this.value">${pageOpts}</select>
-      <button id="anxQueryBtn" class="btn btn-primary anx-query-btn" onclick="anxQuery()">查询</button>
+      <select id="anxPage" class="form-select anx-select" aria-label="统计页面" onchange="anxState.page=this.value">${pageOpts}</select>
+      <label><input type="checkbox" id="anxExcludeSelf" ${anxState.excludeSelf ? 'checked' : ''} ${anxState.loading ? 'disabled' : ''} onchange="anxState.excludeSelf=this.checked; anxState.data=null; anxQuery()"> 排除我的访问</label>
+      <button id="anxQueryBtn" class="btn btn-primary anx-query-btn" ${anxState.loading ? 'disabled' : ''} onclick="anxQuery()">${anxState.loading ? '查询中…' : '查询'}</button>
       <span id="anxInlineErr" class="anx-inline-err"></span>
     </div>
-    <p class="anx-count-note">PV、UV与日均DAU仅统计页面浏览；导航排行仅统计页签点击。事件榜独立计数。UV按账号或访客标识去重，不同设备及登录前后可能重复；尚未排除管理者自身访问。</p>
+    <p class="anx-count-note">勾选后，所有图表排除当前账号，以及能唯一关联到该账号或当前浏览器的匿名访问。共用浏览器上的匿名访问保留。换测试浏览器时，先用运营账号登录首页一次。UV 按账号或访客标识去重。</p>
     <div id="anxBody"></div>`;
   // REQ-052：动态日期输入同步包裹中文遮罩（数据中心先例 mdOpenEditor）
   zhWrapDateInput(document.getElementById('anxStart'));
@@ -16306,8 +16327,10 @@ function mdRenderAnalytics(panel) {
     document.getElementById('anxStart').value = anxState.start;
     document.getElementById('anxEnd').value = anxState.end;
   }
-  if (!anxState.inited && !anxState.loading && !anxState.forbidden) {
-    anxQuery(); // 惰性首查（默认近30天+天粒度+全部）
+  if (!anxState.loading && !anxState.forbidden) {
+    // 重新进入时向服务端核验当前权限，再呈现新结果。
+    anxState.data = null;
+    anxQuery();
   } else {
     anxRenderBody();
   }
@@ -16335,7 +16358,8 @@ function anxValidateLocal(s, e) {
 }
 
 async function anxQuery() {
-  if (anxState.loading || anxState.forbidden) return;
+  if (!anxCanView() || anxState.loading) return;
+  const state = anxState;
   const errEl = document.getElementById('anxInlineErr');
   const r = anxComputeRange();
   if (!r) { if (errEl) errEl.textContent = '请选择自定义起止日期'; return; }
@@ -16344,40 +16368,64 @@ async function anxQuery() {
   if (errEl) errEl.textContent = '';
 
   const btn = document.getElementById('anxQueryBtn');
+  const selfFilter = document.getElementById('anxExcludeSelf');
+  if (selfFilter) selfFilter.disabled = true;
   const { grain, page } = anxState;
   anxState.loading = true;
   if (btn) { btn.disabled = true; btn.textContent = '查询中…'; }
   anxRenderBody();
   try {
     const token = await window.CloudSync.getAccessToken();
+    if (state !== anxState || !anxCanView()) return;
     if (!token) { anxState.error = '未登录或登录已过期，请重新登录'; anxState.data = null; return; }
+    let currentVid = null;
+    if (state.excludeSelf) {
+      try { currentVid = localStorage.getItem('wb_vid'); } catch { /* 隐私模式仍按账号排除 */ }
+    }
     const resp = await fetch('/api/analytics/summary', {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ start: r.s.toISOString(), end: r.e.toISOString(), grain, page })
+      body: JSON.stringify({ start: r.s.toISOString(), end: r.e.toISOString(), grain, page, excludeSelf:state.excludeSelf, currentVid })
     });
-    if (resp.status === 403) { // 整块占位，不弹错不闪屏不反复请求
+    if (state !== anxState || !anxCanView()) return;
+    if (resp.status === 401 || resp.status === 403) {
       anxState.forbidden = true; anxState.data = null; anxState.error = '';
+      document.getElementById('analyticsPanel').replaceChildren();
+      anxSyncAccess();
       return;
     }
     if (!resp.ok) {
       const d = await resp.json().catch(() => null);
+      if (state !== anxState) return;
       anxState.error = (d && d.error) || `查询失败（${resp.status}）`;
       anxState.data = null;
       return;
     }
-    anxState.data = await resp.json();
+    const data = await resp.json();
+    if (state !== anxState || !anxCanView()) return;
+    if (state.excludeSelf && data.exclude_self !== true) {
+      state.data = null;
+      state.error = '当前服务尚未支持排除本人访问。取消勾选可查看原始统计。';
+      return;
+    }
+    anxState.data = data;
     anxState.appliedGrain = grain;
     anxState.sourcePage = 0;
     anxState.error = '';
     anxState.inited = true;
   } catch (e) {
+    if (state !== anxState) return;
     anxState.error = '网络异常或服务暂不可用，请重试';
     anxState.data = null;
   } finally {
-    anxState.loading = false;
-    if (btn) { btn.disabled = false; btn.textContent = '查询'; }
-    anxRenderBody();
+    state.loading = false;
+    if (state === anxState && anxCanView()) {
+      const activeFilter = document.getElementById('anxExcludeSelf');
+      const activeButton = document.getElementById('anxQueryBtn');
+      if (activeFilter) activeFilter.disabled = false;
+      if (activeButton) { activeButton.disabled = false; activeButton.textContent = '查询'; }
+      anxRenderBody();
+    }
   }
 }
 
@@ -16399,8 +16447,12 @@ function anxRenderBody() {
   }
   const d = anxState.data;
   if (!d || !d.cards) { body.innerHTML = ''; return; }
+  const basis = d.exclude_self
+    ? `<p class="anx-count-note">原始 ${d.cards.pv + d.excluded_pv} 次浏览，已排除本人 ${d.excluded_pv} 次，保留 ${d.cards.pv} 次。</p>`
+    : '<p class="anx-count-note">原始统计，包含运营自测。</p>';
   if (!d.cards.pv && !d.events?.length) {
-    body.innerHTML = '<div class="anx-state">该时间范围内暂无数据</div>';
+    body.innerHTML = basis + '<div class="anx-state">该时间范围内暂无数据</div>' + anxPanelsHtml(d);
+    anxBindShareLinks(body);
     return;
   }
   const cards = `
@@ -16409,9 +16461,10 @@ function anxRenderBody() {
       <div class="card anx-card"><div class="anx-card-label">总 UV</div><div class="anx-card-num">${d.cards.uv}</div></div>
       <div class="card anx-card"><div class="anx-card-label">日均 DAU</div><div class="anx-card-num">${d.cards.dau_avg}</div></div>
     </div>`;
-  body.innerHTML = cards + anxChartHtml(d.series || [], anxState.appliedGrain) + anxPanelsHtml(d);
+  body.innerHTML = basis + cards + anxChartHtml(d.series || [], anxState.appliedGrain) + anxPanelsHtml(d);
   anxBindChart(d.series || [], anxState.appliedGrain);
   anxBindSourceHistory(d, anxState);
+  anxBindShareLinks(body);
 }
 
 // ---------- 趋势图（零依赖手写 SVG；PV 金 / UV 青 双线） ----------

@@ -16,6 +16,7 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const review = path.join(root, 'design-plans/req216-analytics');
 const first = '2026-11-17T00:00:00+08:00';
 const last = '2026-11-28T00:00:00+08:00';
+const operator = randomUUID();
 
 async function run() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-analytics216-'));
@@ -40,8 +41,13 @@ async function run() {
     await db.query('create role anon; create role authenticated; create role service_role;');
     const migration = read('sql/61_req216_analytics_sources.sql');
     for (const file of ['33_task054_analytics_events.sql','36_task060_analytics_page_re.sql','48_bug115_analytics_counts.sql']) await db.query(read('sql/'+file));
-    const summary = async (start, end, grain, page='all') =>
-      (await db.query('select public.analytics_overview($1,$2,$3,$4) as data',[start,end,grain,page])).rows[0].data;
+    let rpc = 'analytics_overview';
+    const summary = async (start, end, grain, page='all', exclude=null, browserId=null) => {
+      const args = [start,end,grain,page];
+      if (rpc === 'analytics_overview_channels') args.push(exclude,browserId);
+      const placeholders = args.map((_,i)=>'$'+(i+1)).join(',');
+      return (await db.query('select public.'+rpc+'('+placeholders+') as data',args)).rows[0].data;
+    };
     await db.query("insert into analytics_events(ts,event,page,vid,ref_dom) values "+
       "('2026-11-25 23:59+08','page_view','index:decor','a','ngabbs.com'),"+
       "('2026-11-26 00:00+08','page_view','index:decor','a','ngabbs.com'),"+
@@ -57,14 +63,26 @@ async function run() {
     const previous = await summary(first,last,'day');
     await db.query(migration);
     await db.query(migration);
+    rpc = 'analytics_overview_channels';
+    const channels = read('sql/62_req216_traffic_channels.sql');
+    await db.query(channels);
+    await db.query(channels);
     const samples = {};
+    const reviewOwner = randomUUID();
+    await db.query("insert into analytics_events(ts,event,page,uid,vid) values ($1,'tab_click','index:home',$2,'a')",[last,reviewOwner]);
     for (const grain of ['hour','day','week','month']) {
-      const s = await summary(grain === 'hour' ? '2026-11-26 00:00+08' : first,
-        grain === 'hour' ? '2026-11-27 00:00+08' : last, grain);
-      samples[grain] = {buckets:s.series.map(x=>x.bucket),refs:s.refs,events:s.events};
+      const start = grain === 'hour' ? '2026-11-26 00:00+08' : first;
+      const end = grain === 'hour' ? '2026-11-27 00:00+08' : last;
+      const pick = s => ({buckets:s.series.map(x=>x.bucket),refs:s.refs,events:s.events,channels:s.channels,cards:s.cards,excluded_pv:s.excluded_pv});
+      samples[grain] = pick(await summary(start,end,grain));
+      samples[grain].filtered = pick(await summary(start,end,grain,'all',reviewOwner));
     }
     const daily = await summary(first,last,'day');
-    assert.deepEqual({...daily,refs:daily.refs.map(({periods,...rest})=>rest)},previous);
+    const {channels:byChannel, exclude_self, excluded_pv, ...unchanged} = daily;
+    assert.equal(exclude_self,false);
+    assert.equal(excluded_pv,0);
+    assert.deepEqual({...unchanged,refs:daily.refs.map(({periods,...rest})=>rest)},previous);
+    assert.deepEqual(byChannel,[{channel:'nga',pv:4,uv:2},{channel:'unknown',pv:1,uv:1}]);
     assert.equal(daily.refs[0].uv,2);
     assert.deepEqual(daily.refs[0].periods.map(p=>[p.bucket,p.pv,p.uv]),[
       ['2026-11-25T00:00:00+08:00',1,1],['2026-11-26T00:00:00+08:00',3,2]]);
@@ -77,6 +95,8 @@ async function run() {
     assert.deepEqual((await summary(first,last,'day','index:loot')).refs,[]);
     const acl = await db.query("select has_function_privilege('authenticated','analytics_overview(timestamptz,timestamptz,text,text)','execute') as member,has_function_privilege('anon','analytics_overview(timestamptz,timestamptz,text,text)','execute') as guest");
     assert.deepEqual(acl.rows[0],{member:false,guest:false});
+    const access = await db.query("select has_function_privilege(r, 'analytics_overview_channels(timestamptz,timestamptz,text,text,uuid,text)', 'execute') as allowed from unnest(array['anon','authenticated','service_role']) r");
+    assert.deepEqual(access.rows.map(x=>x.allowed),[false,false,true]);
     await db.query('begin');
     await db.query("insert into analytics_events(ts,event,page,uid,vid,ref_dom) select $1,'page_view','index:home',$2::uuid,n::text,'repeat.example' from generate_series(1,3) n",[first,randomUUID()]);
     await db.query("insert into analytics_events(ts,event,page,vid,ref_dom) select $1,'page_view','index:home',n::text,'sample-'||n||'.example' from generate_series(1,12) n",[first]);
@@ -84,6 +104,26 @@ async function run() {
     assert.equal(ranked.length,10);
     assert.equal(ranked.find(r=>r.ref_dom==='repeat.example').periods[0].uv,1);
     assert.ok(ranked.every(ref=>ref.pv===ref.periods.reduce((n,p)=>n+p.pv,0)));
+    await db.query("insert into analytics_events(ts,event,page,vid,ref_dom,props) values ($1,'page_view','index:test','x','www.baidu.com','{}'),($1,'page_view','index:test','x','www.google.com.hk','{}'),($1,'page_view','index:test','x','www.baidu.com','{\"utm_source\":\"qq\"}'),($1,'page_view','index:test','y','127.0.0.1','{}'),($1,'page_view','index:test','z','wow.ddctl.com','{}'),($1,'page_view','index:test','x','notgoogle.com','{}')",[first]);
+    const tagged = await summary(first,last,'day','index:test');
+    assert.deepEqual(tagged.channels.map(v=>[v.channel,v.pv,v.uv]),[['search',2,1],['external',1,1],['internal',1,1],['local',1,1],['tag_qq',1,1]]);
+    const allChannels = await summary(first,last,'day');
+    assert.equal(allChannels.channels.reduce((n,r)=>n+r.pv,0),allChannels.cards.pv);
+    await db.query(`insert into analytics_events(ts,event,page,uid,vid) values
+      ($2,'page_view','index:home',$1,'personal-browser'),($2,'page_view','index:home',$1,'shared'),
+      ($2,'page_view','index:home',$3,'shared'),($4,'page_view','index:operator',$1,null),
+      ($4,'page_view','index:operator',null,'personal-browser'),($4,'page_view','index:operator',null,'shared'),
+      ($4,'page_view','index:operator',null,'never-seen'),($4,'page_view','index:operator',null,null),
+      ($4,'font_apply_success','index:operator',null,'personal-browser')`,[operator,last,randomUUID(),first]);
+    const filtered = await summary(first,last,'day','index:operator',operator,'never-seen');
+    assert.equal(filtered.excluded_pv,3);
+    assert.equal(filtered.exclude_self,true);
+    assert.deepEqual(filtered.cards,{pv:2,uv:1,dau_avg:0});
+    assert.deepEqual(filtered.events,[{event:'page_view',cnt:2}]);
+    assert.equal(filtered.refs[0].pv,2);
+    assert.equal(filtered.channels[0].pv,2);
+    assert.equal((await summary(first,last,'day','index:operator',operator,'shared')).excluded_pv,2);
+    assert.equal((await summary(first,last,'day','index:operator')).cards.pv,5);
     await db.query('rollback');
     const sampleJS = 'const analyticsSamples = '+JSON.stringify(samples,null,2)+';\n';
     if (process.argv.includes('--samples')) fs.writeFileSync(path.join(review,'sample.js'), sampleJS);
@@ -93,6 +133,7 @@ async function run() {
     await checkBrowser(browser, summary);
     const preview = await browser.newPage({viewport:{width:1440,height:900}});
     await preview.goto(pathToFileURL(path.join(review,'index.html')).href);
+    await preview.getByLabel('排除我的访问').uncheck();
     await preview.getByText('按时间查看',{exact:true}).click();
     await preview.getByLabel('访问来源',{exact:true}).selectOption({label:'ngabbs.com'});
     assert.equal(await preview.locator('.anx-source-rows tbody tr').count(),8);
@@ -117,7 +158,7 @@ async function checkBrowser(browser, summary) {
     if (url.pathname === '/api/analytics/summary') {
       const q = route.request().postDataJSON();
       requests.push(q);
-      return route.fulfill({json:await summary(q.start,q.end,q.grain,q.page)});
+      return route.fulfill({json:await summary(q.start,q.end,q.grain,q.page,q.excludeSelf ? operator : null,q.currentVid)});
     }
     if (url.pathname.startsWith('/api/')) return route.fulfill({json:{}});
     const resource = url.pathname.slice(1) || 'index.html';
@@ -126,19 +167,34 @@ async function checkBrowser(browser, summary) {
     return route.fulfill({status:404,body:''});
   });
   await page.goto('http://analytics.test/');
-  // Exercise the real data-center tab and action handlers with a local administrator fixture.
+  // A guild owner cannot see site statistics. A guildless site administrator can.
+  await page.evaluate(() => {
+    window.CloudSync.getCachedUser = ()=>({id:'owner',user_metadata:{role:'superadmin'}});
+    window.CloudSync.getCurrentGuild = ()=>({id:'g'});
+    window.CloudSync.getCurrentMembership = ()=>({user_id:'owner',guild_id:'g',role:'owner'});
+    iaSyncTopRight();
+    iaSetHash('#/analytics');
+    iaApplyRoute();
+  });
+  assert.equal(await page.locator('#analyticsTab').isVisible(),false);
+  assert.equal(requests.length,0);
   await page.evaluate(() => {
     window.CloudSync.getAccessToken = async ()=>'isolated-test-session';
     window.CloudSync.getCachedUser = ()=>({id:'reviewer',app_metadata:{role:'superadmin'}});
-    window.CloudSync.getCurrentGuild = ()=>({id:'review-guild', name:'统计测试公会'});
-    window.CloudSync.getCurrentMembership = ()=>({user_id:'reviewer',guild_id:'review-guild',role:'owner'});
-    window.MasterData.isSuperadmin = ()=>true;
-    window.MasterData.isLoaded = ()=>true;
+    window.CloudSync.getCurrentGuild = ()=>null;
+    window.CloudSync.getCurrentMembership = ()=>null;
     iaEnterShell();
-    location.hash = '#/team/datacenter';
+    iaSyncTopRight();
+    iaSetHash('#/home');
     iaApplyRoute();
   });
-  await page.locator('[data-mdtab="analytics"]').click({timeout:5000});
+  await page.locator('[data-ia-tab="changelog"] + #analyticsTab').click({timeout:5000});
+  for (const width of [1366,1920]) {
+    await page.setViewportSize({width,height:900});
+    const tab = await page.locator('#analyticsTab').boundingBox();
+    const actions = await page.locator('.ia-top-right').boundingBox();
+    assert.ok(tab.x + tab.width <= actions.x + 1 && tab.x + tab.width <= width);
+  }
   await page.waitForFunction(()=>!anxState.loading && anxState.inited);
   await page.getByRole('button',{name:'自定义',exact:true}).click();
   await page.locator('#anxStart').fill('2026-11-17');
@@ -150,16 +206,19 @@ async function checkBrowser(browser, summary) {
   await query();
   assert.equal(requests.at(-1).start,'2026-11-16T16:00:00.000Z');
   assert.equal(requests.at(-1).end,'2026-11-27T16:00:00.000Z');
+  assert.equal(requests.at(-1).excludeSelf,true);
+  assert.match(await page.locator('#anxBody').innerText(),/已排除本人/);
   assert.equal(await page.locator('#anxBody [title="page_view"]').textContent(),'浏览页面');
   assert.equal(await page.locator('#anxBody [title="tab_click"]').textContent(),'点击导航页签');
   await page.getByText('按时间查看',{exact:true}).click();
   const rows = page.locator('.anx-source-rows tbody tr');
+  await rows.first().waitFor({state:'visible'});
   assert.deepEqual(await rows.nth(0).locator('td').allTextContents(),['2026-11-27','0','0']);
   assert.deepEqual(await rows.nth(1).locator('td').allTextContents(),['2026-11-26','3','2']);
   const count = requests.length;
   await page.getByRole('button',{name:'较早'}).click();
   assert.equal(await rows.count(),3);
-  await page.getByLabel('访问来源',{exact:true}).selectOption({label:'直接访问'});
+  await page.getByLabel('访问来源',{exact:true}).selectOption({label:'直接打开或来源未知'});
   assert.deepEqual(await rows.nth(0).locator('td').allTextContents(),['2026-11-27','1','1']);
   assert.equal(requests.length,count);
   for (const grain of ['week','month','hour']) {
@@ -175,14 +234,45 @@ async function checkBrowser(browser, summary) {
   await page.locator('#anxPage').selectOption('index:decor-plan');
   await query();
   assert.equal(await page.locator('#anxBody [title="decor_plan_save"]').textContent(),'保存方案单');
-  assert.equal(await page.locator('.anx-source-history').count(),0);
+  assert.equal(await page.locator('[data-ref-history]').count(),0);
   const oldResponse = await summary(first,last,'day');
   oldResponse.refs.forEach(ref=>delete ref.periods);
+  delete oldResponse.exclude_self;
   await page.route('**/api/analytics/summary',route=>route.fulfill({json:oldResponse}));
   await query();
+  await page.getByText(/当前服务尚未支持排除本人访问/).waitFor();
+  await page.getByLabel('排除我的访问').uncheck();
+  await page.waitForFunction(()=>!anxState.loading);
   assert.equal(await page.getByText('来源分时明细暂未就绪。').count(),1);
+  await page.getByText('生成带渠道标记的链接',{exact:true}).click();
+  await page.getByLabel('推广页面').selectOption('/raid-planner/');
+  await page.getByLabel('推广渠道').selectOption('nga');
+  assert.equal(await page.getByLabel('推广链接',{exact:true}).inputValue(),'https://wow.ddctl.com/raid-planner/?utm_source=nga');
+  let releaseQuery;
+  const pending = new Promise(resolve => { releaseQuery = resolve; });
+  await page.route('**/api/analytics/summary',async route=>{
+    await pending;
+    await route.fulfill({json:oldResponse});
+  });
+  await Promise.all([page.waitForRequest(r=>r.url().endsWith('/api/analytics/summary')),page.locator('#anxQueryBtn').click()]);
+  await page.evaluate(()=>{ CloudSync.getCachedUser=()=>null; iaOnSignedOut(); iaSetHash('#/analytics'); iaApplyRoute(); });
+  const staleResponse = page.waitForResponse(r=>r.url().endsWith('/api/analytics/summary'));
+  releaseQuery();
+  await (await staleResponse).finished();
+  assert.equal(await page.locator('#analyticsTab').isVisible(),false);
+  assert.equal(await page.locator('#analyticsPanel').innerHTML(),'');
+  assert.equal(await page.evaluate(()=>location.hash),'#/home');
+  assert.equal(await page.evaluate(()=>anxState.data),null);
+  await page.route('**/api/analytics/summary',route=>route.fulfill({status:403,json:{error:'仅管理员可见'}}));
+  await page.evaluate(()=>{
+    CloudSync.getCachedUser=()=>({id:'outdated',app_metadata:{role:'superadmin'}});
+    iaSyncTopRight();
+    iaSwitchTab('analytics');
+  });
+  await page.waitForFunction(()=>location.hash==='#/home' && document.getElementById('analyticsTab').hidden);
+  assert.equal(await page.locator('#analyticsPanel').innerHTML(),'');
   assert.deepEqual(errors,[]);
   await page.close();
-  console.log('Chrome: data center, 15 Chinese labels, Beijing custom range, source selection, zero rows, paging and four grains passed');
+  console.log('Chrome: independent admin tab, member and guest guard, logout, channel link, Beijing dates, source history, paging and four grains passed');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,11 +1,12 @@
-// 数据中心访问统计与本地交互稿共用的只读排行和来源明细。
+// 全站访问统计与本地交互稿共用的只读排行和来源明细。
 const ANX_EVENT_LABEL = {
   page_view: '浏览页面', tab_click: '点击导航页签', user_register: '注册账号',
   guild_create: '创建公会', guild_join: '加入公会', attendance_save: '保存考勤',
   loot_assign: '保存装备分配', wishlist_add: '添加心愿装备', smart_import: '完成智能导入',
   decor_plan_add: '将家具加入方案单', decor_plan_save: '保存方案单',
   decor_plan_create: '创建方案单', decor_plan_switch: '切换方案单',
-  decor_plan_export_text: '复制方案单文本', decor_plan_export_image: '导出方案单图片'
+  decor_plan_export_text: '复制方案单文本', decor_plan_export_image: '导出方案单图片',
+  font_apply_success: '应用字体并回读成功', raid_roster_apply: '应用出战名单并重算'
 };
 function anxEsc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -32,6 +33,14 @@ function anxTableHtml(headers, rows) {
 
 const ANX_GRAIN_LABEL = { hour: '小时', day: '天', week: '周', month: '月' };
 const ANX_HISTORY_PAGE_SIZE = 8;
+const ANX_CHANNEL_LABEL = {
+  tag_nga:'NGA 推广链接', tag_qq:'QQ 推广链接', tag_wechat:'微信推广链接', tag_bilibili:'哔哩哔哩推广链接',
+  search:'搜索来源域', nga:'NGA 来源域', internal:'本站跳转', local:'本机来源',
+  external:'其他外站', unknown:'直接打开或来源未知'
+};
+function anxRefLabel(ref) {
+  return !ref || ref === '直接访问' ? ANX_CHANNEL_LABEL.unknown : ref;
+}
 
 function anxSourceHistoryHtml(refs, state) {
   if (!refs.length) return '';
@@ -39,9 +48,9 @@ function anxSourceHistoryHtml(refs, state) {
     return '<p class="anx-count-note">来源分时明细暂未就绪。</p>';
   }
   const options = refs.map((ref, i) =>
-    `<option value="${i}"${ref.ref_dom === state.sourceName ? ' selected' : ''}>${anxEsc(ref.ref_dom)}</option>`
+    `<option value="${i}"${ref.ref_dom === state.sourceName ? ' selected' : ''}>${anxEsc(anxRefLabel(ref.ref_dom))}</option>`
   ).join('');
-  return `<details class="anx-source-history"${state.sourceOpen ? ' open' : ''}>
+  return `<details class="anx-source-history" data-ref-history${state.sourceOpen ? ' open' : ''}>
     <summary>按时间查看</summary>
     <div class="anx-source-picker"><label for="anxSourceSelect">访问来源</label>
       <select class="form-select" id="anxSourceSelect">${options}</select></div>
@@ -56,7 +65,7 @@ function anxSourceHistoryHtml(refs, state) {
 }
 
 function anxBindSourceHistory(data, state) {
-  const details = document.querySelector('#anxBody .anx-source-history');
+  const details = document.querySelector('#anxBody [data-ref-history]');
   if (!details) return;
   const select = details.querySelector('select');
   const pager = details.querySelector('.anx-source-pager');
@@ -111,12 +120,53 @@ function anxBreakdownPanelsHtml(d, state) {
   });
   return `
       <div class="card anx-panel">
+        <div class="anx-panel-title">流量渠道</div>
+        ${Array.isArray(d.channels) ? anxTableHtml(['渠道','浏览量 PV','访客数 UV'],
+          d.channels.map(row => [anxEsc(ANX_CHANNEL_LABEL[row.channel] || row.channel),row.pv,row.uv])) :
+          '<p class="anx-count-note">渠道汇总尚未就绪，可先查看来源域明细。</p>'}
+        <p class="anx-count-note">每次浏览归入一个渠道，优先采用链接标记，其次采用来源域。各渠道访客分别去重。</p>
+        <details class="anx-source-history"><summary>生成带渠道标记的链接</summary>
+          <div class="anx-source-picker">
+            <select class="form-select" aria-label="推广渠道" data-share-channel>
+              <option value="qq">QQ</option><option value="nga">NGA</option><option value="wechat">微信</option><option value="bilibili">哔哩哔哩</option>
+            </select>
+            <select class="form-select" aria-label="推广页面" data-share-path>
+              <option value="/">首页</option><option value="/raid-planner/">战术规划器</option><option value="/font-manager/">字体管理器</option>
+              <option value="/housing-decor">家宅图鉴</option><option value="/rankings">排行榜</option>
+            </select></div>
+          <input class="form-input" aria-label="推广链接" readonly data-share-url value="https://wow.ddctl.com/?utm_source=qq">
+          <button type="button" class="btn btn-secondary" data-copy-share>复制链接</button>
+          <span aria-live="polite" data-share-status></span>
+        </details>
+      </div>
+      <div class="card anx-panel">
         <div class="anx-panel-title">来源域 TOP10</div>
-        ${anxBarsHtml(refs, it => it.ref_dom || '直接访问', it => it.pv || 0, it => it.uv || 0, 'PV', 'UV')}
+        ${anxBarsHtml(refs, it => anxRefLabel(it.ref_dom), it => it.pv || 0, it => it.uv || 0, 'PV', 'UV')}
         ${anxSourceHistoryHtml(refs, state)}
       </div>
       <div class="card anx-panel">
         <div class="anx-panel-title">事件 TOP</div>
         ${anxTableHtml(['事件', '次数'], events)}
+        <p class="anx-count-note">应用出战名单和应用字体的成功次数从本版上线后开始记录。</p>
       </div>`;
+}
+
+function anxBindShareLinks(panel) {
+  const channel = panel.querySelector('[data-share-channel]');
+  if (!channel) return;
+  const path = panel.querySelector('[data-share-path]');
+  const output = panel.querySelector('[data-share-url]');
+  const status = panel.querySelector('[data-share-status]');
+  function update() {
+    const url = new URL(path.value, 'https://wow.ddctl.com');
+    url.searchParams.set('utm_source',channel.value);
+    output.value = url.href;
+    status.textContent = '';
+  }
+  channel.onchange = path.onchange = update;
+  output.onclick = () => output.select();
+  panel.querySelector('[data-copy-share]').onclick = async () => {
+    try { await navigator.clipboard.writeText(output.value); status.textContent = '已复制'; }
+    catch { output.focus(); output.select(); status.textContent = '已选中链接，可手动复制'; }
+  };
 }

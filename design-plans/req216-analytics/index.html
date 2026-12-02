@@ -15,13 +15,15 @@
 <body>
   <main>
     <h1>访问统计</h1>
-    <p class="anx-count-note">本地评审使用模拟访问记录。展开「按时间查看」后可选择来源。</p>
+    <p class="anx-count-note">本地评审使用模拟访问记录。可生成推广链接，也可按时间查看来源。</p>
     <label class="anx-controls">统计时间粒度
       <select class="form-select anx-select" id="grain">
         <option value="hour">小时</option><option value="day" selected>天</option>
         <option value="week">周</option><option value="month">月</option>
       </select>
     </label>
+    <label><input type="checkbox" id="excludeSelf" checked> 排除我的访问</label>
+    <p id="counts" aria-live="polite"></p>
     <div id="anxBody" class="anx-panels"></div>
   </main>
   <script src="../../js/analyticsBreakdown.js"></script>
@@ -31,12 +33,16 @@
     function renderReview() {
       state.appliedGrain = document.getElementById('grain').value;
       state.sourcePage = 0;
-      const sample = analyticsSamples[state.appliedGrain];
+      const raw = analyticsSamples[state.appliedGrain];
+      const sample = document.getElementById('excludeSelf').checked ? raw.filtered : raw;
+      document.getElementById('counts').textContent = '原始 ' + raw.cards.pv + ' 次浏览，排除本人 ' + sample.excluded_pv + ' 次，保留 ' + sample.cards.pv + ' 次，' + sample.cards.uv + ' 名访客。';
       const data = { ...sample, series: sample.buckets.map(bucket => ({bucket})) };
       document.getElementById('anxBody').innerHTML = anxBreakdownPanelsHtml(data, state);
       anxBindSourceHistory(data, state);
+      anxBindShareLinks(document.getElementById('anxBody'));
     }
     document.getElementById('grain').addEventListener('change', renderReview);
+    document.getElementById('excludeSelf').addEventListener('change', renderReview);
     renderReview();
   </script>
 </body>

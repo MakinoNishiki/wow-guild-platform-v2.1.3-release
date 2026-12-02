@@ -388,7 +388,7 @@ function isJsonRequest(req) {
 const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join", "attendance_save", "loot_assign", "wishlist_add", "smart_import",
   "decor_plan_add", "decor_plan_save", "decor_plan_export_text",
   "decor_plan_create", "decor_plan_switch", "decor_plan_export_image",
-  "tab_click"]; // 任务书 #56 七事件 + 任务书 #58-WP1 方案单三事件 + 任务书 #58-WP2-3 方案单三事件 + 任务书 #59-WP1 tab_click（与 docs/开发规范.md 埋点纪律章事件表一一对应，15 事件）
+  "tab_click", "font_apply_success", "raid_roster_apply"];
 const TRACK_PAGE_RE = /^(decor|data|index:[a-z-]+)$/; // 任务书 #58-WP2-3：index 页签 key 放行连字符（修复 index:decor-plan PV 被吞）
 const TRACK_MAX_BODY_BYTES = 8 * 1024;   // body >8KB → 204 吞掉
 const TRACK_MAX_PROPS_BYTES = 2 * 1024;  // props 序列化 >2KB → 204 吞掉
@@ -431,8 +431,7 @@ function trackIpHash(ip) {
 
 // ------------------------------------------------------------
 // REQ-141 访问统计看板（任务书 #55 WP1）：POST /api/analytics/summary 配套
-// 站点运营数据仅管理员可见：登录 JWT（401）→ uid 白名单（403）两段鉴权。
-// 白名单走 .env ANALYTICS_ADMIN_UIDS（逗号分隔 uid 列表），永不进 git/文档。
+// 查询权限取认证服务返回的网站角色，与前端和公会身份独立。
 // ------------------------------------------------------------
 const ANALYTICS_SUMMARY_MAX_BODY_BYTES = 8 * 1024; // body >8KB → 400
 const ANALYTICS_SUMMARY_RATE_PER_MIN = 30;         // 同 uid ≤30 次/分钟（滑动窗口，与 track 限流桶分离）
@@ -440,13 +439,6 @@ const ANALYTICS_MAX_RANGE_MS = 92 * 24 * 60 * 60 * 1000; // 90 天保留 + 2 天
 const ANALYTICS_GRAINS = ["hour", "day", "week", "month"];
 const ANALYTICS_PAGE_RE = /^(all|index|decor|data|index:[a-z-]+)$/; // 任务书 #58-WP2-3：与 TRACK_PAGE_RE 同口径放行连字符（否则看板无法按 index:decor-plan 筛选）
 const analyticsSummaryRateBuckets = new Map();     // uid -> 时间戳数组（进程内，零依赖）
-
-function analyticsAdminUids() {
-  return (process.env.ANALYTICS_ADMIN_UIDS || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
 
 function analyticsSummaryRateLimited(uid) {
   const now = Date.now();
@@ -1832,7 +1824,9 @@ const server = http.createServer(async (req, res) => {
           vid: typeof body.vid === "string" && body.vid ? body.vid : null,
           ip_h: trackIpHash(ip),
           ref_dom: typeof body.ref_dom === "string" && body.ref_dom ? body.ref_dom : null,
-          props,
+          props: body.event === 'page_view'
+            ? (["nga","qq","wechat","bilibili"].includes(props.utm_source) ? {utm_source:props.utm_source} : {})
+            : (["font_apply_success","raid_roster_apply"].includes(body.event) ? {} : props),
         };
         proxyToSupabase(
           "POST",
@@ -1857,8 +1851,8 @@ const server = http.createServer(async (req, res) => {
 
   // API: 访问统计查询 - POST /api/analytics/summary（任务书 #55 WP1 / REQ-141）
   // 两段鉴权（先声明权限要求，开发规范 §2.2）：
-  //   ① 用户 JWT（verifyTokenCached，WCL//api/db 同款先例）——未登录/无效 → 401；
-  //   ② uid ∈ ANALYTICS_ADMIN_UIDS 白名单——不在 → 403 {error:'仅管理员可见'}。
+  //   ① 认证服务核验当前用户——未登录/无效 → 401；
+  //   ② 网站超管 app_metadata.role，其他角色 → 403。
   // 站点运营数据不对普通团员暴露。通过后经 proxyToSupabase 调 RPC analytics_overview
   // （service_role；函数层已 revoke anon/authenticated，/api/db RPC 白名单亦不放行，三重防线）。
   if (urlPath === "/api/analytics/summary" && req.method === "POST") {
@@ -1871,9 +1865,9 @@ const server = http.createServer(async (req, res) => {
         const authHeader = req.headers["authorization"] || "";
         const token = authHeader.replace("Bearer ", "");
         if (!token) return send(401, { error: "未登录或登录已过期，请重新登录" });
-        const user = await verifyTokenCached(token);
+        const user = await verifyTokenAsync(token);
         if (!user) return send(401, { error: "登录状态无效，请重新登录" });
-        if (!analyticsAdminUids().includes(user.id)) {
+        if (user.app_metadata?.role !== "superadmin") {
           return send(403, { error: "仅管理员可见" });
         }
         // 限流：同 uid 30 次/分（滑窗 Map，与 track 限流桶分离）
@@ -1916,17 +1910,25 @@ const server = http.createServer(async (req, res) => {
         if (typeof body.page !== "string" || !ANALYTICS_PAGE_RE.test(body.page)) {
           return send(400, { error: "页面筛选参数无效" });
         }
-        proxyToSupabase(
-          "POST",
-          "/rest/v1/rpc/analytics_overview",
-          { "content-type": "application/json", "prefer": "return=representation" },
-          JSON.stringify({
-            p_start: new Date(startMs).toISOString(),
-            p_end: new Date(endMs).toISOString(),
-            p_grain: body.grain,
-            p_page: body.page,
-          }),
-          (result) => {
+        if (body.excludeSelf !== undefined && typeof body.excludeSelf !== 'boolean') {
+          return send(400, {error:"本人访问筛选无效"});
+        }
+        const excludeSelf = body.excludeSelf === true;
+        const currentVid = typeof body.currentVid === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(body.currentVid)
+          ? body.currentVid : null;
+        const query = {
+          p_start: new Date(startMs).toISOString(), p_end: new Date(endMs).toISOString(),
+          p_grain: body.grain, p_page: body.page
+        };
+        const summary = (rpc) => proxyToSupabase("POST", "/rest/v1/rpc/" + rpc,
+          { "content-type": "application/json" }, JSON.stringify(rpc === "analytics_overview" ? query : {
+            ...query, p_exclude_uid: excludeSelf ? user.id : null, p_current_vid: excludeSelf ? currentVid : null
+          }), (result) => {
+            if (rpc === "analytics_overview_channels" && result?.statusCode === 404 &&
+                /"code"\s*:\s*"PGRST202"/.test(result.body)) {
+              if (excludeSelf) return send(503, {error:"排除本人访问需要更新统计数据库。取消勾选可查看原始统计。"});
+              return summary("analytics_overview"); // SQL 62 尚未部署，原统计仍可查。
+            }
             if (!result || result.statusCode >= 300) {
               // RPC 失败 → 502 + console.error，不泄露内部细节
               console.error(
@@ -1939,6 +1941,7 @@ const server = http.createServer(async (req, res) => {
             res.end(result.body); // jsonb 原样透传
           }
         );
+        summary("analytics_overview_channels");
       } catch (e) {
         console.error("[analytics] 查询端点异常:", e);
         send(500, { error: "统计服务暂不可用" });

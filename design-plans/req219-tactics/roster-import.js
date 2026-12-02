@@ -357,6 +357,7 @@
       onApply?.(delta,draft);
       draft.rosterStatus = '已应用 ' + origin + ' 的 20 人名单。';
       recalc(draft.rosterStatus);
+      if (location.pathname === '/raid-planner/') window.WBTrack?.event('raid_roster_apply');
       finish();
     };
     return afterClose => open(false,afterClose);
