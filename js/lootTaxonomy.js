@@ -145,8 +145,9 @@ window.LootTaxonomy = (function () {
   }
   function lootIconUrl(iconId, iconName) {
     const id = String(iconId ?? '');
-    const asset = /^[1-9][0-9]*$/.test(id) ? id : /^[a-z0-9_]+$/i.test(iconName || '') ? iconName : '';
-    return asset ? 'https://render.worldofwarcraft.com/icons/56/' + asset + '.jpg' : '';
+    const name=String(iconName??'');
+    const asset = /^[1-9][0-9]{0,11}$/.test(id) ? id : /^(?:[1-9][0-9]{0,11}|(?=[a-z0-9_]*[a-z_])[a-z0-9_]{1,128})$/i.test(name) ? name : '';
+    return asset ? '/assets/icons/items/' + String(asset).toLowerCase() + '.jpg' : '';
   }
 
   return {
