@@ -1,5 +1,5 @@
 const catalog = Array.isArray(window.FONT_REVIEW) ? window.FONT_REVIEW : [];
-const librarySize = catalog.length;
+let librarySize = catalog.length;
 const tools = window.WBFontPreview;
 const el = id => document.getElementById(id);
 const slots = [
@@ -284,6 +284,7 @@ for(const name of ['场景总览',...slots.map(s=>s.name)]){
 }
 
 function startFontBrowser(){
+  librarySize=catalog.length;
   updateStyles();
   if(hasCoverLink){
     el('coverFilter').value=linkedCoverage;

@@ -96,7 +96,7 @@ window.HousingBuildFurniture = (() => {
         if(text.length>300000) throw Error('清单过长，请按作品拆分后再试。');
         const entries=JSON.parse(text);
         if(!Array.isArray(entries)||!entries.length||entries.length>5000) throw Error('请粘贴由 [类型,编号,数量] 组成的清单，最多 5000 行。');
-        const known=new Map(context.rows.map(row=>[row.record_id,row]));
+        const known=new Map(context.rows.filter(row=>!row.resource_archived).map(row=>[row.record_id,row]));
         const found=[], unknown=[], skipped=new Map(), seen=new Set();
         entries.forEach((entry,index)=>{
           if(!Array.isArray(entry)||entry.length!==3||entry.some(value=>!Number.isSafeInteger(value))||entry[0]<1||entry[1]<1||entry[1]>2147483647||entry[2]<1||entry[2]>maxQuantity)
@@ -148,7 +148,7 @@ window.HousingBuildFurniture = (() => {
       matches.replaceChildren();
       const keyword = search.value.trim().toLocaleLowerCase();
       if (!keyword || context.loading) return;
-      const results = context.rows.filter(value => value.name.toLocaleLowerCase().includes(keyword)).slice(0, 20);
+      const results = context.rows.filter(value => !value.resource_archived && value.name.toLocaleLowerCase().includes(keyword)).slice(0, 20);
       if (!results.length) { matches.append(el('p', '没有匹配家具，请尝试完整名称。', 'hbf-hint')); return; }
       for (const decor of results) {
         const added = context.items.some(item => item.record_id === decor.record_id);

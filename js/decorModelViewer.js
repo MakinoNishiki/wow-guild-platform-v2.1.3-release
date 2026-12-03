@@ -60,7 +60,7 @@ export async function createViewer({ host, url, recordId, metadata, signal, onEr
       }
       const index = gltf.parser.associations.get(o)?.meshes;
       const blend = metadata.blendModes[index];
-      if ((String(recordId) === '28559' && blend === 4) || (blend >= 2 && o.geometry.index?.count <= 6)) o.visible = false;
+      if (metadata.hideBlendModes?.includes(blend) || metadata.hiddenPrimitiveIndices?.includes(index) || (blend >= 2 && o.geometry.index?.count <= 6)) o.visible = false;
       for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
         if (!m.map) o.visible = false;
         else { m.alphaTest = .5; m.side = T.DoubleSide; m.needsUpdate = true; }

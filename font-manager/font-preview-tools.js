@@ -17,6 +17,13 @@
   // Standard script tags also work when the offline review is opened via file://.
   async function loadSample(font) {
     if (font.r) return;
+    if(font.sampleUrl){
+      const response=await fetch(font.sampleUrl,{cache:'force-cache'});
+      if(!response.ok)throw new Error('未能读取此字体的已发布样张。');
+      const sample=await response.json();
+      if(!Array.isArray(sample.r)||!sample.p||sample.ink?.length!==3)throw new Error('字体样张数据不完整。');
+      Object.assign(font,sample);return;
+    }
     const key = font.pack;
     if (!/^[a-f0-9]{14}$/.test(key)) throw new Error('字体样张索引无效。');
     if (!samplePacks.has(key)) {
@@ -39,7 +46,7 @@
       }
       await loadingPacks.get(key);
     }
-    const sample = samplePacks.get(key)[font.n];
+    const sample = samplePacks.get(key)[font.legacySampleName||font.n];
     if (!sample || !Array.isArray(sample.r) || !sample.p || sample.ink?.length !== 3)
       throw new Error('字体样张数据不完整。');
     Object.assign(font, sample);
