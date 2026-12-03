@@ -82,6 +82,7 @@ const MIME = {
   ".woff2": "font/woff2",
   ".ttf": "font/ttf",
   ".otf": "font/otf",
+  ".mp3": "audio/mpeg",
 };
 
 // Load Supabase env vars
@@ -2146,6 +2147,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (urlPath === searchPages.fonts.path) urlPath = '/font-manager/index.html';
+  const trialPath = searchPages.trial.path;
+  if (urlPath.startsWith(trialPath)) {
+    const asset = urlPath.slice(trialPath.length) || 'index.html';
+    if (['index.html','story.css','story.js','cards.js','encounter.js','qrcode.js','qrcode-LICENSE.txt','road.png','mist-road.mp3'].includes(asset)) {
+      serveFile(res, path.join(ROOT, 'design-plans', 'req175-trial', asset), req);
+    } else {
+      res.writeHead(404);
+      res.end('Not Found');
+    }
+    return;
+  }
   // The planner's review files share a checkout with its runtime. Publish only
   // the page, scripts, styles and in-game artwork at the public tool URL.
   const tacticsPath = searchPages.tactics.path;

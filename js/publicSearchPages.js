@@ -16,6 +16,10 @@ const PublicSearchPages = {
     path: '/raid-planner/', title: '乌拉特克战术规划器｜魔兽管家',
     description: '导入团队出战名单，编辑史诗乌拉特克全程站位、搬蛋分工与减伤安排，回放机制并导出团队作业。'
   },
+  trial: {
+    path: '/trial/', title: '职业与专精测试｜雾中的车辙｜魔兽管家',
+    description: '在东瘟疫之地护送一车药，跟随选择找到适合你的魔兽世界职业专精，并把冒险手记分享给朋友。'
+  },
   fonts: {
     path: '/font-manager/', title: '魔兽世界国服字体管理器｜字体预览与替换｜魔兽管家',
     description: '切换魔兽世界国服正式服、无限服和怀旧服，预览任务、聊天、姓名板和战斗数字字体，检查角色名缺字，按游戏版本应用或恢复字体。'

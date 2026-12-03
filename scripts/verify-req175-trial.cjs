@@ -81,6 +81,7 @@ async function run() {
     const button = name => page.getByRole('button',{name,exact:true});
     const choose = name => page.locator('.answers button').filter({hasText:name}).click();
     await page.goto(base);
+    await page.getByRole('button',{name:'跟上车队'}).click();
     await checkSceneCamera(page);
     assert.equal(await page.getByRole('button',{name:/翻页声/}).count(),0);
     await choose('停车，卸下一箱药');
@@ -271,6 +272,7 @@ async function run() {
     await mobile.goto(url);
     await mobile.waitForSelector('.card-byline');
     await mobile.getByRole('button',{name:'开始我的故事'}).click();
+    await mobile.getByRole('button',{name:'跟上车队'}).click();
     await mobile.getByRole('heading',{name:'最后一个位置留给谁'}).waitFor();
     for (const answer of ['停车，卸下一箱药','我迎上最前面那只','把它带离车轴','等它扑空','把缰绳给他','留半扇栅门给它']) {
       await mobile.locator('.answers button').filter({hasText:answer}).click();
@@ -293,6 +295,7 @@ async function run() {
       while (queue.length) {
         const c = queue.shift();
         await test.goto(base);
+        await test.getByRole('button',{name:'跟上车队'}).click();
         for (const label of [c.fork,c.stance,c.approach,c.move]) {
           await test.locator('.answers button').filter({hasText:label}).click();
         }

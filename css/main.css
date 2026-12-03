@@ -4817,6 +4817,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 #userCenterModal .uc-tabs > .uc-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .wb-nav-icon { display: block; width: 20px; height: 20px; flex: 0 0 20px; }
 .wb-art-decor { background: url("../assets/icons/nav/decor.svg") center / contain no-repeat; }
+.wb-art-trial { background: url("../assets/icons/nav/wishlist.svg") center / contain no-repeat; }
 .wb-art-lootdrop { background: url("../assets/icons/nav/lootdrop.svg") center / contain no-repeat; }
 .wb-art-community { background: url("../assets/icons/nav/community.svg") center / contain no-repeat; }
 .wb-art-token { background: url("../assets/icons/nav/wow-token.svg") center / contain no-repeat; }
@@ -4880,7 +4881,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 .home-hero-sub p + p { margin-top: 6px; }
 .home-entry-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   max-width: 960px;
   margin: 0 auto;
@@ -4894,6 +4895,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
   transition: border-color 0.2s ease, transform 0.2s ease;
 }
 .home-entry-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+@media (max-width: 680px) { .home-entry-grid { grid-template-columns: 1fr; } }
 .home-entry-title { font-size: 17px; font-weight: 600; color: var(--gold); }
 .home-entry-desc { margin-top: 8px; font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
 .home-quick { margin-top: 36px; text-align: center; font-size: 13px; color: var(--text-muted); }

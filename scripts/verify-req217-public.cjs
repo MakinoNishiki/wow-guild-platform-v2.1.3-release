@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const pages = require('../js/publicSearchPages.js');
 const origin = process.env.WB_REVIEW_URL || 'http://127.0.0.1:56817';
 const publicOrigin = 'https://wow.ddctl.com';
-const headings = {home:'魔兽管家', decor:'魔兽世界家宅家具图鉴', rankings:'国服排行榜', fonts:'国服字体管理器', tactics:'乌拉特克战术规划器'};
+const headings = {home:'魔兽管家', decor:'魔兽世界家宅家具图鉴', rankings:'国服排行榜', fonts:'国服字体管理器', tactics:'乌拉特克战术规划器', trial:'雾中的车辙'};
 
 async function verifyHeading(page, title) {
   await page.getByRole('heading', {level:1, name:title, exact:true}).waitFor();
@@ -65,7 +65,7 @@ async function verify() {
     assert.ok(await page.locator('#authEmail').isVisible());
     await page.reload();
     await verifyHeading(page, headings.home);
-    for (const name of ['家宅图鉴','副本掉落','家宅分享']) {
+    for (const name of ['职业与专精测试','家宅图鉴','副本掉落','家宅分享']) {
       const card = page.locator('#page-home').getByRole('link', {name:new RegExp(name)});
       assert.ok(await card.isVisible(), name);
       assert.equal(await card.getByRole('img').count(), 0);

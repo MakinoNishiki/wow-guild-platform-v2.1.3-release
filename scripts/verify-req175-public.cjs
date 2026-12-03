@@ -1,0 +1,58 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const {chromium} = require('playwright');
+
+async function verify() {
+  const origin = new URL(process.argv[2] || 'http://trial.localhost:54887').origin;
+  const browser = await chromium.launch({channel:'chrome'});
+  try {
+    const context = await browser.newContext({viewport:{width:1366,height:915}});
+    await context.route('**/api/track', route => route.fulfill({status:204}));
+    const page = await context.newPage();
+    await page.goto(origin, {waitUntil:'domcontentloaded'});
+    const second = page.locator('.ia-tabs > :nth-child(2)');
+    assert.equal(await second.innerText(),'职业与专精测试');
+    await second.click();
+    await page.getByRole('heading',{name:'来，火边还有个座。'}).waitFor();
+    assert.equal(new URL(page.url()).pathname,'/trial/');
+    await page.getByRole('link',{name:'返回魔兽管家首页'}).click();
+    await page.locator('#page-home .home-entry-card').filter({hasText:'职业与专精测试'}).click();
+    await page.getByRole('button',{name:'跟上车队'}).waitFor();
+    await page.locator('.scene-camera img').evaluate(img => img.decode());
+    await page.screenshot({path:path.join(os.tmpdir(),'req175-public-intro.png')});
+    await page.getByRole('button',{name:'跟上车队'}).click();
+    for (const action of ['停车，卸下一箱药','我迎上最前面那只','把它带离车轴','等它扑空','把缰绳给他','留半扇栅门给它']) {
+      await page.locator('.answers button').filter({hasText:action}).click();
+    }
+    await page.getByRole('heading',{name:'战士 · 武器'}).waitFor();
+    assert.equal(await page.locator('#identity').isVisible(),false);
+    assert.equal(await page.getByRole('button',{name:'存入我的档案'}).count(),0);
+    await page.getByLabel('昵称（选填）').fill('雾路来客');
+    const link = page.getByRole('textbox',{name:'这张手记的分享链接'});
+    const url = await link.inputValue();
+    const shared = new URL(url);
+    assert.equal(shared.origin + shared.pathname,origin+'/trial/');
+    assert.deepEqual([...new URLSearchParams(shared.hash.slice(1))],[['s','warrior_arms'],['n','雾路来客']]);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button',{name:'保存 PNG'}).click();
+    const file = await download;
+    const png = await fs.readFile(await file.path());
+    assert.equal(png.readUInt32BE(16),960);
+    await file.saveAs(path.join(os.tmpdir(),'req175-public-card.png'));
+    const visitor = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    await visitor.route('**/api/track', route => route.fulfill({status:204}));
+    const mobile = await visitor.newPage();
+    await mobile.goto(url,{waitUntil:'domcontentloaded'});
+    await mobile.getByText('署名　雾路来客',{exact:true}).waitFor();
+    await mobile.getByRole('button',{name:/^回复，/}).click();
+    await mobile.getByRole('button',{name:'开始我的故事'}).click();
+    await mobile.getByRole('button',{name:'跟上车队'}).click();
+    await mobile.getByRole('heading',{name:'最后一个位置留给谁'}).waitFor();
+    console.log('PASS 首页卡片、导航第二位、序章、六次选择、武器结局、署名 PNG、手机收件人独立开局',url);
+  } finally { await browser.close(); }
+}
+verify().catch(error => { console.error(error); process.exitCode = 1; });

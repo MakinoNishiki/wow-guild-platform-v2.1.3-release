@@ -15,7 +15,8 @@ const releaseFontPreview = { version: 'v3.5.4', date: '2026-12-03' };
 const releaseTraffic = { version: 'v3.5.5', date: '2026-12-03' };
 const releaseResources = { version: 'v3.5.6', date: '2026-12-03' };
 const releaseItemIcons = { version: 'v3.5.7', date: '2026-12-03' };
-const APP_VERSION = releaseItemIcons.version;
+const releaseTrial = { version: 'v3.6.0', date: '2026-12-04' };
+const APP_VERSION = releaseTrial.version;
 
 let appData = {
   members: [],
@@ -9128,6 +9129,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req175-public-story',...releaseTrial,type:'feature',typeLabel:'新增功能',title:'在一段冒险中测出你的职业专精',summary:'免登录体验《雾中的车辙》。一路护送药车，结尾从 40 个专精里找到与你的行动相近的结果。',details:[]},
+  {id:'req175-public-share',...releaseTrial,type:'improve',typeLabel:'功能优化',title:'把职业手记带回群里',summary:'可选填昵称，保存或复制带二维码的卡图。朋友扫码能读到你的手记，再开始自己的故事。',details:[]},
+  {id:'req175-sources',...releaseTrial,type:'fix',typeLabel:'修复BUG',title:'在手记里直接核对勇士与任务出处',summary:'部分外部人物页面在国内网络打不开，现可展开中文勇士和任务记录。',details:[]},
+  {id:'req175-entries',...releaseTrial,type:'refactor',typeLabel:'模块调整',title:'从首页卡片或第二个导航入口进入测试',summary:'首次打开由说书人介绍玩法，分享链接直接翻到对应结果。',details:[]},
   {id:'req222-icon-service',...releaseItemIcons,type:'feature',typeLabel:'新增功能',title:'装备图标支持本站缓存',summary:'副本掉落、装备分配及拾取记录通过同一图标服务加载，并保留加载失败时的占位图。',details:[]},
   {id:'req222-icon-speed',...releaseItemIcons,type:'improve',typeLabel:'功能优化',title:'减少首次浏览装备图标的等待',summary:'常用图标在服务端提前获取，重复访问复用缓存，浏览器无需逐张直连外部图源。',details:[]},
   {id:'bug143-icon-loading',...releaseItemIcons,type:'fix',typeLabel:'修复BUG',title:'修复小图标仍长时间加载的问题',summary:'统一装备列表中的图标地址，修正部分列表仍直接请求外部图源的加载链路。',details:[]},
@@ -16266,7 +16271,7 @@ const ANX_TAB_LABEL = {
   wishlist: '心愿单', reports: '统计报表', data: '数据管理', changelog: '更新日志',
   lootdrop: '副本掉落', decor: '家宅图鉴', datacenter: '数据中心', login: '登录墙',
   // 任务书 #60 WP1：新 IA 页签四键（旧键原样保留，历史数据兼容展示）
-  home: '首页', 'team-guide': '团队引导', 'decor-plan': '方案单', community: '家宅分享', rankings: '排行榜', 'font-manager': '字体管理器', 'raid-planner': '战术规划器'
+  home: '首页', 'team-guide': '团队引导', 'decor-plan': '方案单', community: '家宅分享', rankings: '排行榜', 'font-manager': '字体管理器', 'raid-planner': '战术规划器', trial: '职业与专精测试'
 };
 
 function anxPageLabel(p) {
@@ -16307,7 +16312,7 @@ function renderAnalytics(panel) {
     ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·更新日志'],
     ['index:datacenter', '主站·数据中心'], ['index:lootdrop', '主站·副本掉落'], ['index:decor', '主站·家宅图鉴'],
     ['index:decor-plan', '主站·方案单'], ['index:community', '主站·家宅分享'], ['index:rankings', '主站·排行榜'],
-    ['index:font-manager', '主站·字体管理器'], ['index:raid-planner', '主站·战术规划器']]
+    ['index:font-manager', '主站·字体管理器'], ['index:raid-planner', '主站·战术规划器'], ['index:trial', '主站·职业与专精测试']]
     .map(([v, l]) => `<option value="${v}"${anxState.page === v ? ' selected' : ''}>${l}</option>`).join('');
   const custom = anxState.range === 'custom';
   panel.innerHTML = `

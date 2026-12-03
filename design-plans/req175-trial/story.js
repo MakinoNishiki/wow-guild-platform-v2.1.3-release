@@ -1,6 +1,15 @@
 'use strict';
 
 const paper = document.querySelector('#paper');
+const prologue = document.querySelector('#prologue');
+const reviewMode = location.pathname.startsWith('/design-plans/req175-trial/');
+document.querySelector('#begin-story').onclick = () => go('fork');
+if (!reviewMode) {
+  const tracking = document.createElement('script');
+  tracking.src = '/js/track.js';
+  tracking.onload = () => window.WBTrack?.pageView('index:trial');
+  document.head.append(tracking);
+}
 const scene = document.querySelector('#scene');
 const plate = scene.querySelector('.plate');
 const basePlate = plate.innerHTML;
@@ -78,7 +87,7 @@ function go(next) {
   render();
   paper.tabIndex = -1;
   paper.focus({preventScroll:true});
-  if (matchMedia('(max-width:760px)').matches) paper.scrollIntoView({block:'start'});
+  if (next !== 'prologue' && matchMedia('(max-width:760px)').matches) paper.scrollIntoView({block:'start'});
 }
 function start() {
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -86,7 +95,7 @@ function start() {
   firstMove = gateMove = lastMove = null;
   riderIndex = null;
   nickname = '';
-  go('fork');
+  go('prologue');
 }
 function choices(items, act) {
   const buttons = zone('answers');
@@ -119,8 +128,12 @@ function render() {
   paper.replaceChildren();
   plate.innerHTML = basePlate;
   scene.className = '';
-  identity.closest('label').hidden = !['result','archive','visitor','login'].includes(screen);
+  identity.closest('label').hidden = !reviewMode || !['result','archive','visitor','login'].includes(screen);
+  paper.classList.toggle('cover-page',screen === 'prologue');
   switch (screen) {
+    case 'prologue':
+      paper.append(prologue);
+      break;
     case 'fork':
       heading('第一幕　／　东瘟疫之地','最后一个位置留给谁','赶车人正要收起踏板，一个受伤的信使扶着车辕站起来。他走不动了。最后一个位置已经堆满药箱。天亮前要把药送到，若是载他，就得把一箱留下。');
       choices(forks.map(f => [f.choice, f]), f => { fork = f; go('position'); });
@@ -421,7 +434,7 @@ function resultView() {
   field.autocomplete = 'off';
   field.placeholder = '给这页手记署个名';
   field.value = nickname;
-  const help = el('small','最多 12 个字。填写后，分享图、分享链接和已保存的手记都会带上署名。');
+  const help = el('small','最多 12 个字。填写后，分享图和分享链接都会带上署名。');
   help.id = 'signature-hint';
   field.setAttribute('aria-describedby',help.id);
   zone('signature').append(label, field, help);
@@ -497,8 +510,9 @@ function resultView() {
   field.oncompositionend = updateSignature;
   field.onblur = () => { updateSignature(); field.value = nickname; };
   draw();
-  zone('row secondary').append(btn('存入我的档案',() => go(logged ? 'archive' : 'login')),
-    btn('返回上一步',() => go(lastMove ? 'errand' : 'gate'),'link'),btn('重走故事',start,'link'));
+  const secondary = zone('row secondary');
+  if (reviewMode) secondary.append(btn('存入我的档案',() => go(logged ? 'archive' : 'login')));
+  secondary.append(btn('返回上一步',() => go(lastMove ? 'errand' : 'gate'),'link'),btn('重走故事',start,'link'));
 }
 function openAddress() {
   const params = new URLSearchParams(location.hash.slice(1));
