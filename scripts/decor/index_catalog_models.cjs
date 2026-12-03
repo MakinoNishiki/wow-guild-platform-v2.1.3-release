@@ -3,6 +3,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
+if (!fs.existsSync(path.join(root, 'assets/decor-models/catalog'))) {
+  throw new Error('缺少模型原件，请先运行 node scripts/resources/manage.cjs sync --group housing；不跳过模型索引校验。');
+}
 const manifestFile = path.join(root, 'js/decorModelManifest.js');
 const context = { window: {} };
 vm.runInNewContext(fs.readFileSync(manifestFile, 'utf8'), context);

@@ -12,6 +12,8 @@ const searchOrigin = 'https://wow.ddctl.com';
 const publicSearchPaths = new Map(Object.entries(searchPages).map(([key, page]) => [page.path, key]));
 const { createTokenMarket } = require("./lib/wowToken.cjs");
 const tokenMarket = createTokenMarket();
+const {createItemIcons, warmPublicItemIcons}=require('./lib/itemIcons.cjs');
+const itemIcons=createItemIcons();
 const { handleCnLeaderboards } = require("./lib/cnLeaderboards.cjs");
 // 任务书 #23 WP2：data.html 数据公示页（免登录公开页，与 index.html 同级放行）；
 // 任务书 #51 WP2：decor.html 家宅图鉴公示页同级放行（免登录，anon 只读）
@@ -1670,6 +1672,9 @@ const server = http.createServer(async (req, res) => {
 
   const corsHeaders = getCorsHeaders(req);
 
+  // REQ-222：装备图标走本站缓存，浏览器不再直连外域；文件不写入源码目录。
+  if(await itemIcons.handle(req,res))return;
+
   // Handle CORS preflight
   if (req.method === "OPTIONS" && urlPath.startsWith("/api/")) {
     const origin = req.headers.origin || "";
@@ -2178,6 +2183,9 @@ const server = http.createServer(async (req, res) => {
 
 function startServer() {
   return server.listen(PORT, HOST, () => {
+    void warmPublicItemIcons(itemIcons,getSupabaseConfig()).then(result=>{
+      if(result.loaded)process.stderr.write(`[item-icons] warmed ${result.loaded}, unavailable ${result.failed}\n`);
+    }).catch(()=>process.stderr.write('[item-icons] warmup deferred; on-demand cache remains available\n'));
     // Collect even when nobody is viewing the homepage. Requests share the same refresh.
     void tokenMarket.read();
     const tokenTimer = setInterval(() => { void tokenMarket.read(); }, 60_000);

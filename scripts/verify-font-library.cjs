@@ -6,6 +6,9 @@ const vm = require('node:vm');
 const {createHash} = require('node:crypto');
 
 const dir = path.join(__dirname, '../font-manager');
+if (!fs.existsSync(path.join(dir, 'office/noto-sans-sc.ttf'))) {
+  throw new Error('缺少字体原件，请先运行 node scripts/resources/manage.cjs sync --group fonts；不跳过原件校验。');
+}
 const packs = new Map();
 const window = {WBFontPreview:{acceptSamples:(id,rows)=>packs.set(id,rows)}};
 const ctx = vm.createContext({window});

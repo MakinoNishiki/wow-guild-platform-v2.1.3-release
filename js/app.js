@@ -13,7 +13,9 @@ const releaseSearchIntro = { version: 'v3.5.2', date: '2026-12-01' };
 const releaseFontSlots = { version: 'v3.5.3', date: '2026-12-02' };
 const releaseFontPreview = { version: 'v3.5.4', date: '2026-12-03' };
 const releaseTraffic = { version: 'v3.5.5', date: '2026-12-03' };
-const APP_VERSION = releaseTraffic.version;
+const releaseResources = { version: 'v3.5.6', date: '2026-12-03' };
+const releaseItemIcons = { version: 'v3.5.7', date: '2026-12-03' };
+const APP_VERSION = releaseItemIcons.version;
 
 let appData = {
   members: [],
@@ -7218,9 +7220,10 @@ function lootDropsRenderTable() {
   };
   tbody.innerHTML = rows.map(d => {
     const allocation=(appData.loots||[]).find(l=>l.source_drop_id===d.id);
-    // #79-Patch1 起：Blizzard render CDN 数字 fileDataID + onerror 占位图（不再隐藏裂图）
-    const icon = d.icon_id != null
-      ? `<img class="loot-item-icon"${LootTaxonomy.itemQualityAttr(d.quality, d.item_name)} src="https://render.worldofwarcraft.com/icons/56/${d.icon_id}.jpg" loading="lazy" alt="" onerror="this.onerror=null;this.src='assets/decor-icons/_placeholder.png'">`
+    // REQ-222：统一使用本站图标缓存，保留失败占位。
+    const iconUrl=LootTaxonomy.lootIconUrl(d.icon_id);
+    const icon = iconUrl
+      ? `<img class="loot-item-icon"${LootTaxonomy.itemQualityAttr(d.quality, d.item_name)} src="${iconUrl}" loading="lazy" alt="" onerror="this.onerror=null;this.src='assets/decor-icons/_placeholder.png'">`
       : '';
     return `<tr>
       <td>${fmtTs(d.timestamp)}</td>
@@ -7266,7 +7269,7 @@ function lootAllocationMemberChanged(){
 }
 function lootPickupIcon(source,name){
   const id=Number(source?.icon_id);
-  return Number.isSafeInteger(id)&&id>0?`<img class="loot-item-icon"${LootTaxonomy.itemQualityAttr(source.quality,name)} src="https://render.worldofwarcraft.com/icons/56/${id}.jpg" alt="" loading="lazy" onerror="this.onerror=null;this.src='assets/decor-icons/_placeholder.png'">`:'';
+  return Number.isSafeInteger(id)&&id>0?`<img class="loot-item-icon"${LootTaxonomy.itemQualityAttr(source.quality,name)} src="${LootTaxonomy.lootIconUrl(id)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='assets/decor-icons/_placeholder.png'">`:'';
 }
 async function lootAllocationOpen(sourceDropId){
   if(lootAllocationBusy)return;
@@ -7710,11 +7713,10 @@ function getItemIconId(name, raid, boss) {
   if (full) return full;
   return itemIconIdxCache.byName.get(name) || null;
 }
-// 图标 img 片段（#79-Patch1 起：Blizzard render CDN 数字 fileDataID（实测 17/17=200）+ onerror 占位图；
-// 空值不渲染、lazy 保留。本地 assets/icons/items 空目录问题根治）
+// REQ-222：图标地址统一交给 LootTaxonomy，本站缓存回源；空值不渲染、lazy/占位保留。
 function itemIconImgHtml(name, raid, boss) {
   const id = getItemIconId(name, raid, boss);
-  return id ? `<img class="loot-item-icon"${LootTaxonomy.itemQualityAttr(null, name)} src="https://render.worldofwarcraft.com/icons/56/${id}.jpg" loading="lazy" alt="" onerror="this.onerror=null;this.src='assets/decor-icons/_placeholder.png'">` : '';
+  return id ? `<img class="loot-item-icon"${LootTaxonomy.itemQualityAttr(null, name)} src="${LootTaxonomy.lootIconUrl(id)}" loading="lazy" alt="" onerror="this.onerror=null;this.src='assets/decor-icons/_placeholder.png'">` : '';
 }
 
 // 任务书 #65 WP3.3：装备分配列表套装标识——装备名以任一 tier_sets.set_name 开头即视为套装件。
@@ -9126,6 +9128,14 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req222-icon-service',...releaseItemIcons,type:'feature',typeLabel:'新增功能',title:'装备图标支持本站缓存',summary:'副本掉落、装备分配及拾取记录通过同一图标服务加载，并保留加载失败时的占位图。',details:[]},
+  {id:'req222-icon-speed',...releaseItemIcons,type:'improve',typeLabel:'功能优化',title:'减少首次浏览装备图标的等待',summary:'常用图标在服务端提前获取，重复访问复用缓存，浏览器无需逐张直连外部图源。',details:[]},
+  {id:'bug143-icon-loading',...releaseItemIcons,type:'fix',typeLabel:'修复BUG',title:'修复小图标仍长时间加载的问题',summary:'统一装备列表中的图标地址，修正部分列表仍直接请求外部图源的加载链路。',details:[]},
+  {id:'req222-icon-cache',...releaseItemIcons,type:'refactor',typeLabel:'模块调整',title:'图标加载集中管理',summary:'图标请求共用缓存和失败处理，装备数据、原有筛选与列表布局保持。',details:[]},
+  {id:'req220-versioned-resources',...releaseResources,type:'feature',typeLabel:'新增功能',title:'字体与家宅素材支持独立版本维护',summary:'字体原件、家具图片与 3D 模型可由独立素材服务提供，现有页面入口和资源网址继续可用。',details:[]},
+  {id:'req220-resource-recovery',...releaseResources,type:'improve',typeLabel:'功能优化',title:'维护时按需获取字体和家宅素材',summary:'素材与网站代码分开管理，维护时可按需获取所需资源，避免重复传输完整素材。',details:[]},
+  {id:'req220-resource-guards',...releaseResources,type:'fix',typeLabel:'修复BUG',title:'修复维护检查中的漏检',summary:'补齐资源文件命名和暂存读取失败时的检查，避免检查未完成却被视为通过。',details:[]},
+  {id:'req220-resource-boundary',...releaseResources,type:'refactor',typeLabel:'模块调整',title:'统一素材版本与许可记录',summary:'素材按固定版本管理，保留来源和许可说明，字体应用、家具图片及模型预览沿用现有流程。',details:[]},
   {id:'req216-traffic',...releaseTraffic,type:'improve',typeLabel:'功能优化',title:'分享工具链接时可标记来源',summary:'首页、战术规划器、字体管理器等入口支持 QQ、微信、NGA 和哔哩哔哩的推广链接。',details:[]},
   {id:'bug142-font-preview',...releaseFontPreview,type:'fix',typeLabel:'修复BUG',title:'字体样张使用游戏字体文件的默认字重',summary:'任务正文、姓名及数字预览按字体原件排印。检查角色名时，缺字旁会标出字码及是否属于简繁常用字表。',details:[]},
   {id:'req217-home-description',...releaseFontPreview,type:'improve',typeLabel:'功能优化',title:'首页搜索简介补充团队战术和玩家工具',summary:'首页摘要列出按阵容排站位与减伤、查榜、查家具和换字体，并注明角色档案馆和双向招募仍在规划中。',details:[]},
