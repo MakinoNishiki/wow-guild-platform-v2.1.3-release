@@ -7,6 +7,7 @@ const path = require("path");
 const { execSync } = require("child_process");
 
 const ROOT = __dirname;
+const {isResourceChunk}=require('./lib/resources/routes.cjs');
 const searchPages = require('./js/publicSearchPages.js');
 const searchOrigin = 'https://wow.ddctl.com';
 const publicSearchPaths = new Map(Object.entries(searchPages).map(([key, page]) => [page.path, key]));
@@ -329,6 +330,7 @@ function proxyToSupabase(method, supabasePath, headers, body, callback) {
 // 家宅保存一次最多八张已压缩图片（每张 175 KiB，再作 Base64 编码）。
 // ------------------------------------------------------------
 function requestBodyLimit(req) {
+  if (isResourceChunk(req)) return 4 * 1024 * 1024;
   if (req.method === 'POST' && req.url.split('?', 1)[0] === '/api/housing-builds/save-v2') {
     return 2 * 1024 * 1024;
   }
@@ -372,7 +374,7 @@ function getCorsHeaders(req) {
   if (!origin || !ALLOWED_CORS_ORIGINS.has(origin)) return {};
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, Prefer, Accept, X-Guild-Invite-Code, X-Guild-Invitation-Id",
     "Vary": "Origin",
   };
@@ -1635,6 +1637,12 @@ const handleGuildBattleReports = require('./lib/guildBattleReportRoutes.cjs')({
 const handleGuildRecruitment = require('./lib/guildRecruitmentRoutes.cjs')({auth:verifyTokenCached, write:supabaseRestWrite, body:readBody});
 const handlePeople = require('./lib/peopleRoutes.cjs')({can:hasGuildPermission,auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody});
 const handleHousingBuilds = require('./lib/housingBuildRoutes.cjs')({auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody});
+// REQ-221：网站超管每次读取可信当前身份，独立于公会与角色缓存。
+const handleResources = require('./lib/resources/routes.cjs').createResourceRoutes({
+  auth:verifyTokenAsync,get:supabaseRestGet,write:supabaseRestWrite,body:readBody,
+  enabled:process.env.WB_RESOURCE_MANAGEMENT_ENABLED==='true',root:process.env.WB_RESOURCE_ROOT||'',
+  legacyRoot:process.env.WB_RESOURCE_LEGACY_ROOT||'',
+});
 const handleHousingSupplies = require('./lib/housingSupplyRoutes.cjs')({auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody});
 const handleHousingCommunity = require('./lib/housingCommunityRoutes.cjs')({auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody});
 const handleDecorEngagement = require('./lib/decorEngagementRoutes.cjs')({ auth: verifyTokenCached, get: supabaseRestGet, write: supabaseRestWrite, body: readBody, signingKey: getServiceRoleKey });
@@ -1707,6 +1715,7 @@ const server = http.createServer(async (req, res) => {
   if (
     urlPath.startsWith("/api/") &&
     (req.method === "POST" || req.method === "PATCH" || req.method === "PUT") &&
+    !isResourceChunk(req) &&
     !isJsonRequest(req)
   ) {
     res.writeHead(415, { "Content-Type": "application/json", ...corsHeaders });
@@ -1732,6 +1741,7 @@ const server = http.createServer(async (req, res) => {
   if (await handleGuildRecruitment(req, res, corsHeaders, urlPath)) return;
   if (await handlePeople(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingBuilds(req, res, corsHeaders, urlPath)) return;
+  if (await handleResources(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingSupplies(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingCommunity(req, res, corsHeaders, urlPath)) return;
   if (await handleDecorEngagement(req, res, corsHeaders, urlPath)) return;

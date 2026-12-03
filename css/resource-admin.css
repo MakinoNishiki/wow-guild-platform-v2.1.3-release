@@ -1,0 +1,39 @@
+/* ---- REQ-221：资源后台局部样式，继承站点组件与变量 ---- */
+#page-resources .ra-heading,#page-resources .ra-tools,#page-resources .ra-actions{display:flex;align-items:center;gap:10px}
+#page-resources .ra-heading{justify-content:space-between;margin-bottom:20px}
+#page-resources .ra-tools{margin:16px 0;flex-wrap:wrap}
+#page-resources .ra-tools input{margin-left:auto;width:280px;max-width:280px}
+#page-resources .ra-tools select{width:150px;flex:0 0 150px}
+#page-resources .ra-table{width:100%;border-collapse:collapse;table-layout:fixed}
+#page-resources .ra-table th,#page-resources .ra-table td{padding:12px;text-align:left;border-bottom:1px solid var(--border-color);overflow-wrap:anywhere;vertical-align:top}
+#page-resources .ra-table th{font-size:12px;color:var(--text-secondary)}
+#page-resources .ra-table small{display:block;color:var(--text-secondary)}
+#page-resources .ra-table .btn{padding:4px 8px;margin:0 4px 4px 0}
+#page-resources .ra-table select{max-width:100%}
+#page-resources .ra-note,.ra-muted{color:var(--text-secondary);font-size:13px}
+#page-resources .ra-summary{display:flex;justify-content:space-between;margin-top:12px}
+#page-resources .ra-state{color:var(--gold)}
+#page-resources .ra-ready{color:var(--success)}
+#page-resources .ra-error,.ra-form-error{color:var(--danger);white-space:pre-wrap}
+#page-resources .ra-jobs{margin-top:18px}
+#page-resources .ra-job{padding:10px 0;border-bottom:1px solid var(--border-color)}
+#page-resources .ra-job progress{width:200px;accent-color:var(--gold);margin:0 8px}
+#resourceEditorModal .modal{max-width:980px}
+#resourceReleaseModal .modal{max-width:760px}
+#resourceEditorModal .modal-body{max-height:65vh;overflow:auto}
+#resourceEditorModal .ra-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#resourceEditorModal label{display:flex;flex-direction:column;gap:6px;font-size:13px}
+#resourceEditorModal .ra-wide{grid-column:1/-1}
+#resourceEditorModal .ra-slot-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#resourceEditorModal .ra-slot{padding:12px;border:1px solid var(--border-color);border-radius:6px}
+#resourceEditorModal .ra-slot select,#resourceEditorModal .ra-slot input{display:block;max-width:100%;margin-top:8px}
+#resourceEditorModal .ra-slot .btn{margin-top:8px;margin-right:6px}
+#resourceEditorModal .ra-preview{margin-top:10px;max-width:180px;max-height:140px;object-fit:contain;background:var(--bg-primary)}
+#resourceEditorModal .ra-slots-header{margin:18px 0 10px;font-weight:600}
+#resourceEditorModal .ra-fields select[multiple]{min-height:100px}
+#resourceEditorModal .ra-help{color:var(--text-secondary);font-size:12px;margin:0}
+#resourceEditorModal .ra-model-stage{height:260px;width:100%;margin-top:12px;background:var(--bg-primary)}
+#resourceEditorModal .ra-source{min-height:110px}
+#resourceReleaseModal .ra-release-list{max-height:45vh;overflow:auto}
+#resourceReleaseModal .ra-release-item{padding:10px 0;border-bottom:1px solid var(--border-color)}
+.ra-form-error:empty{display:none}
