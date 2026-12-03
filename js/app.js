@@ -13,7 +13,8 @@ const releaseSearchIntro = { version: 'v3.5.2', date: '2026-12-01' };
 const releaseFontSlots = { version: 'v3.5.3', date: '2026-12-02' };
 const releaseFontPreview = { version: 'v3.5.4', date: '2026-12-03' };
 const releaseTraffic = { version: 'v3.5.5', date: '2026-12-03' };
-const APP_VERSION = releaseTraffic.version;
+const releaseResources = { version: 'v3.5.6', date: '2026-12-03' };
+const APP_VERSION = releaseResources.version;
 
 let appData = {
   members: [],
@@ -9126,6 +9127,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req220-versioned-resources',...releaseResources,type:'feature',typeLabel:'新增功能',title:'字体与家宅素材支持独立版本维护',summary:'字体原件、家具图片与 3D 模型可由独立素材服务提供，现有页面入口和资源网址继续可用。',details:[]},
+  {id:'req220-resource-recovery',...releaseResources,type:'improve',typeLabel:'功能优化',title:'维护时按需获取字体和家宅素材',summary:'素材与网站代码分开管理，维护时可按需获取所需资源，避免重复传输完整素材。',details:[]},
+  {id:'req220-resource-guards',...releaseResources,type:'fix',typeLabel:'修复BUG',title:'修复维护检查中的漏检',summary:'补齐资源文件命名和暂存读取失败时的检查，避免检查未完成却被视为通过。',details:[]},
+  {id:'req220-resource-boundary',...releaseResources,type:'refactor',typeLabel:'模块调整',title:'统一素材版本与许可记录',summary:'素材按固定版本管理，保留来源和许可说明，字体应用、家具图片及模型预览沿用现有流程。',details:[]},
   {id:'req216-traffic',...releaseTraffic,type:'improve',typeLabel:'功能优化',title:'分享工具链接时可标记来源',summary:'首页、战术规划器、字体管理器等入口支持 QQ、微信、NGA 和哔哩哔哩的推广链接。',details:[]},
   {id:'bug142-font-preview',...releaseFontPreview,type:'fix',typeLabel:'修复BUG',title:'字体样张使用游戏字体文件的默认字重',summary:'任务正文、姓名及数字预览按字体原件排印。检查角色名时，缺字旁会标出字码及是否属于简繁常用字表。',details:[]},
   {id:'req217-home-description',...releaseFontPreview,type:'improve',typeLabel:'功能优化',title:'首页搜索简介补充团队战术和玩家工具',summary:'首页摘要列出按阵容排站位与减伤、查榜、查家具和换字体，并注明角色档案馆和双向招募仍在规划中。',details:[]},

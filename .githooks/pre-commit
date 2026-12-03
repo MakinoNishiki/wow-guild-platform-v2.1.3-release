@@ -8,6 +8,13 @@
 
 set -u
 
+# REQ-220：受管二进制禁止重新加入；删除操作不拦截，密钥扫描仍照常执行。
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-commit 需要 Node.js 18+ 执行资源暂存检查。" >&2
+  exit 1
+fi
+node scripts/resources/manage.cjs guard-staged || exit 1
+
 ALLOWLIST=".githooks/secret-allowlist"
 
 is_allowed() {
@@ -24,14 +31,22 @@ is_allowed() {
   return 1
 }
 
-# while 管道循环运行在子 shell，命中结果无法写回父变量，落临时文件回传
-offenders_tmp=$(mktemp 2>/dev/null || printf '.git/.pre-commit-offenders.%s' "$$")
-trap 'rm -f "$offenders_tmp"' EXIT
+# 暂存清单先独立读取；读取失败必须拒绝，不能被管道的成功状态掩盖。
+files_tmp=$(mktemp) || exit 1
+offenders_tmp=$(mktemp) || { rm -f "$files_tmp"; exit 1; }
+trap 'rm -f "$files_tmp" "$offenders_tmp"' EXIT
+if ! git -c core.quotepath=false diff --cached --no-renames --name-only --diff-filter=ACMR > "$files_tmp"; then
+  echo "pre-commit 无法枚举暂存文件，已拒绝提交。" >&2
+  exit 1
+fi
 
-git diff --cached --name-only --diff-filter=ACMR | while IFS= read -r f; do
+while IFS= read -r f; do
   [ -z "$f" ] && continue
   is_allowed "$f" && continue
-  content=$(git show ":$f" 2>/dev/null) || continue
+  if ! content=$(git show ":$f"); then
+    echo "pre-commit 无法读取暂存文件：$f，已拒绝提交。" >&2
+    exit 1
+  fi
   hit=""
   # 1) Supabase JWT（eyJ 开头的三段式长串）
   if printf '%s' "$content" | grep -Eq 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{5,}'; then
@@ -48,7 +63,7 @@ git diff --cached --name-only --diff-filter=ACMR | while IFS= read -r f; do
   if [ -n "$hit" ]; then
     printf '  %s  （命中：%s）\n' "$f" "$hit" >> "$offenders_tmp"
   fi
-done
+done < "$files_tmp"
 
 if [ -s "$offenders_tmp" ]; then
   echo "❌ pre-commit 密钥扫描拦截：以下暂存文件疑似包含密钥，已拒绝提交：" >&2

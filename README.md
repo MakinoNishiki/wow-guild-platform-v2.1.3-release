@@ -19,6 +19,18 @@ git config core.hooksPath .githooks
 # 安装依赖（仅原生 Node.js，无需 npm install）
 ```
 
+### 静态资源准备（REQ-220）
+
+字体、家具模型及家宅图片采用独立版本管理，不随源码提交。只运行团队功能时无需下载全量资源；开发字体或家宅功能前按需恢复：
+
+```bash
+node scripts/resources/manage.cjs sync --group fonts
+node scripts/resources/manage.cjs sync --group housing
+node scripts/resources/manage.cjs check
+```
+
+工具只补缺失项，校验大小及 SHA-256 后落盘；本地改动不覆盖。缓存规则写入当前 Git 的 `info/exclude`，不修改 `.gitignore`。固定版本下载入口开通状态、原 ZIP 恢复和资源回退见 [静态资源维护](docs/静态资源维护.md)。当前已有原件可直接检查，不必重复下载。
+
 ### 2. Supabase 配置
 
 1. 创建 Supabase 项目：https://supabase.com
