@@ -28,7 +28,7 @@ WoWButlerCollectorSettings = WoWButlerCollectorSettings or {}
 if WoWButlerCollectorSettings.enabled == nil then WoWButlerCollectorSettings.enabled = true end
 WBC_Collector = {} -- ui.lua 只消费状态与动作，采集/导出保持一个实现
 local API = WBC_Collector
-API.version = "1.2.0"
+API.version = "1.2.1"
 
 function API.NextEventIdentity()
   local settings = WoWButlerCollectorSettings

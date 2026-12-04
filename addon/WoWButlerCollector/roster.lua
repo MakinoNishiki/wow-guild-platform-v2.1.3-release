@@ -46,9 +46,8 @@ end
 local function stillSame(entry)
   local guid = read(UnitGUID, entry.unit)
   if not guid or guid ~= entry.guid then return false end
-  local n, r = read(UnitFullName, entry.unit)
-  if not r or r == "" then r = read(GetNormalizedRealmName) end
-  return n == entry.row.name and r == entry.row.realm
+  local now = rosterIdentity(entry.index)
+  return now and now.name == entry.row.name and now.realm == entry.row.realm
 end
 local function nextUnit(job)
   if inspecting ~= job then return end
@@ -56,15 +55,28 @@ local function nextUnit(job)
     while job.index < #job.queue do
       job.index = job.index + 1
       local e = job.queue[job.index]
-      if stillSame(e) and read(UnitIsConnected, e.unit) and read(CanInspect, e.unit) then
+      if not e.row.specId and stillSame(e) and read(UnitIsConnected, e.unit) and read(CanInspect, e.unit) then
         job.pending = e
+        local attempt = job.pass
         if pcall(NotifyInspect, e.unit) then
-          C_Timer.After(3.5, function()
-            if inspecting == job and job.pending == e then job.pending = nil; nextUnit(job) end
+          C_Timer.After(5, function()
+            if inspecting == job and job.pass == attempt and job.pending == e then
+              job.pending = nil
+              nextUnit(job)
+            end
           end)
           return
         end
         job.pending = nil
+      end
+    end
+    if job.pass == 1 then
+      for _, e in ipairs(job.queue) do
+        if not e.row.specId and stillSame(e) and read(UnitIsConnected, e.unit) then
+          job.index, job.pass = 0, 2
+          C_Timer.After(2, function() nextUnit(job) end)
+          return
+        end
       end
     end
   end
@@ -109,13 +121,13 @@ local function capture()
       if spec then row.specId = specID(read(CSI.GetSpecializationInfo or GetSpecializationInfo, spec)) end
     else
       local guid = read(UnitGUID, unit)
-      if guid then queue[#queue + 1] = {unit=unit, guid=guid, row=row} end
+      if guid then queue[#queue + 1] = {unit=unit, index=i, guid=guid, row=row} end
     end
   end
   if #rows == 0 then return nil, "当前团队没有可读角色，请重新读取。" end
   local snapshot = {roster=rows, savedAt=time()}
   if C_Timer and NotifyInspect and #queue > 0 then
-    local job = {queue=queue, index=0}
+    local job = {queue=queue, index=0, pass=1}
     inspecting = job
     nextUnit(job)
   end
@@ -196,6 +208,7 @@ local function makePanel()
   local selected, save, export, remove, dropdown
   local function ready()
     if not active then return false end
+    if inspecting then return false end
     if not selected and not currentMatches(active) then
       message:SetText("团队成员或小队位置已变化，请先重新读取当前团队。")
       return false
@@ -223,10 +236,16 @@ local function makePanel()
     end
     names:SetText(table.concat(lines, "\n"))
     content:SetHeight(math.max(166, names:GetStringHeight() + 4))
+    local progress = ""
+    if inspecting then
+      progress = inspecting.pass == 2 and " · 正在重试未读队友" or " · 正逐人读取，请保持窗口开启"
+    elseif known < #rows then
+      progress = " · 待确认 " .. (#rows - known) .. " 人"
+    end
     status:SetText(#rows > 0 and string.format("%s · %d 人 · 专精已读 %d/%d%s",
-      selected or "当前团队", #rows, known, #rows, inspecting and "（正在观察附近队友）" or "") or "尚未载入团队")
-    save:SetEnabled(#rows > 0)
-    export:SetEnabled(#rows > 0)
+      selected or "当前团队", #rows, known, #rows, progress) or "尚未载入团队")
+    save:SetEnabled(#rows > 0 and not inspecting)
+    export:SetEnabled(#rows > 0 and not inspecting)
     remove:SetEnabled(selected ~= nil)
     dropdown:SetText(selected or "选择已保存阵容")
   end
@@ -235,7 +254,7 @@ local function makePanel()
     local err
     active, err = capture()
     input:SetText(date("%m-%d") .. " 开荒团")
-    message:SetText(err or "离线、距离过远或受限的队员，专精留待网页确认。")
+    message:SetText(err or "读取结束即可保存或复制。仍有待确认时，可集合后重新读取，或在网页补选。")
     changed()
   end
   f.LoadCurrent = loadCurrent

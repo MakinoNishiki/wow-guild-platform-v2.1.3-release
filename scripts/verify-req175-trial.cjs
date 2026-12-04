@@ -79,62 +79,37 @@ async function run() {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const button = name => page.getByRole('button',{name,exact:true});
-    const choose = name => page.locator('.answers button').filter({hasText:name}).click();
+    const arms = [0,0,0,2,1,1];
+    const choose = index => page.locator('.answers button').nth(index).click();
     await page.goto(base);
     await page.getByRole('button',{name:'跟上车队'}).click();
     await checkSceneCamera(page);
     assert.equal(await page.getByRole('button',{name:/翻页声/}).count(),0);
-    await choose('停车，卸下一箱药');
-    await button('返回上一幕').click();
+    await choose(0); await button('返回上一幕').click();
     const track = page.locator('#soundtrack');
     assert.ok(await track.evaluate(audio => audio.paused));
-    assert.equal(await page.evaluate(() => window.soundEffectsStarted),0);
     await button('♫ 音乐关').click();
     await page.waitForFunction(() => document.querySelector('#soundtrack').currentTime > 0);
-    await choose('停车，卸下一箱药');
-    assert.equal(await track.evaluate(audio => audio.paused),false);
+    for (const i of arms) await choose(i);
     await button('♫ 音乐开').click();
-    await choose('我迎上最前面那只');
-    await choose('把它带离车轴');
-    await choose('等它扑空');
-    await page.getByRole('heading',{name:'只剩一匹空鞍的马'}).waitFor();
-    await choose('把缰绳给他');
-    await page.getByText(/年轻护卫还没回来/).waitFor();
-    await choose('留半扇栅门给它');
     await page.getByRole('heading',{name:'战士 · 武器'}).waitFor();
-    assert.match(await page.locator('.testimony').innerText(),/前轮边.*木栅前/s);
-    assert.match(await page.locator('#paper').innerText(),/蓝绳的箱子放上柜台/);
-    // Reopen a finished choice, try a different tactic and follow both readings.
+    const guideIds = () => page.locator('#paper .spec-guide').evaluateAll(nodes => nodes.map(n=>n.dataset.spec));
+    const baselineGuides = await guideIds();
+    assert.equal(new Set(baselineGuides).size,2);
+    const testimony = await page.locator('.testimony').innerText();
+    const records = await page.locator('.diary li').allTextContents();
+    assert.equal(records.length,6);
+    await page.locator('.alternate-guide summary').click();
+    await page.locator('.alternate-guide .radar-label').first().click();
     await button('返回上一步').click();
-    await choose('跨到栅外');
-    await page.getByRole('heading',{name:'雾里还有一辆板车'}).waitFor();
-    await choose('我走车外侧');
-    await page.getByRole('heading',{name:'战士 · 狂怒'}).waitFor();
-    assert.match(await page.locator('.testimony').innerText(),/木栅前.*碎石坡上/s);
-    assert.match(await page.locator('#paper .record').innerText(),/武器战士/);
+    await page.getByText(/凭瓶底认出的刻痕/).waitFor();
+    await choose(0);
+    assert.notDeepEqual(await page.locator('.diary li').allTextContents(),records);
     await button('返回上一步').click();
-    await choose('借我那把木槌');
-    await page.getByRole('heading',{name:'战士 · 武器'}).waitFor();
-    assert.match(await page.locator('#paper .record').innerText(),/狂怒战士/);
-    await button('返回上一步').click();
-    await button('回到木栅').click();
-    await button('回到山路').click();
-    await choose('请他留下护车');
-    await page.getByText(/留下的年轻护卫抢先顶住门/).waitFor();
-    await choose('把门交给护卫');
-    await choose('我走车外侧');
-    assert.match(await page.locator('.testimony').innerText(),/两页都留下.*武器战士.*狂怒战士/);
-    await page.getByText('也看看狂怒战士',{exact:true}).click();
-    const secondGuide = page.locator('.alternate-guide .spec-guide');
-    assert.equal(await secondGuide.getAttribute('data-spec'),'warrior_fury');
-    await secondGuide.getByRole('button',{name:/^持续，/}).click();
-    assert.match(await secondGuide.locator('.axis-reading').innerText(),/持续.*5/s);
-    assert.match(await page.locator('#paper > p').first().innerText(),/账上空出一行/);
-    await button('返回上一步').click();
-    await button('回到木栅').click();
-    await choose('留半扇栅门给它');
-    assert.equal(await page.locator('.diary li').count(),6);
-    assert.doesNotMatch(await page.locator('.testimony').innerText(),/两页都留下|碎石坡/);
+    await choose(arms[5]);
+    assert.deepEqual(await page.locator('.diary li').allTextContents(),records);
+    assert.deepEqual(await guideIds(),baselineGuides);
+    assert.equal(await page.locator('.testimony').innerText(),testimony);
     assert.equal(await page.evaluate(() => window.soundEffectsStarted),0);
     const signature = page.getByLabel('昵称（选填）');
     const writer = '雾舟 & 林🐺';
@@ -273,22 +248,28 @@ async function run() {
     await mobile.waitForSelector('.card-byline');
     await mobile.getByRole('button',{name:'开始我的故事'}).click();
     await mobile.getByRole('button',{name:'跟上车队'}).click();
-    await mobile.getByRole('heading',{name:'最后一个位置留给谁'}).waitFor();
-    for (const answer of ['停车，卸下一箱药','我迎上最前面那只','把它带离车轴','等它扑空','把缰绳给他','留半扇栅门给它']) {
-      await mobile.locator('.answers button').filter({hasText:answer}).click();
-    }
+    await mobile.getByRole('heading',{name:'起雾前的装车'}).waitFor();
+    for (const choice of arms) await mobile.locator('.answers button').nth(choice).click();
     assert.equal(await mobile.getByLabel('昵称（选填）').inputValue(),'');
 
-    // Walk every branch using actual controls. Both first-act decisions must survive
-    // into the ending. The expected roster comes from the site's current icon set.
+    // Select a real six-choice route for every primary, then replay it via the controls.
     const specFiles = (await fs.readdir(require('node:path').join(__dirname,'../assets/icons/specs')))
       .filter(f => /^[a-z]+_[a-z]+\.png$/.test(f)).map(f => f.slice(0,-4)).sort();
-    const cases = await page.evaluate(() => Object.entries(pathsByPosition).flatMap(([key, groups]) =>
-      groups.flatMap(group => group[2].split(' ').map(id =>
-        ({stance:routes[key].action,approach:group[0],move:endings.get(id).action,gate:crossingPages[id].action,spec:endings.get(id).spec,id})))));
-    assert.deepEqual(cases.map(c => c.id).sort(),specFiles);
-    const queue = ['停车，卸下一箱药','把药先送走'].flatMap((fork, f) => cases.map((c, i) => ({...c,fork, rider:i % 2,
-      endText:[['蓝绳的箱子放上柜台','账上空出一行'],['借的。还你','先带提灯的守夜人']][f][i % 2]})));
+    const cases = await page.evaluate(() => {
+      const examples = new Map();
+      for (let i = 0; i < 4 ** JOURNEY.length; i++) {
+        const steps = i.toString(4).padStart(JOURNEY.length,'0').split('').map(Number);
+        const journey = steps.map((j,k)=>JOURNEY[k].options[j]);
+        const [primary,secondary] = rankJourney(journey);
+        if (!examples.has(primary.id)) examples.set(primary.id,{
+          steps,id:primary.id,spec:endings.get(primary.id).spec,peer:secondary.id,
+          choices:journey.map(o=>o.text),effects:journey.map(o=>o.effect)
+        });
+      }
+      return [...examples.values()];
+    });
+    assert.deepEqual(cases.map(c=>c.id).sort(),specFiles);
+    const queue = cases.slice();
     await Promise.all(Array.from({length:3},async () => {
       const test = await ctx.newPage();
       test.on('pageerror', error => errors.push(error.message));
@@ -296,18 +277,19 @@ async function run() {
         const c = queue.shift();
         await test.goto(base);
         await test.getByRole('button',{name:'跟上车队'}).click();
-        for (const label of [c.fork,c.stance,c.approach,c.move]) {
-          await test.locator('.answers button').filter({hasText:label}).click();
+        for (const [index,choice] of c.steps.entries()) {
+          const buttons = test.locator('.answers button');
+          assert.equal(await buttons.count(),4);
+          assert.equal(await buttons.nth(choice).textContent(),c.choices[index]);
+          await buttons.nth(choice).click();
         }
-        await test.locator('.answers button').nth(c.rider).click();
-        await test.locator('.answers button').filter({hasText:c.gate}).click();
-        assert.match(await test.locator('#paper > p').first().innerText(),new RegExp(c.endText));
         await test.getByText('翻看沿路的 6 笔记录',{exact:true}).click();
-        assert.equal(await test.locator('.diary li').count(),6);
-        assert.match(await test.locator('.diary li').first().innerText(),new RegExp(c.fork));
+        assert.deepEqual(await test.locator('.diary li strong').allTextContents(),c.choices);
+        assert.deepEqual(await test.locator('.diary li').evaluateAll(rows=>rows.map(li=>li.lastChild.textContent)),c.effects);
+        assert.equal(await test.locator('.alternate-guide .spec-guide').getAttribute('data-spec'),c.peer);
         await test.waitForFunction(() => document.querySelector('.seal img')?.naturalWidth > 0);
         assert.ok((await test.locator('.seal img').getAttribute('src')).endsWith('/'+c.id+'.png'));
-        const guide = test.locator('.spec-guide');
+        const guide = test.locator('#paper > .spec-guide');
         assert.equal(await guide.getAttribute('data-spec'),c.id);
         assert.ok((await guide.locator('.guide-summary').innerText()).length > 15);
         assert.ok((await guide.locator('.guide-lore strong').innerText()).length > 1);
@@ -334,7 +316,7 @@ async function run() {
       await test.close();
     }));
     assert.deepEqual(errors,[]);
-    console.log('PASS: camera pan across four edges, hold on exit, re-entry, reduced motion, ' + cases.length * 2 + ' six-choice paths, all rider deliveries, seven-choice alternate and tied endings, rewind, diary, 40 specialization portraits with character sources and eight selectable ratings, optional byline pixels, PNG and clipboard, named/anonymous/legacy links, mobile landing, archive visibility, music and silent story navigation.');
+    console.log('PASS: camera pan across four edges, hold on exit, re-entry, reduced motion, ' + cases.length + ' different primary pages reached by six choices, secondary pages, rewind, diary, 40 specialization portraits with character sources and eight selectable ratings, optional byline pixels, PNG and clipboard, named/anonymous/legacy links, mobile landing, archive visibility, music and silent story navigation.');
   } finally { await browser.close(); }
 }
 run().catch(error => {console.error(error);process.exitCode=1;});

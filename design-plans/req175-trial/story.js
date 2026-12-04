@@ -1,9 +1,83 @@
 'use strict';
 
+const JOURNEY = [
+  {
+    title: '起雾前的装车',
+    intro: '东瘟疫之地的雾还挂在坡下。去圣光之愿礼拜堂的药车停在院里，靠门那匹马已经开始跺脚。老药师把一只缺口锡杯塞给学徒：“到了给我捎回来。”赶车人掀起车篷，问你愿意搭哪把手。',
+    options: [
+      {text:'我上车接最沉的箱子。底下的人递过来就能松手。', effect:'最后一箱落在你膝上。原本得上车帮忙的学徒腾出了手，挨个扣紧瓶塞。', memory:'那只沉箱是你在车上接住的', delta:[3,2,0,0,-1]},
+      {text:'我带单子走一遍，把到门口先要用的那包放在外头。', effect:'药师在你的单子上按了个墨手印。急用的那包翻开车帘就够得着。', memory:'急用的那包出发前就被你留在了手边', delta:[-2,1,-1,3,0]},
+      {text:'捆绳给我。再挤出一掌宽，那只没人肯收的小箱也能捎上。', effect:'小箱刚好卡进空隙。赶车人试着晃了晃，把解绳的活也一并托给了你。', memory:'别人已经要合车帘，你还替小箱挤出了地方', delta:[1,-2,1,-2,0]},
+      {text:'我跟最后一辆走。一路上哪副扣子松了，我就在哪儿停一下。', effect:'车刚出院，你便捡回一枚滚落的扣钉。前车只听见你敲了两下车板，知道人还跟着。', memory:'一路掉下的第一枚扣钉落进了你的口袋', delta:[-2,1,-2,-1,-1]}
+    ]
+  },
+  {
+    title: '翻车与湿掉的药箱',
+    intro: '下坡时，后车的轮子滑进沟里。人都爬了出来，药箱却泡在沟水里。学徒捞起两瓶，纸签一碰就碎。赶车人已经把车扶正，等你说第一件该做的事。',
+    options: [
+      {text:'请学徒认瓶底的刻痕。我捧着瓶子，一只认准了再递下一只。', effect:'学徒起初连杯子都拿不稳。认到第三瓶，他已经敢开口叫别人递药了。', memory:'你等那孩子自己认出了第三瓶药', delta:[-1,3,-2,2,-1]},
+      {text:'把干药送走。我留下核对湿瓶，迟交的那份单子由我签。', effect:'前车带走了第一批药。湿单子上还认得出你的名字，赶车人把它叠好塞回帽子里。', memory:'湿单上签的是你的名字', delta:[-1,0,-2,1,3]},
+      {text:'我下沟托着箱底。上面慢慢掏，别叫碎玻璃扎了手。', effect:'药师一瓶一瓶往外拿。等他把空箱拖上岸，你的靴子里已经灌满了水。', memory:'箱底一直由你托着，直到旁人收回了手', delta:[3,2,-2,-1,-1]},
+      {text:'把我的毯子铺开。我从散开的瓶堆里先拣出封蜡完好的。', effect:'毯子上滚过一排蜡封完好的瓶子。你把四角兜起，当起了临时的提篮。', memory:'一条毯子到了你手里就成了提篮', delta:[-1,-1,1,-2,-1]}
+    ]
+  },
+  {
+    title:'浓雾里的哨声',
+    intro:'雾合上时，前路响了两短一长的哨子，是沿路守夜人放行的信号。马却往后缩。又是两短一长，这次连换气的地方都跟上次一模一样。赶车人的手停在鞭梢上。',
+    options:[
+      {text:'等下一声响，我从路旁出声应它。让它先朝我这边来。',effect:'一块石子擦过你的斗篷。它暴露了来处，赶车人领着马从另一边走了过去。',memory:'那声招呼把石子引到了你这边',delta:[3,1,3,-1,1]},
+      {text:'先让车轮停住，好听清哨声底下还有什么。',effect:'轮声一停，你便听见路沟里绷绳的吱呀声。赶车人循着你的手势绕过了那根绳。',memory:'你肯让整队停一停，只为听清那根绳',delta:[-2,0,-1,3,1]},
+      {text:'让前车照走。我留在后头，隔一会儿敲一下车板，让掉队的人跟着响声来。',effect:'最后一个护送人从雾里摸到你的手肘。他说刚才只听得见那几下敲击。',memory:'雾里掉队的人是循着你的敲击回来的',delta:[-2,3,-2,-1,-2]},
+      {text:'把空瓶往岔路一滚。趁那边有动静，我先抢过路口。',effect:'一只靴子追着瓶子踩进了泥里。你抢到前头摆手，药车赶在对方拔出脚前过了弯。',memory:'路口的空当是你用一只瓶子换来的',delta:[1,-2,2,-2,2]}
+    ]
+  },
+  {
+    title:'桥头受阻',
+    intro:'木桥只容一辆车。守桥人的手臂缠着布，他一面扶着过桥的人，一面解打结的牵绳。有人喊推，有人喊停，车轮只在湿木头上空转。守桥人把绳头往你手里一递。',
+    options:[
+      {text:'我接过他的绳头站到最前面。等我脚跟站稳，再喊大家推。',effect:'桥板一沉，你站住了。后面的人终于等到同一句口令，车轮咬住木板。',memory:'你先在摇晃的桥板上站定，才请身后的人动手',delta:[3,1,0,2,-1]},
+      {text:'我陪扶车的人走。谁腾不开手，我就替他接一段。',effect:'有人得以换肩，有人空出手去系鞋带。等车过了桥，谁也没被留下等第二趟。',memory:'桥上好几个人都把手里的活交给过你',delta:[0,3,-2,-2,-2]},
+      {text:'让他们先松绳。我走到一旁看清哪股绳吃紧，只解那一股。',effect:'旁人以为得把绳结全割了。你抽出卡死的那一股，剩下的绳子还能留给下辆车。',memory:'桥头那么多绳，你只动了卡死的那一股',delta:[-2,-2,2,2,0]},
+      {text:'从我的行李上割两截背带，分给两边的人。我的包待会儿手提。',effect:'两截背带刚好够两个人使劲。学徒把你的包搁上车，你腾出手接回了牵绳。',memory:'桥头用掉的那副背带原是你自己的',delta:[1,1,-1,-1,2]}
+    ]
+  },
+  {
+    title:'钟声前的最后一道关',
+    intro:'礼拜堂后院的门闩被昨夜的潮气胀死，只推开一条窄缝。门里有人已经拉起报时的钟绳。担架上的人等着这车药，可连最小的那只箱子也塞不过去。',
+    options:[
+      {text:'把瓶子从缝里递进去。我守着交接，一只报完名字才递下一只。',effect:'门还卡着，第一瓶药已经到了床边。里面每接到一瓶，都隔着门应你一声。',memory:'隔着一扇门，你也让每一瓶药都有人接应',delta:[-1,2,-2,3,-1]},
+      {text:'叫里面的人都退开。我等他们回话，就拿车轴顶门，坏了我赔。',effect:'门房应了一声，你才发力。胀坏的木闩折成两段，整车顺着门槛进了院子。',memory:'你等到门里的人退开，才押上车轴去顶门',delta:[3,-2,3,0,2]},
+      {text:'让我看一眼门闩。我拆自己的箱扣，用薄铁片伸进去拨一下。',effect:'门闩抬起一点，你让赶车人轻轻一推。破了扣子的箱盖一路都得由你按住。',memory:'那片挑开门闩的铁，是从你自己的箱上拆的',delta:[-2,-2,1,1,2]},
+      {text:'我去窗下接人，把里面会用药的人先接到车边来。',effect:'值夜的药师扶着你的肩落了地，从箱里取出第一瓶药。门房还在抬闩时，院外已经有人开瓶配药。',memory:'门打不开，你就把会用药的人接到了车边',delta:[2,2,1,-2,-1]}
+    ]
+  },
+  {
+    title:'礼拜堂门外的余火',
+    // The wet cargo from the second act leaves a different trace when the work is done.
+    recall: {
+      actIndex: 1,
+      lines: [
+        '学徒从兜里掏出一张小纸，上面是他凭瓶底认出的刻痕，旁边歪歪扭扭地写着药名。',
+        '赶车人从帽子里掏出那张湿单。药师在你的签名边上添了四个小字：“余药已收”。',
+        '学徒把你的靴子摆到火盆边，一只倒出半杯水。你俩这才笑出了声。',
+        '毯子还挂在门口晾着。药师认出上头一圈圈的蜡印，叫人给你找了条干的。'
+      ]
+    },
+    intro:'药瓶进了病房，门房也终于把大门敞开。刚换班的守桥人也来了，大家围着院里仅剩的一盆炭火。赶车人把那只缺口锡杯递给学徒，杯底还剩一点热汤。天快亮了，下一辆车的铃铛还很远。',
+    question:'你打算怎样过这最后一会儿？',
+    options:[
+      {text:'我和守桥人换个位子。他那只手该歇了，下一辆到了我来接。',effect:'守桥人挨着火坐下，把两只手都摊在膝上。这回他喝汤时，杯口总算没再磕着牙。',memory:'最后一个让出位子去接车的人还是你',delta:[2,3,-2,0,-2]},
+      {text:'借块炭，把路上最耽误事的两处画下来，给下一辆车看。',effect:'下一位赶车人认出了你画的桥，在旁边添了一条小径。那张纸第二天还贴在门上。',memory:'你把自己走过的路画给了下一辆车',delta:[-2,1,-1,3,-1]},
+      {text:'我趁天亮独自走回去，沿着车辙慢慢找。落下的东西能捡一样是一样。',effect:'学徒分你半块面包。回来时你的袋子沉了，他没问你走了多远，只把余下半块也递给你。',memory:'炭火还暖，你已经回头去捡路上落下的东西',delta:[1,-2,-2,-1,2]},
+      {text:'等下一声铃响，我替门房跑一趟报信。现在先坐这儿，听他们把话说完。',effect:'铃响时你一口气跑过长廊。病房里的人提前腾出了床位；你回来，杯里还留着半口热的。',memory:'该跑的那一趟，你把力气留到了铃响才用',delta:[-1,0,3,-1,-2]}
+    ]
+  }
+];
+
 const paper = document.querySelector('#paper');
 const prologue = document.querySelector('#prologue');
 const reviewMode = location.pathname.startsWith('/design-plans/req175-trial/');
-document.querySelector('#begin-story').onclick = () => go('fork');
+document.querySelector('#begin-story').onclick = () => go('act');
 if (!reviewMode) {
   const tracking = document.createElement('script');
   tracking.src = '/js/track.js';
@@ -30,8 +104,9 @@ function musicState() {
 soundtrack.addEventListener('play', musicState);
 soundtrack.addEventListener('pause', musicState);
 
-let screen = 'fork', fork, position, path, pick, shared, saved;
-let firstMove, riderIndex, gateMove, lastMove;
+let screen = 'prologue', pick, runnerUp, shared, saved;
+// The answered prefix is the only source of progress and scores. Its length identifies the next act.
+const answers = [];
 let nickname = '', logged = false, profilePublic = false, displayResult = false;
 let previewUrl = '';
 identity.onchange = () => {
@@ -91,37 +166,44 @@ function go(next) {
 }
 function start() {
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-  fork = position = path = pick = shared = null;
-  firstMove = gateMove = lastMove = null;
-  riderIndex = null;
+  answers.length = 0;
+  pick = runnerUp = shared = null;
   nickname = '';
   go('prologue');
 }
-function choices(items, act) {
+const actNumbers = ['一','二','三','四','五','六'];
+
+function previousAct() {
+  pick = runnerUp = shared = null;
+  if (!answers.length) { go('prologue'); return; }
+  answers.pop();
+  go('act');
+}
+
+function showAct() {
+  const index = answers.length;
+  const act = JOURNEY[index];
+  const recall = act.recall;
+  const intro = recall
+    ? act.intro + ' ' + recall.lines[JOURNEY[recall.actIndex].options.indexOf(answers[recall.actIndex])] + ' ' + act.question
+    : act.intro;
+  const chapter = '第' + actNumbers[index] + '幕　／　东瘟疫之地';
+  if (index) nextChapter(chapter, act.title, answers[index - 1].effect, intro);
+  else heading(chapter, act.title, intro);
   const buttons = zone('answers');
-  for (const [label, value] of items) buttons.append(btn(label, () => act(value), 'choice'));
+  for (const option of act.options) {
+    buttons.append(btn(option.text, () => {
+      answers.push(option);
+      if (answers.length < JOURNEY.length) { go('act'); return; }
+      const [first, second] = rankJourney(answers);
+      pick = endings.get(first.id);
+      runnerUp = endings.get(second.id);
+      go('result');
+    }, 'choice'));
+  }
+  zone().append(btn(index ? '返回上一幕' : '回到序幕', previousAct, 'link'));
 }
-function riderScene() { return riderScenes[forks.indexOf(fork)]; }
-function riderDecision() { return riderScene().options[riderIndex]; }
-function crossingCandidates() {
-  const ids = path[2].split(' ');
-  // Give the player a fresh view of the gate, independent of the menu order at the wheel.
-  return ids.slice(1).concat(ids[0]);
-}
-function freeDriver() {
-  return riderIndex === 0
-    ? {action:'我去割开赶车人的衣袖。栅门等人过了再关。', effect:'你拉着人一块儿跌到栅内。迟了一步的门闩震得直响，车和人都过来了。'}
-    : {action:'把门交给护卫，我先解开卡在铁钉上的衣袖。', effect:'护卫用肩扛住木栅，你解开衣袖。赶车人抽回手时，手里还紧紧抓着缰绳。'};
-}
-function finishJourney() {
-  // Within the approach chosen by the player, two observations carry the verdict.
-  // The practical rescue at the gate abstains. With a split vote, keep the first
-  // observed recommendation and present the other as an equally plausible reading.
-  const observations = [firstMove, gateMove, lastMove].filter(Boolean);
-  const repeated = observations.find((id, i) => observations.indexOf(id) < i);
-  pick = endings.get(repeated || firstMove);
-  go('result');
-}
+
 function render() {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = '';
@@ -134,62 +216,7 @@ function render() {
     case 'prologue':
       paper.append(prologue);
       break;
-    case 'fork':
-      heading('第一幕　／　东瘟疫之地','最后一个位置留给谁','赶车人正要收起踏板，一个受伤的信使扶着车辕站起来。他走不动了。最后一个位置已经堆满药箱。天亮前要把药送到，若是载他，就得把一箱留下。');
-      choices(forks.map(f => [f.choice, f]), f => { fork = f; go('position'); });
-      note('“你拿主意吧。”赶车人还握着缰绳。','muted');
-      break;
-    case 'position':
-      heading('第二幕　／　车轮陷落','赶车人需要两只手',fork.next + ' 前轮滑进沟里。赶车人把缰绳绕上手臂：“我来扳车轮。你替我看着哪边？”');
-      note(fork.effect);
-      choices(Object.entries(routes).map(([key,r]) => [r.action,key]), key => { position = key; go('approach'); });
-      zone().append(btn('返回上一幕', () => go('fork'),'link'));
-      break;
-    case 'approach':
-      heading('第二幕　／　车轮陷落','雾里又多了几道身影',routes[position].prompt);
-      note(routes[position].effect);
-      choices(pathsByPosition[position].map(p => [p[0],p]), p => { path = p; go('method'); });
-      zone().append(btn('重新选择站位', () => go('position'),'link'));
-      break;
-    case 'method':
-      heading('第二幕　／　交锋','下一击就要来了',path[1]);
-      choices(path[2].split(' ').map(id => [endings.get(id).action,id]), id => {
-        firstMove = id;
-        go('rider');
-      });
-      zone().append(btn('回到上一步', () => go('approach'),'link'));
-      break;
-    case 'rider':
-      nextChapter('第三幕　／　山路折返','只剩一匹空鞍的马',endings.get(firstMove).effect,riderScene().request);
-      choices(riderScene().options.map((option, i) => [option.action, i]), i => {
-        riderIndex = i;
-        go('gate');
-      });
-      zone().append(btn('回到车轴旁', () => go('method'),'link'));
-      break;
-    case 'gate': {
-      const company = riderIndex === 0
-        ? '年轻护卫还没回来。赶车人只好一个人去抬门，棉布袖口却让铁钉钩住了。'
-        : '留下的年轻护卫抢先顶住门，伸手去接他的赶车人却被铁钉钩住了袖口。';
-      nextChapter('第四幕　／　雾尽处','门闩还差一寸',riderDecision().effect,company + ' 栅外传来刮木头的声音。两个推门人正向里退，散落的药瓶在车板上滚来滚去。');
-      const options = crossingCandidates().map(id => [crossingPages[id].action, id]);
-      options.push([freeDriver().action, null]);
-      choices(options, id => {
-        gateMove = id;
-        lastMove = null;
-        if (gateMove === firstMove) finishJourney();
-        else go('errand');
-      });
-      zone().append(btn('回到山路', () => go('rider'),'link'));
-      break;
-    }
-    case 'errand': {
-      nextChapter('第四幕　／　最后一趟','雾里还有一辆板车',gateMove ? crossingPages[gateMove].effect : freeDriver().effect,'木栅外的铁环响了两声。推门人侧耳一听，立刻把小门打开：“我们的人，送伤员回来了！”雾中一人扶着伤腿，另一人握着木杠，车轮陷在碎石里。就差这段路了。');
-      const options = gateMove ? [gateMove, firstMove] : crossingCandidates();
-      choices(options.map(id => [crossingPages[id].errand, id]), id => { lastMove = id; finishJourney(); });
-      zone().append(btn('回到木栅', () => go('gate'),'link'));
-      break;
-    }
+    case 'act': showAct(); break;
     case 'invite':
       heading('冒险手记　／　群友来信',shared ? '一页从东瘟疫之地寄来的手记' : '你的车队也要出发了','天亮前，这车药得送进圣光之愿礼拜堂。赶车人给你也留了一个位置。');
       if (shared) paper.append(cardPanel(shared.ending, shared.nickname));
@@ -270,9 +297,8 @@ const roleReadings = {
 const otherReadings = ['靠减伤、护盾或规避承受压力。','接近目标、撤离或换位时继续履行职责。','打断、限制、聚拢敌人或改变其位置。','恢复已经损失的生命，兼顾专精自身可用的自疗和对友治疗。'];
 const levels = ['','较少用到','偶尔用到','常用手段','鲜明优势','核心特色'];
 function portraitRole(id) {
-  for (const [position, role] of [['guard','坦克'],['aid','治疗']]) {
-    if (pathsByPosition[position].some(group => group[2].split(' ').includes(id))) return role;
-  }
+  if (tankPages.has(id)) return '坦克';
+  if (healerPages.has(id)) return '治疗';
   return '输出';
 }
 function sourceLink(label, url) {
@@ -383,50 +409,48 @@ function resultView() {
   showPlate(pick);
   const byline = el('span','','plate-byline');
   plate.append(byline);
-  heading('终幕　／　圣光之愿礼拜堂','天亮时，车到了',riderDecision().end);
-  const wheel = endings.get(firstMove);
-  const gate = gateMove ? crossingPages[gateMove] : freeDriver();
-  const split = !gateMove && lastMove !== firstMove;
-  const otherId = [firstMove, gateMove, lastMove].find(id => id && id !== pick.id);
-  const other = endings.get(otherId);
-  const voice = el('div', '', 'testimony');
-  voice.append(el('h3','赶车人在手记里写道'));
-  if (split) {
-    voice.append(el('p','“车轴边，你' + crossingPages[firstMove].instinct + '。到了最后那辆板车，你又' + crossingPages[lastMove].instinct + '。我把两页都留下了。今夜第一笔写的是' + wheel.spec + wheel.job + '，另一页是' + other.spec + other.job + '。”'));
-  } else {
-    const firstPlace = firstMove === pick.id ? '前轮边' : '木栅前';
-    const secondPlace = lastMove ? '碎石坡上' : '木栅前';
-    const firstEvidence = firstMove === pick.id ? wheel.effect : gate.effect;
-    const secondEvidence = lastMove ? crossingPages[lastMove].returnEffect : gate.effect;
-    voice.append(el('p','“我记得' + firstPlace + '那次。' + firstEvidence + ' 到了' + secondPlace + '，' + secondEvidence + '”'),
-      el('p','“你' + crossingPages[pick.id].instinct + '。所以这一页，我写下' + pick.job + ' · ' + pick.spec + '。”'));
-  }
+  heading('终幕　／　圣光之愿礼拜堂','天亮时的手记',answers[5].effect);
+  const primary = SPEC_VECTORS[pick.id], secondary = SPEC_VECTORS[runnerUp.id];
+  const total = journeyVector(answers);
+  // Removing an observation reveals how much it actually moved these two pages apart.
+  const gap = vector => matchScore(vector, primary) - matchScore(vector, secondary);
+  const evidence = answers.map((answer,index) => ({
+    index, answer, impact:gap(total) - gap(total.map((value,i) => value - answer.delta[i]))
+  })).sort((a,b) => b.impact - a.impact || a.index - b.index).slice(0,2).sort((a,b) => a.index - b.index);
+  const leanings = [
+    ['站到事发的人和物跟前，亲自接下那一下','退开半步看清全局，从旁找准位置'],
+    ['把同伴照应到还能继续走','先接下一个难题，自己打开缺口'],
+    ['等一个要紧的当口，把力气一齐使出来','一点一点做下去，把急事消在前头'],
+    ['把先后和分寸弄清，再领大家动手','看眼前有什么，就拿它变个办法'],
+    ['肯担一笔损失，换一条本来没有的路','愿意把人和物都好好留给下一程']
+  ];
+  const direction = (axis, value) => leanings[axis][value >= 0 ? 0 : 1];
+  const axes = total.map((value,i) => ({i, agreement:value * primary[i], contrast:Math.abs(primary[i] - secondary[i])}));
+  const aligned = axes.reduce((best,axis) => axis.agreement > best.agreement ? axis : best);
+  const contrast = axes.reduce((best,axis) => axis.contrast > best.contrast ? axis : best);
+  const voice = el('div','','testimony');
+  voice.append(el('h3','赶车人在手记里写道'),
+    el('p','“' + evidence[0].answer.memory + '。还有一件：' + evidence[1].answer.memory + '。这两笔我都舍不得划掉。”'),
+    el('p',aligned.agreement > 0
+      ? '“看你这一路，我想你愿意' + direction(aligned.i,total[aligned.i]) + '。我替你翻到这一页：' + pick.spec + pick.job + '。”'
+      : '“你在不同地方用了不同的办法，我替你挑了两页。先翻开' + pick.spec + pick.job + '，再看看旁边那页。”'));
   paper.append(voice);
   const diary = el('ol','','diary');
-  const moments = [
-    [fork.choice, fork.effect + (fork === forks[0] ? ' 后来正是这个人先看见了追兵。' : ' 后来护卫险些没看见追兵，正是因为少了那盏路灯。')],
-    [routes[position].action,routes[position].effect], [path[0],path[1]], [wheel.action,wheel.effect],
-    [riderDecision().action,riderDecision().effect], [gate.action,gate.effect]
-  ];
-  if (lastMove) moments.push([crossingPages[lastMove].errand,crossingPages[lastMove].returnEffect]);
-  for (const [action, evidence] of moments) {
+  for (const answer of answers) {
     const item = el('li');
-    item.append(el('strong',action),el('br'),evidence);
+    item.append(el('strong',answer.text),el('br'),answer.effect);
     diary.append(item);
   }
   const journal = el('details');
-  journal.append(el('summary','翻看沿路的 ' + moments.length + ' 笔记录'),diary);
-  paper.append(journal);
-  if (!split) {
-    if (other) note('另有一笔也值得记。' + (otherId === firstMove ? '车轴边，' : '木栅前，') + '你' + crossingPages[otherId].instinct + '。如果喜欢那一刻，也可以试试' + other.spec + other.job + '。');
-    else note('手记里还有相近的一页：' + pick.alternate + '。' + pick.comparison);
-  }
-  paper.append(specializationGuide(pick));
-  if (split) {
-    const companion = el('details','','alternate-guide');
-    companion.append(el('summary','也看看' + other.spec + other.job),specializationGuide(other));
-    paper.append(companion);
-  }
+  journal.append(el('summary','翻看沿路的 6 笔记录'),diary);
+  paper.append(journal,specializationGuide(pick));
+  const companion = el('details','','alternate-guide');
+  companion.append(el('summary','相近的一页 · ' + runnerUp.spec + runnerUp.job),
+    el('p','把这两页摆在一起，' + pick.spec + pick.job + '那页更偏向' +
+      direction(contrast.i,primary[contrast.i] - secondary[contrast.i]) + '；' + runnerUp.spec + runnerUp.job +
+      '那页更偏向' + direction(contrast.i,secondary[contrast.i] - primary[contrast.i]) + '。'),
+    specializationGuide(runnerUp));
+  paper.append(companion);
   const label = el('label','昵称（选填）');
   label.htmlFor = 'trial-nickname';
   const field = el('input');
@@ -510,9 +534,9 @@ function resultView() {
   field.oncompositionend = updateSignature;
   field.onblur = () => { updateSignature(); field.value = nickname; };
   draw();
-  const secondary = zone('row secondary');
-  if (reviewMode) secondary.append(btn('存入我的档案',() => go(logged ? 'archive' : 'login')));
-  secondary.append(btn('返回上一步',() => go(lastMove ? 'errand' : 'gate'),'link'),btn('重走故事',start,'link'));
+  const actionsRow = zone('row secondary');
+  if (reviewMode) actionsRow.append(btn('存入我的档案',() => go(logged ? 'archive' : 'login')));
+  actionsRow.append(btn('返回上一步',previousAct,'link'),btn('重走故事',start,'link'));
 }
 function openAddress() {
   const params = new URLSearchParams(location.hash.slice(1));

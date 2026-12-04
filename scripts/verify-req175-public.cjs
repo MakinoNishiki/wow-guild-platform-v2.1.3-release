@@ -25,8 +25,10 @@ async function verify() {
     await page.locator('.scene-camera img').evaluate(img => img.decode());
     await page.screenshot({path:path.join(os.tmpdir(),'req175-public-intro.png')});
     await page.getByRole('button',{name:'跟上车队'}).click();
-    for (const action of ['停车，卸下一箱药','我迎上最前面那只','把它带离车轴','等它扑空','把缰绳给他','留半扇栅门给它']) {
-      await page.locator('.answers button').filter({hasText:action}).click();
+    for (const choice of [0,0,0,2,1,1]) {
+      const options = page.locator('.answers button');
+      assert.equal(await options.count(),4);
+      await options.nth(choice).click();
     }
     await page.getByRole('heading',{name:'战士 · 武器'}).waitFor();
     assert.equal(await page.locator('#identity').isVisible(),false);
@@ -51,7 +53,7 @@ async function verify() {
     await mobile.getByRole('button',{name:/^回复，/}).click();
     await mobile.getByRole('button',{name:'开始我的故事'}).click();
     await mobile.getByRole('button',{name:'跟上车队'}).click();
-    await mobile.getByRole('heading',{name:'最后一个位置留给谁'}).waitFor();
+    await mobile.getByRole('heading',{name:'起雾前的装车'}).waitFor();
     console.log('PASS 首页卡片、导航第二位、序章、六次选择、武器结局、署名 PNG、手机收件人独立开局',url);
   } finally { await browser.close(); }
 }

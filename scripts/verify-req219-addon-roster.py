@@ -82,9 +82,10 @@ lua = runtime()
 lua.execute("""
   click(WoWButlerCollectorRosterButton)
   assert(notified=='raid2')
+  assert(not get('Button','保存阵容').enabled and not get('Button','复制到网页').enabled)
   handler(nil,'INSPECT_READY','raid19-old'); assert(notified=='raid2')
   handler(nil,'INSPECT_READY','raid2-old'); after(2); assert(notified=='raid4')
-  changedSlot='raid4'; handler(nil,'INSPECT_READY','raid4-old'); after(2)
+  changedSlot='raid4'; handler(nil,'INSPECT_READY','raid4-old'); after(2); after(2)
   setName('固定团');button('保存阵容');button('复制到网页')
 """)
 payload = decoded(lua)
@@ -95,13 +96,16 @@ assert b == dict(a, realm='鹰巢山', specId=63)
 assert 'specId' not in offline and 'specId' not in shifted
 assert [p['group'] for p in payload['roster']] == [g for g in range(1, 5) for _ in range(5)]
 lua.execute("""
-  SlashCmdList.WBC('roster');setName('替补团');button('保存阵容')
+  SlashCmdList.WBC('roster');handler(nil,'INSPECT_READY',UnitGUID('raid2')); after(2)
+  handler(nil,'INSPECT_READY',UnitGUID('raid4')); after(2); after(2)
+  setName('替补团');button('保存阵容')
   assert(WoWButlerCollectorSettings.rosters['固定团'] and WoWButlerCollectorSettings.rosters['替补团'])
   pick('固定团');button('保存阵容');assert(popup=='WBC_ROSTER_REPLACE');accept()
   pick('替补团');button('删除');assert(popup=='WBC_ROSTER_REMOVE');accept()
   assert(not WoWButlerCollectorSettings.rosters['替补团'])
   button('读取当前团队')
   local old=unitName; unitName=function(i) return i==4 and '换人' or old(i) end
+  handler(nil,'INSPECT_READY',UnitGUID('raid2')); after(2); after(2)
   button('保存阵容'); assert(hasText('团队成员或小队位置已变化'))
   handler(nil,'PLAYER_REGEN_DISABLED'); assert(not WoWButlerRosterPanel.visible)
   combat=true; SlashCmdList.WBC('roster'); assert(not WoWButlerRosterPanel.visible)
@@ -113,6 +117,27 @@ reopened.execute("""
   pick('固定团');button('复制到网页')
 """)
 assert decoded(reopened) == payload
+
+# A full raid with one timeout and one zero response must still export all 20 specs.
+complete = runtime()
+complete.execute("""
+  function CanInspect() return true end
+  function UnitIsConnected() return true end
+  local waited=false
+  C_SpecializationInfo.GetInspectSpecialization=function(u)
+    if u=='raid3' and not waited then waited=true; return 0 end
+    return 63
+  end
+  SlashCmdList.WBC('roster'); setName('完整专精')
+  button('保存阵容'); button('复制到网页'); assert(not (WoWButlerCollectorSettings.rosters or {})['完整专精'])
+  after(5); assert(notified=='raid3')
+  for i=3,20 do assert(notified=='raid'..i); handler(nil,'INSPECT_READY',UnitGUID(notified)); after(2) end
+  after(2); assert(notified=='raid2'); handler(nil,'INSPECT_READY',UnitGUID(notified)); after(2)
+  assert(notified=='raid3'); handler(nil,'INSPECT_READY',UnitGUID(notified)); after(2)
+  assert(hasText('专精已读 20/20'))
+  button('保存阵容');button('复制到网页')
+""")
+assert [row['specId'] for row in decoded(complete)['roster']] == [62] + [63] * 19
 
 artifact = ROOT / 'assets/downloads/WoWButlerCollector.zip'
 expected = sorted(p for p in ADDON.rglob('*') if p.is_file())

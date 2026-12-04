@@ -36,6 +36,16 @@ async function main() {
     assert.equal(await el('addon-download').getAttribute('href'),'/assets/downloads/WoWButlerCollector.zip');
     await el('raw').fill('MRTRGR1unused');assert.ok(await el('apply-roster').isDisabled());
     await el('raw').fill(exported(rows.slice(0,19)));assert.match(await el('error').innerText(),/19/);
+    const partial = rows.map((p,i) => i < 5 ? p : {...p, specId:null});
+    partial[5].classFile = 'SHAMAN';
+    await el('raw').fill(exported(partial));
+    assert.match(await el('import-summary').innerText(),/15 人专精待确认/);
+    assert.match(await el('import-diff').innerText(),/集合后重新读取/);
+    const shaman = page.getByLabel(partial[5].name+'-'+partial[5].realm+'的本次专精');
+    assert.deepEqual(await shaman.locator('option').evaluateAll(options =>
+      options.map(o=>o.value).filter(value=>value!=='待确认'&&!value.startsWith('萨满·'))),[]);
+    await shaman.selectOption('萨满·增强');
+    assert.match(await el('import-summary').innerText(),/14 人专精待确认/);
     await el('raw').fill(exported(rows));
     await el('import-summary').filter({hasText:'20 人 · 0 人专精待确认'}).waitFor();
     await el('apply-roster').click();await el('formation').waitFor();

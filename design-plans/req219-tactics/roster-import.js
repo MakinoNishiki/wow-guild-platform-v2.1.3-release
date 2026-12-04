@@ -8,10 +8,10 @@
   const namePattern = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’·]*(?:-[\p{L}\p{M}\p{N}'’·-]+(?:[（(][\p{L}]+[）)])?)?$/u;
   const identity = name => name.normalize('NFKC').toLowerCase();
   function validName(name) { return typeof name === 'string' && name.length <= 44 && namePattern.test(name); }
-  function specOptions(select, cls, value=pending) {
+  function specOptions(select, cls, value=pending, allowClassCorrection=true) {
     select.add(new Option(cls ? cls + ' · 专精待确认' : '专精待确认', pending));
     for (const spec of specs) if (!cls || spec.startsWith(cls+'·')) select.add(new Option(spec,spec));
-    if (cls) {
+    if (cls && allowClassCorrection) {
       const other=document.createElement('optgroup');other.label='更正职业';
       for (const spec of specs) if (!spec.startsWith(cls+'·')) other.append(new Option(spec,spec));
       select.append(other);
@@ -169,6 +169,7 @@
       summary.textContent = origin + ' · ' + people.length + ' 人 · ' + unknown + ' 人专精待确认' +
         (missingRealm ? ' · ' + missingRealm + ' 人缺少服务器' : '');
       const rows = [];
+      if (unknown && origin === '魔兽管家插件') rows.push('这份导出缺少部分成员的专精。可在游戏内集合后重新读取并粘贴，或在下方逐人确认。');
       if (draft.people.length) {
         rows.push('沿用 ' + delta.unchanged.length + ' 人');
         if (delta.added.length) rows.push('新上场 ' + delta.added.length + ' 人：' + delta.added.join('、'));
@@ -201,7 +202,7 @@
         if (person.spec === pending) {
           const select = document.createElement('select');
           select.setAttribute('aria-label', person.name + '的本次专精');
-          specOptions(select, person.classHint);
+          specOptions(select, person.classHint, pending, parsed.origin !== '魔兽管家插件');
           const prior = priorMember(person,currentPeople(draft));
           if (prior && prior.spec !== pending) {
             const note = document.createElement('small'); note.textContent = '上次为' + prior.spec + '，请确认本次专精'; cell.append(note);
@@ -252,7 +253,7 @@
       el('roster-editor-title').textContent = mode === 'edit' ? '编辑当前名单' : '导入出战名单';
       el('raw-label').textContent = mode === 'edit' ? '角色名、职业·专精、已确认技能' : '粘贴插件导出的团队配置';
       el('raw-help').textContent = mode === 'edit' ? '每行一人。同名角色带服务器；保留原技能列可沿用冷却设置。' :
-        '游戏内输入 /wbc roster，保存阵容后点「复制到网页」。';
+        '游戏内脱战输入 /wbc roster，保持窗口开启。专精读取结束后点「复制到网页」。';
       el('addon-download').hidden = mode !== 'addon';
       if (mode === 'wcl') { clearFights(); link.focus(); }
       else { readInput(); raw.focus(); }
