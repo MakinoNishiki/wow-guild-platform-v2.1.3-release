@@ -102,7 +102,7 @@ async function run() {
     await page.locator('.alternate-guide summary').click();
     await page.locator('.alternate-guide .radar-label').first().click();
     await button('返回上一步').click();
-    await page.getByText(/凭瓶底认出的刻痕/).waitFor();
+    await page.getByText(/她把瓶底的三道刻痕描在上头/).waitFor();
     await choose(0);
     assert.notDeepEqual(await page.locator('.diary li').allTextContents(),records);
     await button('返回上一步').click();

@@ -18,9 +18,10 @@ if (lan) {
   }
   addresses.push(lan);
 }
-const storyFiles = ['index.html','story.css','story.js','encounter.js','cards.js','qrcode.js','road.png','mist-road.mp3'];
+const storyFiles = ['index.html','story.css','story.js','chapter-turn.css','chapter-turn.js','ink-mask.png','ink-edge.png','encounter.js','cards.js','qrcode.js','road.png','mist-road.mp3',
+  ...Array.from({length:6},(_,i) => 'scene-' + (i+1) + '.webp')];
 const files = new Set([...storyFiles.map(name => folder + name), '/js/iconMap.js','/js/wbRaidSpecs.js','/assets/brand/logo_B_64.png']);
-const mime = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.mp3':'audio/mpeg'};
+const mime = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'};
 async function serve(req, res) {
   if (!addresses.some(addr => req.headers.host === addr + ':' + port)) { res.writeHead(403).end(); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }

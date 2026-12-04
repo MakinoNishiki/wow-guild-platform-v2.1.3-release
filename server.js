@@ -74,6 +74,7 @@ const MIME = {
   ".glb": "model/gltf-binary",
   ".gltf": "model/gltf+json",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".gif": "image/gif",
@@ -2160,7 +2161,7 @@ const server = http.createServer(async (req, res) => {
   const trialPath = searchPages.trial.path;
   if (urlPath.startsWith(trialPath)) {
     const asset = urlPath.slice(trialPath.length) || 'index.html';
-    if (['index.html','story.css','story.js','cards.js','encounter.js','qrcode.js','qrcode-LICENSE.txt','road.png','mist-road.mp3'].includes(asset)) {
+    if (['index.html','story.css','story.js','chapter-turn.css','chapter-turn.js','ink-mask.png','ink-edge.png','cards.js','encounter.js','qrcode.js','qrcode-LICENSE.txt','road.png','mist-road.mp3'].includes(asset) || /^scene-[1-6]\.webp$/.test(asset)) {
       serveFile(res, path.join(ROOT, 'design-plans', 'req175-trial', asset), req);
     } else {
       res.writeHead(404);
