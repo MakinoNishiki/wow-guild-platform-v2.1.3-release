@@ -37,7 +37,17 @@
   const SELECT = 'record_id,entry_type,name,item_id,icon_file_id,quality,size,placement_cost,' +
     'category_ids,subcategory_ids,tags,indoors,outdoors,can_customize,source_text,sources';
 
+  let loadedRelease=null;
   async function loadData() {
+    if (window.ResourceCatalog) {
+      const published = await ResourceCatalog.load();
+      if (published.managed) {
+        loadedRelease=published.id;
+        state.rows = ResourceCatalog.rows('decor').map(entry => ({...entry.data,resource_archived:entry.deleted,
+          name:entry.data.name + (entry.deleted ? '（已移除）' : '')}));
+        return;
+      }
+    }
     const rows = [];
     let offset = 0;
     for (;;) {
@@ -55,7 +65,9 @@
 
   // 作品附单与图鉴共用只读目录；未打开图鉴时也可加载，不触发方案单或界面挂载。
   let catalogRead = null, catalogReady = false;
-  function readRows() {
+  async function readRows() {
+    if(window.ResourceCatalog)await ResourceCatalog.load(true);
+    if(window.ResourceCatalog?.current()?.managed&&loadedRelease!==ResourceCatalog.current().id)catalogRead=null;
     if (catalogRead) return catalogRead;
     catalogRead = (async () => {
       const response = await fetch('/api/supabase-config');
@@ -162,6 +174,7 @@
 
   function filteredRows() {
     return state.rows.filter(r => {
+      if (r.resource_archived) return false;
       if (state.search && !state.search.test(r.name || '') && !matchingSource(r)) return false;
       return filterGroups.every(group => !state[group.key].length ||
         group.options.some(option => state[group.key].includes(option.key) && option.match(r)));
@@ -187,7 +200,7 @@
       { key: 'costTier', id: 'dhCostChips', label: '容量', options: D.COST_TIERS.map(t => ({ ...t, match: r => t.match(r.placement_cost || 0) })) },
       { key: 'env', id: 'dhEnvChips', label: '摆放环境', options: D.ENV_OPTIONS },
       { key: 'feature', id: 'dhFeatChips', label: '特性', options: [
-        { key: 'model', label: '可看 3D', match: r => r.entry_type === 1 && !!window.DecorModelManifest?.[r.record_id] },
+        { key: 'model', label: '可看 3D', match: r => r.entry_type === 1 && (window.ResourceCatalog?.managed()?!!ResourceCatalog.model(r.record_id):!!window.DecorModelManifest?.[r.record_id]) },
         { key: 'pet', label: '可放宠物', match: r => Array.isArray(r.subcategory_ids) && r.subcategory_ids.includes(D.PET_SUBCATEGORY_ID) },
         { key: 'room', label: '房间/户型', match: r => r.entry_type === 2 }
       ] },
@@ -219,7 +232,7 @@
     filterGroups.forEach(group => {
       const box = $(group.id);
       box.innerHTML = chip('全部', !state[group.key].length) + group.options.map(option =>
-        chip(option.label, state[group.key].includes(option.key), state.rows.filter(option.match).length)).join('');
+        chip(option.label, state[group.key].includes(option.key), state.rows.filter(r=>!r.resource_archived&&option.match(r)).length)).join('');
       [...box.children].forEach((button, index) => {
         button.onclick = () => {
           const selected = state[group.key], key = group.options[index - 1]?.key;
@@ -256,7 +269,7 @@
       .filter(button => button !== button.parentElement.firstElementChild)
       .map(button => button.firstChild.textContent.trim());
     $('dhAdvancedSummary').textContent = selected.length ? ' · ' + selected.join('、') : '';
-    $('dhCount').textContent = n ? `命中 ${filteredRows().length} 件 · ${n} 项生效` : `共 ${state.rows.length} 件`;
+    $('dhCount').textContent = n ? `命中 ${filteredRows().length} 件 · ${n} 项生效` : `共 ${state.rows.filter(r=>!r.resource_archived).length} 件`;
     $('dhSortNote').textContent = sortNote();
   }
   function resetFilters() {
@@ -275,16 +288,19 @@
 
   // ---- 网格渲染 ----
   function legacyIconSrc(r) {
+    if (window.ResourceCatalog?.managed()) return ResourceCatalog.images(r.record_id).at(-1)?.url || PLACEHOLDER;
     const model = D.MODEL_ICON_OVERRIDES && D.MODEL_ICON_OVERRIDES[r.record_id];
     const id = r.icon_file_id != null ? r.icon_file_id : model && model.fallbackIconId;
     return id != null ? `assets/decor-icons/${id}.png` : PLACEHOLDER;
   }
   function roomFloorPreview(r) {
+    if (window.ResourceCatalog?.managed()) return ResourceCatalog.images(r.record_id)[0]?.options.display === 'floor' ? ResourceCatalog.images(r.record_id)[0].url : undefined;
     if (r.entry_type === 2 && r.icon_file_id == null && !D.ROOM_ICON_OVERRIDES?.[r.record_id]) {
       return D.ROOM_FLOOR_PREVIEWS?.[r.record_id];
     }
   }
   function iconSrc(r) {
+    if (window.ResourceCatalog?.managed()) return ResourceCatalog.images(r.record_id)[0]?.url || PLACEHOLDER;
     const room = r.entry_type === 2 && D.ROOM_ICON_OVERRIDES && D.ROOM_ICON_OVERRIDES[r.record_id];
     if (room && r.icon_file_id == null) return room;
     const floor = roomFloorPreview(r);
@@ -1199,17 +1215,19 @@
 
   const wmCache = {}; // skin -> HTMLImageElement | 'error'（404 优雅降级：无水印出图，console 告警，不阻断导出）
   function loadWm(skinKey, onDone) {
-    const cur = wmCache[skinKey];
+    const cacheKey=skinKey+':'+(window.ResourceCatalog?.current()?.id||'legacy');
+    const cur = wmCache[cacheKey];
     if (cur && cur !== 'error') { onDone(cur); return; }
     if (cur === 'error') { onDone(null); return; }
     const img = new Image();
-    img.onload = () => { wmCache[skinKey] = img; onDone(img); };
+    img.onload = () => { wmCache[cacheKey] = img; onDone(img); };
     img.onerror = () => {
-      wmCache[skinKey] = 'error';
+      wmCache[cacheKey] = 'error';
       console.warn('[decor-export] 水印素材缺失（' + EXPORT_SKINS[skinKey].wm + '），本次导出降级为无水印出图');
       onDone(null);
     };
-    img.src = EXPORT_SKINS[skinKey].wm;
+    const slot = ({gold:'wb-shield-v2',alliance:'alliance-v2',horde:'horde-v2'})[skinKey];
+    img.src = window.ResourceCatalog?.managed() ? ResourceCatalog.brand(slot)?.url || EXPORT_SKINS[skinKey].wm : EXPORT_SKINS[skinKey].wm;
   }
 
   function roundRectPath(ctx, x, y, w, h, r) {
@@ -1453,7 +1471,11 @@
     planUnread(0, true);
     planPageRender();
   }
-  function activatePlanPage() { planUnread(0, true); planInit().then(planPageRender); } // 重切页签刷新（方案可能在抽屉/卡片侧改过）
+  async function activatePlanPage() {
+    planUnread(0,true);
+    try{if(window.ResourceCatalog)await ResourceCatalog.load(true);await readRows();await planInit();planPageRender();}
+    catch(error){state.loadError=error.message;planPageRender();}
+  }
 
   function planPageRowHtml(it) {
     const row = state.rows.find(r => r.record_id === it.record_id);
@@ -1649,7 +1671,13 @@
       root = el || document;
       boot();
     },
-    activate() { window.DecorEngagement?.load(); planInit(); showFocusedRecord(); },
+    async activate() {
+      if (window.ResourceCatalog) {
+        try { await ResourceCatalog.load(true); if(loadedRelease!==ResourceCatalog.current()?.id){catalogRead=null;await loadData(); if(main){buildFilterBar();render();}} }
+        catch(error){planToast(error.message,true);}
+      }
+      window.DecorEngagement?.load(); planInit(); showFocusedRecord();
+    },
     syncPersonalContext() {
       planUnread();
       if (started && planOwnerId !== planOwner()) { window.DecorEngagement?.load(); planInit(); }

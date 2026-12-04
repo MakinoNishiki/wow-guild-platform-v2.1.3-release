@@ -112,7 +112,7 @@
       var wrapped = function (pageName) {
         var ret = orig.apply(this, arguments);
         try {
-          if (typeof pageName === "string" && pageName && pageName !== "analytics") {
+          if (typeof pageName === "string" && pageName && !["analytics","resources"].includes(pageName)) {
             reportPageView("index:" + pageName);
           }
         } catch (e) { /* 静默 */ }

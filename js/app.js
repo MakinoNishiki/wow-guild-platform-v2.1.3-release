@@ -15,6 +15,7 @@ const releaseFontPreview = { version: 'v3.5.4', date: '2026-12-03' };
 const releaseTraffic = { version: 'v3.5.5', date: '2026-12-03' };
 const releaseResources = { version: 'v3.5.6', date: '2026-12-03' };
 const releaseItemIcons = { version: 'v3.5.7', date: '2026-12-03' };
+const releaseResourceAdmin = { version: 'v3.5.8', date: '2026-12-04' };
 const releaseTrial = { version: 'v3.6.0', date: '2026-12-04' };
 const releaseRosterInspect = { version: 'v3.6.1', date: '2026-12-04' };
 const releaseMistJourney = { version: 'v3.7.0', date: '2026-12-05' };
@@ -1419,6 +1420,7 @@ async function cloudCrud(dataType, operation, payload, options = {}) {
 
     // 2. 重新读取数据库最新状态并更新 appData
     const refreshed = await window.CloudSync.reloadData(dataType, payload);
+    if (dataType === 'resourceAdmin') return {success:true,row:refreshed};
     // 战报由管理端逐条回读核对，不缓存私有草稿或预览凭据。
     if (dataType === 'guildBattleReport' || dataType === 'guildRecruitment' || dataType === 'guildRoles') return { success: true, row: refreshed };
     // 作者的原始蓝图仅用于本次编辑，单条云端回读后返回，不写进公会缓存。
@@ -2297,6 +2299,7 @@ const pageTitles = {
   rankings: '排行榜',
   datacenter: '数据中心',
   analytics: '访问统计',
+  resources: '资源管理',
   lootdrop: '副本掉落', // 任务书 #28 WP5（REQ-086）：原「数据公示」更名 + 双壳嵌入
   decor: '家宅图鉴', // 任务书 #51（REQ-137 一期）：双壳登录壳页签，只读
   'decor-plan': '我的方案单', // 任务书 #58-WP2-1：方案单独立页（形态B，「家宅」组内增量）
@@ -2451,6 +2454,7 @@ function updatePageHeading(activePage, title) {
 }
 
 function switchPage(pageName, routeHash) {
+  if (pageName === 'resources' && !window.ResourceAdmin?.canView()) pageName = 'home';
   if (pageName === 'analytics' && !anxCanView()) pageName = 'home';
   Workspaces.show(pageName);
   if (pageName !== 'decor') window.DecorCatalog?.hideDetail();
@@ -2485,6 +2489,7 @@ function switchPage(pageName, routeHash) {
     changelogRender();
   }
   if (pageName === 'analytics') renderAnalytics(document.getElementById('analyticsPanel'));
+  if (pageName === 'resources') window.ResourceAdmin.mount();
   // 任务书 #14：数据中心仅超管可进（非超管即使绕过 tab 隐藏也被拦回）
   if (pageName === 'datacenter') {
     if (!window.MasterData || !MasterData.isSuperadmin()) {
@@ -2634,6 +2639,7 @@ function iaSetHash(h) {
 }
 
 function iaKeyToHash(key) {
+  if (key === 'resources') return '#/resources';
   if (key === 'analytics') return '#/analytics';
   if (key === 'rankings' || key === 'personal') return '#/' + key;
   if (['characters','claims','privacy','assets'].includes(key)) return '#/personal/' + key;
@@ -2649,7 +2655,7 @@ function iaTabOfPage(page) {
   if (['personal','characters','claims','privacy','assets'].includes(page)) return 'personal';
   if (page === 'decor' || page === 'decor-plan' || page === 'community') return 'house';
   if (page === 'home') return null;
-  if (['changelog', 'lootdrop', 'rankings', 'analytics'].includes(page)) return page;
+  if (['changelog', 'lootdrop', 'rankings', 'analytics','resources'].includes(page)) return page;
   return 'team'; // 团队系 + team-guide
 }
 
@@ -2664,6 +2670,7 @@ function iaHasGuild() {
 
 // 访客显示登录入口，已登录用户使用头像菜单。
 function iaSyncTopRight() {
+  window.ResourceAdmin?.syncAccess();
   anxSyncAccess();
   window.DecorCatalog?.syncPersonalContext?.();
   const loggedIn = iaIsLoggedIn();
@@ -2771,6 +2778,8 @@ function iaApplyRoute() {
     page = iaIsLoggedIn() ? h.split('/').at(-1) : 'personal'; tab = 'personal';
   } else if (h === '#/rankings' || /^#\/rankings\/pvp\/(2v2|3v3|battlegrounds|shuffle|blitz)$/.test(h)) {
     page = 'rankings'; tab = page;
+  } else if (h === '#/resources' && window.ResourceAdmin?.canView()) {
+    page = 'resources'; tab = page;
   } else if (h === '#/analytics' && anxCanView()) {
     page = 'analytics'; tab = page;
   } else if (h === '#/changelog' || h === '#/lootdrop') {
@@ -2830,11 +2839,12 @@ window.addEventListener('popstate', iaRestoreRoute);
 
 // 一级 tab 点击（埋点 level:1；导航内联不转调 iaGoKey，避免一次点击双事件）
 function iaSwitchTab(tab) {
+  if (tab === 'resources' && !window.ResourceAdmin?.canView()) return;
   if (tab === 'analytics' && !anxCanView()) return;
-  if (window.WBTrack && tab !== 'analytics') WBTrack.event('tab_click', { level: 1, key: tab });
+  if (window.WBTrack && !['analytics','resources'].includes(tab)) WBTrack.event('tab_click', { level: 1, key: tab });
   if (tab === 'home') {
     iaSetHash('#/home'); // 任务书 #62 §1（BUG-109）：首页 tab / 品牌区回门户
-  } else if (['changelog', 'lootdrop', 'personal', 'rankings', 'analytics'].includes(tab)) {
+  } else if (['changelog', 'lootdrop', 'personal', 'rankings', 'analytics','resources'].includes(tab)) {
     iaSetHash('#/' + tab);
   } else if (tab === 'house') {
     iaSetHash('#/house/decor');
@@ -2935,6 +2945,7 @@ function isModalFormDirty(modalId) {
 
 // 各弹窗"有未保存内容"判定；未登记的弹窗遮罩点击/ESC 直接关闭（维持现状）
 const modalDirtyChecks = {
+  resourceEditorModal: () => !!window.ResourceAdmin?.isDirty(),
   guildRolesModal: () => GuildRoles.dirty(),
   guildBattleModal: () => GuildBattleEditor.isDirty(),
   housingBuildEditor: () => isModalFormDirty('housingBuildEditor') || HousingBuilds.photosChanged() || HousingBuildTags.changed(),
@@ -2986,6 +2997,7 @@ function openModal(id) {
 
 function closeModal(id) {
   if (id === 'guildRolesModal') GuildRoles.close();
+  if (id === 'resourceEditorModal') window.ResourceAdmin?.closeEditor();
   if (id === 'guildBattleModal') {
     GuildBattleEditor.clear();
     delete modalFormSnapshots[id];
@@ -9137,6 +9149,10 @@ const changelogData = [
   {id:'req175-public-share',...releaseTrial,type:'improve',typeLabel:'功能优化',title:'把职业手记带回群里',summary:'可选填昵称，保存或复制带二维码的卡图。朋友扫码能读到你的手记，再开始自己的故事。',details:[]},
   {id:'req175-sources',...releaseTrial,type:'fix',typeLabel:'修复BUG',title:'在手记里直接核对勇士与任务出处',summary:'部分外部人物页面在国内网络打不开，现可展开中文勇士和任务记录。',details:[]},
   {id:'req175-entries',...releaseTrial,type:'refactor',typeLabel:'模块调整',title:'从首页卡片或第二个导航入口进入测试',summary:'首次打开由说书人介绍玩法，分享链接直接翻到对应结果。',details:[]},
+  {id:'req221-admin',...releaseResourceAdmin,type:'feature',typeLabel:'新增功能',title:'统一管理字体、家具与品牌素材',summary:'网站超管可在访问统计右侧管理资源，编辑家具完整资料，上传图片和模型，保存草稿后预览并发布。',details:[]},
+  {id:'req221-bindings',...releaseResourceAdmin,type:'improve',typeLabel:'功能优化',title:'更换家具图片和模型后直接发布生效',summary:'资源对应关系随资料统一保存。新增、替换或解绑后发布即可更新前台，字体样张和安装源也按版本同步。',details:[]},
+  {id:'req221-history',...releaseResourceAdmin,type:'fix',typeLabel:'修复BUG',title:'下架家具仍保留原方案和作品用量',summary:'目录移除保留历史资料与稳定编号，旧方案可辨认已移除家具，发布回退先核对保留文件。',details:[]},
+  {id:'req221-release',...releaseResourceAdmin,type:'refactor',typeLabel:'模块调整',title:'资料、资源绑定和发布版本统一维护',summary:'草稿与公开目录分开，上传可恢复，发布可回退，历史版本和固定素材受到引用保护。',details:[]},
   {id:'req222-icon-service',...releaseItemIcons,type:'feature',typeLabel:'新增功能',title:'装备图标支持本站缓存',summary:'副本掉落、装备分配及拾取记录通过同一图标服务加载，并保留加载失败时的占位图。',details:[]},
   {id:'req222-icon-speed',...releaseItemIcons,type:'improve',typeLabel:'功能优化',title:'减少首次浏览装备图标的等待',summary:'常用图标在服务端提前获取，重复访问复用缓存，浏览器无需逐张直连外部图源。',details:[]},
   {id:'bug143-icon-loading',...releaseItemIcons,type:'fix',typeLabel:'修复BUG',title:'修复小图标仍长时间加载的问题',summary:'统一装备列表中的图标地址，修正部分列表仍直接请求外部图源的加载链路。',details:[]},

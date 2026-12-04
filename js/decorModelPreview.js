@@ -16,7 +16,10 @@
     return runtimePromise;
   }
   function mount({ host, row, poster }) {
-    const metadata = row.entry_type === 1 && window.DecorModelManifest?.[row.record_id];
+    const published = window.ResourceCatalog?.managed();
+    const binding = published && row.entry_type === 1 ? ResourceCatalog.model(row.record_id) : null;
+    const legacy = !published && row.entry_type === 1 && window.DecorModelManifest?.[row.record_id];
+    const metadata = binding ? binding.options : legacy ? {...legacy,hideBlendModes:row.record_id===28559?[4]:[]} : null;
     const section = document.createElement('section');
     section.className = 'dh-model-preview';
     section.setAttribute('aria-label', '家具外观');
@@ -54,7 +57,8 @@
         if (destroyed || current !== epoch) return;
         canvasHost.hidden = false;
         const file = metadata.blendModes ? 'task084/' + row.record_id : 'catalog/' + metadata.assetId;
-        const loaded = await createViewer({ host: canvasHost, url: new URL('../assets/decor-models/' + file + '.glb', scriptUrl).href, recordId: row.record_id, metadata: { ...metadata, name: row.name }, signal, onError: message => { if (current === epoch) failure(message); } });
+        const url = binding ? new URL(binding.url,location.href).href : new URL('../assets/decor-models/' + file + '.glb', scriptUrl).href;
+        const loaded = await createViewer({ host: canvasHost, url, recordId: row.record_id, metadata: { ...metadata, name: row.name }, signal, onError: message => { if (current === epoch) failure(message); } });
         if (destroyed || current !== epoch) { loaded.destroy(); return; }
         clearTimeout(timeout); viewer = loaded; image.hidden = true; controls.hidden = false; section.dataset.state = 'ready';
         status.textContent = '拖动旋转 · 滚轮缩放 · 可用下方按钮调整。静态外观，不含动态特效。';

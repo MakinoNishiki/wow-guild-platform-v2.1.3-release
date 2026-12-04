@@ -13,6 +13,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon-16.png">
 <link rel="stylesheet" href="css/main.css?v=20261205.201">
+<link rel="stylesheet" href="css/resource-admin.css?v=20261205.201">
 <link rel="stylesheet" href="css/data-public.css?v=20261205.201"><!-- 任务书 #28 WP5：副本掉落 tab（选择器全 .dp- 前缀 + #page-lootdrop 作用域，零泄漏） -->
 <link rel="stylesheet" href="css/housing-community.css?v=20261205.201">
 <link rel="stylesheet" href="css/housing-furniture.css?v=20261205.201">
@@ -127,6 +128,7 @@
       <a class="ia-tab" href="/font-manager/">字体管理器</a>
       <button type="button" class="ia-tab" data-ia-tab="changelog" onclick="iaSwitchTab('changelog')">更新日志</button>
       <button type="button" class="ia-tab" data-ia-tab="analytics" id="analyticsTab" hidden onclick="iaSwitchTab('analytics')">访问统计</button>
+      <button type="button" class="ia-tab" data-ia-tab="resources" id="resourcesTab" hidden onclick="iaSwitchTab('resources')">资源管理</button>
       </nav>
       <div class="ia-top-right">
         <div class="fb-entry" id="feedbackEntry">
@@ -1033,6 +1035,7 @@
         </div>
       </div>
 
+      <div class="page" id="page-resources"><div id="resourceAdminBody"></div></div>
       <!-- 数据中心（任务书 #14 V2.2 主数据维护页，仅超管可见） -->
       <div class="page" id="page-datacenter">
         <div class="card">
@@ -2575,6 +2578,7 @@
 <script src="js/decorFacts.js?v=20261205.201"></script>
 <script src="js/decorEngagement.js?v=20261205.201"></script>
 <script src="js/decorModelManifest.js?v=20261205.201"></script>
+<script src="js/resourceCatalog.js?v=20261205.201"></script>
 <script src="js/decorModelPreview.js?v=20261205.201"></script>
 <script src="js/decorData.js?v=20261205.201"></script>
 <div id="housingBuildEditor" class="modal-overlay">
@@ -2646,6 +2650,7 @@
 <script src="js/guildBattleEditor.js?v=20261205.201"></script>
 <script src="js/analyticsBreakdown.js?v=20261205.201"></script>
 <script src="js/publicSearchPages.js?v=20261205.201"></script>
+<script src="js/resourceAdmin.js?v=20261205.201"></script>
 <script src="js/app.js?v=20261205.201"></script>
 <script src="js/lootWorkflow.js?v=20261205.201"></script>
 <script src="js/personAttendance.js?v=20261205.201"></script>

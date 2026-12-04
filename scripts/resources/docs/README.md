@@ -10,6 +10,11 @@ resources/
 ├── manage.cjs
 ├── inventory.cjs
 ├── enable-version.py
+├── import-catalog.cjs  接管材料与幂等分批导入
+├── worker.cjs          受限子进程与自包含GLB检查
+├── process-font.py     真实PNG/字体检查及JSON样张
+├── verify-db.cjs       PGlite隔离迁移与事务回归
+├── verify/             实际应用/Chrome的隔离验证宿主
 └── docs/README.md
 ```
 
@@ -20,3 +25,5 @@ resources/
 2026-12-03：REQ-220 初始资源管理工具；后续版本发布及运维流程见 `docs/静态资源维护.md`。
 
 同日提交门禁修补：`isManagedPath` 按目录与不区分大小写的二进制后缀识别所有文件名；`groupOf` 继续严格验证恢复清单路径。密钥钩子关闭重命名检测，并在暂存枚举或内容读取失败时拒绝提交；中文与空格文件名纳入实际扫描。
+
+2026-12-04 REQ-221：新增数据库目录接管、隔离处理与真实事务验证。旧映射仅作初始材料，后续运营绑定以数据库为准；worker在受限任务目录输出JSON和不可变素材，不生成前端代码。verify-db需要独立PGlite测试工具，不是产品运行依赖。见[运行与接管](../../../docs/REQ-221-资源后台运行与接管.md)。

@@ -1,0 +1,35 @@
+schema: spec-driven
+
+context: |
+  Language: zh-CN
+  All artifacts must be written in zh-CN.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Project: 魔兽管家，Vanilla JavaScript/CSS、Node.js、Supabase，零前端构建。
+  Required sources: AGENTS.md、docs/开发规范.md、docs/问题与需求清单.md。
+  UI work also reads docs/UI工作方法-证据规范实现验收.md and DESIGN.md.
+  Supabase is the only business source of truth. New writes use cloudCrud and readback.
+  Website superadmin: app_metadata.role = superadmin; guild owner/editor is insufficient.
+  Preserve existing resource URLs and immutable recovery release 20261203-v1.
+  Proposal/tasks generation does not authorize product implementation, production writes, deployment or Git operations.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

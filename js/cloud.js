@@ -186,15 +186,18 @@
           window.HousingCommunity?.reset();
         }
         currentUser = session.user;
+        window.ResourceAdmin?.syncAccess();
         setTimeout(() => { onUserSignedIn(); }, 0);
       } else if (event === 'SIGNED_OUT') {
         currentUser = null;
+        window.ResourceAdmin?.syncAccess();
         currentGuild = null;
         currentMembership = null;
         userGuilds = [];
         onUserSignedOut();
       } else if (event === 'TOKEN_REFRESHED') {
         currentUser = session ? session.user : null;
+        window.ResourceAdmin?.syncAccess();
       }
     });
   }
@@ -677,6 +680,7 @@
 
   // ---- 重新加载指定模块数据（写成功后回读数据库最新状态） ----
   async function reloadData(dataType, payload) {
+    if (dataType === 'resourceAdmin') return window.ResourceAdmin.readBack(payload);
     if (dataType === 'guildRoles') return window.GuildRoles.readBack(payload);
     if (dataType === 'guildRecruitment') {
       const row = await guildRecruitmentRequest(payload.guildId);
@@ -987,6 +991,11 @@
   }
 
   async function saveCloudData(dataType, operation, item, extra) {
+    if (dataType === 'resourceAdmin') {
+      item.operation = operation;
+      item.receipt = await window.ResourceAdmin.request(operation, item);
+      return;
+    }
     if (dataType === 'guildRoles') {
       await window.GuildRoles.write(operation, item);
       return;
