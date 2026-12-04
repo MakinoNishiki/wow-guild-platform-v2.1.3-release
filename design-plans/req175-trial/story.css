@@ -8,9 +8,56 @@ article{padding:clamp(22px,3.4vw,52px);border-left:1px solid var(--rim)}h2{font:
 .invite-preview{overflow-wrap:anywhere}
 
 .scene-camera { position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
-.scene-camera img { position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; object-fit: cover; transform: translate(-50%, -50%); }
-.scene-camera canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-@media (max-width: 760px) { .scene-camera img { object-position: center 52%; } }
+
+/* Every act uses the same two-page spread. The text scrolls inside its page. */
+main.reading-act {
+  height: clamp(590px, calc(100svh - 136px), 760px);
+  grid-template-rows: minmax(0, 1fr);
+}
+.reading-act #paper { min-width:0; min-height:0; overflow-y:auto; scrollbar-gutter:stable; }
+.reading-act #scene {
+  display:grid; min-height:0; min-width:0;
+  grid-template-areas:"painting" "legend";
+  grid-template-columns:minmax(0,1fr); grid-template-rows:max-content 110px;
+  gap:19px; align-content:center; justify-items:center;
+  padding:clamp(14px,2vw,26px);
+  background:radial-gradient(ellipse at 50% 34%,#38392e,#222824 78%);
+}
+.reading-act #scene::after { display:none; }
+.reading-act #scene :is(.scene-camera,.turn-veil) {
+  grid-area:painting; position:relative; inset:auto; align-self:center;
+  width:min(100%, 480px, max(370px,calc(100svh - 346px))); aspect-ratio:1; z-index:0;
+}
+.reading-act .scene-camera { background:#252820; outline:1px solid #625a46; box-shadow:0 4px 16px #10141080; }
+.reading-act #scene .turn-veil { z-index:1; }
+.reading-act .plate { grid-area:legend; position:static; padding:0; width:min(100%,480px,max(370px,calc(100svh - 346px))); }
+.reading-act .plate h1 { font-size:clamp(27px,3vw,42px); margin:8px 0 4px; }
+.reading-act .plate p { color:#dbd2bb; margin:0; }
+@media (max-width:760px) {
+  main.reading-act { height:calc(100svh - 12px); grid-template-rows:clamp(135px,41vw,190px) minmax(0,1fr); }
+  .reading-act #scene {
+    grid-template-areas:"painting legend"; grid-template-columns:min(40%,160px) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr); align-content:stretch; align-items:center; gap:16px; padding:12px 16px;
+  }
+  .reading-act .plate { width:100%; }
+  .reading-act .plate h1 { font-size:clamp(23px,5vw,30px); }
+  .reading-act .plate p { font-size:14px; line-height:1.5; }
+  .reading-act #paper { padding:16px; scrollbar-gutter:auto; }
+  .reading-act .answers { margin:14px 0 8px; }
+  .reading-act #paper .link { min-height:44px; }
+}
+@media (orientation:landscape) and (max-height:540px) and (pointer:coarse) {
+  main.reading-act { height:calc(100svh - 10px); grid-template-columns:32% minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+  .reading-act #scene { grid-template-areas:"painting" "legend"; grid-template-columns:minmax(0,1fr); grid-template-rows:max-content 92px; align-content:center; padding:10px; gap:9px; }
+  .reading-act #scene :is(.scene-camera,.turn-veil), .reading-act .plate { width:min(100%, max(85px,calc(100svh - 142px))); }
+  .reading-act .plate h1 { font-size:22px; margin:3px 0; }
+  .reading-act .plate p { font-size:13px; line-height:1.4; }
+  .reading-act #paper { padding:16px; }
+  .reading-act #paper .link { min-height:44px; }
+}
+:is(.scene-camera, .turn-sheet) img { position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; object-fit: cover; transform: translate(-50%, -50%); }
+:is(.scene-camera, .turn-sheet) canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+@media (max-width: 760px) { :is(.scene-camera, .turn-sheet) img { object-position: center 52%; } }
 
 .controls { justify-content: flex-end; }
 .brand { text-decoration: none; }

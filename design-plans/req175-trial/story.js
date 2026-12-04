@@ -165,15 +165,15 @@ function showPlate(ending) {
 function go(next) {
   const oldAct = scene.dataset.act;
   const turning = screen === 'act' && next === 'act' && oldAct && Number(oldAct) !== answers.length + 1;
-  const turn = turning ? chapterTurn.capture(scene, paper, sceneCamera, answers.length + 1 < Number(oldAct)) : null;
+  const turn = turning ? chapterTurn.capture(scene, sceneCamera, answers.length + 1 < Number(oldAct)) : null;
   if (!turning) chapterTurn.cancel();
   screen = next;
   render();
   turn?.();
   paper.tabIndex = -1;
   paper.focus({preventScroll:true});
-  if (next !== 'prologue' && matchMedia('(max-width:760px)').matches) {
-    (next === 'act' ? scene : paper).scrollIntoView({block:'start'});
+  if (next !== 'prologue' && matchMedia('(max-width:760px), (pointer:coarse) and (max-height:540px)').matches) {
+    (next === 'act' || next === 'result' ? scene : paper).scrollIntoView({block:'start'});
   }
 }
 function start() {
@@ -226,6 +226,8 @@ function render() {
   plate.innerHTML = basePlate;
   scene.className = '';
   const actNumber = screen === 'act' ? answers.length + 1 : 0;
+  scene.parentElement.classList.toggle('reading-act',screen === 'act');
+  paper.scrollTop = 0;
   scene.dataset.act = String(actNumber);
   scene.setAttribute('aria-label','东瘟疫之地行旅插画');
   const sceneSource = actNumber ? 'scene-' + actNumber + '.webp' : 'road.png';
@@ -616,11 +618,14 @@ function setupSceneCamera() {
     height = frame.clientHeight;
     if (!width || !height) return;
     // Leave some sky and road outside even when the frame fits one axis exactly.
-    const scale = 1.14 * Math.max(width / art.naturalWidth, height / art.naturalHeight);
+    const coverScale = Math.max(width / art.naturalWidth, height / art.naturalHeight);
+    const scale = Number(scene.dataset.act) > 0
+      ? Math.min(1, 1.055 * coverScale)
+      : 1.14 * coverScale;
     artWidth = art.naturalWidth * scale;
     artHeight = art.naturalHeight * scale;
-    reachX = Math.min((artWidth - width) / 2 - 1, width * 0.40);
-    reachY = Math.min((artHeight - height) / 2 - 1, height * 0.30);
+    reachX = Math.max(0, Math.min((artWidth - width) / 2 - 1, width * 0.40));
+    reachY = Math.max(0, Math.min((artHeight - height) / 2 - 1, height * 0.30));
     art.style.width = artWidth + 'px';
     art.style.height = artHeight + 'px';
     if (drawDepth) {
@@ -698,7 +703,7 @@ function setupSceneCamera() {
   resize();
   return {
     snapshot() {
-      const still = frame.cloneNode(false);
+      const still = el('div','','turn-sheet');
       still.append(art.cloneNode(false));
       if (drawDepth && canvas && !canvas.hidden) {
         const image = canvas.cloneNode(false);

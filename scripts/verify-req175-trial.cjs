@@ -85,7 +85,12 @@ async function run() {
     await page.getByRole('button',{name:'跟上车队'}).click();
     await checkSceneCamera(page);
     assert.equal(await page.getByRole('button',{name:/翻页声/}).count(),0);
-    await choose(0); await button('返回上一幕').click();
+    await choose(0);
+    const ink = page.locator('#scene > .turn-ink');
+    await ink.waitFor();
+    assert.deepEqual(await ink.boundingBox(),await page.locator('#scene .scene-camera').boundingBox());
+    assert.equal(await ink.textContent(),'');
+    await button('返回上一幕').click();
     const track = page.locator('#soundtrack');
     assert.ok(await track.evaluate(audio => audio.paused));
     await button('♫ 音乐关').click();
@@ -233,7 +238,7 @@ async function run() {
     const sharedGuide = mobile.locator('.spec-guide');
     await sharedGuide.getByRole('button',{name:/^控制，/}).click();
     assert.match(await sharedGuide.locator('.axis-reading').innerText(),/控制.*限制/s);
-    assert.match(await sharedGuide.locator('.guide-lore').innerText(),/索拉丁/);
+    assert.match(await sharedGuide.locator('.guide-lore').innerText(),/格罗玛什/);
     assert.match(await mobile.locator('.profile-card').innerText(),/战士 · 武器/);
     assert.equal(await mobile.locator('.card-byline').textContent(),'署名　' + writer);
     assert.equal(await mobile.locator('.diary, .switch, .identity:visible').count(),0);

@@ -9143,7 +9143,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
-  {id:'req175-six-acts',...releaseMistJourney,type:'improve',typeLabel:'功能优化',title:'陪药车走完六幕，再翻开职业手记',summary:'从装车、认药到桥头接应，每幕有四种行动。六次选择一起与 40 个专精比对，赶车人会记下你沿途做过的事。',details:['六幕各有一幅行旅插画。上一步让谁先走、什么物件留在谁手里，会接进下一幕的开头。','结局可以同时翻阅主推荐与相近专精，返回前一幕可改写自己的选择。']},
+  {id:'req175-six-acts',...releaseMistJourney,type:'improve',typeLabel:'功能优化',title:'陪药车走完六幕，再翻开职业手记',summary:'从装车、认药到桥头接应，每幕有四种行动。六次选择一起与 40 个专精比对，赶车人会记下你沿途做过的事。',details:['六幕各有一幅行旅插画，切幕时以墨迹显影过渡，右页直接呈现新正文和选项。六幕共用固定画幅，手机可滑动阅读选项，专精手记配有知名人物及出处。','结局可以同时翻阅主推荐与相近专精，返回前一幕可改写自己的选择。']},
   {id:'bug144-roster-inspect',...releaseRosterInspect,type:'fix',typeLabel:'修复BUG',title:'团队专精读取结束后再保存阵容',summary:'插件会重试未读的在线队友；导入仍缺少专精时，可重新读取或逐人确认。',details:[]},
   {id:'req175-public-story',...releaseTrial,type:'feature',typeLabel:'新增功能',title:'在一段冒险中测出你的职业专精',summary:'免登录体验《雾中的车辙》。一路护送药车，结尾从 40 个专精里找到与你的行动相近的结果。',details:[]},
   {id:'req175-public-share',...releaseTrial,type:'improve',typeLabel:'功能优化',title:'把职业手记带回群里',summary:'可选填昵称，保存或复制带二维码的卡图。朋友扫码能读到你的手记，再开始自己的故事。',details:[]},

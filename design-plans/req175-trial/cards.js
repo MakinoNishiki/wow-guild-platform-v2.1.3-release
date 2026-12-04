@@ -152,37 +152,37 @@ const specializationPortraits = {
   warrior_arms: {
     ratings: [5, 3, 5, 4, 3, 4, 3, 2],
     summary: '双手武器挥得慢，破绽出现时却能把几次重击压进同一个窗口。喜欢算准一刀的人会很尽兴，频繁离开近战位则容易错过它。',
-    figure: '索拉丁国王', connection: '神器持有者',
-    history: '这位阿拉索的开国君主曾持斯多姆卡作战。这柄双手剑后来成了武器战士在破碎群岛寻找的神器。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19942707'
+    figure: '格罗玛什·地狱咆哮', connection: '武器风格参照',
+    history: '地狱咆哮家族的斧头叫血吼。想象老地狱咆哮双手举起这把斧子，把分量押在迎面那一击上，就是武器战士最传神的一瞬。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/media/short-story/hellscream'
   },
   warrior_fury: {
     ratings: [4, 5, 4, 4, 4, 4, 3, 3],
     summary: '两把武器轮番出手，攒起怒气后趁激怒贴身猛攻。它的乐趣是一直有下一击，也因此很在意能在敌人身边站多久。',
-    figure: '海姆达尔', connection: '职业大厅勇士',
-    history: '守在英灵殿入口的海姆达尔，在战士大厅的勇士名册中明确列为狂怒战士。',
-    champion: { id: 711, classSpecId: 137 }
+    figure: '瓦里安·乌瑞恩', connection: '双刃战法 · 风暴英雄',
+    history: '瓦里安的「狂怒双刃」让两手的斩击越接越快。狂怒战士也有这样的节奏：上一击刚收，另一只手已经挥了出去。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/varian/'
   },
   warrior_protection: {
     ratings: [5, 5, 5, 4, 5, 4, 4, 2],
     summary: '盾牌最值钱的时刻在挨打之前。预判下一轮攻击，提前格挡和吸收，就能让正面的连续重击很平稳。血线已经掉下去时，自我补救的余地较小。',
-    figure: '瑟维甘·风篷', connection: '职业大厅勇士',
-    history: '在破碎群岛效力苍穹要塞的维库勇士，游戏将他的职责记为防护战士。',
-    champion: { id: 710, classSpecId: 138 }
+    figure: '穆拉丁·铜须', connection: '前线战法 · 风暴英雄',
+    history: '山丘之王跃进敌阵，用雷霆一击压住周围的敌人，再以天神下凡扛住反扑。防护战士也常是最先跃进去、把敌人留在自己身边的人。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/muradin/'
   },
   paladin_holy: {
     ratings: [5, 4, 5, 3, 4, 2, 3, 5],
     summary: '跟着前排选站位，把圣光和紧急保护交到具体的人手里。单点救急鲜明，队伍分得很远时，得更早决定要跟谁走。',
-    figure: '提尔', connection: '神器持有者',
-    history: '神圣圣骑士的神器白银之手曾是提尔的战锤。他为了让同伴带着诺甘农圆盘逃走，留下迎战追兵。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19942705'
+    figure: '乌瑟尔·光明使者', connection: '圣光治疗 · 风暴英雄',
+    history: '白银之手的乌瑟尔一手握锤，一手以圣光术救人。靠近交锋处，仍能把治疗送到最危急的同伴身上，这是他与神圣骑士相像的地方。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/uther/'
   },
   paladin_protection: {
     ratings: [5, 4, 4, 5, 5, 2, 4, 4],
     summary: '用盾牌和圣光守住脚下的阵地，危险时还能把保护或治疗分给队友。长距离拖动敌群，会打乱自己的防守节奏。',
-    figure: '提尔与阿扎达斯', connection: '神器铸造者',
-    history: '两位守护者共同制造了防护神器真理守护者，并将盾交给一名揭露洛肯背叛的维库勇士。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19942705'
+    figure: '伊瑞尔', connection: '圣光守御 · 风暴英雄',
+    history: '伊瑞尔在重击将至时展开圣光屏障，承受的攻击反过来为她恢复生命。防护骑士同样讲究迎着危险站住，把守护用在那一下。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/yrel/'
   },
   paladin_retribution: {
     ratings: [5, 4, 4, 4, 4, 3, 3, 4],
@@ -194,9 +194,9 @@ const specializationPortraits = {
   deathknight_blood: {
     ratings: [4, 5, 5, 4, 5, 1, 5, 5],
     summary: '血线刚滑下去，下一记灵界打击便是反击的机会。保留符文能量、掌握回稳时机，比一见掉血就把资源花光更重要。',
-    figure: '库尔迪拉·织亡者', connection: '职业大厅勇士',
-    history: '在黑锋骑士团的勇士记录中，库尔迪拉明确以鲜血死亡骑士的身份迎敌。',
-    champion: { id: 599, classSpecId: 108 }
+    figure: '死亡使者萨鲁法尔', connection: '冰冠堡垒 · 首领能力参照',
+    history: '在冰冠堡垒，年轻的萨鲁法尔会给对手刻下鲜血符文，击中目标时回补自己的生命。鲜血死亡骑士熟悉的也是这种手感：挨过一击，再从反击中把血线拉回来。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/24013834'
   },
   deathknight_frost: {
     ratings: [5, 4, 5, 4, 4, 1, 4, 3],
@@ -208,44 +208,44 @@ const specializationPortraits = {
   deathknight_unholy: {
     ratings: [5, 5, 4, 5, 4, 1, 4, 3],
     summary: '先让疾病缠上敌群，再把亡灵仆从的攻势压上去。目标活得越久，布置越容易兑现；一转眼就倒下的小怪留给你的时间很少。',
-    figure: '纳兹戈林', connection: '职业大厅勇士',
-    history: '这位昔日的部落将军被重新唤起后，在黑锋骑士团的勇士记录中以邪恶死亡骑士的身份出战。',
-    champion: { id: 586, classSpecId: 110 }
+    figure: '阿尔萨斯·米奈希尔', connection: '亡者大军 · 风暴英雄',
+    history: '巫妖王举剑唤起食尸鬼，转眼间，一人的交锋成了亡者大军的围攻。邪恶死亡骑士传承的正是驱使亡者一同进攻的本领。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/arthas/'
   },
   demonhunter_havoc: {
     ratings: [5, 4, 4, 5, 3, 5, 4, 3],
     summary: '双刃和位移让你能迅速贴近敌人、扫过侧翼再转身跟进。机动是主动选择角度的本钱，也要求你看清下一次落脚的位置。',
-    figure: '瓦雷迪斯·邪魂', connection: '神器持有者',
-    history: '这名伊利达雷旧部后来投向基尔加丹。他的欺诈者的双刃成为浩劫恶魔猎手追索的神器。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19940945'
+    figure: '伊利丹·怒风', connection: '伊利达雷战法 · 风暴英雄',
+    history: '伊利丹挥着双刃掠过对手，转身又从另一个方向切回来。浩劫的味道就在这里：脚步和刀锋接在一起，敌人很难从你身边脱身。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/illidan/'
   },
   demonhunter_vengeance: {
     ratings: [4, 4, 4, 5, 5, 5, 5, 4],
     summary: '跃进敌群，以符咒管住阵地，再靠灵魂残片补回损失。接怪很灵活，但刚落地的一刻就得安排好防护。',
-    figure: '凯丽娅·邪魂', connection: '神器持有者',
-    history: '在任务《大仇必报》中，伊利达雷要你潜入军团领地，从她手中夺回奥达奇战刃。',
-    quest: { id: 41863, title: '大仇必报', objective: '前往破碎海滩，从凯丽娅手里夺回奥达奇战刃，然后返回达拉然。' }
+    figure: '伊利丹·怒风', connection: '职业传承 · 恶魔变形',
+    history: '伊利丹的门徒把猎物的恶魔力量纳入自身。复仇一系把这门本领用在最前线：放出体内的恶魔，让本该冲向同伴的敌人先撞上自己。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/game/classes/demon-hunter'
   },
   demonhunter_devourer: {
     ratings: [5, 4, 4, 5, 3, 5, 3, 3],
     summary: '在中距离移动、收割灵魂，用虚空之力把积蓄化为一轮猛攻。你仍然有恶魔猎手的脚步，却要额外留心资源和何时接近目标。',
-    figure: '蕾欧娜与阿莱利', connection: '解锁剧情',
-    history: '虚空精灵学徒蕾欧娜赴卡雷什接受阿莱利的考验。玩家可在解锁虚空精灵恶魔猎手的任务《追捕继续》中见到两人。',
-    quest: { id: 92630, title: '追捕继续', objective: '到卡雷什寻找蕾欧娜和阿莱利。' }
+    figure: '奥蕾莉亚·风行者', connection: '虚空力量参照 · 游侠',
+    history: '奥蕾莉亚把黑暗纳鲁鲁拉的力量容纳在自己体内。她以游侠的身份驾驭虚空；噬灭恶魔猎手则收割灵魂碎片，积蓄到足以进入虚空形态。两者相通的是控制那股随时可能反噬自己的力量。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/story/timeline/chapter-50'
   },
   druid_balance: {
     ratings: [4, 5, 4, 5, 3, 4, 4, 3],
     summary: '给多名敌人留下日月法术，再用积蓄的星界能量集中打击或覆盖一片地方。越早看见下一波敌人，就越能安排好这段节奏。',
-    figure: '戈德林', connection: '神器渊源',
-    history: '月神镰刀由艾露恩的法杖和戈德林的一颗獠牙制成。它既有月之力，也留着狼神难以驯服的力量。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19950403'
+    figure: '艾露恩', connection: '月神镰刀 · 力量渊源',
+    history: '月神镰刀由艾露恩的法杖和狼神戈德林的一颗獠牙制成。平衡德鲁伊在破碎群岛接过它，把这段古老的月神传说握在了手里。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19950403'
   },
   druid_feral: {
     ratings: [4, 5, 5, 4, 3, 5, 4, 3],
     summary: '以猎豹形态从侧翼贴近，让流血持续生效，再移动到下一处破绽。它奖励耐心维护伤口的玩家，临时换目标要重新铺开。',
-    figure: '阿莎曼', connection: '神器渊源',
-    history: '这位黑豹荒野之神在上古之战响应塞纳留斯的召唤。她陨落后留下的獠牙成为野性德鲁伊的神器。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19950403'
+    figure: '范达尔·鹿盔', connection: '火焰之地 · 形态参照',
+    history: '在火焰之地，你能亲眼见到鹿盔化为火焰猎豹扑向敌人。撇开拉格纳罗斯赐予的烈焰，那一跃、落地后紧跟的利爪，正是野性德鲁伊熟悉的身手。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/24145859'
   },
   druid_guardian: {
     ratings: [4, 5, 4, 5, 5, 4, 3, 4],
@@ -257,9 +257,9 @@ const specializationPortraits = {
   druid_restoration: {
     ratings: [3, 5, 4, 5, 3, 5, 4, 5],
     summary: '在队伍分开前先把持续治疗挂好，人已走远，照料仍在继续。擅长提前安排多人承伤；突发重伤时，更考验你手里还留了什么。',
-    figure: '艾维娜', connection: '神器渊源',
-    history: '艾维娜把母亲之树加尼尔赠给凡人德鲁伊。恢复神器取自它的一截枝条，与翡翠梦境的治愈力量相连。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19950403'
+    figure: '玛法里奥·怒风', connection: '自然疗愈 · 风暴英雄',
+    history: '玛法里奥让愈合的力量在同伴身上持续生效；众人一齐遇险时，他以宁静照看整队人。恢复德鲁伊的本领，常常在伤势出现之前就已经铺下了。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/malfurion/'
   },
   evoker_devastation: {
     ratings: [5, 4, 4, 5, 3, 4, 3, 3],
@@ -278,16 +278,16 @@ const specializationPortraits = {
   evoker_augmentation: {
     ratings: [5, 4, 4, 4, 3, 4, 4, 3],
     summary: '用黑龙与青铜龙魔法强化队友，把关键施法留给大家准备发力的时刻。玩得顺时能让别人的好机会更好，对队友的节奏也要多留一份心。',
-    figure: '安波莎与艾比西安', connection: '专精解锁剧情',
-    history: '两人共同设法释放龙希尔沉眠时被抽走的黑龙精华。这段故事正是增辉力量重新觉醒的来由。',
-    source: 'https://wow.blizzard.cn/news/24117138/index.html'
+    figure: '艾比西安与安波莎', connection: '增辉觉醒 · 剧情人物',
+    history: '艾比西安与安波莎联手，找回了龙希尔沉眠时被抽走的黑龙精华。玩家能够踏上增辉之路，就从这次唤醒开始。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/23952478'
   },
   hunter_beastmastery: {
     ratings: [4, 5, 5, 4, 3, 5, 4, 2],
     summary: '你和野兽一起追击，自己换位时，伙伴仍能咬住猎物。适合喜欢边走边打的人；宠物的位置和转火时机也需要你照看。',
-    figure: '伊墨瑞尔·影卫', connection: '职业大厅勇士',
-    history: '隐秘通途的勇士名册把伊墨瑞尔列为野兽控制猎人。她为这个与野兽并肩的专精提供了明确的游戏内例子。',
-    champion: { id: 593, classSpecId: 115 }
+    figure: '雷克萨与米莎', connection: '人兽配合 · 风暴英雄',
+    history: '雷克萨一声令下，米莎便扑出去撞住敌人；她受了伤，他又亲手为她治疗。兽王猎人的战斗从来有两个主角。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/rexxar/'
   },
   hunter_marksmanship: {
     ratings: [5, 4, 5, 4, 3, 3, 4, 2],
@@ -299,16 +299,16 @@ const specializationPortraits = {
   hunter_survival: {
     ratings: [4, 4, 4, 5, 3, 5, 4, 2],
     summary: '把长兵器和野兽带进近战，再用陷阱或爆炸物改变敌人的去路。喜欢亲自扑上去与伙伴夹击，会比只在远处下令更合拍。',
-    figure: '雷克萨', connection: '职业大厅勇士',
-    history: '这位与米莎同行的兽王，在《军团再临》的猎人大厅中被明确列为生存猎人。称号与该版本的勇士专精各有来历。',
+    figure: '雷克萨', connection: '生存猎人 · 游戏内专精',
+    history: '米莎在前，雷克萨提斧跟上。许多玩家认得的是他们并肩上阵的身影；在《军团再临》的猎人勇士记录里，雷克萨用的就是生存专精。',
     champion: { id: 743, classSpecId: 117 }
   },
   mage_arcane: {
     ratings: [5, 3, 5, 4, 3, 4, 4, 1],
     summary: '先积蓄奥术能量，选定时刻集中倾泻。打好一轮的满足感很强，代价是必须兼顾资源和接下来能站定施法的时间。',
-    figure: '艾格文', connection: '神器持有者',
-    history: '守护者艾格文曾持艾露尼斯与燃烧军团作战。她卸下守护者重任之前，就已将这柄法杖收起。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19942703'
+    figure: '麦迪文', connection: '守护者的法术 · 风暴英雄',
+    history: '麦迪文打开传送门，让同伴穿过战场，再用奥术裂隙贯穿敌阵。看他怎样给魔力找准一个出口，就容易理解奥术法师为何如此看重出手的时机。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/medivh/'
   },
   mage_fire: {
     ratings: [5, 4, 4, 5, 3, 4, 3, 1],
@@ -320,16 +320,16 @@ const specializationPortraits = {
   mage_frost: {
     ratings: [4, 5, 4, 4, 3, 4, 5, 1],
     summary: '先用寒冰保持安全距离，再趁敌人行动受限时接上打击。控场给了你从容观察的时间，对免疫控制的首领则要换一种思路。',
-    figure: '阿洛迪', connection: '神器持有者',
-    history: '首任提瑞斯法守护者阿洛迪曾手持黑檀之寒抵御军团。法杖在他身后交由肯瑞托保管。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19942703'
+    figure: '吉安娜·普罗德摩尔', connection: '寒冰法术 · 达萨罗之战',
+    history: '在达萨罗的海上追击战里，吉安娜把追兵拖进风雪，海面成了冰封的战场。看她如何借寒冰拉开距离，就能明白冰霜法师为什么总能抢先决定在哪里交手。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/22839056'
   },
   monk_brewmaster: {
     ratings: [4, 5, 4, 5, 5, 5, 4, 3],
     summary: '用醉拳把重击摊开，再选时机净化积下的伤害。你有时间处理来势汹汹的一击，也得留意账上还有多少伤害没还。',
-    figure: '陈·风暴烈酒', connection: '职业大厅勇士',
-    history: '这位四处游历的熊猫人酿酒大师也会加入武僧大厅；游戏把他的勇士专精明确记为酒仙。',
-    champion: { id: 596, classSpecId: 68 }
+    figure: '陈·风暴烈酒', connection: '酒仙战法 · 风暴英雄',
+    history: '老陈扛着酒桶闯进人堆，挨打时仍能仰头喝一口酒，把眼前的重击缓一缓。酒桶、醉拳和那副从容模样，都能在酒仙身上认出来。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/chen/'
   },
   monk_mistweaver: {
     ratings: [4, 5, 4, 4, 3, 5, 4, 5],
@@ -341,30 +341,30 @@ const specializationPortraits = {
   monk_windwalker: {
     ratings: [5, 4, 4, 5, 3, 5, 4, 3],
     summary: '拳脚交替，边换位置边衔接不同招式。喜欢用连贯动作应对一群敌人的玩家会很合拍；机械地重复一招容易打乱节奏。',
-    figure: '祝踏岚', connection: '职业大厅勇士',
-    history: '影踪派掌门祝踏岚在《军团再临》的武僧勇士记录中担任踏风，是可在游戏里查到的专精实例。',
-    champion: { id: 603, classSpecId: 70 }
+    figure: '白虎雪怒', connection: '天神传承 · 专精招式',
+    history: '踏风武僧可以召唤白虎雪怒，与这位潘达利亚天神并肩出手。召来白虎后接上的那串拳脚，正是这个专精集中发力的时刻。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/24244455'
   },
   priest_discipline: {
     ratings: [5, 4, 4, 5, 3, 2, 3, 5],
     summary: '提前给将要受伤的人留下救赎，再用对敌攻势带回治疗量。伤害按预期到来时特别有成就感，等全团掉血才准备则会很吃力。',
-    figure: '阿隆索斯·法奥', connection: '职业大厅勇士',
-    history: '法奥在牧师大厅中是戒律勇士。作为战斗盟友，他的灼热之光既能治疗玩家，也会伤到周围的敌人。',
-    champion: { id: 875, classSpecId: 124 }
+    figure: '安度因·乌瑞恩', connection: '攻守呼应 · 风暴英雄',
+    history: '安度因放出的神圣之星，在去程伤敌，回程治愈同伴。一道光同时顾到交锋的两端，很像戒律牧师一边施压、一边照应全队的思路。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/anduin/'
   },
   priest_holy: {
     ratings: [5, 4, 5, 5, 2, 2, 3, 5],
     summary: '看清血线后直接作答，单人危急和多人同伤各有对应的治疗。选择清楚、反馈直接，长距离移动时尤其需要给关键法术留位置。',
-    figure: '高阶女祭司伊莎娜', connection: '职业大厅勇士',
-    history: '作为神圣牧师勇士，伊莎娜能借纳鲁之光治疗盟友。职业大厅记录保留了这项战斗盟友能力。',
-    champion: { id: 857, classSpecId: 125 }
+    figure: '先知维伦', connection: '圣光传承 · 太阳之井',
+    history: '太阳之井一战后，维伦帮助血精灵与德莱尼净化了井水。这是他最值得记住的一幕：战斗结束，圣光还能让饱受伤害的人重新有一个开始。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/story/timeline/chapter-14'
   },
   priest_shadow: {
     ratings: [4, 5, 4, 5, 3, 2, 3, 3],
     summary: '让暗影法术在多个目标上持续生效，同时把注意力留给最重要的敌人。长时间交锋能发挥积累的优势，短命目标往往来不及铺开。',
-    figure: '娜塔莉·塞林', connection: '职业大厅勇士',
-    history: '在牧师职业大厅的勇士名册里，娜塔莉被明确标作暗影牧师，可以作为这条道路的游戏内人物参照。',
-    champion: { id: 874, classSpecId: 126 }
+    figure: '萨拉塔斯', connection: '暗影神器 · 黑暗帝国之刃',
+    history: '在《军团再临》，暗影牧师握过那柄会在耳边说话的黑暗帝国之刃。那道声音正是萨拉塔斯；她与这条专精的关系，许多牧师亲自经历过。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19942704'
   },
   rogue_assassination: {
     ratings: [4, 5, 5, 4, 3, 4, 5, 2],
@@ -376,23 +376,23 @@ const specializationPortraits = {
   rogue_outlaw: {
     ratings: [3, 5, 4, 5, 3, 5, 5, 2],
     summary: '在贴身缠斗中把刀剑、手枪和接连出现的机会串起来，周围多出敌人时也能顺势劈斩。节奏紧凑，离开近战位就难以延续。',
-    figure: '伊丽扎', connection: '神器持有者',
-    history: '这名海盗上将在藏宝海湾附近的沉船中找到一对弯刀，从此在无尽之海声名大噪。那对弯刀就是恐惧之刃。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19942706'
+    figure: '艾德温·范克里夫', connection: '迪菲亚兄弟会 · 人物气质',
+    history: '死亡矿井深处，迪菲亚兄弟会曾在艾德温手下建造战舰。狂徒身上的那股江湖气，在这位敢同暴风城叫板的首领身上很好认。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/24095666'
   },
   rogue_subtlety: {
     ratings: [5, 3, 5, 4, 3, 5, 5, 2],
     summary: '借潜行和暗影选好位置，在短暂的优势中集中出手。你能决定何时贴近、何时消失，也要为窗口外的等待保留耐心。',
-    figure: '阿卡丽·影血', connection: '神器持有者',
-    history: '敏锐神器吞噬者之牙曾在这名刺客手中。玩家在同名任务中追踪她，亲自夺取这对匕首。',
-    quest: { id: 41924, title: '吞噬者之牙', objective: '穿过传送门，击败阿卡丽·影血并取回这对匕首。' }
+    figure: '瓦莉拉·萨古纳尔', connection: '潜行战法 · 风暴英雄',
+    history: '瓦莉拉一消失，对手就得猜她会从哪儿出手。等到她从暗处现身，一记伏击便已落下。敏锐同样把最重的一击藏在现身的瞬间。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/valeera/'
   },
   shaman_elemental: {
     ratings: [4, 5, 4, 5, 3, 3, 5, 3],
     summary: '从远处引动雷霆和熔岩，敌人聚在一起时能把元素攻势传过去。控场工具充足，但跑位前最好先想好下一次施法的位置。',
-    figure: '莱与雪怒', connection: '神器传承',
-    history: '阿曼苏尔把能驾驭风暴的神器交给守护者莱。莱遗失它后，白虎雪怒保管这件武器，等待合适的继承者。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19941529'
+    figure: '萨尔', connection: '元素施法 · 风暴英雄',
+    history: '萨尔让闪电链从一个敌人跃向下一个，再以地震撼动脚下的战场。即使把战锤放在一旁，你仍能从雷声里认出这位萨满。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/thrall/'
   },
   shaman_enhancement: {
     ratings: [5, 4, 5, 4, 3, 4, 5, 3],
@@ -404,29 +404,29 @@ const specializationPortraits = {
   shaman_restoration: {
     ratings: [5, 4, 4, 5, 3, 3, 5, 5],
     summary: '引来水流，在队友将要停留的地方布置治疗和图腾。大团聚在一起时格外得心应手；分散奔跑的战斗，更考验落点和时机。',
-    figure: '海达克西斯公爵', connection: '职业大厅勇士',
-    history: '这位水元素公爵在萨满职业大厅中担任恢复勇士。水在这里既能守住一片阵地，也能让同行者恢复气力。',
-    champion: { id: 609, classSpecId: 132 }
+    figure: '雷加尔·大地之怒', connection: '先祖治疗 · 风暴英雄',
+    history: '雷加尔的治疗链从一位同伴跃向下一位；有人快撑不住时，他就把先祖治疗留给那个人。这两种救场的时机，恢复萨满都很熟悉。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/rehgar/'
   },
   warlock_affliction: {
     ratings: [3, 5, 4, 5, 4, 2, 4, 4],
     summary: '让多种持续伤害在目标身上累积，人已转向别处，诅咒仍在起效。敌群活得够久时布局很有回报，瞬间转火则较难。',
-    figure: '坎雷萨德·埃伯洛克', connection: '职业大厅勇士',
-    history: '在术士的勇士记录中，坎雷萨德以痛苦专精为黑暗收割议会效力。',
-    champion: { id: 997, classSpecId: 133 }
+    figure: '古尔丹', connection: '腐蚀与汲取 · 风暴英雄',
+    history: '古尔丹先让腐蚀留在敌人身上，又借吸取生命慢慢养回自己的气力。痛苦术士熟悉的优势正是这样积起来的：时间每过一刻，对手都要再付一次代价。',
+    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/guldan/'
   },
   warlock_demonology: {
     ratings: [5, 4, 4, 5, 4, 2, 4, 3],
     summary: '召来不同恶魔，在需要发力之前把这支小队组织起来。打出完整一轮很有指挥感，目标提前倒下或突然转场都会打乱准备。',
-    figure: '萨奇尔', connection: '神器渊源',
-    history: '早在艾瑞达人倒向萨格拉斯之前，萨奇尔便精于召唤与束缚。恶魔学识术士所持的神器是他的颅骨。',
-    source: 'https://worldofwarcraft.blizzard.com/en-us/news/19941528'
+    figure: '古尔丹', connection: '恶魔召唤 · 地狱火堡垒',
+    history: '古尔丹占据地狱火堡垒，最终把阿克蒙德召到了德拉诺。对恶魔学识而言，最能说明术士力量的，往往是召唤法阵另一端究竟站着谁。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/story/timeline/chapter-29'
   },
   warlock_destruction: {
     ratings: [5, 3, 5, 4, 4, 2, 4, 3],
     summary: '用前几次施法攒下碎片，再把压力集中到混乱之箭上。重击和双目标交锋很有辨识度，读条中被迫搬家则要重新找时机。',
-    figure: '裘碧卡·碎影', connection: '职业大厅勇士',
-    history: '黑暗收割议会的裘碧卡在游戏勇士记录中被列为毁灭术士，是这条专精可追溯的人物。',
-    champion: { id: 619, classSpecId: 135 }
+    figure: '基尔加丹', connection: '萨格拉斯之墓 · 首领法术参照',
+    history: '基尔加丹施放末日决战时，整片战场都得为落下的火雨让路。这是毁灭术士容易认出的一幕：把破坏力集中在一点，再让周围一并燃烧。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/20863656'
   },
 };

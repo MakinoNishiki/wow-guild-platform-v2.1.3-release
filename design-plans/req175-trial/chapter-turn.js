@@ -3,7 +3,7 @@
 function createChapterTurn() {
   const styles = {leaf:'羊皮纸翻页', mist:'水晶雾镜', ink:'墨迹显影'};
   const params = new URLSearchParams(location.search);
-  let style = Object.hasOwn(styles,params.get('motion')) ? params.get('motion') : 'leaf';
+  let style = Object.hasOwn(styles,params.get('motion')) ? params.get('motion') : 'ink';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let overlay, cleanupTimer, replayTimer;
 
@@ -15,32 +15,18 @@ function createChapterTurn() {
   }
   reduced.addEventListener('change', cancel);
 
-  // A lightweight print of the outgoing spread. The live questions retain focus and handlers.
-  function capture(scene, paper, camera, reverse) {
+  function capture(scene, camera, reverse) {
     cancel();
     if (reduced.matches) return null;
     const veil = el('div','','turn-veil turn-' + style + (reverse ? ' reverse' : ''));
     veil.setAttribute('aria-hidden','true');
     veil.inert = true;
-    const sheet = el('div','','turn-sheet');
-    const art = el('aside','','turn-art');
-    sheet.style.height = scene.parentElement.clientHeight + 'px';
-    sheet.style.setProperty('--old-art-height',scene.offsetHeight + 'px');
-    art.append(camera.snapshot(),scene.querySelector('.plate').cloneNode(true));
-    sheet.append(art);
-    const copy = el('article','','turn-copy');
-    for (const child of paper.children) copy.append(child.cloneNode(true));
-    for (const node of copy.querySelectorAll('[id]')) node.removeAttribute('id');
-    for (const button of copy.querySelectorAll('button')) {
-      const label = el('span',button.textContent,button.className);
-      label.classList.add('printed-action');
-      button.replaceWith(label);
-    }
-    sheet.append(copy);
+    const sheet = camera.snapshot();
     veil.append(sheet,el('div','','turn-light'));
     return () => {
       if (reduced.matches) return;
-      scene.parentElement.append(veil);
+      // Keep the vignette and live caption above both paintings.
+      scene.querySelector('.scene-camera').after(veil);
       overlay = veil;
       const finish = () => { if (overlay === veil) cancel(); };
       sheet.addEventListener('animationend',finish,{once:true});
