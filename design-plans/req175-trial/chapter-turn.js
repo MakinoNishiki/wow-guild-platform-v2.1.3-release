@@ -47,7 +47,7 @@ function createChapterTurn() {
     const bar = el('nav','','motion-samples');
     bar.setAttribute('aria-label','转场小样');
     const heading = el('div','','sample-heading');
-    heading.append(el('strong','试映手记'),el('span','湿药箱 → 雾中哨声'));
+    heading.append(el('strong','试映手记'),el('span','湿药箱 → 被扯断的哨绳'));
     const buttons = el('div','','sample-buttons');
     const full = el('a','从序幕试玩','motion-entry');
     const replay = btn('重播',() => play(style));

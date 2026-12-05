@@ -49,3 +49,33 @@
 #portalCampaignModal p:empty,#portalCampaignModal small:empty,#portalCampaignModal [hidden]{display:none}
 @media(max-width:960px){#portalAdminBody .pa-shell{grid-template-columns:148px minmax(0,1fr);gap:18px}#portalAdminBody .pa-row{grid-template-columns:1fr auto}#portalAdminBody .pa-row-actions{grid-column:1/-1}}
 @media(max-width:700px){#portalAdminBody .pa-shell{grid-template-columns:minmax(0,1fr);gap:14px}#portalAdminBody .pa-nav{display:flex;overflow:auto;gap:10px;align-items:flex-end;border:0;border-bottom:1px solid var(--border-color);padding:0 0 8px}#portalAdminBody .pa-nav>h2{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}#portalAdminBody .pa-nav>div{flex:none}#portalAdminBody .pa-nav a{display:inline-block}#portalAdminBody .pa-row{grid-template-columns:1fr}#portalAdminBody .pa-tools{gap:8px}#portalCampaignModal .pa-pair{grid-template-columns:minmax(0,1fr)}}
+
+#portalAdminBody .pa-main{min-width:0}
+.pa-content:has(#analyticsPanel),.pa-content:has(#mdPanel){margin-top:16px}
+.pa-content #analyticsPanel{padding:16px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:8px;overflow-x:auto}
+.pa-content #mdTabs{flex-wrap:wrap}
+.pa-content #mdPanel{overflow-x:auto}
+.hc-ticket-desk{margin-top:16px}
+.hc-ticket-desk .hc-field{display:grid;gap:6px;font-size:13px;color:var(--text-secondary)}
+.hc-ticket-desk :is(select,textarea){box-sizing:border-box;max-width:100%;padding:8px 10px;color:var(--text-primary);background:var(--bg-primary);border:1px solid var(--border-color);border-radius:5px;font:inherit}
+.hc-ticket-desk [name="report-status"]{width:12em}
+.hc-ticket-desk .hc-status:empty{display:none}
+.hc-ticket-desk .hc-report{margin-block:16px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:8px;overflow:hidden}
+.hc-ticket-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--bg-secondary);border-bottom:1px solid var(--border-color);padding:12px 16px}
+.hc-ticket-head h3{font-size:16px;margin:0}
+.hc-ticket-number{font-variant-numeric:tabular-nums;color:var(--gold)}
+.hc-ticket-state{margin-inline-start:auto;border:1px solid currentColor;border-radius:12px;padding:2px 9px;font-size:12px;color:var(--text-secondary)}
+.hc-ticket-state[data-status=pending]{color:var(--gold)}
+.hc-ticket-fields{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 18px;align-items:baseline;margin:16px}
+.hc-ticket-fields dt,.hc-ticket-history time,.hc-ticket-desk .hc-hint{color:var(--text-secondary);font-size:13px}
+.hc-ticket-fields dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.hc-ticket-fields a{color:var(--gold)}
+.hc-ticket-history{margin:12px 16px;padding-top:10px;border-top:1px solid var(--border-color)}
+.hc-ticket-history summary{cursor:pointer}
+.hc-ticket-history ol{padding-inline-start:24px}
+.hc-ticket-history li{padding:5px}
+.hc-ticket-history time{display:inline-block;margin-inline-start:12px}
+.hc-ticket-history p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.hc-ticket-desk .hc-form{display:grid;gap:12px;margin:0;padding:14px 16px;background:var(--bg-secondary);border-top:1px solid var(--border-color)}
+.hc-ticket-desk .hc-form :is(select,button){justify-self:start}
+.hc-ticket-desk textarea{width:100%;resize:vertical}

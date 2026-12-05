@@ -25,10 +25,14 @@ async function verify() {
     await page.locator('.scene-camera img').evaluate(img => img.decode());
     await page.screenshot({path:path.join(os.tmpdir(),'req175-public-intro.png')});
     await page.getByRole('button',{name:'跟上车队'}).click();
-    for (const choice of [0,0,0,2,1,1]) {
+    for (const [index,choice] of [0,0,0,1,0,0,3,2,1,1].entries()) {
       const options = page.locator('.answers button');
       assert.equal(await options.count(),4);
       await options.nth(choice).click();
+      if (index === 1) {
+        await page.getByRole('heading',{name:'被扯断的哨绳'}).waitFor();
+        await page.getByRole('button',{name:'跟着守桥人去岔路'}).click();
+      }
     }
     await page.getByRole('heading',{name:'战士 · 武器'}).waitFor();
     assert.equal(await page.locator('#identity').isVisible(),false);
@@ -54,7 +58,7 @@ async function verify() {
     await mobile.getByRole('button',{name:'开始我的故事'}).click();
     await mobile.getByRole('button',{name:'跟上车队'}).click();
     await mobile.getByRole('heading',{name:'起雾前的装车'}).waitFor();
-    console.log('PASS 首页固定首卡、返回首页、序章、六次选择、武器结局、署名 PNG、手机收件人独立开局',url);
+    console.log('PASS 首页固定首卡、返回首页、序章、十次选择、武器结局、署名 PNG、手机收件人独立开局',url);
   } finally { await browser.close(); }
 }
 verify().catch(error => { console.error(error); process.exitCode = 1; });

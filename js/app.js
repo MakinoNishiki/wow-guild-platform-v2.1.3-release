@@ -20,7 +20,8 @@ const releaseTrial = { version: 'v3.6.0', date: '2026-12-04' };
 const releaseRosterInspect = { version: 'v3.6.1', date: '2026-12-04' };
 const releaseMistJourney = { version: 'v3.7.0', date: '2026-12-05' };
 const releasePortal = { version: 'v3.8.0', date: '2026-12-05' };
-const APP_VERSION = releasePortal.version;
+const releasePortalPatch = { version: 'v3.8.1', date: '2026-12-06' };
+const APP_VERSION = releasePortalPatch.version;
 
 let appData = {
   members: [],
@@ -9180,6 +9181,11 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req175-journey-art',...releasePortalPatch,type:'improve',typeLabel:'功能优化',title:'沿药车的行程逐页换景',summary:'从铜哨失窃、车尾争箱到木桥夺回药瓶，左页随每次抉择切换对应插画。',details:[]},
+  {id:'req226-report-ticket',...releasePortalPatch,type:'feature',typeLabel:'新增功能',title:'家宅举报可按工单号追踪',summary:'每条举报显示固定编号、举报人、被举报内容和处理记录。',details:[]},
+  {id:'req226-home-detail',...releasePortalPatch,type:'improve',typeLabel:'功能优化',title:'从时光徽章卡展开完整走势图',summary:'首页简介改为现有玩法，功能卡的跳转箭头移至右下角。',details:[]},
+  {id:'req226-report-layout',...releasePortalPatch,type:'fix',typeLabel:'修复BUG',title:'举报内容与处理表单分区显示',summary:'进入家宅举报默认列出全部工单，可以切换处理状态。',details:[]},
+  {id:'req226-admin-panels',...releasePortalPatch,type:'refactor',typeLabel:'模块调整',title:'在网站管理直接查看统计、维护游戏数据',summary:'从左栏选择栏目即可操作，返回首页统一使用主导航。',details:[]},
   {id:'req225-blue-news',...releasePortal,type:'feature',typeLabel:'新增功能',title:'在魔兽管家读官方蓝帖',summary:'按正式服、无限服和公告来源筛选。文章保留官方原文链接，有中文译文的蓝帖可以展开英文对照。',details:['首页展示最新八篇。阅读正文后可以点赞、评论，未发出的评论草稿保存在当前浏览器。']},
   {id:'req226-home-cards',...releasePortal,type:'improve',typeLabel:'功能优化',title:'从首页进入常用工具',summary:'职业与专精测试固定在第一张卡。时光徽章卡展示行情和走势，家宅房屋入口可以进入图鉴和分享。',details:[]},
   {id:'req226-admin',...releasePortal,type:'refactor',typeLabel:'模块调整',title:'首页活动、功能卡与举报进入网站管理',summary:'网站超管可以安排横幅、调整展示顺序和时间，并从同一入口查看访问统计和家宅举报。',details:[]},
@@ -16318,7 +16324,7 @@ function anxSyncAccess() {
     anxState = newAnalyticsState(owner);
     document.getElementById('analyticsPanel').replaceChildren();
   }
-  if (!anxCanView() && document.getElementById('page-analytics').classList.contains('active')) {
+  if (!anxCanView() && document.querySelector('#page-analytics.active, #page-site-admin.active .pa-content #analyticsPanel')) {
     iaSetHash('#/home');
     iaApplyRoute();
   }

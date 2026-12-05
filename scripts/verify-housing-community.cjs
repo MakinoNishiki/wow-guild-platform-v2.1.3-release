@@ -89,10 +89,13 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
 
   await admin.locator('#page-community [data-hc-admin]').click();
   let report = admin.locator('[data-report-id="' + reportId + '"]');
+  assert.equal(await admin.locator('[name="report-status"]').inputValue(), 'all');
+  await report.getByText('工单 #0001', {exact:true}).waitFor();
+  await report.getByText('木匠甲', {exact:true}).waitFor();
   await report.locator('select[name="decision"]').selectOption('hide_comment');
   await report.locator('textarea[name="note"]').fill('确认留言不符合友善交流要求，予以隐藏。');
   await report.getByRole('button', { name: '确认处理' }).click();
-  await admin.locator('#portalAdminBody').getByText('没有符合条件的举报', { exact: true }).waitFor();
+  await report.getByText('已处理', { exact: true }).waitFor();
   await guest.reload(); await root(guest).getByText('0 条留言', { exact: true }).waitFor();
   assert.equal((await db.query('select status from housing_build_comments where id=$1', [commentId])).rows[0].status, 'hidden');
   const notices = (await call('notifications', sessions[0])).data;
@@ -130,9 +133,10 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
   const workReport = (await db.query('select id from housing_community_reports where work_id=$1 and comment_id is null', [id])).rows[0].id;
   await admin.locator('#page-community [data-hc-admin]').click();
   const workReportUi = admin.locator('[data-report-id="' + workReport + '"]');
+  await workReportUi.getByText('工单 #0002', {exact:true}).waitFor();
   await workReportUi.locator('[name="decision"]').selectOption('hide_work');
   await workReportUi.locator('[name="note"]').fill('暂时下架核对来源'); await workReportUi.getByRole('button', { name: '确认处理' }).click();
-  await admin.locator('#portalAdminBody').getByText('没有符合条件的举报', { exact: true }).waitFor();
+  await workReportUi.getByText('已处理', { exact: true }).waitFor();
   assert.equal((await api('gallery?id=' + id + '&v=2')).status, 404);
   assert.equal((await api('copy-code', null, { id })).status, 404);
   assert.equal((await fetch(base + '/api/housing-builds/photo?id=' + imageId)).status, 404);
@@ -167,7 +171,7 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
   pass('管理员解除下架后作品保持草稿，由作者重新发布；驳回举报保留作品并给出结果回执');
 
   for (const role of ['anon', 'authenticated']) {
-    for (const table of ['housing_build_reactions', 'housing_build_comments', 'housing_community_reports', 'housing_community_notifications']) {
+    for (const table of ['housing_build_reactions', 'housing_build_comments', 'housing_community_reports', 'housing_admin_report_tickets', 'housing_community_notifications']) {
       const acl = await db.query('select has_table_privilege($1,$2,\'SELECT,INSERT,UPDATE,DELETE\') allowed', [role, table]); assert.equal(acl.rows[0].allowed, false);
     }
     const rpc = await db.query('select has_function_privilege($1,\'housing_community_action(uuid,text,jsonb)\',\'EXECUTE\') allowed', [role]); assert.equal(rpc.rows[0].allowed, false);

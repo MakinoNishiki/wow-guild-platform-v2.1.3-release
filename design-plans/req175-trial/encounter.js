@@ -1,4 +1,4 @@
-// 六幕累计量所在的尺度。维度依次为前压、照应、集中发力、预判、代价。
+// 专精向量按六个等权观察标定。旅程使用每次选择的平均倾向换算到同一尺度。
 // 基准描述本故事中各手记的行为侧重；不使用专精的八维玩法图作答题权重。
 const SPEC_VECTORS = {
   // 坦克
@@ -55,7 +55,7 @@ function journeyVector(answers) {
   for (const answer of answers) {
     answer.delta.forEach((value, axis) => { total[axis] += value; });
   }
-  return total;
+  return answers.length ? total.map(value => 6 * value / answers.length) : total;
 }
 
 function matchScore(player, baseline) {

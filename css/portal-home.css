@@ -8,17 +8,14 @@
 #page-home #homeCampaigns:not([hidden]){margin-bottom:16px}
 #page-home #homeHeadlines>p{margin:12px 0;color:var(--text-secondary)}
 #page-home .home-entry-title{display:flex;align-items:center;flex-wrap:wrap}
-#page-home .home-entry-arrow{margin-inline-start:auto}
+#homeModules a.home-entry-card{position:relative;padding-bottom:34px}
+#homeModules .home-entry-arrow{position:absolute;inset-inline-end:18px;bottom:10px;line-height:1}
 #homeModules .portal-token-card{cursor:default;position:relative}
 #homeModules .portal-token-card:hover{transform:none}
 #homeModules .portal-token-card>.home-token{display:block;margin:0;padding:0;border:0;background:transparent}
 .portal-token-card .home-token h2{color:var(--gold)}
-.portal-token-card .home-token-trend{min-width:0;display:flex;align-items:center;gap:6px}
-.portal-token-card .home-token-trend-title{margin:0}
-.portal-token-card .home-token-trend-title span{display:none}
-.portal-token-card .home-token-trend svg{width:72px;height:20px}
-.portal-token-card>.token-menu summary{display:inline-flex;min-height:28px;margin-top:6px;font-size:12px}
-.portal-token-card>.token-menu-body,.portal-token-card .token-menu-body{left:0;right:auto;width:min(390px,75vw)}
+.portal-token-card>.token-menu>summary{display:inline-flex;min-height:28px;margin-top:6px;font-size:12px}
+.portal-token-card .token-menu-body{position:absolute;top:100%;left:var(--token-offset,0px);right:auto;width:min(420px,calc(100vw - 32px));margin:0;padding-top:6px}
 #page-home .news-stats{display:inline-flex;align-items:center;gap:9px;white-space:nowrap;font-size:12px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
 #page-home .news-stats span{display:inline-flex;align-items:center;gap:3px}
 #page-home .news-stats svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}

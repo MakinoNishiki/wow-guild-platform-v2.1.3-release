@@ -4,7 +4,7 @@
   const names = {banners:'广告与排期',modules:'首页功能卡',reports:'家宅举报',analytics:'访问统计',library:'素材与版本',data:'游戏数据中心'};
   const groups = [['首页运营',['banners','modules']],['数据统计',['analytics']],['内容管理',['reports']],['站点资料',['library','data']]];
   const moduleNames = {trial:'职业与专精测试',fonts:'字体管理器',planner:'战术规划器',drops:'副本掉落',token:'时光徽章',news:'官方蓝帖',wishlist:'装备心愿单',ranks:'排行榜'};
-  const existing = {analytics:'#/analytics',library:'#/resources',data:'#/team/datacenter'};
+  let restorePanel;
   const modalId = 'portalCampaignModal';
   const uid = () => window.CloudSync?.getCachedUser()?.id;
   const allowed = () => !!uid() && !!window.MasterData?.isSuperadmin();
@@ -69,7 +69,7 @@
   }
   function chrome(){
     const nav=groups.map(([title,keys])=>'<div><h3>'+title+'</h3>'+keys.map(key=>'<a href="#/admin/'+key+'" '+(section===key?'aria-current="page"':'')+'>'+names[key]+'</a>').join('')+'</div>').join('');
-    host().innerHTML='<div class="pa-shell"><nav class="pa-nav" aria-label="网站管理"><h2>网站管理</h2>'+nav+'</nav><div class="pa-main"><div class="pa-heading"><h2>'+names[section]+'</h2><a href="#/home">查看首页 →</a></div><p class="pa-notice" role="status"></p><div class="pa-content"></div></div></div>';
+    host().innerHTML='<div class="pa-shell"><nav class="pa-nav" aria-label="网站管理"><h2>网站管理</h2>'+nav+'</nav><div class="pa-main"><div class="pa-heading"><h2>'+names[section]+'</h2></div><p class="pa-notice" role="status"></p><div class="pa-content"></div></div></div>';
   }
   async function refresh(){
     const stamp=version;
@@ -85,7 +85,24 @@
     window.addEventListener('beforeunload',protectChanges);
     const pane=host().querySelector('.pa-content');
     if(section==='reports'){HousingCommunity.mountAdmin(pane);return;}
-    if(existing[section]){pane.innerHTML='<a class="btn" href="'+existing[section]+'">打开'+names[section]+' →</a>';return;}
+    if (section === 'library') {
+      pane.innerHTML = '<a class="btn" href="#/resources">打开素材与版本 →</a>';
+      return;
+    }
+    if (section === 'analytics' || section === 'data') {
+      const analytics = section === 'analytics';
+      const panel = document.querySelector(analytics ? '#analyticsPanel' : '#page-datacenter > .card');
+      const originalParent = panel.parentNode;
+      restorePanel = () => originalParent.append(panel);
+      pane.append(panel);
+      if (analytics) {
+        anxSyncAccess();
+        if (anxCanView()) renderAnalytics(panel);
+      } else {
+        await renderDatacenter();
+      }
+      return;
+    }
     message('正在读取设置…');await refresh();
   }
   function closeEditor(){
@@ -99,6 +116,7 @@
     window.removeEventListener('beforeunload',protectChanges);
     if(document.getElementById(modalId)?.classList.contains('show'))closeModal(modalId);
     closeEditor();state=null;section=null;actor=null;pending=false;modulesDirty=false;
+    if (restorePanel) { restorePanel(); restorePanel = null; }
     host()?.replaceChildren();
   }
   function canLeave(){

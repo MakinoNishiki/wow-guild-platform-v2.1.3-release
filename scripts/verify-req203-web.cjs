@@ -103,7 +103,7 @@ async function main() {
     const eightPhotoMigration = fs.readFileSync(path.join(root, 'sql/51_req203_eight_screenshots.sql'), 'utf8');
     await db.query(eightPhotoMigration);
     await db.query(eightPhotoMigration);
-    const numbered = ['53_req207','54_req203','55_req207','56_req203','57_req209'];
+    const numbered = ['53_req207','54_req203','55_req207','56_req203','57_req209','66_req226'];
     for (const prefix of numbered) {
       const migrationFile = fs.readdirSync(path.join(root,'sql')).find(name => name.startsWith(prefix));
       assert.ok(migrationFile,'缺少迁移 ' + prefix);
