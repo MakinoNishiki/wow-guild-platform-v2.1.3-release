@@ -49,6 +49,24 @@ def article(url, product, title, source, date, summary, original, author='魔兽
                 author=author, digest=hashlib.sha256(original.encode()).hexdigest())
 
 
+def cn_product(title, description):
+    """Use an explicit product in the headline, or the subject of a moderation notice."""
+    def matches(text):
+        products = set()
+        if re.search(r'至暗之夜|正式服', text):
+            products.add('retail')
+        if re.search(r'[“「《"]无限[”」》"]|无限服|魔兽世界[》：: ]+无限', text):
+            products.add('forever')
+        return products
+
+    products = matches(title)
+    if not products and re.search(r'风纪|处罚|违规|封禁', title):
+        if re.search(r'怀旧|泰坦重铸|时光服', title + description):
+            return None
+        products = matches(description)
+    return next(iter(products)) if len(products) == 1 else None
+
+
 def china():
     fetched = set()
     for path in ['/news/', '/classic/news/index.html']:
@@ -62,15 +80,12 @@ def china():
             if url in fetched:
                 continue
             title = plain(title[1])
-            if '无限' in title and '至暗之夜' not in title:
-                product = 'forever'
-            elif '至暗之夜' in title and '无限' not in title:
-                product = 'retail'
-            else:
-                continue
             detail = re.search(r'class="list-desc">(.*?)</div>', content, re.S)
             date = re.search(r'data-time="([0-9-]+)"', content)
             desc = plain(detail[1]) if detail else ''
+            product = cn_product(title, desc)
+            if not product:
+                continue
             summary = ''
             if '24303009/' in url and all(word in desc for word in ['深穴','海加尔峰','奥妮克希亚']):
                 summary = '12 月 10 日开放三处团队副本：深穴、海加尔峰和奥妮克希亚的巢穴。官方公告列出了建议人数和入场要求。'
@@ -166,6 +181,7 @@ def atomic(path, content):
 
 def publish_snapshot(db, catalog, out):
     items = []
+    translations = json.loads(Path(__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
     for url, seq, payload in db.execute('SELECT r.url,r.seq,r.payload FROM revisions r JOIN (SELECT url,max(seq) seq FROM revisions GROUP BY url) s USING(url,seq)'):
         row = json.loads(payload)
         if REVIEWED.get(url) != row.get('textDigest', row['digest']):
@@ -176,12 +192,26 @@ def publish_snapshot(db, catalog, out):
             if npc:
                 row['termNote'] = f'原文涉及 Jaina。人物全名 Lady Jaina Proudmoore 在本机正式服为「{npc}」（NPC 244643，构建 71263）。'
         row['revision'] = seq
+        local = translations.get(url)
+        if local and (local['product'], local['digest']) == (row['product'], row['digest']):
+            row['translation'] = local['translation']
         row['history'] = [dict(time=time.strftime('%Y-%m-%d %H:%M',time.localtime(t)), title=json.loads(v)['title']) for t,v in db.execute('SELECT seen_at,payload FROM revisions WHERE url=? ORDER BY seq DESC',(url,))]
         items.append(row)
     items.sort(key=lambda x:x['date'], reverse=True)
     snapshot = dict(items=items, terms={k:dict(build=v['build'], count=len(v['names'])) for k,v in catalog.items()})
     template = (Path(__file__).resolve().parents[2] / 'design-plans/req225-blue-news/index.html').read_text(encoding='utf8')
-    atomic(out/'蓝帖资讯.html', template.replace('/*DATA*/null',json.dumps(snapshot,ensure_ascii=False).replace('<','\\u003c')))
+    page = template.replace('/*DATA*/null',json.dumps(snapshot,ensure_ascii=False).replace('<','\\u003c'))
+    # Keep exported news pages self-contained and use the site's class palette.
+    icon_map = (Path(__file__).resolve().parents[2] / 'js/iconMap.js').read_text(encoding='utf8')
+    page = page.replace('<script src="../../js/iconMap.js"></script>', '<script>' + icon_map + '</script>', 1)
+    reader_assets = Path(__file__).resolve().parents[2] / 'design-plans/req225-blue-news'
+    activity_js = (reader_assets / 'activity.js').read_text(encoding='utf8')
+    activity_css = (reader_assets / 'activity.css').read_text(encoding='utf8')
+    page = page.replace('<script src="activity.js"></script>', '<script>' + activity_js + '</script>', 1)
+    page = page.replace('<link rel="stylesheet" href="activity.css">', '<style>' + activity_css + '</style>', 1)
+    atomic(out/'官方蓝帖.html', page)
+    # Keep the old offline entry usable for readers who bookmarked it.
+    atomic(out/'蓝帖资讯.html', page)
 
 
 def run(out, game, watch):

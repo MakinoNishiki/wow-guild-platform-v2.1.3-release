@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>官方蓝帖 · 英中对照</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#10151d;color:#e8edf2;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1040px;margin:auto;padding:26px 22px 42px}h1,h2,p{margin:0}h1{font-size:26px}nav{margin:12px 0 24px;display:flex;gap:16px;flex-wrap:wrap}a{color:#f0cd8a}.proof{margin:16px 0 24px;padding:26px;background:#192230;border:1px solid #465264;border-radius:8px}.proof h2{margin-bottom:2px;font:600 25px/1.4 Georgia,"Microsoft YaHei",serif}.by,footer{color:#aabcca;font-size:13px}.rows{margin:18px 0}.row{display:grid;grid-template-columns:1fr 1fr;gap:26px;padding:14px 0;border-top:1px solid #354457}.row div{overflow-wrap:anywhere}.row small{display:block;color:#b4c5d4;padding-bottom:3px}.row div+div small{color:#f0cd8a}footer{border-left:2px solid #bc9b62;padding-left:12px}footer a{display:inline-block;margin:4px 12px 0 0}@media(max-width:650px){main{padding:14px}.proof{padding:16px}.row{grid-template-columns:1fr;gap:7px}}</style>
+<main><h1>官方蓝帖 · 英中对照</h1><p>三组样本均取自“无限”12 月职业调整的同一篇暴雪蓝帖。</p><nav><a href="#hunter">猎人</a><a href="#shaman">萨满祭司</a><a href="#paladin">圣骑士</a><a href="index.html">返回首页</a></nav><div id="proofs"></div></main>
+<script src="news-snapshot.js"></script><script>
+const item=blueNewsSnapshot.items.find(i=>i.url==='https://us.forums.blizzard.com/en/wow/t/2438971/1');
+const extract=html=>Array.from(new DOMParser().parseFromString(html,'text/html').querySelectorAll('li')).filter(li=>!li.querySelector('li')).map(li=>li.textContent.trim());
+const en=extract(item.bodyHtml),zh=extract(item.translation.bodyHtml);
+const cases=[
+ ['hunter','猎人 · 伤害、攻击强度与共享冷却',['Damage on all ranks','Hunter’s Mark','Strider Kick'], '“约 30%”保留了原文的近似口径。143 → 90 的单位是远程攻击强度；较低等级按相同比例下调。国服无限服职业介绍可核对奥术射击、陆行鸟踢击和瞄准射击。','https://wow.blizzard.cn/news/trr/24301515/'],
+ ['shaman','萨满祭司 · 冷却、命中与逐层加成',['Lightning Mastery','Maelstrom Weapon'], '本机无限服 zhCN 构建 71139 的技能名记录包含「闪电掌握」（16166）和「漩涡武器」（408498）。命中几率按天赋等级变化，闪电箭的伤害增益还要乘以实际层数。','https://wow.blizzard.cn/news/24315281/index.html'],
+ ['paladin','圣骑士 · 威胁值、吸收量与基础治疗',['Righteous Fury bonus','Seal of Fury will','Holy Shock base'], '本机无限服构建 71139 的技能 25780 对应「正义之怒」。33% → 80% 改的是威胁值加成，50% → 100% 改的是伤害转化为吸收量的比例。国服职业介绍可核对愤怒圣印和神圣震击。','https://wow.blizzard.cn/news/24302099/index.html']
+];
+function append(parent,tag,text,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
+for(const [id,title,prefixes,note,url] of cases){
+ const card=append(document.querySelector('#proofs'),'section','','proof');card.id=id;append(card,'h2',title);append(card,'p','美服官方蓝帖 · “无限”职业调整 · 12 月 4 日与 7 日分批上线','by');
+ const rows=append(card,'div','','rows');
+ for(const start of prefixes){const idx=en.findIndex(x=>x.startsWith(start));if(idx<0)throw Error(start);const row=append(rows,'div','','row');for(const [label,txt] of [['暴雪英文原文',en[idx]],['AI 翻译 · 国服术语',zh[idx]]]){const col=append(row,'div');append(col,'small',label);append(col,'p',txt)}}
+ const foot=append(card,'footer');append(foot,'p',note);for(const [label,href] of [['查看完整译文','reader.html#'+encodeURIComponent(item.url)],['暴雪英文原帖 ↗',item.url],['国服术语参考 ↗',url]])append(foot,'a',label).href=href;
+}
+</script></html>
