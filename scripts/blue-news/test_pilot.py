@@ -12,6 +12,20 @@ from terms import local_name
 
 
 class PilotChecks(unittest.TestCase):
+    def test_structured_body_and_preview(self):
+        url = 'https://wow.blizzard.cn/news/sample'
+        raw = ('<aside>其他区域</aside><div class="detail"><h2>猎人</h2><blockquote>开发说明</blockquote>'
+               '<ol><li><strong>数值</strong></li></ol><table><thead><tr><th colspan="2">调整</th>'
+               '</tr></thead><tbody><tr><td>100</td><td>110</td></tr></tbody></table>'
+               '<img src="/images/a.png" alt="效果" style="width:4px"><p>' + '甲'*90 + '</p></div>')
+        markup = pilot.sanitize_article(raw, url, detail_only=True)
+        self.assertIn('<blockquote>开发说明</blockquote>', markup)
+        self.assertIn('<th colspan="2">调整</th>', markup)
+        self.assertIn('src="https://wow.blizzard.cn/images/a.png"', markup)
+        self.assertNotIn('其他区域', markup)
+        self.assertNotIn('style=', markup)
+        self.assertEqual(len(pilot.with_content({'digest':'v1'}, markup)['preview']), 80)
+
     def test_versioned_lookup(self):
         catalog = {
             'forever': {'build': 71139, 'type': 'npc', 'names': {'4968': '吉安娜·普罗德摩尔'}},
@@ -36,6 +50,7 @@ class PilotChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             item = pilot.article('https://wow.blizzard.cn/news/sample', 'forever', '测试', '国服公告', '2026-12-01', '', 'v1')
+            pilot.with_content(item, '<p>测试</p>')
             def collect():
                 pilot.run(out, out / 'absent-game', False)
             with patch.object(pilot, 'china', return_value=[item]), patch.object(pilot, 'forum', return_value=[]):

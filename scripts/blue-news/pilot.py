@@ -11,6 +11,7 @@ import time
 from urllib import error, parse, request, robotparser
 
 from terms import local_name, read_names
+from richtext import sanitize_article
 
 FORUM = 'https://us.forums.blizzard.com/en/wow'
 CN = 'https://wow.blizzard.cn'
@@ -49,6 +50,7 @@ def article(url, product, title, source, date, summary, original, author='魔兽
 
 
 def china():
+    fetched = set()
     for path in ['/news/', '/classic/news/index.html']:
         page = fetch(CN + path)
         titles = 0
@@ -57,6 +59,8 @@ def china():
             if not title:
                 continue
             titles += 1
+            if url in fetched:
+                continue
             title = plain(title[1])
             if '无限' in title and '至暗之夜' not in title:
                 product = 'forever'
@@ -72,7 +76,12 @@ def china():
                 summary = '12 月 10 日开放三处团队副本：深穴、海加尔峰和奥妮克希亚的巢穴。官方公告列出了建议人数和入场要求。'
             if '24316984/' in url and '奖励' in desc:
                 summary = '开发团队回顾第 2 赛季奖励系统，并介绍下次大型内容更新的调整方向。'
-            yield article(url, product, title, '国服公告', date[1] if date else '', summary, title + '\n' + desc)
+            item = article(url, product, title, '国服公告', date[1] if date else '', summary, title + '\n' + desc)
+            markup = sanitize_article(fetch(url), url, detail_only=True)
+            if not markup:
+                raise ValueError('official article body unavailable: ' + url)
+            fetched.add(url)
+            yield with_content(item, markup)
         if not titles:
             raise ValueError('news list layout changed')
 
@@ -93,8 +102,10 @@ def forum(product):
         for post in {p['id']: p for p in posts}.values():
             if not post.get('staff') or post.get('primary_group_name') not in ('community-manager','blizzard','developer'):
                 continue
-            body = plain(post['cooked'])
-            if not body:
+            url = f"{FORUM}/t/{topic_id}/{post['post_number']}"
+            markup = sanitize_article(post['cooked'], url)
+            body = plain(markup)
+            if not body and '<img ' not in markup:
                 continue
             title = topic['title']
             summary = ''
@@ -104,16 +115,73 @@ def forum(product):
             if topic_id == 2437078 and post['post_number'] == 1 and 'prevented Death Knights from being able to Runeforge' in body:
                 title = '正式服热修：死亡骑士恢复符文熔铸'
                 summary = '美服 12 月 2 日热修修复了死亡骑士无法进行符文熔铸的问题。国服生效时间以国服公告为准。'
-            url = f"{FORUM}/t/{topic_id}/{post['post_number']}"
             item = article(url, product, title, '美服蓝帖', post['created_at'], summary, topic['title'] + '\n' + body, post['username'])
             item['originalTitle'] = topic['title']
-            yield item
+            yield with_content(item, markup)
+
+
+def with_content(item, markup):
+    item['bodyHtml'] = markup
+    item['preview'] = plain(markup)[:80]
+    item['textDigest'] = item['digest']
+    item['digest'] = hashlib.sha256((item['textDigest'] + markup).encode()).hexdigest()
+    return item
+
+
+def enrich_history(db, source):
+    """Hydrate older snapshot rows that have left the current index."""
+    candidates = db.execute('''SELECT r.url,r.seq,r.payload FROM revisions r
+        JOIN (SELECT url,max(seq) seq FROM revisions GROUP BY url) s USING(url,seq)
+        WHERE json_extract(r.payload,'$.bodyHtml') IS NULL''').fetchall()
+    for url, seq, payload in candidates:
+        item = json.loads(payload)
+        label = '国服官网' if item['source'] == '国服公告' else (
+            '无限服论坛' if item['product'] == 'forever' else '正式服论坛')
+        if source != label:
+            continue
+        if source == '国服官网':
+            markup = sanitize_article(fetch(url), url, detail_only=True)
+        else:
+            match = re.fullmatch(re.escape(FORUM) + r'/t/(\d+)/(\d+)', url)
+            if not match:
+                continue
+            topic = json.loads(fetch(url + '.json'))
+            post = next((p for p in topic['post_stream']['posts']
+                         if p['post_number'] == int(match[2]) and p.get('staff')
+                         and p.get('primary_group_name') in ('community-manager','blizzard','developer')), None)
+            if not post:
+                continue
+            markup = sanitize_article(post['cooked'], url)
+        if markup:
+            with_content(item, markup)
+            db.execute('UPDATE revisions SET digest=?,payload=? WHERE url=? AND seq=?',
+                       (item['digest'], json.dumps(item, ensure_ascii=False), url, seq))
 
 
 def atomic(path, content):
     tmp = path.with_suffix('.tmp')
     tmp.write_text(content, encoding='utf8')
     os.replace(tmp, path)
+
+
+def publish_snapshot(db, catalog, out):
+    items = []
+    for url, seq, payload in db.execute('SELECT r.url,r.seq,r.payload FROM revisions r JOIN (SELECT url,max(seq) seq FROM revisions GROUP BY url) s USING(url,seq)'):
+        row = json.loads(payload)
+        if REVIEWED.get(url) != row.get('textDigest', row['digest']):
+            row['summary'] = ''
+            row['title'] = row.get('originalTitle', row['title'])
+        if url == FORUM + '/t/2437078/1' and row['summary']:
+            npc = local_name(catalog, 'retail', 71263, 'npc', 244643)
+            if npc:
+                row['termNote'] = f'原文涉及 Jaina。人物全名 Lady Jaina Proudmoore 在本机正式服为「{npc}」（NPC 244643，构建 71263）。'
+        row['revision'] = seq
+        row['history'] = [dict(time=time.strftime('%Y-%m-%d %H:%M',time.localtime(t)), title=json.loads(v)['title']) for t,v in db.execute('SELECT seen_at,payload FROM revisions WHERE url=? ORDER BY seq DESC',(url,))]
+        items.append(row)
+    items.sort(key=lambda x:x['date'], reverse=True)
+    snapshot = dict(items=items, terms={k:dict(build=v['build'], count=len(v['names'])) for k,v in catalog.items()})
+    template = (Path(__file__).resolve().parents[2] / 'design-plans/req225-blue-news/index.html').read_text(encoding='utf8')
+    atomic(out/'蓝帖资讯.html', template.replace('/*DATA*/null',json.dumps(snapshot,ensure_ascii=False).replace('<','\\u003c')))
 
 
 def run(out, game, watch):
@@ -144,10 +212,16 @@ def run(out, game, watch):
             retry_at = 0
             try:
                 for item in collect():
-                    previous = db.execute('SELECT seq,digest FROM revisions WHERE url=? ORDER BY seq DESC LIMIT 1', (item['url'],)).fetchone()
+                    previous = db.execute('SELECT seq,digest,payload FROM revisions WHERE url=? ORDER BY seq DESC LIMIT 1', (item['url'],)).fetchone()
+                    if previous and previous[1] == item.get('textDigest') and 'bodyHtml' not in json.loads(previous[2]):
+                        db.execute('UPDATE revisions SET digest=?,payload=? WHERE url=? AND seq=?',
+                                   (item['digest'], json.dumps(item, ensure_ascii=False), item['url'], previous[0]))
+                        count += 1
+                        continue
                     if not previous or previous[1] != item['digest']:
                         db.execute('INSERT INTO revisions VALUES (?,?,?,?,?)', (item['url'], previous[0]+1 if previous else 1, item['digest'], now, json.dumps(item, ensure_ascii=False)))
                     count += 1
+                enrich_history(db, label)
             except (error.URLError, ValueError, KeyError, TimeoutError, OSError) as exc:
                 status = str(exc)[:180]
                 retry_at = now + 900
@@ -161,23 +235,7 @@ def run(out, game, watch):
             db.execute('INSERT INTO checks VALUES (?,?,?,?)', (label, now, status, retry_at))
             db.commit()
             print(label, count, status, flush=True)
-        items = []
-        for url, seq, payload in db.execute('SELECT r.url,r.seq,r.payload FROM revisions r JOIN (SELECT url,max(seq) seq FROM revisions GROUP BY url) s USING(url,seq)'):
-            row = json.loads(payload)
-            if REVIEWED.get(url) != row['digest']:
-                row['summary'] = ''
-                row['title'] = row.get('originalTitle', row['title'])
-            if url == FORUM + '/t/2437078/1' and row['summary']:
-                npc = local_name(catalog, 'retail', 71263, 'npc', 244643)
-                if npc:
-                    row['termNote'] = f'原文涉及 Jaina。人物全名 Lady Jaina Proudmoore 在本机正式服为「{npc}」（NPC 244643，构建 71263）。'
-            row['revision'] = seq
-            row['history'] = [dict(time=time.strftime('%Y-%m-%d %H:%M',time.localtime(t)), title=json.loads(v)['title']) for t,v in db.execute('SELECT seen_at,payload FROM revisions WHERE url=? ORDER BY seq DESC',(url,))]
-            items.append(row)
-        items.sort(key=lambda x:x['date'], reverse=True)
-        snapshot = dict(items=items, terms={k:dict(build=v['build'], count=len(v['names'])) for k,v in catalog.items()})
-        template = (Path(__file__).resolve().parents[2] / 'design-plans/req225-blue-news/index.html').read_text(encoding='utf8')
-        atomic(out/'蓝帖资讯.html', template.replace('/*DATA*/null',json.dumps(snapshot,ensure_ascii=False).replace('<','\\u003c')))
+        publish_snapshot(db, catalog, out)
         if not watch or time.time()+300 >= end:
             break
         time.sleep(300)
