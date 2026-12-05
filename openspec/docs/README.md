@@ -1,5 +1,7 @@
 # OpenSpec 文档结构与工作边界
 
+2026-12-05新增独立Change `changes/add-email-service/`（REQ-226），含proposal、design、tasks、specs/email-delivery/spec.md及[目录说明](../changes/add-email-service/docs/README.md)。初次规划后人工审查通过，已授权规范修订及apply一期开发；与资源管理Change独立，不修改主specs，不archive。最新开发及自测状态见tasks与REQ-226交付记录，真实发信、部署及运营验收分别记录。
+
 2026-12-03：使用本机 OpenSpec 2.2.0 初始化，工具集选择 `none`；不覆盖既有 AGENTS 或安装代理配置。本目录负责行为规格与开发任务，不保存资源二进制、账号备份或服务器密钥。
 
 ```text
