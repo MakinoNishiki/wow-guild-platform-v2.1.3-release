@@ -159,30 +159,30 @@ const specializationPortraits = {
   warrior_fury: {
     ratings: [4, 5, 4, 4, 4, 4, 3, 3],
     summary: '两把武器轮番出手，攒起怒气后趁激怒贴身猛攻。它的乐趣是一直有下一击，也因此很在意能在敌人身边站多久。',
-    figure: '瓦里安·乌瑞恩', connection: '双刃战法 · 风暴英雄',
-    history: '瓦里安的「狂怒双刃」让两手的斩击越接越快。狂怒战士也有这样的节奏：上一击刚收，另一只手已经挥了出去。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/varian/'
+    figure: '瓦里安·乌瑞恩', connection: '破碎海滩 · 双剑作战',
+    history: '破碎海滩上，联盟的飞船正在撤离。瓦里安独自落回地面，把萨拉迈尼一分为二。面对围上来的恶魔，他迎上去时双手各执一剑。狂怒战士会认得这个架势。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/story/timeline/chapter-30'
   },
   warrior_protection: {
     ratings: [5, 5, 5, 4, 5, 4, 4, 2],
     summary: '盾牌最值钱的时刻在挨打之前。预判下一轮攻击，提前格挡和吸收，就能让正面的连续重击很平稳。血线已经掉下去时，自我补救的余地较小。',
-    figure: '穆拉丁·铜须', connection: '前线战法 · 风暴英雄',
-    history: '山丘之王跃进敌阵，用雷霆一击压住周围的敌人，再以天神下凡扛住反扑。防护战士也常是最先跃进去、把敌人留在自己身边的人。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/muradin/'
+    figure: '耐萨里奥', connection: '防护神器 · 黑龙之鳞',
+    history: '你在破碎群岛举起的「大地守护者之鳞」，盾面取自耐萨里奥堕落前的一片龙鳞。那时他还守护着大地。后来黑龙成了死亡之翼，这片鳞却仍能替执盾的人挡下一击。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19942707'
   },
   paladin_holy: {
     ratings: [5, 4, 5, 3, 4, 2, 3, 5],
     summary: '跟着前排选站位，把圣光和紧急保护交到具体的人手里。单点救急鲜明，队伍分得很远时，得更早决定要跟谁走。',
-    figure: '乌瑟尔·光明使者', connection: '圣光治疗 · 风暴英雄',
-    history: '白银之手的乌瑟尔一手握锤，一手以圣光术救人。靠近交锋处，仍能把治疗送到最危急的同伴身上，这是他与神圣骑士相像的地方。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/uther/'
+    figure: '守护者提尔', connection: '神圣神器 · 白银之手',
+    history: '为了让同伴带着诺甘农圆盘逃走，提尔留下迎击追兵。他的战锤也随他一同失落。到了《军团再临》，神圣圣骑士亲手取回这柄「白银之手」，带它重返战场。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19942705'
   },
   paladin_protection: {
     ratings: [5, 4, 4, 5, 5, 2, 4, 4],
     summary: '用盾牌和圣光守住脚下的阵地，危险时还能把保护或治疗分给队友。长距离拖动敌群，会打乱自己的防守节奏。',
-    figure: '伊瑞尔', connection: '圣光守御 · 风暴英雄',
-    history: '伊瑞尔在重击将至时展开圣光屏障，承受的攻击反过来为她恢复生命。防护骑士同样讲究迎着危险站住，把守护用在那一下。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/yrel/'
+    figure: '守备官玛尔拉德', connection: '沙塔斯之战 · 舍身守护',
+    history: '在《德拉诺之王》的沙塔斯之战，黑手的战舰遭到炮击。重伤的玛尔拉德把最后一道圣光护盾留给伊瑞尔。防护圣骑士也会面临这样的决定：这一次，把保护交给谁？',
+    source: 'https://db.damijing.com/quest/34099'
   },
   paladin_retribution: {
     ratings: [5, 4, 4, 4, 4, 3, 3, 4],
@@ -208,16 +208,16 @@ const specializationPortraits = {
   deathknight_unholy: {
     ratings: [5, 5, 4, 5, 4, 1, 4, 3],
     summary: '先让疾病缠上敌群，再把亡灵仆从的攻势压上去。目标活得越久，布置越容易兑现；一转眼就倒下的小怪留给你的时间很少。',
-    figure: '阿尔萨斯·米奈希尔', connection: '亡者大军 · 风暴英雄',
-    history: '巫妖王举剑唤起食尸鬼，转眼间，一人的交锋成了亡者大军的围攻。邪恶死亡骑士传承的正是驱使亡者一同进攻的本领。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/arthas/'
+    figure: '阿尔萨斯·米奈希尔', connection: '冰冠堡垒 · 统御亡者',
+    history: '在冰冠堡垒，来讨伐巫妖王的人也可能成为天灾军团的一员。登上冰封王座后，冒险者还得一边迎战阿尔萨斯，一边应付他唤来的亡灵。邪恶死亡骑士熟悉的正是驱使亡者并肩作战的本领。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/23850850'
   },
   demonhunter_havoc: {
     ratings: [5, 4, 4, 5, 3, 5, 4, 3],
     summary: '双刃和位移让你能迅速贴近敌人、扫过侧翼再转身跟进。机动是主动选择角度的本钱，也要求你看清下一次落脚的位置。',
-    figure: '伊利丹·怒风', connection: '伊利达雷战法 · 风暴英雄',
-    history: '伊利丹挥着双刃掠过对手，转身又从另一个方向切回来。浩劫的味道就在这里：脚步和刀锋接在一起，敌人很难从你身边脱身。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/illidan/'
+    figure: '伊利丹·怒风', connection: '黑暗神殿 · 战刃与眼棱',
+    history: '黑暗神殿之巅，伊利丹升入空中，把两柄战刃掷向平台。埃辛诺斯烈焰随之现身，地面上的团队还要避开他的眼棱。多年以后，浩劫恶魔猎手也能亲手用眼棱扫过眼前的敌群。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/20855984'
   },
   demonhunter_vengeance: {
     ratings: [4, 4, 4, 5, 5, 5, 5, 4],
@@ -257,9 +257,9 @@ const specializationPortraits = {
   druid_restoration: {
     ratings: [3, 5, 4, 5, 3, 5, 4, 5],
     summary: '在队伍分开前先把持续治疗挂好，人已走远，照料仍在继续。擅长提前安排多人承伤；突发重伤时，更考验你手里还留了什么。',
-    figure: '玛法里奥·怒风', connection: '自然疗愈 · 风暴英雄',
-    history: '玛法里奥让愈合的力量在同伴身上持续生效；众人一齐遇险时，他以宁静照看整队人。恢复德鲁伊的本领，常常在伤势出现之前就已经铺下了。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/malfurion/'
+    figure: '玛法里奥·怒风', connection: '翡翠梦魇 · 净化大地',
+    history: '在翡翠梦魇迎战塞纳留斯时，队友可以往同一颗梦魇之种靠拢。玛法里奥会净化人数最多的那一处，原本即将与团队为敌的生灵转而前来相助。恢复德鲁伊熟悉这种提前照看的节奏。',
+    source: 'https://db.damijing.com/npc/104636'
   },
   evoker_devastation: {
     ratings: [5, 4, 4, 5, 3, 4, 3, 3],
@@ -285,9 +285,9 @@ const specializationPortraits = {
   hunter_beastmastery: {
     ratings: [4, 5, 5, 4, 3, 5, 4, 2],
     summary: '你和野兽一起追击，自己换位时，伙伴仍能咬住猎物。适合喜欢边走边打的人；宠物的位置和转火时机也需要你照看。',
-    figure: '雷克萨与米莎', connection: '人兽配合 · 风暴英雄',
-    history: '雷克萨一声令下，米莎便扑出去撞住敌人；她受了伤，他又亲手为她治疗。兽王猎人的战斗从来有两个主角。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/rexxar/'
+    figure: '雷克萨与米莎', connection: '至高岭 · 狩猎伙伴',
+    history: '在《军团再临》的任务「招募雷克萨」里，猎人要去至高岭找他。指路的人还特意提了一句，米莎也和他住在营地。对兽王猎人来说，这很亲切：并肩出猎的伙伴，收起武器以后也在身边。',
+    source: 'https://db.damijing.com/quest/42390'
   },
   hunter_marksmanship: {
     ratings: [5, 4, 5, 4, 3, 3, 4, 2],
@@ -306,9 +306,9 @@ const specializationPortraits = {
   mage_arcane: {
     ratings: [5, 3, 5, 4, 3, 4, 4, 1],
     summary: '先积蓄奥术能量，选定时刻集中倾泻。打好一轮的满足感很强，代价是必须兼顾资源和接下来能站定施法的时间。',
-    figure: '麦迪文', connection: '守护者的法术 · 风暴英雄',
-    history: '麦迪文打开传送门，让同伴穿过战场，再用奥术裂隙贯穿敌阵。看他怎样给魔力找准一个出口，就容易理解奥术法师为何如此看重出手的时机。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/medivh/'
+    figure: '麦迪文', connection: '黑色沼泽 · 开启黑暗之门',
+    history: '在时光之穴的黑色沼泽，麦迪文正在开启黑暗之门。时空裂隙接连出现，你得拦住穿过裂隙的敌人，让麦迪文有时间完成施法。玩奥术法师的人，会很珍惜队友替自己争来的那几秒。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19800902'
   },
   mage_fire: {
     ratings: [5, 4, 4, 5, 3, 4, 3, 1],
@@ -327,9 +327,9 @@ const specializationPortraits = {
   monk_brewmaster: {
     ratings: [4, 5, 4, 5, 5, 5, 4, 3],
     summary: '用醉拳把重击摊开，再选时机净化积下的伤害。你有时间处理来势汹汹的一击，也得留意账上还有多少伤害没还。',
-    figure: '陈·风暴烈酒', connection: '酒仙战法 · 风暴英雄',
-    history: '老陈扛着酒桶闯进人堆，挨打时仍能仰头喝一口酒，把眼前的重击缓一缓。酒桶、醉拳和那副从容模样，都能在酒仙身上认出来。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/chen/'
+    figure: '陈·风暴烈酒', connection: '四风谷 · 风暴烈酒酿酒厂',
+    history: '老陈到四风谷原是为了寻亲。进了自家的酿酒厂，他却发现猢狲在酒桶间撒欢，兔妖也钻了进来。走过这座地下城，再看酒仙武僧把酒桶带上战场，就知道「风暴烈酒」这几个字从哪里来。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/20402943'
   },
   monk_mistweaver: {
     ratings: [4, 5, 4, 4, 3, 5, 4, 5],
@@ -348,9 +348,9 @@ const specializationPortraits = {
   priest_discipline: {
     ratings: [5, 4, 4, 5, 3, 2, 3, 5],
     summary: '提前给将要受伤的人留下救赎，再用对敌攻势带回治疗量。伤害按预期到来时特别有成就感，等全团掉血才准备则会很吃力。',
-    figure: '安度因·乌瑞恩', connection: '攻守呼应 · 风暴英雄',
-    history: '安度因放出的神圣之星，在去程伤敌，回程治愈同伴。一道光同时顾到交锋的两端，很像戒律牧师一边施压、一边照应全队的思路。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/anduin/'
+    figure: '安度因·乌瑞恩', connection: '洛丹伦之战 · 战地牧师',
+    history: '在《争霸艾泽拉斯》的开场，安度因放下萨拉迈尼，唤来圣光。刚才还倒在他身边的联盟士兵重新站了起来。戒律牧师会认得他环顾战场的那个瞬间：敌人就在面前，目光却先落到了队友身上。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/media/video/battle-for-azeroth-cinematic-trailer'
   },
   priest_holy: {
     ratings: [5, 4, 5, 5, 2, 2, 3, 5],
@@ -383,16 +383,16 @@ const specializationPortraits = {
   rogue_subtlety: {
     ratings: [5, 3, 5, 4, 3, 5, 5, 2],
     summary: '借潜行和暗影选好位置，在短暂的优势中集中出手。你能决定何时贴近、何时消失，也要为窗口外的等待保留耐心。',
-    figure: '瓦莉拉·萨古纳尔', connection: '潜行战法 · 风暴英雄',
-    history: '瓦莉拉一消失，对手就得猜她会从哪儿出手。等到她从暗处现身，一记伏击便已落下。敏锐同样把最重的一击藏在现身的瞬间。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/valeera/'
+    figure: '瓦莉拉·萨古纳尔', connection: '地下堡伙伴 · 影舞步',
+    history: '在《至暗之夜》的地下堡，瓦莉拉可以陪你下到暮光地穴。看她使出影舞步，在几个敌人之间穿行，刀光从不同方向落下，就容易认出敏锐潜行者熟悉的进攻节奏。',
+    source: 'https://db.damijing.com/underbog/16557'
   },
   shaman_elemental: {
     ratings: [4, 5, 4, 5, 3, 3, 5, 3],
     summary: '从远处引动雷霆和熔岩，敌人聚在一起时能把元素攻势传过去。控场工具充足，但跑位前最好先想好下一次施法的位置。',
-    figure: '萨尔', connection: '元素施法 · 风暴英雄',
-    history: '萨尔让闪电链从一个敌人跃向下一个，再以地震撼动脚下的战场。即使把战锤放在一旁，你仍能从雷声里认出这位萨满。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/thrall/'
+    figure: '莱登', connection: '元素神器 · 莱登之拳',
+    history: '阿曼苏尔把这件能够驾驭风暴的武器交给莱登。莱登曾用它赋予魔古族生命，也用它迎战黑暗帝国。到了《军团再临》，把这股风暴握在掌中的人成了元素萨满。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19941529'
   },
   shaman_enhancement: {
     ratings: [5, 4, 5, 4, 3, 4, 5, 3],
@@ -404,16 +404,16 @@ const specializationPortraits = {
   shaman_restoration: {
     ratings: [5, 4, 4, 5, 3, 3, 5, 5],
     summary: '引来水流，在队友将要停留的地方布置治疗和图腾。大团聚在一起时格外得心应手；分散奔跑的战斗，更考验落点和时机。',
-    figure: '雷加尔·大地之怒', connection: '先祖治疗 · 风暴英雄',
-    history: '雷加尔的治疗链从一位同伴跃向下一位；有人快撑不住时，他就把先祖治疗留给那个人。这两种救场的时机，恢复萨满都很熟悉。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/rehgar/'
+    figure: '艾萨拉女王', connection: '恢复神器 · 潮汐权杖的来历',
+    history: '在成为纳迦以前，艾萨拉打造了一柄权杖，里面涌动着永恒之井尚未受污染的井水。《军团再临》的恢复萨满接过这柄权杖，让这份古老的治愈之力流向受伤的队友。',
+    source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19941529'
   },
   warlock_affliction: {
     ratings: [3, 5, 4, 5, 4, 2, 4, 4],
     summary: '让多种持续伤害在目标身上累积，人已转向别处，诅咒仍在起效。敌群活得够久时布局很有回报，瞬间转火则较难。',
-    figure: '古尔丹', connection: '腐蚀与汲取 · 风暴英雄',
-    history: '古尔丹先让腐蚀留在敌人身上，又借吸取生命慢慢养回自己的气力。痛苦术士熟悉的优势正是这样积起来的：时间每过一刻，对手都要再付一次代价。',
-    source: 'https://heroes-site-production-eks-prod-use1-01.heroesofthestorm.blizzard.com/zh-tw/heroes/guldan/'
+    figure: '古尔丹', connection: '暗夜要塞 · 灵魂之井',
+    history: '暗夜要塞之巅，古尔丹用灵魂虹吸把冒险者的灵魂碎片存进井底。等到黑暗收割降临，留在井里的灵魂一齐释放。痛苦术士也熟悉这种节奏，最沉的一击来自先前一点点积下的力量。',
+    source: 'https://db.damijing.com/instance/786'
   },
   warlock_demonology: {
     ratings: [5, 4, 4, 5, 4, 2, 4, 3],

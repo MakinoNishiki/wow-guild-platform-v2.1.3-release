@@ -309,7 +309,11 @@ async function run() {
             assert.equal(await entry.getByRole('link',{name:/任务记录/}).count(),1);
           }
         } else {
-          assert.match(await guide.getByRole('link',{name:'查看人物出处 ↗'}).getAttribute('href'),/^https:\/\//);
+          const source = await guide.getByRole('link',{name:'查看人物出处 ↗'}).getAttribute('href');
+          assert.match(source,/^https:\/\/(?:worldofwarcraft\.blizzard\.com\/|wow\.blizzard\.cn\/|db\.damijing\.com\/(?:quest|npc|underbog|instance)\/\d+$)/,c.id + ' 的人物出处必须指向魔兽世界资料');
+        }
+        for (const lore of await test.locator('.guide-lore').allTextContents()) {
+          assert.doesNotMatch(lore,/风暴英雄|風暴英雄|暴雪英霸|時空樞紐|时空枢纽|Heroes of the Storm/i);
         }
         const displayed = await guide.locator('.radar-label').allTextContents();
         assert.deepEqual(displayed.map(s => s.slice(0,2)),['爆发','持续','单体','范围','耐久','机动','控制','回复']);

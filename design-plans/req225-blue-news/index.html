@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>蓝帖资讯 · 魔兽管家</title>
+<style>
+:root{color-scheme:dark;--bg:#10151d;--panel:#192230;--line:#354050;--text:#e8edf2;--muted:#b0becb;--sky:#93c7ee;--gold:#e7c58a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 "Microsoft YaHei UI",sans-serif}header{border-bottom:1px solid var(--line)}header>div,main{max-width:980px;margin:auto;padding:16px 34px}header>div,nav,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header strong{color:var(--gold);letter-spacing:.08em}header small{margin-left:auto}main{padding-top:38px;padding-bottom:70px}h1{font:600 clamp(32px,4vw,48px)/1.2 "Microsoft YaHei UI",sans-serif;letter-spacing:-.035em;margin:0 0 20px}h2{line-height:1.45}nav{margin:20px 0}button,a{font:inherit}a{color:var(--sky);text-underline-offset:4px}button{color:var(--text);border:1px solid var(--line);background:var(--panel);padding:6px 16px;border-radius:5px;cursor:pointer}button:hover,button:focus-visible,a:focus-visible{outline:2px solid var(--sky)}button[aria-pressed=true]{color:#10202d;background:var(--sky)}article{padding:20px 0;border-top:1px solid var(--line)}article h2{margin:4px 0;font-size:22px}article h2 a{text-decoration:none;color:var(--text)}article h2 a:hover{text-decoration:underline}small,.meta{color:var(--muted)}.meta{font-size:14px}.type{color:var(--sky)}p{margin:9px 0}.body{font-size:20px;max-width:70ch;margin:26px 0}.actions{margin:22px 0}.box,dialog{padding:20px;border:1px solid var(--line);background:var(--panel);border-radius:8px}dialog{max-width:460px;color:var(--text)}dialog::backdrop{background:#000a}textarea{font:inherit;color:inherit;width:100%;background:var(--bg);padding:10px;border:1px solid var(--line);border-radius:4px}summary{cursor:pointer}.back{display:inline-block;margin-bottom:18px}button:disabled{opacity:.6}footer{margin-top:25px}section li{margin:8px 0;overflow-wrap:anywhere}@media(max-width:600px){main,header>div{padding:18px}.body{font-size:18px}}
+</style></head><body><header><div><strong>魔兽管家</strong><span>蓝帖资讯</span><small id="session">交互稿 · 游客</small></div></header><main id="main"></main>
+<dialog id="login"><h2>登录后参与讨论</h2><p>本机体验账号只用于试用点赞、评论和登录返回。正式账号无需在这里输入。</p><div class="actions"><button id="enter">使用体验账号</button><button id="cancel">继续浏览</button></div></dialog>
+<script>
+const data=/*DATA*/null;
+const main=document.querySelector('main'),dialog=document.querySelector('dialog');
+let filter='all',signed=false,article=null,afterLogin=null,draft='';
+const likes=new Set(),comments=new Map(),events=[],seen=new Set();
+function track(event,id){events.push({event,id,time:Date.now()})}
+const labels={forever:'无限服',retail:'正式服'};
+function node(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el}
+function button(text,fn){const b=node('button',text);b.onclick=fn;return b}
+function link(text,url,cls){const a=node('a',text,cls);a.href=url;return a}
+function idOf(item){return encodeURIComponent(item.url)}
+function meta(item){return node('div',[labels[item.product],item.source,item.author,item.date.slice(0,10)].join('　·　'),'meta type')}
+const observer=new IntersectionObserver(entries=>{for(const e of entries){const el=e.target;clearTimeout(el.exposure);if(e.intersectionRatio>=0.5)el.exposure=setTimeout(()=>{if(!el.isConnected||document.hidden||seen.has(el.dataset.id))return;seen.add(el.dataset.id);track('card_visible',el.dataset.id)},1000)}},{threshold:[0,.5]});
+function list(){main.append(node('h1','蓝帖资讯'));const nav=node('nav');for(const [key,title] of Object.entries({all:'全部',forever:'无限服',retail:'正式服'})){const b=button(title,()=>{filter=key;render()});b.setAttribute('aria-pressed',String(key===filter));nav.append(b)}main.append(nav);
+for(const item of data.items.filter(x=>filter==='all'||x.product===filter)){const card=node('article');card.dataset.id=item.url;const title=node('h2'),a=link(item.title,'#'+idOf(item));a.onclick=()=>track('card_open',item.url);title.append(a);card.append(meta(item),title);if(item.summary)card.append(node('p',item.summary));main.append(card);observer.observe(card)}
+if(!main.querySelector('article'))main.append(node('p','当前还没有收录该版本的资讯。'))}
+function requireUser(intent,fn){if(signed){fn();return}track('login_prompt_'+intent,article.url);afterLogin=fn;dialog.showModal()}
+function detail(item){main.append(link('←  返回资讯','#','back'),meta(item),node('h1',item.title));
+main.append(node('p',item.summary||'已收录官方原文。中文要点正在校对，可先阅读原帖。','body'));const original=link('阅读官方原文 ↗',item.url);original.target='_blank';original.rel='noopener';original.onclick=()=>track('source_open',item.url);main.append(original);
+if(item.termNote)main.append(node('p',item.termNote,'meta'));
+const details=node('details');details.append(node('summary','收录与修订记录（'+item.revision+'）'));item.history.forEach((h,i)=>details.append(node('p',h.time+'　'+(item.revision-i===1?'首次收录':'官方内容更新')+'　'+h.title)));main.append(details);
+const actions=node('div',undefined,'actions');const like=button(likes.has(item.url)?'已赞 · 1':'点赞',()=>requireUser('like',()=>{if(likes.has(item.url)){likes.delete(item.url);track('unlike',item.url)}else{likes.add(item.url);track('like',item.url)}render()}));actions.append(like);main.append(actions);
+const box=node('section',undefined,'box'),messages=comments.get(item.url)||[];box.append(node('h2','评论 · '+messages.length));const input=node('textarea');input.placeholder='说说你对这次改动的看法';input.maxLength=500;input.value=draft;input.oninput=()=>{draft=input.value};box.append(input);
+const notice=node('small','体验评论仅在当前页面会话中可见。');notice.setAttribute('role','status');const action=button(signed?'发表评论':'登录后评论',()=>{if(!signed){requireUser('comment',()=>{render();main.querySelector('textarea').focus()});return}const value=input.value.trim();if(!value){notice.textContent='先写下评论再发表。';return}messages.push(value);comments.set(item.url,messages);draft='';track('comment_submit',item.url);render()});box.append(action,document.createTextNode('　'),notice);const ul=node('ul');messages.forEach((v,i)=>{const li=node('li','体验账号　'+v+'　');li.append(button('删除',()=>{messages.splice(i,1);render()}));ul.append(li)});box.append(ul);main.append(box)}
+function render(){observer.disconnect();main.replaceChildren();if(!data){main.append(node('p','请打开采集生成的「蓝帖资讯.html」。'));return}let url;try{url=decodeURIComponent(location.hash.slice(1))}catch{url='invalid'}const next=data.items.find(x=>x.url===url);if(article!==next){draft='';if(next)track('detail_view',next.url)}article=next;if(article)detail(article);else if(url){main.append(node('p','此文章未收录在本次样本中。'),link('返回列表','#'))}else list()}
+document.querySelector('#enter').onclick=()=>{signed=true;document.querySelector('#session').textContent='交互稿 · 体验账号';dialog.close();track('login_return',article.url);const action=afterLogin;afterLogin=null;action?.()};
+document.querySelector('#cancel').onclick=()=>dialog.close();window.addEventListener('hashchange',render);render();
+</script></body></html>
