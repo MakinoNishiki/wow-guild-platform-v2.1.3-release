@@ -148,17 +148,11 @@ window.HousingCommunity = (() => {
     const entry = btn('社区举报管理', openAdmin); entry.dataset.hcAdmin = ''; container.append(entry);
   }
   function openAdmin() {
-    if (!isAdmin()) return;
-    let overlay = document.getElementById('housingCommunityAdmin');
-    if (!overlay) {
-      overlay = el('div', null, 'modal-overlay'); overlay.id = 'housingCommunityAdmin';
-      const modal = el('div', null, 'modal hc-admin'); modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', '社区举报管理');
-      const head = el('div', null, 'modal-header'); head.append(el('h2', '社区举报管理'), btn('关闭', () => closeModal(overlay.id)));
-      const body = el('div', null, 'modal-body'); body.id = 'hcAdminBody'; modal.append(head, body); overlay.append(modal); document.body.append(overlay);
-      overlay.addEventListener('click', event => { if (event.target === overlay) closeModal(overlay.id); });
-    }
-    openModal(overlay.id);
-    const body = document.getElementById('hcAdminBody'); body.replaceChildren();
+    if (isAdmin()) location.hash = '/admin/reports';
+  }
+  function mountAdmin(body) {
+    if (!body || !isAdmin()) return;
+    body.replaceChildren();
     const filter = select({ pending: '待处理', resolved: '已处理', rejected: '已驳回', all: '全部举报' }, 'report-status');
     const listing = el('div'), pager = el('div', null, 'hc-tools'), status = statusNode();
     body.append(field('举报状态', filter), status, listing, pager);
@@ -206,8 +200,6 @@ window.HousingCommunity = (() => {
     return { ...data, rows: data.rows.map(row => ({ ...row, id: 'hc-' + row.id, type: 'community' })) };
   }
   function reset() {
-    const modal = document.getElementById('housingCommunityAdmin');
-    if (modal) { if (modal.classList.contains('show')) closeModal(modal.id); modal.querySelector('.modal-body').replaceChildren(); }
     document.querySelectorAll('[data-hc-admin]').forEach(node => node.remove());
   }
   let badgeBusy = false;
@@ -229,5 +221,5 @@ window.HousingCommunity = (() => {
   document.addEventListener('visibilitychange', refreshBadge);
   setInterval(refreshBadge, 60000);
   setTimeout(refreshBadge, 3000);
-  return { request, reload, mutate, mount, adminEntry, openAdmin, notifications, reset };
+  return { request, reload, mutate, mount, adminEntry, openAdmin, mountAdmin, notifications, reset };
 })();

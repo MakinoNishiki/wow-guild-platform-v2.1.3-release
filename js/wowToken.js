@@ -7,7 +7,6 @@
   const menu = document.getElementById('tokenMenu');
   if (!home || !menu) return;
   const summary = menu.querySelector('summary');
-  const menuPrice = document.getElementById('tokenMenuPrice');
   // Both views use the same card markup. Give the second copy its own accessible heading and IDs.
   const detail = home.cloneNode(true);
   detail.querySelectorAll('[id]').forEach(node => { node.id = node.id.replace('homeToken', 'topToken'); });
@@ -58,7 +57,6 @@
     const usable = quote && Date.now() - quote.readAt < day;
     const stale = !usable || quote.stale || failed;
     const amount = usable ? formatGold.format(quote.gold) : '—';
-    menuPrice.textContent = usable ? (stale ? '上次 ' : '') + amount + ' 金' : '暂无报价';
     const message = usable
       ? (stale ? '更新暂缓，上次读取 ' : '本站读取 ') + formatReadTime.format(quote.readAt) + '（北京时间）'
       : '暂时无法取得报价，稍后自动重试';
@@ -74,7 +72,7 @@
   }
 
   async function refresh() {
-    if (loading || document.hidden || !menu.getClientRects().length) return;
+    if (loading || document.hidden || !home.getClientRects().length) return;
     loading = true;
     try {
       const response = await fetch('/api/wow-token/cn', { cache: 'no-store', signal: AbortSignal.timeout(12_000) });
@@ -134,7 +132,10 @@
       clearTimeout(leaveTimer);
       hoverOpen = false;
       menu.open = false;
-      if (started) return;
+      if (started) {
+        if (!lastQuote || Date.now()-lastQuote.readAt >= minute) void refresh();
+        return;
+      }
       started = true;
       schedule();
     }

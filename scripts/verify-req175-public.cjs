@@ -14,9 +14,9 @@ async function verify() {
     await context.route('**/api/track', route => route.fulfill({status:204}));
     const page = await context.newPage();
     await page.goto(origin, {waitUntil:'domcontentloaded'});
-    const second = page.locator('.ia-tabs > :nth-child(2)');
-    assert.equal(await second.innerText(),'职业与专精测试');
-    await second.click();
+    const first = page.locator('#homeModules > :first-child');
+    assert.equal(await first.getAttribute('data-home-module'),'trial');
+    await first.click();
     await page.getByRole('heading',{name:'来，火边还有个座。'}).waitFor();
     assert.equal(new URL(page.url()).pathname,'/trial/');
     await page.getByRole('link',{name:'返回魔兽管家首页'}).click();
@@ -54,7 +54,7 @@ async function verify() {
     await mobile.getByRole('button',{name:'开始我的故事'}).click();
     await mobile.getByRole('button',{name:'跟上车队'}).click();
     await mobile.getByRole('heading',{name:'起雾前的装车'}).waitFor();
-    console.log('PASS 首页卡片、导航第二位、序章、六次选择、武器结局、署名 PNG、手机收件人独立开局',url);
+    console.log('PASS 首页固定首卡、返回首页、序章、六次选择、武器结局、署名 PNG、手机收件人独立开局',url);
   } finally { await browser.close(); }
 }
 verify().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,19 @@
+[Unit]
+Description=Collect verified official World of Warcraft news for WoW Butler
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/wow-guild-platform
+EnvironmentFile=/opt/wow-guild-platform/.env
+ExecStart=/usr/bin/python3 -B scripts/blue-news/publish.py --collect --seed-if-needed --out /var/lib/wow-butler-blue-news
+DynamicUser=yes
+StateDirectory=wow-butler-blue-news
+StateDirectoryMode=0700
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+TimeoutStartSec=12min

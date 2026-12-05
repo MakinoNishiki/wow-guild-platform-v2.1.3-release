@@ -76,8 +76,12 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
   const reportId = (await db.query('select id from housing_community_reports where work_id=$1 and comment_id=$2', [id, commentId])).rows[0].id;
   assert.equal((await call('report', sessions[0], { id: randomUUID(), work_id: id, comment_id: commentId, reason: 'abuse', details: '再次提交' })).data.id, reportId);
   assert.equal((await call('notifications', sessions[1])).data.rows.length, 0);
-  await author.locator('#iaUserCenterBtn').click();
-  await author.locator('[data-tab="notifications"]').click();
+  async function openInbox(page) {
+    await page.locator('#userMenuTrigger').click();
+    await page.locator('#userMenuDropdown').getByRole('button', { name: '通知', exact: true }).click();
+    assert.equal(await page.locator('#userCenterModal [data-hc-admin]').count(), 0);
+  }
+  await openInbox(author);
   try { await author.locator('#notificationList').getByText(/举报已收到/).waitFor(); }
   catch (error) { throw new Error('通知UI: ' + await author.locator('#notificationList').innerText() + '; 回读: ' + JSON.stringify(await author.evaluate(() => CloudSync.getNotifications()))); }
   await author.locator('#userCenterModal .modal-close').click();
@@ -88,7 +92,7 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
   await report.locator('select[name="decision"]').selectOption('hide_comment');
   await report.locator('textarea[name="note"]').fill('确认留言不符合友善交流要求，予以隐藏。');
   await report.getByRole('button', { name: '确认处理' }).click();
-  await admin.locator('#hcAdminBody').getByText('没有符合条件的举报', { exact: true }).waitFor();
+  await admin.locator('#portalAdminBody').getByText('没有符合条件的举报', { exact: true }).waitFor();
   await guest.reload(); await root(guest).getByText('0 条留言', { exact: true }).waitFor();
   assert.equal((await db.query('select status from housing_build_comments where id=$1', [commentId])).rows[0].status, 'hidden');
   const notices = (await call('notifications', sessions[0])).data;
@@ -97,7 +101,7 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
   const receiptId = notices.rows[0].id;
   await call('read', sessions[1], { id: receiptId });
   assert.equal((await db.query('select is_read from housing_community_notifications where id=$1', [receiptId])).rows[0].is_read, false);
-  await author.locator('#iaUserCenterBtn').click(); await author.locator('[data-tab="notifications"]').click();
+  await openInbox(author);
   await author.locator('#notificationList').getByText(/举报处理结果/).waitFor();
   await author.getByRole('button', { name: '全部已读', exact: true }).click();
   await author.waitForFunction(() => !document.querySelector('#notificationList .unread'));
@@ -112,7 +116,7 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
   await admin.waitForFunction(() => document.querySelector('[data-report-id] summary')?.textContent.includes('2'));
   await admin.screenshot({ path: path.join(output, 'community-admin-1366.png') });
   await guest.reload(); await root(guest).getByText('1 条留言', { exact: true }).waitFor();
-  await admin.locator('#housingCommunityAdmin').getByRole('button', { name: '关闭', exact: true }).click();
+  await admin.goBack();
   await other.reload(); other.once('dialog', dialog => dialog.accept());
   await root(other).getByRole('button', { name: '删除留言', exact: true }).click();
   await root(other).getByText('0 条留言', { exact: true }).waitFor();
@@ -128,7 +132,7 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
   const workReportUi = admin.locator('[data-report-id="' + workReport + '"]');
   await workReportUi.locator('[name="decision"]').selectOption('hide_work');
   await workReportUi.locator('[name="note"]').fill('暂时下架核对来源'); await workReportUi.getByRole('button', { name: '确认处理' }).click();
-  await admin.locator('#hcAdminBody').getByText('没有符合条件的举报', { exact: true }).waitFor();
+  await admin.locator('#portalAdminBody').getByText('没有符合条件的举报', { exact: true }).waitFor();
   assert.equal((await api('gallery?id=' + id + '&v=2')).status, 404);
   assert.equal((await api('copy-code', null, { id })).status, 404);
   assert.equal((await fetch(base + '/api/housing-builds/photo?id=' + imageId)).status, 404);
@@ -157,7 +161,7 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
   const dismiss = admin.locator('[data-report-id="' + dismissedId + '"]');
   await dismiss.locator('[name="note"]').fill('核对后未发现违规');
   await dismiss.getByRole('button', { name: '确认处理' }).click();
-  await admin.locator('#hcAdminBody').getByText('没有符合条件的举报', { exact: true }).waitFor();
+  await admin.locator('#portalAdminBody').getByText('没有符合条件的举报', { exact: true }).waitFor();
   assert.equal((await db.query('select status from housing_community_reports where id=$1', [dismissedId])).rows[0].status, 'rejected');
   assert.equal((await api('gallery?id=' + id + '&v=2')).status, 200);
   pass('管理员解除下架后作品保持草稿，由作者重新发布；驳回举报保留作品并给出结果回执');
@@ -170,6 +174,6 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
   }
   await assert.rejects(db.query("select housing_community_action($1,'moderate',$2)", [sessions[0].user.id, { id: workReport, decision: 'restore_work', note: '越权尝试' }]), /仅平台管理员/);
   pass('社区表与RPC拒绝游客/普通账号直连；数据库再次核验管理员身份');
-  await admin.locator('#housingCommunityAdmin').getByRole('button', { name: '关闭', exact: true }).click();
+  await admin.goBack();
   await db.query('delete from housing_builds where id=$1', [id]);
 };

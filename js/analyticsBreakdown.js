@@ -6,7 +6,8 @@ const ANX_EVENT_LABEL = {
   decor_plan_add: '将家具加入方案单', decor_plan_save: '保存方案单',
   decor_plan_create: '创建方案单', decor_plan_switch: '切换方案单',
   decor_plan_export_text: '复制方案单文本', decor_plan_export_image: '导出方案单图片',
-  font_apply_success: '应用字体并回读成功', raid_roster_apply: '应用出战名单并重算'
+  font_apply_success: '应用字体并回读成功', raid_roster_apply: '应用出战名单并重算',
+  home_banner_visible: '看见首页活动', home_banner_click: '打开首页活动', blue_news_interaction: '官方蓝帖阅读与互动'
 };
 function anxEsc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

@@ -1,0 +1,51 @@
+/* Website management uses the site theme and keeps long campaign names inside their row. */
+#portalAdminBody{color:var(--text-primary)}
+#portalAdminBody .pa-shell{display:grid;grid-template-columns:172px minmax(0,870px);gap:clamp(18px,2.6vw,40px);max-width:1110px;margin:12px auto 40px;align-items:start}
+#portalAdminBody .pa-nav{display:grid;gap:20px;border-right:1px solid var(--border-color);padding:12px 14px 12px 0}
+#portalAdminBody .pa-nav h2{font-size:18px;margin:0}
+#portalAdminBody .pa-nav h3{font-size:12px;font-weight:500;color:var(--text-secondary);margin:0 0 5px}
+#portalAdminBody .pa-nav a{display:block;text-decoration:none;border-left:2px solid transparent;border-radius:4px;padding:6px 8px;color:var(--text-primary)}
+#portalAdminBody .pa-nav a:hover{background:var(--bg-secondary)}
+#portalAdminBody .pa-nav a[aria-current]{border-color:var(--gold);background:var(--bg-card,var(--bg-secondary));color:var(--gold)}
+#portalAdminBody .pa-heading,#portalAdminBody .pa-tools,#portalAdminBody .pa-actions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#portalAdminBody .pa-heading h2{margin:0;font-size:clamp(24px,2.5vw,34px)}
+#portalAdminBody .pa-heading a{color:var(--blue-highlight);font-size:14px}
+#portalAdminBody .pa-notice{margin:8px 0;color:var(--text-secondary)}
+#portalAdminBody .pa-notice:empty{margin:0}
+#portalAdminBody .pa-tools{margin:12px 0 16px}
+#portalAdminBody .pa-tools p,#portalAdminBody .pa-empty,#portalAdminBody .pa-panel>p{color:var(--text-secondary);font-size:13px}
+#portalAdminBody .pa-tools p,#portalAdminBody .pa-empty{margin:0}
+#portalAdminBody .pa-panel,#portalAdminBody .pa-slot{background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:7px}
+#portalAdminBody .pa-panel{padding:18px;margin-top:16px}
+#portalAdminBody .pa-panel h3,#portalAdminBody .pa-slot h3{margin:0}
+#portalAdminBody .pa-slot{margin-bottom:12px;overflow:hidden}
+#portalAdminBody .pa-slot-head{display:flex;align-items:center;gap:9px;padding:9px 12px}
+#portalAdminBody .pa-slot-head h3{font-size:15px;color:var(--gold);white-space:nowrap}
+#portalAdminBody .pa-slot-head>span{color:var(--text-secondary);min-width:0;overflow-wrap:anywhere;font-size:13px}
+#portalAdminBody .pa-shifts{display:flex;gap:4px;margin-left:auto;flex:none}
+#portalAdminBody .pa-grip{cursor:grab;padding:4px 9px;font-size:18px}
+#portalAdminBody .pa-drop{outline:2px solid var(--gold);outline-offset:-2px}
+#portalAdminBody .pa-row{border-top:1px solid var(--border-color);background:var(--bg-card,var(--bg-primary));display:grid;align-items:center;grid-template-columns:minmax(140px,1fr) auto auto;gap:12px;padding:12px}
+#portalAdminBody .pa-row strong{display:block;overflow-wrap:anywhere}
+#portalAdminBody .pa-row small,#portalAdminBody .pa-date{display:block;color:var(--text-secondary);font-size:12px}
+#portalAdminBody .pa-date{font-variant-numeric:tabular-nums}
+#portalAdminBody .pa-row-actions,#portalAdminBody .pa-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start}
+#portalAdminBody .pa-empty{padding:12px}
+#portalAdminBody .pa-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(196px,100%),1fr));gap:8px;margin:16px 0}
+#portalAdminBody .pa-picker label{display:flex;align-items:center;gap:7px;min-height:42px;padding:8px;border:1px solid var(--border-color);border-radius:4px;white-space:nowrap}
+#portalAdminBody .pa-picker label input{width:auto;margin:0;flex:none}
+#portalAdminBody .pa-picker label small,#portalAdminBody .pa-actions output{color:var(--text-secondary);font-size:12px}
+#portalAdminBody .pa-actions{align-items:center;gap:12px}
+#portalCampaignModal .modal{max-width:min(580px,96vw)}
+#portalCampaignModal form{display:flex;min-height:0;flex-direction:column}
+#portalCampaignModal .pa-fields,#portalCampaignModal .pa-field{display:grid;gap:6px;align-content:start}
+#portalCampaignModal .pa-fields{gap:14px}
+#portalCampaignModal .pa-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#portalCampaignModal .pa-field{min-width:0;font-size:14px}
+#portalCampaignModal .pa-field input,#portalCampaignModal .pa-field select,#portalCampaignModal .pa-field textarea{max-width:100%;min-width:0}
+#portalCampaignModal .pa-image-note{color:var(--text-secondary)}
+#portalCampaignModal .pa-preview{max-width:100%;width:100%;height:110px;object-fit:contain;background:var(--bg-primary);border-radius:4px}
+#portalCampaignModal .pa-error,#portalAdminBody .pa-error{color:var(--error,#ff9b92)}
+#portalCampaignModal p:empty,#portalCampaignModal small:empty,#portalCampaignModal [hidden]{display:none}
+@media(max-width:960px){#portalAdminBody .pa-shell{grid-template-columns:148px minmax(0,1fr);gap:18px}#portalAdminBody .pa-row{grid-template-columns:1fr auto}#portalAdminBody .pa-row-actions{grid-column:1/-1}}
+@media(max-width:700px){#portalAdminBody .pa-shell{grid-template-columns:minmax(0,1fr);gap:14px}#portalAdminBody .pa-nav{display:flex;overflow:auto;gap:10px;align-items:flex-end;border:0;border-bottom:1px solid var(--border-color);padding:0 0 8px}#portalAdminBody .pa-nav>h2{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}#portalAdminBody .pa-nav>div{flex:none}#portalAdminBody .pa-nav a{display:inline-block}#portalAdminBody .pa-row{grid-template-columns:1fr}#portalAdminBody .pa-tools{gap:8px}#portalCampaignModal .pa-pair{grid-template-columns:minmax(0,1fr)}}

@@ -16,7 +16,6 @@ except ImportError:
     pass  # Windows由调用进程的时间/输入预算限制；生产Linux再加内存和CPU硬限。
 
 from PIL import Image
-from fontTools.ttLib import TTFont
 Image.MAX_IMAGE_PIXELS = 40_000_000
 warnings.simplefilter("error", Image.DecompressionBombWarning)
 
@@ -60,6 +59,7 @@ elif kind == "image":
     result = {"kind": "image", "extension": "png", "mime": "image/png",
               "metadata": {"width": width, "height": height}}
 elif kind == "font":
+    from fontTools.ttLib import TTFont
     with source.open("rb") as file:
         signature = file.read(4)
     if signature not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):

@@ -179,7 +179,7 @@ def atomic(path, content):
     os.replace(tmp, path)
 
 
-def publish_snapshot(db, catalog, out):
+def snapshot_data(db, catalog):
     items = []
     translations = json.loads(Path(__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
     for url, seq, payload in db.execute('SELECT r.url,r.seq,r.payload FROM revisions r JOIN (SELECT url,max(seq) seq FROM revisions GROUP BY url) s USING(url,seq)'):
@@ -198,7 +198,11 @@ def publish_snapshot(db, catalog, out):
         row['history'] = [dict(time=time.strftime('%Y-%m-%d %H:%M',time.localtime(t)), title=json.loads(v)['title']) for t,v in db.execute('SELECT seen_at,payload FROM revisions WHERE url=? ORDER BY seq DESC',(url,))]
         items.append(row)
     items.sort(key=lambda x:x['date'], reverse=True)
-    snapshot = dict(items=items, terms={k:dict(build=v['build'], count=len(v['names'])) for k,v in catalog.items()})
+    return dict(items=items, terms={k:dict(build=v['build'], count=len(v['names'])) for k,v in catalog.items()})
+
+
+def publish_snapshot(db, catalog, out):
+    snapshot = snapshot_data(db, catalog)
     template = (Path(__file__).resolve().parents[2] / 'design-plans/req225-blue-news/index.html').read_text(encoding='utf8')
     page = template.replace('/*DATA*/null',json.dumps(snapshot,ensure_ascii=False).replace('<','\\u003c'))
     # Keep exported news pages self-contained and use the site's class palette.

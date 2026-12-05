@@ -19,7 +19,8 @@ const releaseResourceAdmin = { version: 'v3.5.8', date: '2026-12-04' };
 const releaseTrial = { version: 'v3.6.0', date: '2026-12-04' };
 const releaseRosterInspect = { version: 'v3.6.1', date: '2026-12-04' };
 const releaseMistJourney = { version: 'v3.7.0', date: '2026-12-05' };
-const APP_VERSION = releaseMistJourney.version;
+const releasePortal = { version: 'v3.8.0', date: '2026-12-05' };
+const APP_VERSION = releasePortal.version;
 
 let appData = {
   members: [],
@@ -1265,7 +1266,6 @@ async function loadNotifications() {
   const container = document.getElementById('notificationList');
   const badge = document.getElementById('notifBadge');
   if (!container) return;
-  window.HousingCommunity?.adminEntry(container.parentElement.querySelector('.uc-header-row'));
   try {
     const notifications = await window.CloudSync.getNotifications();
     
@@ -1420,7 +1420,7 @@ async function cloudCrud(dataType, operation, payload, options = {}) {
 
     // 2. 重新读取数据库最新状态并更新 appData
     const refreshed = await window.CloudSync.reloadData(dataType, payload);
-    if (dataType === 'resourceAdmin') return {success:true,row:refreshed};
+    if (dataType === 'resourceAdmin' || dataType === 'portalAdmin') return {success:true,row:refreshed};
     // 战报由管理端逐条回读核对，不缓存私有草稿或预览凭据。
     if (dataType === 'guildBattleReport' || dataType === 'guildRecruitment' || dataType === 'guildRoles') return { success: true, row: refreshed };
     // 作者的原始蓝图仅用于本次编辑，单条云端回读后返回，不写进公会缓存。
@@ -1680,6 +1680,7 @@ async function handleLogin() {
     // 检查是否有公会
     const guilds = window.CloudSync.getUserGuilds();
     showAuthError(''); // 成功路径清除瞬时状态，视图随后切换
+    if (returnToBluePost()) return;
     if (guilds.length === 0) {
       // 任务书 #59 WP1：登录无公会不再强制公会表单——进登录态壳，团队 tab 落引导卡；
       // 当前 hash 有效则尊重（D2 组单登录往返），无 hash 默认 '#/home'
@@ -1729,6 +1730,7 @@ async function handleRegister() {
     showAuthError('');
     // 任务书 #56：REQ-141 WP3 埋点（事件名见 docs/开发规范.md 埋点纪律章）
     if (window.WBTrack) WBTrack.event('user_register');
+    if (returnToBluePost()) return;
     iaEnterShell();
     updateCloudUI();
     updatePermissionUI();
@@ -2300,6 +2302,7 @@ const pageTitles = {
   datacenter: '数据中心',
   analytics: '访问统计',
   resources: '资源管理',
+  'site-admin': '网站管理',
   lootdrop: '副本掉落', // 任务书 #28 WP5（REQ-086）：原「数据公示」更名 + 双壳嵌入
   decor: '家宅图鉴', // 任务书 #51（REQ-137 一期）：双壳登录壳页签，只读
   'decor-plan': '我的方案单', // 任务书 #58-WP2-1：方案单独立页（形态B，「家宅」组内增量）
@@ -2454,11 +2457,12 @@ function updatePageHeading(activePage, title) {
 }
 
 function switchPage(pageName, routeHash) {
+  if (pageName === 'site-admin' && !window.MasterData?.isSuperadmin()) pageName = 'home';
+  if (pageName !== 'site-admin' && document.getElementById('page-site-admin').classList.contains('active')) window.PortalAdmin?.unmount();
   if (pageName === 'resources' && !window.ResourceAdmin?.canView()) pageName = 'home';
   if (pageName === 'analytics' && !anxCanView()) pageName = 'home';
   Workspaces.show(pageName);
   if (pageName !== 'decor') window.DecorCatalog?.hideDetail();
-  window.WowToken?.pageChanged();
   // 切换导航激活状态
   document.querySelectorAll('.nav-item').forEach(item => {
     item.classList.toggle('active', item.dataset.page === pageName);
@@ -2470,6 +2474,12 @@ function switchPage(pageName, routeHash) {
   });
   const activePage = document.getElementById(`page-${pageName}`);
   activePage.classList.add('active');
+  window.WowToken?.pageChanged();
+  if (pageName === 'home') window.PortalHome?.refresh();
+  if (pageName === 'site-admin') {
+    document.getElementById('page-site-admin').dataset.route = routeHash || '#/admin';
+    window.PortalAdmin.mount((routeHash || '').split('/')[2] || 'banners');
+  }
   
   // 更新标题
   updatePageHeading(activePage, pageTitles[pageName]);
@@ -2536,7 +2546,7 @@ function switchPage(pageName, routeHash) {
   // team-guide 不写 hash——路由守卫落引导卡时保留用户目标 hash 不改写（如 '#/team/members'）；
   // 与 iaApplyRoute 间经 iaLastHash 防环（hash 相同则不触发二次路由）。
   if (typeof iaSetHash === 'function' && pageName !== 'team-guide') {
-    iaSetHash(['community','decor','personal','rankings'].includes(pageName) && routeHash ? routeHash : iaKeyToHash(pageName));
+    iaSetHash(['community','decor','personal','rankings','site-admin'].includes(pageName) && routeHash ? routeHash : iaKeyToHash(pageName));
     iaPaintRoute(pageName, iaTabOfPage(pageName));
   }
 }
@@ -2639,6 +2649,7 @@ function iaSetHash(h) {
 }
 
 function iaKeyToHash(key) {
+  if (key === 'site-admin') return '#/admin';
   if (key === 'resources') return '#/resources';
   if (key === 'analytics') return '#/analytics';
   if (key === 'rankings' || key === 'personal') return '#/' + key;
@@ -2655,7 +2666,7 @@ function iaTabOfPage(page) {
   if (['personal','characters','claims','privacy','assets'].includes(page)) return 'personal';
   if (page === 'decor' || page === 'decor-plan' || page === 'community') return 'house';
   if (page === 'home') return null;
-  if (['changelog', 'lootdrop', 'rankings', 'analytics','resources'].includes(page)) return page;
+  if (['changelog', 'lootdrop', 'rankings', 'analytics','resources','site-admin'].includes(page)) return page;
   return 'team'; // 团队系 + team-guide
 }
 
@@ -2670,6 +2681,10 @@ function iaHasGuild() {
 
 // 访客显示登录入口，已登录用户使用头像菜单。
 function iaSyncTopRight() {
+  document.getElementById('portalAdminEntry').hidden = !window.MasterData?.isSuperadmin();
+  if (document.getElementById('page-site-admin').classList.contains('active') && !window.MasterData?.isSuperadmin()) {
+    iaSetHash('#/home'); iaApplyRoute();
+  }
   window.ResourceAdmin?.syncAccess();
   anxSyncAccess();
   window.DecorCatalog?.syncPersonalContext?.();
@@ -2720,7 +2735,7 @@ function iaPaintRoute(page, tab, activeKey) {
   document.getElementById('mainContent').dataset.workspace = tab || '';
   document.getElementById('mainContent').dataset.page = page;
   document.getElementById('iaSubnavPersonal').style.display = tab === 'personal' && iaIsLoggedIn() ? '' : 'none';
-  document.querySelectorAll('.ia-tab').forEach(button => {
+  document.querySelectorAll('.ia-tab,.portal-service[data-ia-tab]').forEach(button => {
     const active = button.dataset.iaTab === effTab;
     button.classList.toggle('active', active);
     if (active) button.setAttribute('aria-current', 'true');
@@ -2756,6 +2771,12 @@ function iaLegacyRedirect(hash) {
 // 路由应用：解析 → 守卫 → IA 导航态 → switchPage（PV 由 track.js 包装自动发，新 key 均过既有 regex）
 function iaApplyRoute() {
   let h = iaLocationRoute();
+  const adminRoute = document.querySelector('#page-site-admin.active')?.dataset.route;
+  if (adminRoute && h !== adminRoute && window.MasterData?.isSuperadmin() && window.PortalAdmin?.canLeave?.() === false) {
+    iaLastHash = adminRoute;
+    history.replaceState(null, '', '/' + location.search + adminRoute);
+    return;
+  }
   iaLastHash = h;
   const legacy = ['#/team/changelog', '#/team/lootdrop'].includes(h) ? h.replace('/team/', '/') : iaLegacyRedirect(h);
   if (legacy) {
@@ -2778,6 +2799,8 @@ function iaApplyRoute() {
     page = iaIsLoggedIn() ? h.split('/').at(-1) : 'personal'; tab = 'personal';
   } else if (h === '#/rankings' || /^#\/rankings\/pvp\/(2v2|3v3|battlegrounds|shuffle|blitz)$/.test(h)) {
     page = 'rankings'; tab = page;
+  } else if (/^#\/admin(?:\/(?:banners|modules|reports|analytics|library|data))?$/.test(h) && window.MasterData?.isSuperadmin()) {
+    page = 'site-admin'; tab = page;
   } else if (h === '#/resources' && window.ResourceAdmin?.canView()) {
     page = 'resources'; tab = page;
   } else if (h === '#/analytics' && anxCanView()) {
@@ -2805,7 +2828,7 @@ function iaApplyRoute() {
     tab = 'team';
     if (IA_TEAM_KEYS.includes(key)) {
       activeKey = key;
-      if (hasGuild) {
+      if (hasGuild || (key === 'datacenter' && window.MasterData?.isSuperadmin())) {
         page = key;
       } else {
         page = 'team-guide'; // 守卫：落引导卡，hash 保持不变不强行改写（pill 高亮目标 key）
@@ -2880,10 +2903,21 @@ function iaOpenAuth() {
 
 // 任务书 #59 WP2 需求 5：?auth=login 唤醒参数（方案单未登录保存/新建跳主站，decorData.js 跳出点带参）——
 // 游客自动弹登录浮层、已登录忽略；处理后 history.replaceState 抹掉 query（保留 hash），避免刷新反复弹
+let bluePostReturn = null;
+function returnToBluePost() {
+  if (!bluePostReturn) return false;
+  const path = bluePostReturn;
+  bluePostReturn = null;
+  location.replace(path);
+  return true;
+}
 function iaAuthWakeCheck() {
   try {
     const params = new URLSearchParams(location.search);
     if (params.get('auth') !== 'login') return;
+    const path = params.get('returnTo');
+    if (/^\/blue-news\/post\/[a-f0-9]{32}\/(?:#comments)?$/.test(path)) bluePostReturn = path;
+    if (iaIsLoggedIn() && returnToBluePost()) return;
     if (!iaIsLoggedIn()) iaOpenAuth();
     history.replaceState(null, '', location.pathname + location.hash);
   } catch (e) { /* 静默 */ }
@@ -2945,6 +2979,7 @@ function isModalFormDirty(modalId) {
 
 // 各弹窗"有未保存内容"判定；未登记的弹窗遮罩点击/ESC 直接关闭（维持现状）
 const modalDirtyChecks = {
+  portalCampaignModal: () => !!window.PortalAdmin?.isDirty(),
   resourceEditorModal: () => !!window.ResourceAdmin?.isDirty(),
   guildRolesModal: () => GuildRoles.dirty(),
   guildBattleModal: () => GuildBattleEditor.isDirty(),
@@ -2972,6 +3007,7 @@ const modalDirtyChecks = {
 
 // 遮罩点击/ESC 的统一关闭入口：有未保存内容时二次确认
 function requestCloseModal(id) {
+  if (id === 'portalCampaignModal' && window.PortalAdmin?.isSaving()) return;
   if (id === 'guildRolesModal' && GuildRoles.isSaving()) return;
   if (id === 'guildBattleModal' && GuildBattleEditor.isSaving()) return;
   if (id === 'housingBuildEditor' && HousingBuilds.isSaving()) return;
@@ -2996,6 +3032,7 @@ function openModal(id) {
 }
 
 function closeModal(id) {
+  if (id === 'portalCampaignModal') window.PortalAdmin?.closeEditor();
   if (id === 'guildRolesModal') GuildRoles.close();
   if (id === 'resourceEditorModal') window.ResourceAdmin?.closeEditor();
   if (id === 'guildBattleModal') {
@@ -9143,6 +9180,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req225-blue-news',...releasePortal,type:'feature',typeLabel:'新增功能',title:'在魔兽管家读官方蓝帖',summary:'按正式服、无限服和公告来源筛选。文章保留官方原文链接，有中文译文的蓝帖可以展开英文对照。',details:['首页展示最新八篇。阅读正文后可以点赞、评论，未发出的评论草稿保存在当前浏览器。']},
+  {id:'req226-home-cards',...releasePortal,type:'improve',typeLabel:'功能优化',title:'从首页进入常用工具',summary:'职业与专精测试固定在第一张卡。时光徽章卡展示行情和走势，家宅房屋入口可以进入图鉴和分享。',details:[]},
+  {id:'req226-admin',...releasePortal,type:'refactor',typeLabel:'模块调整',title:'首页活动、功能卡与举报进入网站管理',summary:'网站超管可以安排横幅、调整展示顺序和时间，并从同一入口查看访问统计和家宅举报。',details:[]},
+  {id:'req226-access-hint',...releasePortal,type:'fix',typeLabel:'修复BUG',title:'首页正确提示哪些入口需要加入公会',summary:'更新日志可直接阅读，数据中心归入网站管理。首页的加入公会提示只列出公会功能。',details:[]},
   {id:'req175-six-acts',...releaseMistJourney,type:'improve',typeLabel:'功能优化',title:'陪药车走完六幕，再翻开职业手记',summary:'从装车、认药到桥头接应，每幕有四种行动。六次选择一起与 40 个专精比对，赶车人会记下你沿途做过的事。',details:['六幕各有一幅行旅插画，切幕时以墨迹显影过渡，右页直接呈现新正文和选项。六幕共用固定画幅，手机可滑动阅读选项。','结局可以同时翻阅主推荐与相近专精，返回前一幕可改写自己的选择。','40 张手记里的人物都能在《魔兽世界》找到出处。点开人物资料，可查看与专精相关的任务、战役或神器来历。']},
   {id:'bug144-roster-inspect',...releaseRosterInspect,type:'fix',typeLabel:'修复BUG',title:'团队专精读取结束后再保存阵容',summary:'插件会重试未读的在线队友；导入仍缺少专精时，可重新读取或逐人确认。',details:[]},
   {id:'req175-public-story',...releaseTrial,type:'feature',typeLabel:'新增功能',title:'在一段冒险中测出你的职业专精',summary:'免登录体验《雾中的车辙》。一路护送药车，结尾从 40 个专精里找到与你的行动相近的结果。',details:[]},
@@ -16277,7 +16318,6 @@ function anxSyncAccess() {
     anxState = newAnalyticsState(owner);
     document.getElementById('analyticsPanel').replaceChildren();
   }
-  document.getElementById('analyticsTab').hidden = !anxCanView();
   if (!anxCanView() && document.getElementById('page-analytics').classList.contains('active')) {
     iaSetHash('#/home');
     iaApplyRoute();

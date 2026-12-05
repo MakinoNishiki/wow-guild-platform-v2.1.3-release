@@ -31,6 +31,7 @@
   // ---- page 推导：按外壳 pathname ----
   function derivePage() {
     var p = location.pathname || "";
+    if (p.startsWith("/blue-news/")) return "index:blue-news";
     if (p.indexOf("decor.html") !== -1) return "decor";
     if (p.indexOf("data.html") !== -1) return "data";
     // 任务书 #59 WP3（顾问授权本批唯一埋点修改例外）：index 壳按实际落地 hash 页签推导——
@@ -112,7 +113,7 @@
       var wrapped = function (pageName) {
         var ret = orig.apply(this, arguments);
         try {
-          if (typeof pageName === "string" && pageName && !["analytics","resources"].includes(pageName)) {
+          if (typeof pageName === "string" && pageName && !["analytics","resources","site-admin"].includes(pageName)) {
             reportPageView("index:" + pageName);
           }
         } catch (e) { /* 静默 */ }
@@ -129,7 +130,7 @@
     // 由包装器按实际落地页签上报（#/home 首条即 index:home，不再虚报 index:dashboard）；
     // decor/data 壳（含 WP3 重定向壳）无 switchPage，维持 boot 自动 PV（旧口径 decor/data 不断）
     var p = derivePage();
-    if (p === "decor" || p === "data") reportPageView();
+    if (p === "decor" || p === "data" || p === "index:blue-news") reportPageView();
   }
 
   if (document.readyState === "loading") {
