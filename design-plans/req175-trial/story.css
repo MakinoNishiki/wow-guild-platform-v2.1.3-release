@@ -81,6 +81,14 @@ main.reading-act {
 .letter .gold { color: #fff1d5; background: #4b3525; border: 1px solid #5d442e; padding: 11px 20px; }
 .letter .gold:hover { background: #65492f; }
 .letter small { display: block; margin-top: 10px; }
+.letter form { display: grid; justify-items: start; gap: 6px; }
+.letter form label { font: 600 14px/1.5 var(--serif); }
+.letter form input {
+  width: min(100%, 18em); padding: 8px 10px; font: 16px/1.5 var(--serif);
+  color: #312418; background: #f7ebd0; border: 1px solid #8c7153; border-radius: 3px;
+}
+.letter form input:focus-visible { outline: 2px solid #5d442e; outline-offset: 2px; }
+.letter form small { margin: 0 0 8px; }
 .testimony { margin: 20px 0 14px; padding: 2px 0 2px 16px; border-left: 2px solid var(--accent, var(--gold)); }
 .testimony h3 { color: var(--muted); font-size: 13px; font-weight: 500; margin: 0 0 8px; }
 .testimony p { font-family: var(--serif); margin: 5px 0; line-height: 1.8; }

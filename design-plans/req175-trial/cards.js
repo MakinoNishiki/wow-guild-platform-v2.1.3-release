@@ -150,6 +150,7 @@ async function copyLink(text, field) {
 // Editorial playstyle ratings (1–5). The chart and its text use the same axis order.
 const specializationPortraits = {
   warrior_arms: {
+    journalMethods: ['window', 'hold'],
     ratings: [5, 3, 5, 4, 3, 4, 3, 2],
     summary: '双手武器挥得慢，破绽出现时却能把几次重击压进同一个窗口。喜欢算准一刀的人会很尽兴，频繁离开近战位则容易错过它。',
     figure: '格罗玛什·地狱咆哮', connection: '武器风格参照',
@@ -157,6 +158,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/media/short-story/hellscream'
   },
   warrior_fury: {
+    journalMethods: ['maintain', 'hold'],
     ratings: [4, 5, 4, 4, 4, 4, 3, 3],
     summary: '两把武器轮番出手，攒起怒气后趁激怒贴身猛攻。它的乐趣是一直有下一击，也因此很在意能在敌人身边站多久。',
     figure: '瓦里安·乌瑞恩', connection: '破碎海滩 · 双剑作战',
@@ -164,6 +166,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/story/timeline/chapter-30'
   },
   warrior_protection: {
+    journalMethods: ['brace', 'prepare', 'hold'],
     ratings: [5, 5, 5, 4, 5, 4, 4, 2],
     summary: '盾牌最值钱的时刻在挨打之前。预判下一轮攻击，提前格挡和吸收，就能让正面的连续重击很平稳。血线已经掉下去时，自我补救的余地较小。',
     figure: '耐萨里奥', connection: '防护神器 · 黑龙之鳞',
@@ -171,6 +174,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19942707'
   },
   paladin_holy: {
+    journalMethods: ['relieve', 'anticipateCare'],
     ratings: [5, 4, 5, 3, 4, 2, 3, 5],
     summary: '跟着前排选站位，把圣光和紧急保护交到具体的人手里。单点救急鲜明，队伍分得很远时，得更早决定要跟谁走。',
     figure: '守护者提尔', connection: '神圣神器 · 白银之手',
@@ -178,6 +182,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19942705'
   },
   paladin_protection: {
+    journalMethods: ['hold', 'brace', 'relieve'],
     ratings: [5, 4, 4, 5, 5, 2, 4, 4],
     summary: '用盾牌和圣光守住脚下的阵地，危险时还能把保护或治疗分给队友。长距离拖动敌群，会打乱自己的防守节奏。',
     figure: '守备官玛尔拉德', connection: '沙塔斯之战 · 舍身守护',
@@ -185,6 +190,7 @@ const specializationPortraits = {
     source: 'https://db.damijing.com/quest/34099'
   },
   paladin_retribution: {
+    journalMethods: ['window', 'relieve'],
     ratings: [5, 4, 4, 4, 4, 3, 3, 4],
     summary: '先攒起圣能，再决定把裁决留给最危险的敌人，还是扫向身边一片。攻势间隙能救人，但花在救人上的那一拍也有代价。',
     figure: '提里奥·弗丁', connection: '神器持有者',
@@ -192,6 +198,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/en-us/news/19942705'
   },
   deathknight_blood: {
+    journalMethods: ['brace', 'hold', 'maintain'],
     ratings: [4, 5, 5, 4, 5, 1, 5, 5],
     summary: '血线刚滑下去，下一记灵界打击便是反击的机会。保留符文能量、掌握回稳时机，比一见掉血就把资源花光更重要。',
     figure: '死亡使者萨鲁法尔', connection: '冰冠堡垒 · 首领能力参照',
@@ -199,6 +206,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/24013834'
   },
   deathknight_frost: {
+    journalMethods: ['window', 'hold'],
     ratings: [5, 4, 5, 4, 4, 1, 4, 3],
     summary: '冰霜与符文武器一起发力，最痛快的是把连续的重击打在同一个目标或一团敌人身上。敌人脱离剑锋时，更依赖提前站位。',
     figure: '阿尔萨斯·米奈希尔', connection: '神器渊源',
@@ -206,6 +214,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/en-us/news/19886021'
   },
   deathknight_unholy: {
+    journalMethods: ['prepare', 'maintain'],
     ratings: [5, 5, 4, 5, 4, 1, 4, 3],
     summary: '先让疾病缠上敌群，再把亡灵仆从的攻势压上去。目标活得越久，布置越容易兑现；一转眼就倒下的小怪留给你的时间很少。',
     figure: '阿尔萨斯·米奈希尔', connection: '冰冠堡垒 · 统御亡者',
@@ -213,6 +222,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/23850850'
   },
   demonhunter_havoc: {
+    journalMethods: ['breakThrough', 'improvise'],
     ratings: [5, 4, 4, 5, 3, 5, 4, 3],
     summary: '双刃和位移让你能迅速贴近敌人、扫过侧翼再转身跟进。机动是主动选择角度的本钱，也要求你看清下一次落脚的位置。',
     figure: '伊利丹·怒风', connection: '黑暗神殿 · 战刃与眼棱',
@@ -220,6 +230,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/20855984'
   },
   demonhunter_vengeance: {
+    journalMethods: ['hold', 'brace'],
     ratings: [4, 4, 4, 5, 5, 5, 5, 4],
     summary: '跃进敌群，以符咒管住阵地，再靠灵魂残片补回损失。接怪很灵活，但刚落地的一刻就得安排好防护。',
     figure: '伊利丹·怒风', connection: '职业传承 · 恶魔变形',
@@ -227,6 +238,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/game/classes/demon-hunter'
   },
   demonhunter_devourer: {
+    journalMethods: ['window', 'watch'],
     ratings: [5, 4, 4, 5, 3, 5, 3, 3],
     summary: '在中距离移动、收割灵魂，用虚空之力把积蓄化为一轮猛攻。你仍然有恶魔猎手的脚步，却要额外留心资源和何时接近目标。',
     figure: '奥蕾莉亚·风行者', connection: '虚空力量参照 · 游侠',
@@ -234,6 +246,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/story/timeline/chapter-50'
   },
   druid_balance: {
+    journalMethods: ['prepare', 'watch'],
     ratings: [4, 5, 4, 5, 3, 4, 4, 3],
     summary: '给多名敌人留下日月法术，再用积蓄的星界能量集中打击或覆盖一片地方。越早看见下一波敌人，就越能安排好这段节奏。',
     figure: '艾露恩', connection: '月神镰刀 · 力量渊源',
@@ -241,6 +254,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19950403'
   },
   druid_feral: {
+    journalMethods: ['maintain', 'improvise'],
     ratings: [4, 5, 5, 4, 3, 5, 4, 3],
     summary: '以猎豹形态从侧翼贴近，让流血持续生效，再移动到下一处破绽。它奖励耐心维护伤口的玩家，临时换目标要重新铺开。',
     figure: '范达尔·鹿盔', connection: '火焰之地 · 形态参照',
@@ -248,6 +262,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/24145859'
   },
   druid_guardian: {
+    journalMethods: ['brace', 'hold'],
     ratings: [4, 5, 4, 5, 5, 4, 3, 4],
     summary: '化熊接住正面的压力，边挨打边攒怒气，为接下来的攻击加固防护。防线扎实，难处在于判断什么时候该把怒气留下。',
     figure: '乌索克', connection: '神器持有者',
@@ -255,6 +270,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/en-us/news/19950403'
   },
   druid_restoration: {
+    journalMethods: ['anticipateCare', 'relay'],
     ratings: [3, 5, 4, 5, 3, 5, 4, 5],
     summary: '在队伍分开前先把持续治疗挂好，人已走远，照料仍在继续。擅长提前安排多人承伤；突发重伤时，更考验你手里还留了什么。',
     figure: '玛法里奥·怒风', connection: '翡翠梦魇 · 净化大地',
@@ -262,6 +278,7 @@ const specializationPortraits = {
     source: 'https://db.damijing.com/npc/104636'
   },
   evoker_devastation: {
+    journalMethods: ['window', 'watch'],
     ratings: [5, 4, 4, 5, 3, 4, 3, 3],
     summary: '红龙烈焰和蓝龙魔法都讲究距离。站到能让吐息扫过更多敌人的角度，再决定蓄力多久；离目标太远会直接错失出手机会。',
     figure: '阿莱克丝塔萨与玛里苟斯', connection: '龙族传承',
@@ -269,6 +286,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/en-us/news/23876527'
   },
   evoker_preservation: {
+    journalMethods: ['anticipateCare', 'relay'],
     ratings: [5, 4, 4, 5, 3, 4, 3, 5],
     summary: '用绿龙的生命之力和青铜龙的时间魔法接住伤害。队友站在合适角度时，一口吐息能照看好几人；分散站位会让选点格外重要。',
     figure: '伊瑟拉与诺兹多姆', connection: '龙族传承',
@@ -276,6 +294,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/en-us/news/23876527'
   },
   evoker_augmentation: {
+    journalMethods: ['relay', 'anticipateCare'],
     ratings: [5, 4, 4, 4, 3, 4, 4, 3],
     summary: '用黑龙与青铜龙魔法强化队友，把关键施法留给大家准备发力的时刻。玩得顺时能让别人的好机会更好，对队友的节奏也要多留一份心。',
     figure: '艾比西安与安波莎', connection: '增辉觉醒 · 剧情人物',
@@ -283,6 +302,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/23952478'
   },
   hunter_beastmastery: {
+    journalMethods: ['maintain', 'relay'],
     ratings: [4, 5, 5, 4, 3, 5, 4, 2],
     summary: '你和野兽一起追击，自己换位时，伙伴仍能咬住猎物。适合喜欢边走边打的人；宠物的位置和转火时机也需要你照看。',
     figure: '雷克萨与米莎', connection: '至高岭 · 狩猎伙伴',
@@ -290,6 +310,7 @@ const specializationPortraits = {
     source: 'https://db.damijing.com/quest/42390'
   },
   hunter_marksmanship: {
+    journalMethods: ['window', 'watch'],
     ratings: [5, 4, 5, 4, 3, 3, 4, 2],
     summary: '选择一条干净的射线，把有分量的箭留给最值得命中的目标。可以在远处掌握先手，连续被迫移动时则要重新安排射击。',
     figure: '奥蕾莉亚·风行者', connection: '神器持有者',
@@ -297,6 +318,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/en-us/news/19932655'
   },
   hunter_survival: {
+    journalMethods: ['hold', 'relay'],
     ratings: [4, 4, 4, 5, 3, 5, 4, 2],
     summary: '把长兵器和野兽带进近战，再用陷阱或爆炸物改变敌人的去路。喜欢亲自扑上去与伙伴夹击，会比只在远处下令更合拍。',
     figure: '雷克萨', connection: '生存猎人 · 游戏内专精',
@@ -304,6 +326,7 @@ const specializationPortraits = {
     champion: { id: 743, classSpecId: 117 }
   },
   mage_arcane: {
+    journalMethods: ['window', 'prepare'],
     ratings: [5, 3, 5, 4, 3, 4, 4, 1],
     summary: '先积蓄奥术能量，选定时刻集中倾泻。打好一轮的满足感很强，代价是必须兼顾资源和接下来能站定施法的时间。',
     figure: '麦迪文', connection: '黑色沼泽 · 开启黑暗之门',
@@ -311,6 +334,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19800902'
   },
   mage_fire: {
+    journalMethods: ['window', 'improvise'],
     ratings: [5, 4, 4, 5, 3, 4, 3, 1],
     summary: '善于把一次暴击变成下一次迅速出手的机会，再让火势波及周围。它特别奖励连续判断；中途断了目标，就要重新接续攻势。',
     figure: '凯尔萨斯·逐日者', connection: '神器持有者',
@@ -318,6 +342,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/en-us/news/19942703'
   },
   mage_frost: {
+    journalMethods: ['watch', 'prepare'],
     ratings: [4, 5, 4, 4, 3, 4, 5, 1],
     summary: '先用寒冰保持安全距离，再趁敌人行动受限时接上打击。控场给了你从容观察的时间，对免疫控制的首领则要换一种思路。',
     figure: '吉安娜·普罗德摩尔', connection: '寒冰法术 · 达萨罗之战',
@@ -325,6 +350,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/22839056'
   },
   monk_brewmaster: {
+    journalMethods: ['brace', 'maintain'],
     ratings: [4, 5, 4, 5, 5, 5, 4, 3],
     summary: '用醉拳把重击摊开，再选时机净化积下的伤害。你有时间处理来势汹汹的一击，也得留意账上还有多少伤害没还。',
     figure: '陈·风暴烈酒', connection: '四风谷 · 风暴烈酒酿酒厂',
@@ -332,6 +358,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/20402943'
   },
   monk_mistweaver: {
+    journalMethods: ['anticipateCare', 'relieve'],
     ratings: [4, 5, 4, 4, 3, 5, 4, 5],
     summary: '雾气可以提早照看队伍，你也能靠近交锋处把进攻接进治疗节奏。换位很自在，谁即将离开你的照料范围仍要时刻留心。',
     figure: '少昊', connection: '神器持有者',
@@ -339,6 +366,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/en-us/news/19940943'
   },
   monk_windwalker: {
+    journalMethods: ['improvise', 'hold'],
     ratings: [5, 4, 4, 5, 3, 5, 4, 3],
     summary: '拳脚交替，边换位置边衔接不同招式。喜欢用连贯动作应对一群敌人的玩家会很合拍；机械地重复一招容易打乱节奏。',
     figure: '白虎雪怒', connection: '天神传承 · 专精招式',
@@ -346,6 +374,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/24244455'
   },
   priest_discipline: {
+    journalMethods: ['anticipateCare', 'prepare'],
     ratings: [5, 4, 4, 5, 3, 2, 3, 5],
     summary: '提前给将要受伤的人留下救赎，再用对敌攻势带回治疗量。伤害按预期到来时特别有成就感，等全团掉血才准备则会很吃力。',
     figure: '安度因·乌瑞恩', connection: '洛丹伦之战 · 战地牧师',
@@ -353,6 +382,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/media/video/battle-for-azeroth-cinematic-trailer'
   },
   priest_holy: {
+    journalMethods: ['relieve', 'relay'],
     ratings: [5, 4, 5, 5, 2, 2, 3, 5],
     summary: '看清血线后直接作答，单人危急和多人同伤各有对应的治疗。选择清楚、反馈直接，长距离移动时尤其需要给关键法术留位置。',
     figure: '先知维伦', connection: '圣光传承 · 太阳之井',
@@ -360,6 +390,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/story/timeline/chapter-14'
   },
   priest_shadow: {
+    journalMethods: ['maintain', 'watch'],
     ratings: [4, 5, 4, 5, 3, 2, 3, 3],
     summary: '让暗影法术在多个目标上持续生效，同时把注意力留给最重要的敌人。长时间交锋能发挥积累的优势，短命目标往往来不及铺开。',
     figure: '萨拉塔斯', connection: '暗影神器 · 黑暗帝国之刃',
@@ -367,6 +398,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19942704'
   },
   rogue_assassination: {
+    journalMethods: ['maintain', 'prepare'],
     ratings: [4, 5, 5, 4, 3, 4, 5, 2],
     summary: '在关键目标身上维持毒药与流血，抓准时机放大已铺好的伤害。面对能活很久的猎物更从容，来回换目标会消耗前期布置。',
     figure: '迦罗娜', connection: '神器持有者',
@@ -374,6 +406,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/en-us/news/19942706'
   },
   rogue_outlaw: {
+    journalMethods: ['improvise', 'hold'],
     ratings: [3, 5, 4, 5, 3, 5, 5, 2],
     summary: '在贴身缠斗中把刀剑、手枪和接连出现的机会串起来，周围多出敌人时也能顺势劈斩。节奏紧凑，离开近战位就难以延续。',
     figure: '艾德温·范克里夫', connection: '迪菲亚兄弟会 · 人物气质',
@@ -381,6 +414,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/24095666'
   },
   rogue_subtlety: {
+    journalMethods: ['window', 'prepare'],
     ratings: [5, 3, 5, 4, 3, 5, 5, 2],
     summary: '借潜行和暗影选好位置，在短暂的优势中集中出手。你能决定何时贴近、何时消失，也要为窗口外的等待保留耐心。',
     figure: '瓦莉拉·萨古纳尔', connection: '地下堡伙伴 · 影舞步',
@@ -388,6 +422,7 @@ const specializationPortraits = {
     source: 'https://db.damijing.com/underbog/16557'
   },
   shaman_elemental: {
+    journalMethods: ['watch', 'window'],
     ratings: [4, 5, 4, 5, 3, 3, 5, 3],
     summary: '从远处引动雷霆和熔岩，敌人聚在一起时能把元素攻势传过去。控场工具充足，但跑位前最好先想好下一次施法的位置。',
     figure: '莱登', connection: '元素神器 · 莱登之拳',
@@ -395,6 +430,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19941529'
   },
   shaman_enhancement: {
+    journalMethods: ['improvise', 'hold'],
     ratings: [5, 4, 5, 4, 3, 4, 5, 3],
     summary: '双持兵刃贴身作战，把风、火和雷霆接在武器攻击之间。触发出现时很有变化，需要同时盯住敌人的位置和自己手里的机会。',
     figure: '萨尔与奥格瑞姆·毁灭之锤', connection: '神器传承',
@@ -402,6 +438,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/en-us/news/19941529'
   },
   shaman_restoration: {
+    journalMethods: ['anticipateCare', 'relay'],
     ratings: [5, 4, 4, 5, 3, 3, 5, 5],
     summary: '引来水流，在队友将要停留的地方布置治疗和图腾。大团聚在一起时格外得心应手；分散奔跑的战斗，更考验落点和时机。',
     figure: '艾萨拉女王', connection: '恢复神器 · 潮汐权杖的来历',
@@ -409,6 +446,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/news/19941529'
   },
   warlock_affliction: {
+    journalMethods: ['maintain', 'watch'],
     ratings: [3, 5, 4, 5, 4, 2, 4, 4],
     summary: '让多种持续伤害在目标身上累积，人已转向别处，诅咒仍在起效。敌群活得够久时布局很有回报，瞬间转火则较难。',
     figure: '古尔丹', connection: '暗夜要塞 · 灵魂之井',
@@ -416,6 +454,7 @@ const specializationPortraits = {
     source: 'https://db.damijing.com/instance/786'
   },
   warlock_demonology: {
+    journalMethods: ['prepare', 'relay'],
     ratings: [5, 4, 4, 5, 4, 2, 4, 3],
     summary: '召来不同恶魔，在需要发力之前把这支小队组织起来。打出完整一轮很有指挥感，目标提前倒下或突然转场都会打乱准备。',
     figure: '古尔丹', connection: '恶魔召唤 · 地狱火堡垒',
@@ -423,6 +462,7 @@ const specializationPortraits = {
     source: 'https://worldofwarcraft.blizzard.com/zh-tw/story/timeline/chapter-29'
   },
   warlock_destruction: {
+    journalMethods: ['window', 'watch'],
     ratings: [5, 3, 5, 4, 4, 2, 4, 3],
     summary: '用前几次施法攒下碎片，再把压力集中到混乱之箭上。重击和双目标交锋很有辨识度，读条中被迫搬家则要重新找时机。',
     figure: '基尔加丹', connection: '萨格拉斯之墓 · 首领法术参照',

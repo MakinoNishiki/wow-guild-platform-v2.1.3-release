@@ -24,20 +24,38 @@ async function verify() {
     await page.getByRole('button',{name:'跟上车队'}).waitFor();
     await page.locator('.scene-camera img').evaluate(img => img.decode());
     await page.screenshot({path:path.join(os.tmpdir(),'req175-public-intro.png')});
+    const traveler = page.getByRole('textbox',{name:'你的称呼（选填）'});
+    const name = '阿岚$&';
+    await traveler.fill('  ' + name + '  ');
+    await traveler.press('Enter');
+    await page.getByText('“' + name + '，咱俩坐这辆。”',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'回到序幕'}).click();
+    assert.equal(await traveler.inputValue(),name);
     await page.getByRole('button',{name:'跟上车队'}).click();
-    for (const [index,choice] of [0,0,0,1,0,0,3,2,1,1].entries()) {
+    const {steps} = require('./verify-req175-decisions.cjs').checkRoutes().examples.find(c => c.id === 'warrior_arms');
+    let bridgeGreeting = false;
+    for (const [index,choice] of steps.entries()) {
       const options = page.locator('.answers button');
+      if (await page.locator('#paper h2').textContent() === '药回来了，人呢') {
+        await page.getByText('“' + name + '，拿到了！”',{exact:false}).waitFor();
+        bridgeGreeting = true;
+      }
       assert.equal(await options.count(),4);
       await options.nth(choice).click();
-      if (index === 1) {
+      if (index === 3) {
         await page.getByRole('heading',{name:'被扯断的哨绳'}).waitFor();
         await page.getByRole('button',{name:'跟着守桥人去岔路'}).click();
       }
     }
+    assert.ok(bridgeGreeting);
     await page.getByRole('heading',{name:'战士 · 武器'}).waitFor();
     assert.equal(await page.locator('#identity').isVisible(),false);
     assert.equal(await page.getByRole('button',{name:'存入我的档案'}).count(),0);
-    await page.getByLabel('昵称（选填）').fill('雾路来客');
+    const signature = page.getByLabel('昵称（选填）');
+    assert.equal(await signature.inputValue(),name);
+    await signature.fill('');
+    assert.equal(new URL(await page.getByRole('textbox',{name:'这张手记的分享链接'}).inputValue()).hash,'#s=warrior_arms');
+    await signature.fill('雾路来客');
     const link = page.getByRole('textbox',{name:'这张手记的分享链接'});
     const url = await link.inputValue();
     const shared = new URL(url);
@@ -49,6 +67,8 @@ async function verify() {
     const png = await fs.readFile(await file.path());
     assert.equal(png.readUInt32BE(16),960);
     await file.saveAs(path.join(os.tmpdir(),'req175-public-card.png'));
+    await page.getByRole('button',{name:'重走故事'}).click();
+    assert.equal(await traveler.inputValue(),'');
     const visitor = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     await visitor.route('**/api/track', route => route.fulfill({status:204}));
     const mobile = await visitor.newPage();
@@ -56,9 +76,11 @@ async function verify() {
     await mobile.getByText('署名　雾路来客',{exact:true}).waitFor();
     await mobile.getByRole('button',{name:/^回复，/}).click();
     await mobile.getByRole('button',{name:'开始我的故事'}).click();
+    assert.equal(await mobile.getByRole('textbox',{name:'你的称呼（选填）'}).inputValue(),'');
     await mobile.getByRole('button',{name:'跟上车队'}).click();
-    await mobile.getByRole('heading',{name:'起雾前的装车'}).waitFor();
-    console.log('PASS 首页固定首卡、返回首页、序章、十次选择、武器结局、署名 PNG、手机收件人独立开局',url);
+    await mobile.getByRole('heading',{name:'出门前的两盏灯'}).waitFor();
+    await mobile.getByText('“咱俩坐这辆。”',{exact:false}).waitFor();
+    console.log('PASS 首页首卡、米拉问名与桥上称呼、返回序幕、署名继承与清空、重玩、署名 PNG、手机收件人匿名开局',url);
   } finally { await browser.close(); }
 }
 verify().catch(error => { console.error(error); process.exitCode = 1; });
