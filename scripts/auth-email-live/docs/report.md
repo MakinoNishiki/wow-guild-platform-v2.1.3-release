@@ -1,5 +1,9 @@
 # REQ-226 / REQ-227 真实邮件联调报告
 
+2026-12-06最终采集核对完成：六函数正文与仓库最终SQL规范化后词法一致（字符串精确），owner/path/ACL已有附件支持；DOTENV_ENABLED+READABLE、无AUTH_EMAIL_*注入，宿主.env+restart可加载。部署脚本快进/检查/重启/OLD_REVISION回退逻辑已人工审阅，但仅代码回退、实际未演练。BUG-148继续延期，不改历史账号。本轮仅文档提交；origin/master仍138e20c，无需重复回归。发现既有Deploy任务31123501294当前queued（旧head beecfd615fdf05b2ca70c44753fc7e9e9d5829fc），按用户条件停止推送；未取消、触发或执行部署。上线现场IP/模板/SMTP生效和受控流程仍待正式授权。
+
+2026-12-06补充：生产ACL已支持关闭SQL59公会/通知关键撤权与非BYPASSRLS门禁；六函数owner/path/ACL吻合、hash未变，正文仍需最小查询，不标同源已验证。网站无AUTH_EMAIL_*注入，宿主/app/.env+restart可加载新开关，须排除skip-dotenv/不可读。部署脚本完整rollback语义未验证。BUG-148 world_boss_loot匿名可写由运营暂缓，不在本期修复。最终按R/W/现场标记的[上线命令](launch.md)已更新，本轮未提交推送、生产修改或发信，也未重复原测试。
+
 ## 最终人工验收（2026-12-06，覆盖下文待核对状态）
 
 运营确认REQ-226公共邮件及REQ-227旧会话改密验证码对应邮件均已在Resend Dashboard确认Delivered。公共邮件已同时具有accepted、Dashboard Delivered及实际收件截图三层证据，REQ-226正式验收通过，授权归档。第3封供应商Delivered证明已补齐；验证码消费、该次改密及其成功通知未实测，不能代填通过。

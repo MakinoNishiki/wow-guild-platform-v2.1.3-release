@@ -1,6 +1,37 @@
 # REQ-227 生产事实与最小整改（2026-12-06）
 
+2026-12-06最终采集核对完成：六函数正文与仓库最终SQL规范化后词法一致（字符串精确），owner/path/ACL已有附件支持；DOTENV_ENABLED+READABLE、无AUTH_EMAIL_*注入，宿主.env+restart可加载。部署脚本快进/检查/重启/OLD_REVISION回退逻辑已人工审阅，但仅代码回退、实际未演练。BUG-148继续延期，不改历史账号。本轮仅文档提交；origin/master仍138e20c，无需重复回归。发现既有Deploy任务31123501294当前queued（旧head beecfd615fdf05b2ca70c44753fc7e9e9d5829fc），按用户条件停止推送；未取消、触发或执行部署。上线现场IP/模板/SMTP生效和受控流程仍待正式授权。
+
+## ACL补充后的最终裁定（覆盖下文旧“待ACL”状态）
+
+操作方提供REQ-227-production-acl.txt，READ ONLY/ROLLBACK输出支持：anon/authenticated/authenticator均非superuser/BYPASSRLS；anon/authenticated仅USAGE、无public CREATE；guild_members/guilds及公会业务表客户端写已撤销，列级无旁路；notifications无INSERT/表级UPDATE，仅authenticated可UPDATE(is_read)。SQL59关键防线已有实际ACL支持，关闭此前条件性公会自授权限/伪造通知阻断，不要求重复查询。
+
+user_profiles虽有客户端表/列CRUD，四项策略均用user_id=auth.uid限定本人；不因此声称anon可写他人或recovery只可改密码。28个零策略私有域与无客户端授权一起按拒绝设计解释；蓝帖/门户视图客户端SELECT均false，analytics序列USAGE不单独授予受RLS保护表的行访问。未发现本期需新执行SQL的证据。
+
+六函数owner/返回类型/search_path/ACL与仓库声明的结构吻合：三个guild助手与通知RPC由postgres拥有、path=public；req195为supabase_admin/trigger/path=public；resource_public_catalog为supabase_admin/jsonb/空path且PUBLIC EXECUTE已撤。普通角色不能CREATE public，收敛search_path注入面；存在EXECUTE不等于可越权。定义hash与前份附件一致，仅证明两次采样未变，仍缺正文同源证明，不能对原SQL文件算md5代替。最小正文查询与逐函数核对标准集中到launch.md第0节。
+
+world_boss_loot无RLS且anon/authenticated可写已被证实，按运营明确决定延期修复，登记BUG-148，独立范围，不把它说成安全或本期已修复，也不扩大邮件整改；其他既有权限问题独立登记候选，不自动修复。
+
+部署脚本root/755、含ff-only和restart，且网站容器无AUTH_EMAIL_*注入值；server.js的ROOT=/app与loadDotEnv启动加载证明宿主机.env的新开关可在restart后生效，前提是文件可读且WOW_BUTLER_SKIP_DOTENV不为1。脚本reset/rollback关键词不能证明完整回退行为，仍须本地私有检查函数体/调用条件，未演练不写已验证。
+
+附件SHA256：738b28229ab41e7dd5ddcc1e28cfb4f8704319a984d3e1b393979132946c420b。原始附件保留操作方私有位置，不复制全量输出进仓库。
+
+
 仅方案与只读证据，不是已执行生产变更。沿用原生方案A、4/7邮件验收、REQ-226归档和47账号风险接受；不改账号、不补发、不运行SQL迁移、不重建隔离栈。最终操作入口为[launch.md](launch.md)。
+
+## 最终认证权限对照
+
+| 生产对象 | 仓库依据 | 补证结论 |
+|---|---|---|
+| guild_members/guilds | schema_baseline_v1.sql、59_req212_guild_recruitment.sql及后续撤权 | 本人/公会策略存在，实际表/列写均false；无客户端自授role写旁路，该项关闭 |
+| notifications | SQL59 | INSERT=false、表UPDATE=false，仅authenticated的is_read=true；与本人RLS联合限制，关闭伪造内容/归属写门禁 |
+| user_profiles | schema_baseline_v1.sql | 有CRUD但策略均user_id=auth.uid；非角色/无public CREATE；恢复JWT仍有本人权限，不承诺恢复会话只改密 |
+| is_guild_member/editor/owner | baseline三个函数 | postgres/boolean/path=public及EXECUTE元数据吻合；正文必须确认auth.uid及role条件，hash只保未变 |
+| get_unread_notification_count | baseline通知函数 | postgres/integer/path=public元数据吻合；Node已验同一JWT透传；生产正文待确认拒绝异人及本人COUNT |
+| req195_person_status_refresh | SQL46 | supabase_admin/trigger/path=public吻合，不是普通RPC；正文待确认仅OLD/NEW关联状态刷新 |
+| resource_public_catalog | SQL63 | supabase_admin/jsonb/空path及仅显式anon/auth/service EXECUTE符合结构；正文待确认公开字段边界 |
+
+六函数hash在两个采样相同，本轮不运行数据库生成对照，不把MD5直接比原SQL。没有正文就保留这一最小确认；不要求再导出角色/ACL/用户资料。Recovery会话按auth.uid+authenticated受同一策略/ACL约束，Node继续验用户并校验本人/公会权限，不将网页开关当权限隔离。
 
 ## 新事实及证据边界
 
@@ -193,3 +224,5 @@ docker compose -f docker-compose.yml up -d --no-deps --force-recreate auth
 附件索引：操作方提供REQ-227-production-rls-rpc.txt，SHA256=39a5b6e37ec9a70766bcc90ed502b5125faf0901bb9fc22733b99a58cc3edeaa；原件保留操作方私有存储，仓库仅保留脱敏结论。
 
 本轮最终合并：保存提交6d09583，merge提交01bafd2合入origin/master=138e20c；无push。Node242项中239pass/3skip/0fail，蓝帖Python19/19，OpenSpec全量6/6、归档1/1；Spec/安全与Standards独审均无新增已证实P1/P2。生产权限与现场验证仍未闭合。
+
+最终函数附件索引：REQ-227-production-functions.txt，SHA256=1b1b0c8883e1ff2de71c2417f1b72c824381875027597b05876fbec14d54fb30。正文规范化匹配结果保留为脱敏结论，不复制终端原件或真实资料；先前“正文待核对”是历史状态，以顶部最终裁定为准。

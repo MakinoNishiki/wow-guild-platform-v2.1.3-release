@@ -1,5 +1,9 @@
 # 现状与能力证据
 
+2026-12-06最终采集核对完成：六函数正文与仓库最终SQL规范化后词法一致（字符串精确），owner/path/ACL已有附件支持；DOTENV_ENABLED+READABLE、无AUTH_EMAIL_*注入，宿主.env+restart可加载。部署脚本快进/检查/重启/OLD_REVISION回退逻辑已人工审阅，但仅代码回退、实际未演练。BUG-148继续延期，不改历史账号。本轮仅文档提交；origin/master仍138e20c，无需重复回归。发现既有Deploy任务31123501294当前queued（旧head beecfd615fdf05b2ca70c44753fc7e9e9d5829fc），按用户条件停止推送；未取消、触发或执行部署。上线现场IP/模板/SMTP生效和受控流程仍待正式授权。
+
+2026-12-06 ACL补证：SQL59公会/通知客户端撤权、角色非super/BYPASSRLS及public无CREATE已取得生产只读证据，关闭这些元数据门禁；六函数结构/ACL吻合但正文未回传，保留最小正文核对。world_boss_loot匿名可写登记BUG-148，运营暂缓，本期不整改。网站无AUTH_EMAIL_*注入，新开关可由/app/.env在restart加载（须排除skip-dotenv）；脚本reset/rollback未完整审阅，不称回滚已实测。整项tasks仍仅9/27勾选，局部门禁关闭不冒充整项完成。最终可执行顺序见scripts/auth-email-live/docs/launch.md。
+
 2026-12-06生产采集后：部署路径/版本/网络/配额及RLS-RPC附件已回传；Auth缺省按固定v2.189.0源码解释。关键缺口为未配RATE_LIMIT_HEADER导致相关IP limiter跳过，整改候选为Caddy强制覆盖专用头，不信任公网/整个Docker段或动态容器IP。world_boss_loot、28零策略表和6个anon DEFINER仍须有效ACL/定义核查；尤其SQL59的公会/通知撤权不能只凭策略存在判断。生产差异、必要只读查询与发布步骤见scripts/auth-email-live/docs/production.md及launch.md。4/7、历史47风险接受和REQ-226归档不变，不改生产、账号或执行SQL。
 
 2026-12-06最终运营裁定：REQ-226正式验收并授权归档；REQ-227认证SMTP基础链路验收通过，第3封及公共邮件Delivered已人工补证。接受4/7简化方案，不再隔离补发。47历史账号默认正常邮箱、原数据全部保留；邮箱归属未知和潜在接管风险由运营接受，不伪称已核验。其余真实完整流程转受控上线联调；生产入口/配置/权限/限流/共享额度仍须闭合。本段覆盖下文旧阶段待验/待专项归属要求，不授权生产修改、Git提交推送或部署。

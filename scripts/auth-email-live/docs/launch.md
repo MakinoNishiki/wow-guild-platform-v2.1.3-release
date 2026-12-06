@@ -1,62 +1,240 @@
-# REQ-227 最终上线清单（生产采集后修订）
+# REQ-227 最终生产上线操作单
 
-本单仅准备；未修改生产/账号、发信、运行SQL、推送或部署。REQ-226已归档，REQ-227保留。运营接受4/7邮件验收和47邮箱归属未知风险，不再隔离补发、不专项核验历史账号、不把风险接受写成通过。
+2026-12-06，依据已合并代码、两份生产ACL附件和部署脚本人工采样。**本文件是待授权操作，不是执行记录。**本轮未推送、部署、修改生产配置、执行SQL或发信。REQ-226保持归档，REQ-227暂不归档；接受4/7简化验收，不再建隔离栈，不改47历史账号。
 
-## 当前结论
+标记说明：**R**=现在可以执行的必要只读核对；**W**=取得正式上线授权后才执行；**现场**=必须先填实值/确认结果，不能整页盲粘贴。不要开启shell `set -x`，不要回传.env、完整inspect/config或凭据。
 
-生产目录/容器/网络/Resend配额事实已补齐，详见[生产事实及整改差异](production.md)。Auth当前自动确认true、SMTP2500、原密码/reauth等未显式设置；固定源码推得默认值不能替代整改后有效回读。已确认8443公网关闭，禁止重开；网站不是Compose管理，不猜docker run参数。
+## 0. 准备门禁已收尾；当前推送因Actions排队停止
 
-## 你现在只需补两项
+六个生产函数正文已与最终仓库逐项对照：schema_baseline_v1.sql的三个guild助手与本人通知RPC、SQL46的人员状态触发器、SQL63的公开资源目录。去除psql排版、规范化空白与非字面值大小写后，六段正文词法一致，字符串字面值精确相同；返回类型、STABLE/SECURITY DEFINER、search_path和ACL与先前元数据共同核查。不是执行SQL或仅凭MD5判同源，无需再查询。
 
-1. 运行[production.md中的必要只读事务](production.md)，复用原env -i/本地socket/psql命令，补实际表/列ACL、关键策略、六函数owner/search_path。不重查47账号、不调用函数、不执行迁移。尤其核查guild_members/notifications是否符合SQL59的直连撤权，world_boss_loot是否有客户端权限。生产函数体只在管理员私有环境与仓库审阅，不能仅用名称/现有哈希判安全。
-2. 复用docs/DEPLOYMENT.md已记录的/usr/local/sbin/deploy-wow-cn。只补当前脚本环境重载与回滚行为：是否仅restart、网站.env是否被容器注入覆盖、重建是否保留原env-file/挂载/app/网络/127.0.0.1:5100。无需再查找脚本；不要粘贴authorized_keys/私钥或.env。
+DOTENV_ENABLED、DOTENV_READABLE且无AUTH_EMAIL_*容器注入已回传。宿主.env经/app挂载、启动loadDotEnv补入，因此单独修改.env后必须docker restart；既有部署脚本在版本相同时直接退出，不能靠重复调用它加载新环境。
 
-## 获正式上线授权后的最短顺序
+/usr/local/sbin/deploy-wow-cn实际行为已人工审阅：先health_check；OLD_REVISION=git rev-parse HEAD；fetch --prune、检查快进关系、merge --ff-only；node --check /app/server.js、restart、部署后health_check；上述失败调用rollback，reset --hard到OLD_REVISION后restart并检查健康。此内部回滚只覆盖网站Git代码，不覆盖.env、Caddy、Supabase或SMTP，不撤销密码变化。**尚无实际回滚演练，不标为通过。**正式部署前必须确认生产工作区干净、.env未跟踪并独立备份配置；不改现有部署架构。
 
-1. **私有备份**：在/opt/supabase执行production.md的umask077+mktemp+cp段，备份Auth Compose/.env、Caddy/Kong及网站.env。目录只在服务器保留，不下载或入Git。
-2. **入口维护与可信头**：Caddy对整个api.ddctl.com仅允许运营明确公网出口，其他来源503；覆盖X-Req227-Client-IP、XFF、X-Real-IP为TCP对端，不信客户端头或整个Docker段。该阶段影响全部用户API/登录/refresh，需维护公告。验证所有域名/别名/直访与8443无绕行；保持网站MODE=off。先核对容器Caddyfile实际路径，validate成功后reload，失败不加载。
-3. **网站与模板**：按已确认部署脚本发布审核后的明确commit/镜像；AUTH_EMAIL_MODE=off。四份固定URL /auth-email/req227-v1/*.html通过公网及Auth容器HTTPS可达和manifest SHA核对。不能原地改旧版本。无SQL迁移由邮件Change要求；远端门户SQL不得因此自动执行。
-4. **Auth配置**：在/opt/supabase/.env私下注入专用SMTP Key，Compose的auth.environment显式映射。差异见production.md和lib/auth-email/docs示例：465隐式TLS、smtp.resend.com/resend、魔兽管家/noreply@ddctl.com；自动确认false、原密码/reauth/成功通知/secure email change=true，6位/600秒/60s，10/h邮件操作桶及OTP/verify=10，专用可信头，manual linking/Hook/CAPTCHA=false。DB/JWT/历史账号不动，JWT仍3600。不开Send Email Hook，不加Kong插件。
-5. **仅更新Auth**：
+最后一次fetch仍为origin/master=138e20c，没有新远端提交，无需新合并或重复回归。已确认仓库唯一workflow为deploy.yml，触发为master push和workflow_dispatch；官方[skip ci]机制仅跳过此次push，不控制既有或手动任务。
 
-```bash
-cd /opt/supabase
-docker compose -f docker-compose.yml up -d --no-deps --force-recreate auth
+**本轮实际停止推送**：公开GitHub Actions只读API查到Deploy to production任务31123501294仍为queued、event=push、branch=master、head=beecfd615fdf05b2ca70c44753fc7e9e9d5829fc。其updated_at=2026-08-06T18:25:44Z，属于旧任务，并非证明远端本轮更新；但当前API状态仍排队，不能仅因年代久就断言不会执行。没有取消/触发/修改该任务，也没有推送。
+
+任务地址：https://github.com/MakinoNishiki/wow-guild-platform-v2.1.3-release/actions/runs/31123501294 。需要负责人处理或核实该既有任务，然后再次确认无queued/in_progress/waiting/pending/requested任务，才恢复推送授权。下方W命令仍是未来上线步骤，不能把本文当作本轮执行许可。
+
+## 1. 固定发布版本及防自动部署（W，本机开发工作区）
+
+先解决第0节既有排队任务，重新确认自动部署受控，指定维护出口与新联调预算，再取得正式上线授权。当前本地历史：保存6d09583、merge01bafd2合入origin/master=138e20c、交付d307661；本轮文档尚未提交。不擅自推送。
+
+准备推送时确认最终本地提交带[skip ci]且无未提交有效修改；仅有原未跟踪ZIP不影响，但绝不能暂存它。本轮会保存文档，不需要重复提交。排队阻断解决并重新授权后才执行：
+
+```powershell
+Set-Location 'D:\code\wow-guild-platform-v2.1.3-release-master'
+git fetch origin
+git rev-list --left-right --count HEAD...origin/master
+git log -3 --oneline
+git diff --check
+# 本轮最终文档由代理本地保存；无新修改时不重复commit。
+# 若远端再次前进，停止并合并/审查，不force。
+# 本次授权不含提前部署；最后一个提交必须带[skip ci]。
+git log -1 --format=%s
+git rev-parse HEAD
+# 记录完整SHA为以下REQ227_TARGET；确认后才推送。
+git push origin HEAD:master
 ```
 
-仅restart不加载新环境；不重建DB、Kong或整个栈。白名单回读新环境与健康，不输出秘密或完整config/inspect。
+master push及workflow_dispatch都会触发deploy.yml；[skip ci]只控制此次push触发，不阻止手动派发或其他提交。上线窗口内暂停其他发布、确认无在途部署，推送后核对Actions确实未部署；若不能确认自动部署受控则不push。本轮不改workflow。以下只手工调用一次既有部署脚本，不再同时触发Actions。
 
-6. **网站签核与受控启用**：四APPROVED=true及MODE=production通过现有网站脚本加载。LEGACY_OWNERSHIP仅表示运营风险接受；其他签核需实际入口/会话/SMTP和限流证据。仅在维护IP白名单中进行另批账号/邮箱/窗口/总量的注册、近期/旧会话改密、recovery/global退出联调；不能续用旧7封授权。旧会话无样本记待观察，不修改真实session时间。不再另建隔离栈。关键主链路失败停止，不全量开放。
-7. **放行与观察**：受控验收后才撤销来源维护限制，观察429/失败/退信、旧账号登录及原业务关联、跨标签、所有通知。每天上线前及观察期每小时人工检查Resend日/月余量，80/2400预警，不当硬额度或独立通知保留。非必要业务邮件不启用，异常先暂停实际API入口，不靠UI开关止损。Turnstile仅在可信头/限流/入口和值守落地并签核后暂缓。
+## 2. 备份与版本基线（W，服务器root终端）
 
-## 回滚
+以下段落在同一个bash会话执行，变量丢失时从私有备份目录恢复实值，不能猜测。
 
-先将API入口全部503、网站MODE=off；按已确认脚本恢复上一兼容镜像/环境。恢复SMTP/模板但保留确认、最终原密码、reauth安全值，不能盲恢复旧.env中的AUTOCONFIRM=true。Auth仅定点重建，DB不还原、不盲降镜像。密码/已撤销refresh不随回滚恢复，access与Node缓存存在已接受有限残留。回读健康与入口结果，未恢复保持维护并记录。
+```bash
+set -euo pipefail
+umask 077
+cd /opt/supabase
+req227_backup=$(mktemp -d /opt/supabase/req227-backup.XXXXXX)
+cp -p .env docker-compose.yml "$req227_backup/"
+cp -p volumes/proxy/caddy/Caddyfile "$req227_backup/Caddyfile"
+cp -p volumes/api/kong.yml "$req227_backup/kong.yml"
+cp -p /opt/wow-guild-platform/.env "$req227_backup/website.env"
+cp -p /usr/local/sbin/deploy-wow-cn "$req227_backup/deploy-wow-cn"
+git -C /opt/wow-guild-platform diff --quiet
+git -C /opt/wow-guild-platform diff --cached --quiet
+# .env必须未被Git跟踪；若被跟踪立即停，不在部署窗口擅自改索引。
+if git -C /opt/wow-guild-platform ls-files --error-unmatch -- .env >/dev/null 2>&1; then
+  echo 'STOP: tracked .env' >&2; exit 1
+fi
+git -C /opt/wow-guild-platform rev-parse HEAD > "$req227_backup/website-before.sha"
+docker inspect --format '{{.Image}}' wow-guild-cn > "$req227_backup/website-image.id"
+# 只定位已知Caddyfile的容器挂载目标，不打印全部Mounts/Env。
+req227_caddy_config=$(docker inspect --format '{{range .Mounts}}{{if eq .Source "/opt/supabase/volumes/proxy/caddy/Caddyfile"}}{{.Destination}}{{end}}{{end}}' supabase-caddy)
+test -n "$req227_caddy_config"
+printf 'private_backup=%s caddy_config=%s\n' "$req227_backup" "$req227_caddy_config"
+```
 
-## 阻断与状态
+有未提交生产源码、挂载目标为空或命令失败即停。若Caddy挂的是父目录而非单文件，管理员本地确认实际文件路径再设变量；不猜/etc路径。备份目录0700、.env沿用600权限（其余文件保留原权限，由私有父目录隔离），含真实配置，不下载、提交或输出正文；保存位置供回退。
 
-- **已验证/人工回传**：原生/网站/隔离证据、SMTP基础、4/7及Delivered、服务器清理、生产版本/网络/额度元数据、REQ-226归档。
-- **风险接受**：47邮箱归属未知、原生recovery真实权限、24h豁免及access有限残留；不算新增测试通过。
-- **上线前必须解决**：实际ACL与六函数定义/权限差异、可信头/入口规则现场验证、网站真实发布脚本与回滚、模板可达/有效环境、额度与值守签核、合并后回归与审查。
-- **受控上线待执行**：剩余完整真实邮件三主链路、故障与通知观察；另批授权后完成，未提前勾选。
+## 3. Caddy维护入口与可信头（W，现场编辑）
 
-本轮Git合并、最终回归与独审结果见本单末尾执行记录；没有批准推送/部署。master push会触发现有Deploy工作流，需要发布前控制触发或提交[skip ci]；后者不替代人工授权。
+先在/opt/supabase/volumes/proxy/caddy/Caddyfile的**现有api.ddctl.com站点**合并以下两项，保留其他站点、独立资源挂载及原Kong路由。不信任客户端XFF，不配置整个Docker网段，不使用采样容器IP作永久信任；8443始终不重开。
 
-## 本轮合并与最终验证
+```bash
+sudoedit /opt/supabase/volumes/proxy/caddy/Caddyfile
+```
 
-- 基线master=5e52e3f，本地保存6d09583；origin/master已fetch至138e20c，含9个远端提交。Git传输缺失对象下载失败后，使用官方GitHub公开blob/raw及只读连接器补齐，逐个Git SHA匹配才入对象库，不通过手工覆盖源文件替代merge；私有临时下载文件已移除，未暂存。
-- 三处冲突：需求台账/JS更新日志保留双方新增；index保留远端门户CSS与脚本，并恢复Auth service→cloud→view顺序，版本统一20261206.211。cloud/server/CSS自动合并后语法核对，远端门户/SQL/蓝帖均保留；邮件Change归档保留。不切换分支、不force、不reset。
-- npm test：242总项，239通过、3跳过、0失败。3项为远端可选PGlite数据库测试（未设置WB_PGLITE_PATH）；本轮不装额外库或执行SQL，不把跳过写成通过。该结果覆盖合并后的代码，不重复旧323原生、真实发信或服务器清理。
-- server.js/js/cloud.js/js/app.js语法通过；四模板SHA与manifest一致；OpenSpec全量严格6/6、归档检查1/1通过。最终仅文档与无秘密配置示例调整，无Auth行为新增。
-- 独立Spec/安全审查：未发现剩余已证实P1/P2；SQL68同签名正文待核、ACL/生产入口与部署脚本仍为门禁。Standards独审无新增已证实P1/P2，61处入口缓存引用统一.211，原远端脚本全部保留。
-- Git本地保存曾被密钥钩子拦截，确认仅三个运行时合成连接串/占位后按现有规则登记精确文件白名单，未no-verify；ZIP、.env、真实Key与依赖缓存不进入提交。现有未跟踪integrate-auth-email.zip原样保留，不擅自删除。
+在现有route内、reverse_proxy之前加入来源维护（示例IP必须替换为本次批准运营出口）：
 
-提交标题：任务书#227：合并最新主线并补齐上线整改准备 [skip ci]
+```caddyfile
+@req227_denied {
+    not remote_ip 203.0.113.10/32
+}
+respond @req227_denied 503
+```
 
-【改了什么】保留门户/蓝帖与认证邮件，解决合并冲突，补生产可信头、原生限流/额度和必要ACL核查方案。
-【范围】仅本地合并与准备；无生产配置、账号、SQL执行、推送、部署、真实发信或REQ-227归档。
-【验证】完整回归239通过/3可选SQL测试跳过/0失败，严格规范6/6与归档1/1；生产门禁及受控联调未伪称通过。
+在现有reverse_proxy kong:8000块中合并：
 
-空白检查：相对origin/master的本轮增量检查通过；相对合并前HEAD的暂存检查提示若干远端既有末尾空白/Markdown双空格换行，保留同事原内容，不为本轮整理重写无关文件。
+```caddyfile
+header_up X-Req227-Client-IP {remote_host}
+header_up X-Real-IP {remote_host}
+header_up X-Forwarded-For {remote_host}
+```
 
-本轮最终Git结果：6d09583保存本地，01bafd2完成merge，origin/master=138e20c已合入，无push。补充远端蓝帖Python19/19；脚本入口复用历史已核记录/usr/local/sbin/deploy-wow-cn，当前环境重载/回退行为待核，不把历史摘要写作本轮实测。
+现场确认：该整API维护会影响其他用户登录/refresh/REST，先公告；所有API域名、别名、直访均同一限制或拒绝。网站Node后端可能经公网回环访问Auth；受控人员验收包含Node代理时，必须确认其实际TCP出口并仅在本次维护窗口追加精确来源（不能据采样IP猜测、不能加整个Docker网段）。暂时不能确认时保持维护，不为“通过”移除限制；这不是新增可信代理列表。
+
+```bash
+docker exec supabase-caddy caddy validate --config "$req227_caddy_config"
+docker exec supabase-caddy caddy reload --config "$req227_caddy_config"
+```
+
+只有validate成功才reload。两个公网来源核对允许/503及伪造XFF/专用头不能绕过；不发送验证码来探测。Kong保持现有不信任转发头配置、专用头原样透传，无需新增rate-limiting插件；发布期间确认专用头不为空，不能只看变量已设置。此步骤尚未现场执行，不提前填通过。
+
+## 4. 网站先off，再发布固定代码及模板（W）
+
+```bash
+sudoedit /opt/wow-guild-platform/.env
+```
+
+先写以下无秘密值（有同名项则改原行，不重复追加）：
+
+```dotenv
+AUTH_EMAIL_MODE=off
+AUTH_EMAIL_APPROVED_LEGACY_OWNERSHIP=false
+AUTH_EMAIL_APPROVED_AUTH_ENTRYPOINTS=false
+AUTH_EMAIL_APPROVED_SESSION_BOUNDARIES=false
+AUTH_EMAIL_APPROVED_SMTP_AND_LIMITS=false
+```
+
+原REST Resend配置保留，不复制到前端。随后在服务器私有终端填第1节记录的实际完整发布SHA：
+
+```bash
+read -r -p 'Approved full commit SHA: ' REQ227_TARGET
+[[ "$REQ227_TARGET" =~ ^[0-9a-f]{40}$ ]]
+git -C /opt/wow-guild-platform fetch origin
+test "$(git -C /opt/wow-guild-platform rev-parse origin/master)" = "$REQ227_TARGET"
+sudo -n /usr/local/sbin/deploy-wow-cn
+test "$(git -C /opt/wow-guild-platform rev-parse HEAD)" = "$REQ227_TARGET"
+curl --fail --silent --show-error http://127.0.0.1:5100/api/auth-email-config
+```
+
+最后应为enabled=false；否则停。脚本执行中还会fetch，需维护发布冻结，前后SHA不符即停，不悄悄接受另一版本。网站代码挂载/app，四模板随同版代码发布，不另复制/覆盖线上HTML，不执行远端门户SQL。
+
+```bash
+for name in confirmation reauthentication recovery password-changed-notification; do
+  curl --fail --silent --show-error --proto '=https' \
+    "https://wow.ddctl.com/auth-email/req227-v1/$name.html" | sha256sum
+done
+```
+
+在已有pipefail下逐一比对/opt/wow-guild-platform/auth-email/manifest.json的四SHA；还需Auth容器能通过该HTTPS URL访问且证书正常。缺少容器内curl时不要安装工具或假称已验证，可在授权受控模板加载中留证；未证明可达不能全量放行。固定URL不可原地改内容，后续改模板需新版本。
+
+## 5. Supabase SMTP/安全配置（W，现场编辑）
+
+```bash
+sudoedit /opt/supabase/.env /opt/supabase/docker-compose.yml
+```
+
+.env私下设置：
+
+```dotenv
+AUTH_SMTP_HOST=smtp.resend.com
+AUTH_SMTP_PORT=465
+AUTH_SMTP_USER=resend
+AUTH_TEMPLATE_BASE_URL=https://wow.ddctl.com/auth-email/req227-v1
+AUTH_EMAIL_SENT_RATE=10
+AUTH_OTP_RATE=10
+AUTH_VERIFY_RATE=10
+AUTH_RATE_LIMIT_HEADER=X-Req227-Client-IP
+```
+
+AUTH_SMTP_PASSWORD在同一私有编辑器中填专用Resend Key，不把实值写聊天、命令参数或Git；不扩大Key权限。仅修改auth.environment相关项，合并仓库lib/auth-email/docs/auth-compose.override.example.yml的environment映射（不要覆盖整个Compose或把示例当独立栈）：
+
+- EXTERNAL_EMAIL_ENABLED=true，MAILER_AUTOCONFIRM=false，ALLOW_UNVERIFIED_EMAIL_SIGN_INS=false。
+- SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=true，REAUTHENTICATION=true，MAILER_NOTIFICATIONS_PASSWORD_CHANGED_ENABLED=true，MAILER_SECURE_EMAIL_CHANGE_ENABLED=true。
+- MAILER_OTP_LENGTH=6，MAILER_OTP_EXP=600，SMTP_MAX_FREQUENCY=60s。
+- SMTP_HOST/PORT/USER/PASS映射上述AUTH_SMTP_*；ADMIN_EMAIL=noreply@ddctl.com，SENDER_NAME=魔兽管家，LOGGING_ENABLED=false。
+- SECURITY_MANUAL_LINKING_ENABLED=false，SECURITY_CAPTCHA_ENABLED=false，HOOK_SEND_EMAIL_ENABLED=false。
+- 四个MAILER_TEMPLATES_*与MAILER_SUBJECTS_*逐字沿用示例，固定版本req227-v1；RATE_LIMIT_EMAIL_SENT/OTP/VERIFY/HEADER映射上述10/10/10/专用头。
+
+以上变量均带GOTRUE_前缀，完整键名以已审核示例为准，不创建“日80/月2400”虚构变量。DB/JWT/URL/redirect白名单、image v2.189.0及历史账号数据不动；JWT仍3600/aud和group authenticated。旧Compose若用其他环境项覆盖同名值，改为唯一定义，不能只改.env却没映射。网站.env不会自动配置Auth。
+
+```bash
+chmod 600 /opt/supabase/.env
+cd /opt/supabase
+# 只作静默语法/插值校验，禁止把展开后的完整config输出。
+docker compose -f docker-compose.yml config --quiet
+docker compose -f docker-compose.yml up -d --no-deps --force-recreate auth
+docker inspect --format 'status={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' supabase-auth
+```
+
+不重建DB/Kong/整套Supabase，不拉新Auth镜像。Auth健康通过后，仅运行已有[非敏感配置白名单核查第2节](../../../openspec/changes/integrate-auth-email/docs/read-only-checks.md)回读目标；不printenv全部、不输出SMTP密码。确认Docker环境修改真正进入容器。复核可信头/无发信入口行为，UNSET不能算目标已生效。
+
+## 6. 网站受控启用（W，先签核再true）
+
+函数正文已完成核对；只有入口可信头/无绕行、会话边界、SMTP和限流配置已签核，才编辑网站.env改为：
+
+```dotenv
+AUTH_EMAIL_MODE=production
+AUTH_EMAIL_APPROVED_LEGACY_OWNERSHIP=true
+AUTH_EMAIL_APPROVED_AUTH_ENTRYPOINTS=true
+AUTH_EMAIL_APPROVED_SESSION_BOUNDARIES=true
+AUTH_EMAIL_APPROVED_SMTP_AND_LIMITS=true
+```
+
+LEGACY_OWNERSHIP=true仅表示运营接受47邮箱归属未知风险，不伪称邮箱已核验。其他三项不能用风险接受替代必要现场配置确认。API仍保持来源维护。
+
+```bash
+docker restart wow-guild-cn
+curl --fail --silent --show-error http://127.0.0.1:5100/api/auth-email-config
+curl --silent --output /dev/null --write-out '%{http_code}\n' https://wow.ddctl.com/.env
+```
+
+应分别enabled=true/6位/600秒/60秒与404。此时没有自动发送邮件，不能将enabled=true写成实际Auth流程通过。
+
+## 7. 受控联调与全量放行（W，另定发信授权）
+
+使用本人控制邮箱和新批准的账号/45分钟等明确窗口及总邮件上限；旧7封授权已结束，不自动续用。只通过真实网站完成新注册→验码→初始化、近期改密、原生旧会话reauth改密、recovery→新密码→global退出；检查Node代理、跨标签及正常历史账号原关联。没有旧会话样本就记待观察，不改生产session时间、不再建隔离环境。每封分别核对Resend受理/Delivered与实际收件，通知失败不重复改密，未知结果停止。
+
+关键主链路失败即保持维护；全部适用受控门禁通过并运营确认后，编辑Caddy只移除@req227_denied及对应respond，保留三个覆盖头，validate再reload。不能从备份整份恢复Caddy而丢失可信头。8443保持关闭。风险接受与未覆盖场景分别记账，REQ-227仍不自动归档。
+
+保持认证优先，不启用非必要公共邮件；10/h是原生发送操作桶，OTP/verify有burst30/端点分桶/进程内计数，不是总量硬保留。Dashboard日80/月2400人工预警，观察期至少每小时核对额度/失败/429及负责人值守；当前96/2995仅历史采样，发信前重查。异常先关闭实际API入口，不靠网站开关，停止在途外新增请求；Turnstile按既定前提有条件暂缓。
+
+## 8. 失败关闭与回滚（W，仅发生失败时）
+
+1. Caddy整个API站点临时`respond 503`（放在现有route首位、覆盖所有来源），validate/reload；网站.env MODE=off并docker restart。先止损、通知维护，不声称JWT已瞬时失效。
+2. 若只是模板/SMTP映射问题，私有比对备份只回退对应SMTP/模板项；保留确认false、current_password/reauth/成功通知等安全设置及可信头，再定点重建Auth。禁止盲复制旧.env把AUTOCONFIRM恢复true；DB/JWT/账号不动。
+3. 脚本失败时已有内部代码回退逻辑，已人工审阅但未演练；先核对是否实际回到OLD_REVISION及健康结果，不重复触发部署。若需要人工补救而尚未自动恢复，可在确认版本与工作区无未提交生产修改后，人工按以下仅源码工作树回退；它不reset历史、不修改数据库或.env：
+
+```bash
+# 必须仍在上述同一窗口，req227_backup为已记录的真实备份目录。
+req227_before=$(cat "$req227_backup/website-before.sha")
+[[ "$req227_before" =~ ^[0-9a-f]{40}$ ]]
+git -C /opt/wow-guild-platform diff --quiet
+git -C /opt/wow-guild-platform diff --cached --quiet
+git -C /opt/wow-guild-platform cat-file -e "$req227_before^{commit}"
+git -C /opt/wow-guild-platform restore --source="$req227_before" --worktree -- .
+docker restart wow-guild-cn
+```
+
+此步骤恢复已跟踪源码并留下可核对的工作区差异，保留本次提交历史及未跟踪.env；新代码也仍在Git中，不使用reset --hard或clean。回退后不要再调用自动部署脚本，也不直接全量开放；保留维护、记录当前HEAD和dirty状态，由后续授权修复/恢复干净发布状态。若存在未提交生产代码，前置quiet失败即停，先保全，不强制覆盖。
+4. 旧代码和新Auth安全配置未必兼容，故不把“restart成功”当恢复业务成功。健康/正常登录/权限等受控检查后，才能决定恢复对外API；已改密码、已撤销refresh不因代码回滚恢复，access有限残留按已接受边界解释。**脚本回滚逻辑已审阅、实际演练未执行；配置回退另行负责，不能用代码reset替代。**
+
+## 交付状态
+
+六函数、有效ACL及环境加载/脚本语义准备门禁已关闭；当前Git推送因既有部署排队停止。可信头/模板/配置生效及线上联调是授权后执行的现场门禁。本轮只文档，不重复242项回归/323原生/真实邮件/清理；复用既有239通过3跳过、Python19/19与独立审查。四模板未改，历史账号不改，BUG-148延期。本单不授权任何W动作。
