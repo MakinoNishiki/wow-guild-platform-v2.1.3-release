@@ -107,7 +107,7 @@
     const row = node('a', undefined, 'headline'); row.href = item.href;
     const retail = item.product === 'retail';
     row.append(node('span', retail ? '正式服' : '无限服', 'edition-pill ' + (retail ? 'retail':'forever')),
-      node('strong', item.title), node('small', item.source + ' · ' + item.date.slice(0,10)));
+      node('strong', item.title), node('small', (item.stage === 'ptr' ? 'PTR 测试中 · ' : '') + item.source + ' · ' + (item.displayDate || item.date.slice(0,10))));
     const stats = node('span', undefined, 'news-stats');
     for (const [label, value] of [['浏览',item.views],['点赞',item.likes],['评论',item.comments]]) {
       const metric = node('span'); metric.title = label; metric.setAttribute('aria-label', label+' '+value);

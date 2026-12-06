@@ -86,7 +86,14 @@
     const pane=host().querySelector('.pa-content');
     if(section==='reports'){HousingCommunity.mountAdmin(pane);return;}
     if (section === 'library') {
-      pane.innerHTML = '<a class="btn" href="#/resources">打开素材与版本 →</a>';
+      const panel = document.getElementById('resourceAdminBody');
+      const originalParent = panel.parentNode;
+      restorePanel = () => {
+        window.ResourceAdmin.reset();
+        originalParent.append(panel);
+      };
+      pane.append(panel);
+      await window.ResourceAdmin.mount();
       return;
     }
     if (section === 'analytics' || section === 'data') {
@@ -120,11 +127,12 @@
     host()?.replaceChildren();
   }
   function canLeave(){
+    if(section==='library')return window.ResourceAdmin.canLeave();
     if(pending||editor?.busy)return false;
     return !(modulesDirty||editor?.dirty)||confirm('内容未保存，确定放弃吗？');
   }
   function protectChanges(event){
-    if(modulesDirty||pending||editor?.dirty||editor?.busy){event.preventDefault();event.returnValue='';}
+    if(modulesDirty||pending||editor?.dirty||editor?.busy||(section==='library'&&window.ResourceAdmin.isDirty())){event.preventDefault();event.returnValue='';}
   }
   function draw(){
     if(!state||!allowed())return;

@@ -5,8 +5,11 @@ import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 
 import pilot
+import ptr
 from report import summarize
 from terms import local_name
 
@@ -60,6 +63,110 @@ class PilotChecks(unittest.TestCase):
             rows = list(pilot.forum('forever'))
         self.assertEqual([row['url'] for row in rows], [pilot.FORUM + '/t/42/2'])
 
+    def test_ptr_walk_resumes_history_and_accepts_only_verified_floors(self):
+        first = ptr.SEASON_SETS
+        urls = []
+        blocked = True
+
+        def post(topic_id, number):
+            return dict(id=number, topic_id=topic_id, post_number=number, staff=number in (1, 5, 8),
+                        primary_group_name='developer', username='tester', created_at='2026-12-05',
+                        cooked=f'<p>Testing {number}</p>', hidden=number == 8)
+
+        def fetch(url):
+            nonlocal blocked
+            urls.append(url)
+            path, query = urlsplit(url).path, parse_qs(urlsplit(url).query)
+            if '/c/' in path:
+                page = int(query.get('page', [0])[0])
+                # No PTR/Midnight keywords; real category and staff IDs establish eligibility.
+                ids = ([first], [101, 990, 100])[page]
+                return json.dumps({'topic_list': {
+                    'topics': [dict(id=t, category_id=ptr.CATEGORY, highest_post_number=8) for t in ids],
+                    'more_topics_url': '/next' if page == 0 else None}})
+            topic_id = int(path.split('/t/')[1].split('/')[0].split('.')[0])
+            if path.endswith('/posts.json'):
+                if blocked:
+                    blocked = False
+                    raise HTTPError(url, 429, 'rate limited', {'Retry-After': '900'}, None)
+                numbers = [int(n) for n in query['post_ids[]']]
+                return json.dumps(dict(id=topic_id, post_stream={'posts': [post(topic_id,n) for n in numbers]}))
+            return json.dumps(dict(title='Class Set Feedback', id=topic_id,
+                                   category_id=171 if topic_id == 990 else ptr.CATEGORY,
+                                   post_stream=dict(stream=list(range(1,9)), posts=[post(topic_id,1)])))
+
+        with sqlite3.connect(':memory:') as db, patch.object(pilot, 'fetch', side_effect=fetch), \
+                patch.object(ptr, 'POSTS_PER_TOPIC', 3):
+            with self.assertRaises(HTTPError):
+                list(pilot.ptr_forum(db))
+            self.assertEqual(db.execute('SELECT next_post FROM ptr_topics WHERE id=?', (first,)).fetchone()[0], 0)
+            rows = []
+            for tick in range(9):
+                with patch.object(ptr.time, 'time', return_value=2_000_000_000 + 300 * tick):
+                    rows.extend(pilot.ptr_forum(db))
+            self.assertEqual({r['url'] for r in rows},
+                             {f'{pilot.FORUM}/t/{t}/{n}' for t in (first,101,100) for n in (1,5)})
+            self.assertEqual(len(rows), 6)
+            self.assertTrue(all((r['product'],r['stage']) == ('retail','ptr') for r in rows))
+            self.assertEqual(next(r for r in rows if r['url'].endswith(f'/{first}/1'))['coverageTopic'],
+                             'midnight-s3-sets')
+            self.assertTrue(any('page=1' in u for u in urls))
+            self.assertTrue(all('page=2' not in u for u in urls))
+            # No polling completed topics between scheduled revision checks.
+            self.assertIn('/c/353/', urls[-1])
+
+    def test_ptr_latest_eight_roll_over_without_deleting_or_starving_history(self):
+        # 1 is pinned but inactive. 42 belongs to another forum. Initially 2 is
+        # ninth and 3 eighth. Only a new bump lets 2 enter on the following run.
+        topics = [dict(id=n, category_id=ptr.CATEGORY, pinned=n==1, highest_post_number=4,
+                       bumped_at=f'2026-12-{n:02}T12:00:00.000Z') for n in range(1,11)]
+        other = dict(topics[-1], id=42, category_id=346)
+        recorded = []
+        def fetch(url):
+            if '/c/' in url:
+                return json.dumps({'topic_list': {'topics': [topics[0],other,*topics[1:],topics[1]]}})
+            topic_id = int(url.split('/t/')[1].split('/')[0].split('.')[0])
+            recorded.append(topic_id)
+            posts = [dict(id=n, topic_id=topic_id, post_number=n, staff=n==4, primary_group_name='blizzard',
+                          cooked='<p>Follow-up</p>', username='staff', created_at='2026-12-05')
+                     for n in range(1,5)]
+            return json.dumps(dict(id=topic_id,category_id=ptr.CATEGORY,title='Encounter feedback',
+                                   post_stream=dict(stream=[p['id'] for p in posts], posts=posts)))
+        with sqlite3.connect(':memory:') as db, patch.object(pilot, 'fetch', side_effect=fetch), \
+                patch.object(ptr, 'POSTS_PER_TOPIC', 2):
+            self.assertEqual(list(pilot.ptr_forum(db)),[])
+            self.assertEqual(set(recorded), {*range(3,11), ptr.SEASON_SETS})
+            topics[1]['bumped_at'] = '2026-12-12T13:00:00.000Z'
+            topics[0]['bumped_at'] = '2026-12-01T00:00:00.000Z'
+            recorded.clear()
+            rows = list(pilot.ptr_forum(db))
+            # 3 fell out of eight while halfway through its replies. Finish it
+            # alongside 2's first check, keep 3's history, never collect 1.
+            self.assertEqual(set(recorded), {*range(2,11), ptr.SEASON_SETS})
+            self.assertIn(f'{pilot.FORUM}/t/3/4', [r['url'] for r in rows])
+            recorded.clear()
+            self.assertEqual([r['url'] for r in pilot.ptr_forum(db)], [f'{pilot.FORUM}/t/2/4'])
+            self.assertEqual(recorded, [2])
+            self.assertIsNotNone(db.execute('SELECT id FROM ptr_topics WHERE id=3').fetchone())
+
+    def test_existing_snapshot_gets_editorial_links_without_altering_digest(self):
+        with sqlite3.connect(':memory:') as db:
+            db.execute('CREATE TABLE revisions(url,seq,seen_at,payload)')
+            us = f'{pilot.FORUM}/t/{ptr.SEASON_SETS}/1'
+            cn = pilot.CN + '/news/24315285/index.html'
+            unrelated = f'{pilot.FORUM}/t/123/1'
+            for url in (cn,us,unrelated):
+                row = dict(url=url, product='retail', title='Season 3 sets', date='2026-12-05',
+                           summary='', digest='existing-content-digest', bodyHtml='<p>Content</p>')
+                db.execute('INSERT INTO revisions VALUES (?,1,0,?)', (url,json.dumps(row)))
+            items = {r['url']:r for r in pilot.snapshot_data(db,{})['items']}
+            self.assertEqual(items[us]['stage'],'ptr')
+            self.assertEqual(items[cn]['coverageKind'],'preview')
+            self.assertEqual(items[cn]['coverageTopic'], items[us]['coverageTopic'])
+            self.assertNotIn('stage',items[cn])
+            self.assertNotIn('coverageTopic',items[unrelated])
+            self.assertEqual(items[us]['digest'],'existing-content-digest')
+
     def test_translation_requires_matching_product_and_revision(self):
         entries = json.loads(Path(pilot.__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
         url, entry = next(iter(entries.items()))
@@ -80,7 +187,8 @@ class PilotChecks(unittest.TestCase):
                 self.assertEqual(page, (out/'蓝帖资讯.html').read_text(encoding='utf8'))
                 self.assertEqual(entry['translation']['title'] in page, expected)
 
-    def test_collector_retries_and_keeps_revisions(self):
+    @patch.object(pilot, 'ptr_forum', return_value=[])
+    def test_collector_retries_and_keeps_revisions(self, _ptr):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             item = pilot.article('https://wow.blizzard.cn/news/sample', 'forever', '测试', '国服公告', '2026-12-01', '', 'v1')

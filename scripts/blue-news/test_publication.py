@@ -35,6 +35,15 @@ class PublicationTests(unittest.TestCase):
     def test_source_merge_does_not_reset_visibility(self):
         self.assertNotIn('published', next(publication_rows(self.items)))
 
+    def test_staff_replies_share_topic_title_but_keep_distinct_floor_links(self):
+        item = dict(next(x for x in self.items if x['source'] == '美服蓝帖'), stage='ptr')
+        next_reply = dict(item, url=item['url'].rsplit('/', 1)[0] + '/999')
+        queue = Mock()
+        queue.resolve.return_value = item['translation']
+        rows = list(publication_rows([item, next_reply, next_reply], queue))
+        self.assertEqual([item['url'], next_reply['url']], [row['url'] for row in rows])
+        self.assertNotEqual(rows[0]['slug'], rows[1]['slug'])
+
     def test_us_without_current_full_translation_held_across_seed_and_collection(self):
         item = next(x for x in self.items if x['source'] == '美服蓝帖')
         stale = dict(item, digest='edited', translation=item['translation'])

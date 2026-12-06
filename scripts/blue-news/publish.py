@@ -10,7 +10,7 @@ import sqlite3
 from urllib import parse, request
 from urllib.parse import urlsplit
 
-from pilot import run, snapshot_data
+from pilot import coverage_fields, run, snapshot_data
 from richtext import sanitize_article
 from translation import TranslationQueue, complete
 
@@ -32,10 +32,14 @@ def publication_rows(items, queue=None):
             continue
         parsed = datetime.fromisoformat(item['date'].replace('Z', '+00:00'))
         date = (parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)).isoformat()
-        key = item['product'], item['source'], date[:10], ' '.join(item['title'].split())
+        # Several staff replies in one forum topic share a title and a date.
+        # Each canonical floor URL identifies its own article and discussion.
+        key = url if item['source'] == '美服蓝帖' else (
+            item['product'], item['source'], date[:10], ' '.join(item['title'].split()))
         if key in seen:
             continue
         payload = dict(item)
+        payload.update(coverage_fields(url))
         payload['bodyHtml'] = sanitize_article(item['bodyHtml'], url)
         translated = {}
         if item['source'] == '美服蓝帖':

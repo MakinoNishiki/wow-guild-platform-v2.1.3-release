@@ -21,7 +21,8 @@ const releaseRosterInspect = { version: 'v3.6.1', date: '2026-12-04' };
 const releaseMistJourney = { version: 'v3.7.0', date: '2026-12-05' };
 const releasePortal = { version: 'v3.8.0', date: '2026-12-05' };
 const releasePortalPatch = { version: 'v3.8.1', date: '2026-12-06' };
-const APP_VERSION = releasePortalPatch.version;
+const releasePtrAndLibrary = { version: 'v3.8.2', date: '2026-12-06' };
+const APP_VERSION = releasePtrAndLibrary.version;
 
 let appData = {
   members: [],
@@ -2758,6 +2759,7 @@ function iaPaintRoute(page, tab, activeKey) {
 
 // 旧格式兼容：'#page-xxx' → 新 hash（location.replace 改写，避免历史栈污染）
 function iaLegacyRedirect(hash) {
+  if (hash === '#/resources' || hash === '#page-resources') return '#/admin/library';
   const m = hash.match(/^#page-([a-z-]+)$/);
   if (!m) return null;
   const key = m[1];
@@ -2802,8 +2804,6 @@ function iaApplyRoute() {
     page = 'rankings'; tab = page;
   } else if (/^#\/admin(?:\/(?:banners|modules|reports|analytics|library|data))?$/.test(h) && window.MasterData?.isSuperadmin()) {
     page = 'site-admin'; tab = page;
-  } else if (h === '#/resources' && window.ResourceAdmin?.canView()) {
-    page = 'resources'; tab = page;
   } else if (h === '#/analytics' && anxCanView()) {
     page = 'analytics'; tab = page;
   } else if (h === '#/changelog' || h === '#/lootdrop') {
@@ -9181,6 +9181,8 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req225-ptr',...releasePtrAndLibrary,type:'feature',typeLabel:'新增功能',title:'官方蓝帖新增 PTR 测试前瞻',summary:'按内容类型查看暴雪测试帖，阅读中文套装说明与 PvP 旅程，并对照同一主题的国服公告。',details:[]},
+  {id:'req226-inline-library',...releasePtrAndLibrary,type:'improve',typeLabel:'功能优化',title:'在网站管理直接维护素材与版本',summary:'点击「素材与版本」即可查看资源、保存草稿、上传素材和查看发布版本。',details:[]},
   {id:'req225-chinese-release',...releasePortalPatch,type:'improve',typeLabel:'功能优化',title:'美服蓝帖译完再发布',summary:'从首页或分享链接打开已发布蓝帖，即可阅读中文标题和全文，也能对照英文原文。',details:[]},
   {id:'req175-journey-art',...releasePortalPatch,type:'improve',typeLabel:'功能优化',title:'沿药车的行程逐页换景',summary:'从铜哨失窃、车尾争箱到木桥夺回药瓶，左页随每次抉择切换对应插画。',details:[]},
   {id:'req226-report-ticket',...releasePortalPatch,type:'feature',typeLabel:'新增功能',title:'家宅举报可按工单号追踪',summary:'每条举报显示固定编号、举报人、被举报内容和处理记录。',details:[]},

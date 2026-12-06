@@ -15,6 +15,7 @@ const signing=crypto.randomBytes(32).toString('hex');
 function token(claims){const encode=v=>Buffer.from(JSON.stringify(v)).toString('base64url');const content=encode({alg:'HS256',typ:'JWT'})+'.'+encode({iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+86400,...claims});return content+'.'+crypto.createHmac('sha256',signing).update(content).digest('base64url');}
 const ids=['00000000-0000-4000-8000-000000000221','00000000-0000-4000-8000-000000000222'];
 const sessions=ids.map((id,i)=>({user:{id,aud:'authenticated',role:'authenticated',email:i?'local-viewer@example.invalid':'local-admin@example.invalid',user_metadata:{display_name:i?'本地普通账号':'本地超管'},app_metadata:i?{}:{role:'superadmin'},created_at:new Date().toISOString()},access_token:token({sub:id,role:'authenticated',aud:'authenticated'}),refresh_token:crypto.randomUUID(),token_type:'bearer',expires_in:86400,expires_at:Math.floor(Date.now()/1000)+86400}));
+const libraryMode=process.argv.includes('--library')||process.argv.includes('--verify-library');
 const anon=token({role:'anon'}),service=token({role:'service_role'});
 const tableNames=new Set(['resource_objects','resource_entries','resource_bindings','resource_state','resource_jobs','resource_audit','resource_releases','decor_catalog','decor_plans','decor_plan_items','decor_item_likes','decor_item_views','decor_item_totals','housing_builds']);
 let db,gateway,app,folder,launchApp,front,failActivation=false;
@@ -25,7 +26,7 @@ async function rest(req,res,url,role,session){
  const input=req.method==='GET'||req.method==='HEAD'?null:JSON.parse(await bytes(req)||'{}');
  if(url.pathname.startsWith('/rest/v1/rpc/')){
   const name=url.pathname.slice('/rest/v1/rpc/'.length);
-  if(!['resource_command','resource_public_catalog','record_decor_item_view','set_decor_item_like','favorite_decor_in_plan'].includes(name))return send(res,200,[]);
+  if(!['portal_home','portal_command','resource_command','resource_public_catalog','record_decor_item_view','set_decor_item_like','favorite_decor_in_plan'].includes(name))return send(res,200,[]);
   const args=input||{},keys=Object.keys(args);
   if(name==='resource_command'&&args.p_action==='publish'&&failActivation){failActivation=false;throw Error('RESOURCE_INVALID: 本地注入数据库激活失败');}
   const sql='SELECT public.'+identifier(name)+'('+keys.map((key,i)=>identifier(key)+'=>$'+(i+1)).join(',')+') AS value';
@@ -78,9 +79,10 @@ async function main(){
  for(const session of sessions)await db.query('INSERT INTO auth.users(id,raw_app_meta_data) VALUES($1,$2)',[session.user.id,JSON.stringify(session.user.app_metadata)]);
  for(const file of ['30_task049_decor_catalog.sql','31_task050_decor_sources.sql','35_task058_decor_plans.sql','49_req203_housing_builds.sql','50_req203_housing_screenshots.sql','53_req207_housing_build_tags.sql','54_req203_housing_furniture.sql','52_req209_decor_engagement.sql','57_req209_decor_plan_favorites.sql','63_req221_resource_management.sql'])await db.exec(fs.readFileSync(path.join(root,'sql',file),'utf8'));
  await db.exec('GRANT USAGE ON SCHEMA auth TO anon,authenticated,service_role;GRANT ALL ON decor_plans,decor_plan_items,decor_catalog,decor_item_likes,decor_item_views TO service_role; GRANT ALL ON decor_plans,decor_plan_items TO authenticated; GRANT SELECT ON decor_catalog TO anon,authenticated');
- const rows=JSON.parse(fs.readFileSync(path.join(root,'data/task083/catalog-current-2335.json'),'utf8'));
+ const catalog=JSON.parse(fs.readFileSync(path.join(root,'data/task083/catalog-current-2335.json'),'utf8'));
+ const rows=libraryMode?catalog.slice(0,12):catalog;
  const parsed=await parseSources(rows.map(r=>r.source_text||''));rows.forEach((r,i)=>{r.sources=parsed[i][0];});
- const seed=buildSeed(rows);
+ const seed=libraryMode?{objects:[],entries:rows.map(data=>({kind:'decor',key:String(data.record_id),data,bindings:[]})),summary:{decor:rows.length}}:buildSeed(rows);
  const command=async(actor,action,input={})=>(await db.query('SELECT public.resource_command($1,$2,$3::jsonb) AS value',[actor,action,JSON.stringify(input)])).rows[0].value;
  await importSeed(command,ids[0],seed);console.log('SEEDED',JSON.stringify(seed.summary));
  const storage=createStorage({root:folder,legacyRoot:root,minFree:0});
@@ -90,6 +92,7 @@ async function main(){
   await db.query('UPDATE auth.users SET raw_app_meta_data=$1 WHERE id=$2',[JSON.stringify({role:'superadmin'}),ids[0]]);
   console.log('RESUMED 本地隔离数据');
  }
+ if(libraryMode)await db.exec(fs.readFileSync(path.join(root,'sql/64_req226_home_placements.sql'),'utf8'));
  const powershell='pwsh';
  const credential=JSON.parse(execFileSync(powershell,['-NoProfile','-Command',[
  '$rsa=[Security.Cryptography.RSA]::Create(2048)',
@@ -124,6 +127,12 @@ async function main(){
  // 仅本地查看代理：浏览器同源HTTP访问合成Auth，避免安装测试证书到系统信任库。
  front=http.createServer(async(req,res)=>{
   try{
+   if(libraryMode&&req.url==='/preview/library'&&req.method==='GET'&&req.headers.host==='127.0.0.1:'+inspectPort){
+    // A disposable account issued by this process, scoped to the loopback review origin.
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"frame-ancestors 'none'",'Referrer-Policy':'no-referrer'});
+    res.end('<!doctype html><meta charset="utf-8"><title>本机素材与版本预览</title><script>localStorage.setItem("wow_raid_supabase",'+JSON.stringify(JSON.stringify(sessions[0]))+');location.replace("/#/admin/library")</script>');
+    return;
+   }
    if(req.url==='/api/supabase-config'){
     const config=await fetch(base+req.url).then(r=>r.json());config.url='http://127.0.0.1:'+inspectPort+'/local-supabase';return send(res,200,config);
    }
@@ -133,9 +142,64 @@ async function main(){
   }catch{send(res,503,{message:'本地测试配置暂不可用'});}
  });await new Promise(resolve=>front.listen(inspectPort,host,resolve));
  fs.writeFileSync(path.join(root,'backup/req221-local-status.json'),JSON.stringify({base,inspectBase:'http://127.0.0.1:'+inspectPort,folder,startedAt:new Date().toISOString(),mode:'isolated-local',adminEmail:sessions[0].user.email}));
- console.log('LOCAL READY '+base+'/#/resources');
- if(process.argv.includes('--verify')||process.argv.includes('--verify-fault'))await verify();
+ console.log('LOCAL READY http://127.0.0.1:'+inspectPort+(libraryMode?'/preview/library':'/#/admin/library'));
+ if(process.argv.includes('--verify-library'))await verifyLibrary();
+ else if(process.argv.includes('--verify')||process.argv.includes('--verify-fault'))await verify();
  else await new Promise(resolve=>{process.on('SIGINT',resolve);process.on('SIGTERM',resolve);});
+}
+async function verifyLibrary(){
+ const assert=require('node:assert/strict'),{chromium}=require('playwright');
+ const browser=await chromium.launch({channel:'chrome'}),url='http://127.0.0.1:'+inspectPort;
+ const context=await browser.newContext({viewport:{width:1366,height:800}});
+ const page=await context.newPage(),panel=page.locator('#portalAdminBody #resourceAdminBody');
+ const errors=[];page.on('pageerror',err=>errors.push(err.message));
+ try{
+  await page.goto(url+'/preview/library');
+  await page.waitForURL('**/#/admin/library');await panel.locator('#raAdd').waitFor();
+  await page.goto(url+'/#/home');
+  await page.getByRole('link',{name:'网站管理',exact:true}).click();
+  await page.getByRole('link',{name:'素材与版本',exact:true}).click();
+  await panel.locator('#raAdd').waitFor();assert.equal(new URL(page.url()).hash,'#/admin/library');
+  assert.equal(await page.locator('#resourceAdminBody').count(),1);
+  await panel.locator('#raFiles').click();await page.locator('#raReleaseClose').click();
+  await panel.locator('#raHistory').click();await page.locator('#raReleaseClose').click();
+  await panel.locator('[data-ra-kind="brand"]').click();await panel.locator('#raAdd').click();
+  await page.locator('#raForm [name="name"]').fill('隔离验收水印');
+  await page.locator('#raSlots input[type="file"]').setInputFiles(path.join(root,'assets/brand/favicon-32.png'));
+  await page.locator('#raFormError').filter({hasText:'文件处理完成'}).waitFor({timeout:45000});
+  await page.locator('#raSave').click();await panel.getByText('隔离验收水印',{exact:true}).waitFor();
+  await page.reload();await panel.locator('[data-ra-kind="brand"]').click();
+  await panel.getByText('隔离验收水印',{exact:true}).waitFor();assert.equal(new URL(page.url()).hash,'#/admin/library');
+  await panel.locator('[data-ra-edit="alliance"]').click();
+  await page.locator('#raForm [name="name"]').fill('修改后的验收水印');
+  const dialog=page.waitForEvent('dialog').then(d=>d.dismiss());
+  await page.evaluate(()=>{location.hash='#/admin/modules';});await dialog;
+  await page.waitForURL('**/#/admin/library');
+  assert.equal(await page.locator('#raForm [name="name"]').inputValue(),'修改后的验收水印');
+  await page.locator('#raSave').click();await panel.getByText('修改后的验收水印',{exact:true}).waitFor();
+  await panel.locator('#raPublish').click();await page.locator('#raReleaseConfirm').click();
+  await page.locator('#resourceReleaseModal').waitFor({state:'hidden',timeout:60000});
+  const catalog=await (await fetch(base+'/api/resources/catalog')).json();
+  assert.ok(catalog.entries.some(e=>e.kind==='brand'&&e.data.name==='修改后的验收水印'));
+  assert.ok(catalog.bindings.some(b=>b.kind==='brand'&&b.key==='alliance'&&b.slot==='image'&&b.objectId));
+  await page.getByRole('link',{name:'首页功能卡',exact:true}).click();await page.locator('.pa-modules').waitFor();
+  await page.getByRole('link',{name:'素材与版本',exact:true}).click();await panel.locator('#raAdd').waitFor();
+  await page.goto(url+'/#/resources');await page.waitForURL('**/#/admin/library');
+  await panel.locator('#raHistory').click();await page.locator('#raReleaseBody .ra-release-item').first().waitFor();await page.locator('#raReleaseClose').click();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.screenshot({path:path.join(folder,'library-1366.png')});
+  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  for(const session of [null,sessions[1]]){
+   const other=await browser.newContext();
+   if(session)await other.addInitScript(s=>localStorage.setItem('wow_raid_supabase',JSON.stringify(s)),session);
+   const visitor=await other.newPage();await visitor.goto(url+'/#/admin/library');await visitor.waitForURL('**/#/home');
+   assert.equal(await visitor.locator('#raAdd').count(),0);
+   assert.equal((await fetch(base+'/api/resources/admin/state',{headers:session?{Authorization:'Bearer '+session.access_token}:{}})).status,session?403:401);
+   await other.close();
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS 网站管理原位挂载、刷新、旧链接、上传 PNG、草稿两次保存回读、未保存保护、预览发布、版本记录、切换栏目、两档宽度及游客与普通账号权限');
+ }finally{await browser.close();}
 }
 async function verify(){
  const {chromium}=require('playwright');const browser=await chromium.launch({channel:'chrome'});

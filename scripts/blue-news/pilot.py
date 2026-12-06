@@ -12,11 +12,26 @@ from urllib import error, parse, request, robotparser
 
 from terms import local_name, read_names
 from richtext import sanitize_article
+import ptr
 
 FORUM = 'https://us.forums.blizzard.com/en/wow'
 CN = 'https://wow.blizzard.cn'
 AGENT = 'WoWButlerNews/0.1'
 rules = {}
+# Editorial links between specific official posts; a live release requires its
+# own verified URL with coverageKind='release'. Similar titles are insufficient.
+COVERAGE = {
+    FORUM + f'/t/{ptr.SEASON_SETS}/1': {
+        'coverageTopic': 'midnight-s3-sets', 'coverageKind': 'ptr', 'stage': 'ptr'},
+    CN + '/news/24315285/index.html': {
+        'coverageTopic': 'midnight-s3-sets', 'coverageKind': 'preview'},
+}
+
+
+def coverage_fields(url):
+    return dict(COVERAGE.get(url, {}))
+
+
 REVIEWED = {
     'https://wow.blizzard.cn/news/24303009/index.html': 'f0185cba0fa43e1c2947a96be903dc2a91f5fa1e5bbfdd38f6a768ec2b54cbde',
     'https://wow.blizzard.cn/news/24316984/index.html': '25fed1b7d9ae2830efbc8ee1ba27a60e4bbeaaa1996bade4e4f1659cf897e061',
@@ -46,7 +61,7 @@ def plain(markup):
 
 def article(url, product, title, source, date, summary, original, author='魔兽世界运营团队'):
     return dict(url=url, product=product, title=title, source=source, date=date, summary=summary,
-                author=author, digest=hashlib.sha256(original.encode()).hexdigest())
+                author=author, digest=hashlib.sha256(original.encode()).hexdigest(), **coverage_fields(url))
 
 
 def cn_product(title, description):
@@ -115,24 +130,40 @@ def forum(product):
             tail = json.loads(fetch(f"{FORUM}/t/{topic_id}/{topic['highest_post_number']}.json"))
             posts += tail['post_stream']['posts']
         for post in {p['id']: p for p in posts}.values():
-            if not post.get('staff') or post.get('primary_group_name') not in ('community-manager','blizzard','developer'):
-                continue
-            url = f"{FORUM}/t/{topic_id}/{post['post_number']}"
-            markup = sanitize_article(post['cooked'], url)
-            body = plain(markup)
-            if not body and '<img ' not in markup:
-                continue
-            title = topic['title']
-            summary = ''
-            if topic_id == 2438971 and post['post_number'] == 1 and 'Damage on all ranks of Arcane Shot reduced by approximately 30%' in body:
-                title = '无限服职业调整分两批生效'
-                summary = '美服蓝帖列出两批热修（当地 12 月 4 日、7 日）。猎人各等级 Arcane Shot 伤害约降低 30%。该技能的本构建国服译名待核。'
-            if topic_id == 2437078 and post['post_number'] == 1 and 'prevented Death Knights from being able to Runeforge' in body:
-                title = '正式服热修：死亡骑士恢复符文熔铸'
-                summary = '美服 12 月 2 日热修修复了死亡骑士无法进行符文熔铸的问题。国服生效时间以国服公告为准。'
-            item = article(url, product, title, '美服蓝帖', post['created_at'], summary, topic['title'] + '\n' + body, post['username'])
-            item['originalTitle'] = topic['title']
-            yield with_content(item, markup)
+            item = forum_item(product, topic, post)
+            if item:
+                yield item
+
+
+def official_post(post):
+    return (post.get('staff') is True and not post.get('hidden') and not post.get('deleted_at')
+            and post.get('primary_group_name') in ('community-manager', 'blizzard', 'developer'))
+
+
+def forum_item(product, topic, post):
+    if not official_post(post):
+        return None
+    topic_id = topic['id']
+    url = f"{FORUM}/t/{topic_id}/{post['post_number']}"
+    markup = sanitize_article(post['cooked'], url)
+    body = plain(markup)
+    if not body and '<img ' not in markup:
+        return None
+    title = topic['title']
+    summary = ''
+    if topic_id == 2438971 and post['post_number'] == 1 and 'Damage on all ranks of Arcane Shot reduced by approximately 30%' in body:
+        title = '无限服职业调整分两批生效'
+        summary = '美服蓝帖列出两批热修（当地 12 月 4 日、7 日）。猎人各等级 Arcane Shot 伤害约降低 30%。该技能的本构建国服译名待核。'
+    if topic_id == 2437078 and post['post_number'] == 1 and 'prevented Death Knights from being able to Runeforge' in body:
+        title = '正式服热修：死亡骑士恢复符文熔铸'
+        summary = '美服 12 月 2 日热修修复了死亡骑士无法进行符文熔铸的问题。国服生效时间以国服公告为准。'
+    item = article(url, product, title, '美服蓝帖', post['created_at'], summary, topic['title'] + '\n' + body, post['username'])
+    item['originalTitle'] = topic['title']
+    return with_content(item, markup)
+
+
+def ptr_forum(db):
+    return ptr.collect(db, fetch, FORUM, forum_item)
 
 
 def with_content(item, markup):
@@ -151,7 +182,8 @@ def enrich_history(db, source):
     for url, seq, payload in candidates:
         item = json.loads(payload)
         label = '国服官网' if item['source'] == '国服公告' else (
-            '无限服论坛' if item['product'] == 'forever' else '正式服论坛')
+            '无限服论坛' if item['product'] == 'forever' else
+            '正式服 PTR 论坛' if item.get('stage') == 'ptr' else '正式服论坛')
         if source != label:
             continue
         if source == '国服官网':
@@ -162,8 +194,7 @@ def enrich_history(db, source):
                 continue
             topic = json.loads(fetch(url + '.json'))
             post = next((p for p in topic['post_stream']['posts']
-                         if p['post_number'] == int(match[2]) and p.get('staff')
-                         and p.get('primary_group_name') in ('community-manager','blizzard','developer')), None)
+                         if p['post_number'] == int(match[2]) and official_post(p)), None)
             if not post:
                 continue
             markup = sanitize_article(post['cooked'], url)
@@ -184,6 +215,7 @@ def snapshot_data(db, catalog):
     translations = json.loads(Path(__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
     for url, seq, payload in db.execute('SELECT r.url,r.seq,r.payload FROM revisions r JOIN (SELECT url,max(seq) seq FROM revisions GROUP BY url) s USING(url,seq)'):
         row = json.loads(payload)
+        row.update(coverage_fields(url))
         if REVIEWED.get(url) != row.get('textDigest', row['digest']):
             row['summary'] = ''
             row['title'] = row.get('originalTitle', row['title'])
@@ -236,7 +268,8 @@ def run(out, game, watch):
     end = (first_check or time.time()) + 7*86400
     while True:
         rules.clear()
-        for label, collect in [('国服官网', china), ('无限服论坛', lambda: forum('forever')), ('正式服论坛', lambda: forum('retail'))]:
+        for label, collect in [('国服官网', china), ('无限服论坛', lambda: forum('forever')),
+                               ('正式服论坛', lambda: forum('retail')), ('正式服 PTR 论坛', lambda: ptr_forum(db))]:
             now = int(time.time())
             retry = db.execute('SELECT max(retry_at) FROM checks WHERE source=?', (label,)).fetchone()[0]
             if retry and retry > now:
@@ -254,6 +287,9 @@ def run(out, game, watch):
                         continue
                     if not previous or previous[1] != item['digest']:
                         db.execute('INSERT INTO revisions VALUES (?,?,?,?,?)', (item['url'], previous[0]+1 if previous else 1, item['digest'], now, json.dumps(item, ensure_ascii=False)))
+                    elif item.get('stage') == 'ptr' and json.loads(previous[2]).get('stage') != 'ptr':
+                        db.execute('UPDATE revisions SET payload=? WHERE url=? AND seq=?',
+                                   (json.dumps(item, ensure_ascii=False), item['url'], previous[0]))
                     count += 1
                 enrich_history(db, label)
             except (error.URLError, ValueError, KeyError, TimeoutError, OSError) as exc:

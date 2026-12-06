@@ -6,6 +6,7 @@
  const viewerModule=new URL('decorModelViewer.js',document.currentScript.src);viewerModule.search=new URL(document.currentScript.src).search;
  let owner=null,epoch=0,forbidden=false,state=null,kind='decor',filter='',query='',page=0,editing=null,bindings=[],dirty=false,busy=false,timer=null,previewUrls=[],previewViewer=null,previewGeneration=0;
  const active=()=>!!owner&&window.CloudSync?.getCachedUser()?.id===owner&&window.MasterData?.isSuperadmin()&&!forbidden;
+ const visible=()=>$('resourceAdminBody')?.closest('.page.active');
  const showMessage=message=>window.showToast?showToast(message,'info'):console.info(message);
  const status=e=>e.revision!==e.published_revision?(e.deleted?'待删除发布':'待发布'):(e.deleted?'已移除':'已发布');
  async function request(action,input,method){
@@ -40,7 +41,7 @@
  }
  function reset(){
   disposePreview();
-  epoch++;state=null;editing=null;bindings=[];dirty=false;busy=false;forbidden=false;clearTimeout(timer);timer=null;
+  epoch++;state=null;editing=null;bindings=[];dirty=false;busy=false;clearTimeout(timer);timer=null;
   for(const url of previewUrls)URL.revokeObjectURL(url);previewUrls=[];
   if($('resourceEditorModal')?.classList.contains('show'))closeModal('resourceEditorModal');
   if($('resourceReleaseModal')?.classList.contains('show'))closeModal('resourceReleaseModal');
@@ -49,8 +50,9 @@
  }
  function syncAccess(){
   const user=CloudSync.getCachedUser(),next=user?.app_metadata?.role==='superadmin'?user.id:null;
-  if(next!==owner){reset();owner=next;}
+  if(next!==owner){reset();owner=next;forbidden=false;}
   const button=$('resourcesTab');if(button)button.hidden=!active();
+  if(forbidden&&$('resourceAdminBody')?.closest('#portalAdminBody'))$('resourceAdminBody').textContent='仅网站超管可管理素材与版本。';
   if(!active()&&$('page-resources')?.classList.contains('active')){iaSetHash('#/home');iaApplyRoute();}
  }
  function ensureModals(){
@@ -72,15 +74,16 @@
   try{const next=await request('state');if(generation!==epoch||!active())return;state=next;render();schedule();}
   catch(error){if(generation!==epoch||!active())return;$('resourceAdminBody').innerHTML=`<div class="card"><p class="ra-error">${esc(error.message)}</p><button class="btn" id="raRetryLoad">重试</button></div>`;$('raRetryLoad').onclick=mount;}
  }
- async function refresh(){const generation=epoch;const next=await request('state');if(generation!==epoch||!active())return;state=next;render();}
- function schedule(){clearTimeout(timer);if(!active()||!state?.jobs.some(j=>['queued','processing','uploading'].includes(j.status)))return;timer=setTimeout(async()=>{try{await refresh();}catch{/* 已显示错误的操作保留输入，下一轮重试。 */}schedule();},2500);}
+ async function refresh(){if(!visible())return;const generation=epoch;const next=await request('state');if(generation!==epoch||!active()||!visible())return;state=next;render();}
+ function schedule(){clearTimeout(timer);if(!visible()||!active()||!state?.jobs.some(j=>['queued','processing','uploading'].includes(j.status)))return;timer=setTimeout(async()=>{try{await refresh();}catch{/* 已显示错误的操作保留输入，下一轮重试。 */}schedule();},2500);}
  function render(){
   if(!state||!active())return;
   const pending=state.entries.filter(e=>e.revision!==e.published_revision).length;
   const list=state.entries.filter(e=>e.kind===kind&&(!query||(e.data.name||e.data.n||'').includes(query)||e.key.includes(query))&&(!filter||status(e)===filter));
   const selected=list.slice(page*30,page*30+30);
   const body=$('resourceAdminBody');
-  body.innerHTML=`<div class="ra-heading"><div><h1 data-page-heading="resources">资源管理</h1><p class="ra-note">统一维护资料、图片与模型，预览确认后发布。</p></div><div class="ra-actions"><button class="btn" id="raHistory">版本记录</button><button class="btn btn-primary" id="raPublish">预览并发布（${pending}）</button></div></div><div class="ra-tools">${Object.entries({decor:'家具与房型',font:'字体',brand:'品牌水印'}).map(([key,label])=>`<button class="btn ${kind===key?'btn-primary':''}" data-ra-kind="${key}">${label}</button>`).join('')}<input class="form-input" id="raQuery" placeholder="搜索名称或业务编号" value="${esc(query)}"><select class="form-input" id="raFilter">${['','已发布','待发布','待删除发布','已移除'].map(value=>`<option ${filter===value?'selected':''} value="${value}">${value||'全部状态'}</option>`).join('')}</select><button class="btn btn-primary" id="raAdd">新增${kind==='decor'?'家具':kind==='font'?'字体':'槽位'}</button></div><div class="card"><table class="ra-table"><thead><tr><th style="width:27%">名称 / 业务编号</th><th style="width:24%">资源绑定</th><th>状态</th><th>修订</th><th style="width:180px">操作</th></tr></thead><tbody>${selected.map(entry=>{
+  const title=body.closest('#portalAdminBody')?'':'<h1 data-page-heading="resources">资源管理</h1>';
+  body.innerHTML=`<div class="ra-heading"><div>${title}<p class="ra-note">统一维护资料、图片与模型，预览确认后发布。</p></div><div class="ra-actions"><button class="btn" id="raHistory">版本记录</button><button class="btn btn-primary" id="raPublish">预览并发布（${pending}）</button></div></div><div class="ra-tools">${Object.entries({decor:'家具与房型',font:'字体',brand:'品牌水印'}).map(([key,label])=>`<button class="btn ${kind===key?'btn-primary':''}" data-ra-kind="${key}">${label}</button>`).join('')}<input class="form-input" id="raQuery" placeholder="搜索名称或业务编号" value="${esc(query)}"><select class="form-input" id="raFilter">${['','已发布','待发布','待删除发布','已移除'].map(value=>`<option ${filter===value?'selected':''} value="${value}">${value||'全部状态'}</option>`).join('')}</select><button class="btn btn-primary" id="raAdd">新增${kind==='decor'?'家具':kind==='font'?'字体':'槽位'}</button></div><div class="card"><table class="ra-table"><thead><tr><th style="width:27%">名称 / 业务编号</th><th style="width:24%">资源绑定</th><th>状态</th><th>修订</th><th style="width:180px">操作</th></tr></thead><tbody>${selected.map(entry=>{
    const links=state.bindings.filter(b=>b.kind===entry.kind&&b.key===entry.key&&b.objectId);
    return `<tr><td><strong>${esc(entry.data.name||entry.data.n)}</strong><small>${esc(entry.key)}</small></td><td>${links.map(b=>esc(slotNames[kind][b.slot]||b.slot)).join('、')||'未绑定'}</td><td class="ra-state ${status(entry)==='已发布'?'ra-ready':''}">${status(entry)}</td><td>${entry.revision}</td><td><button class="btn" data-ra-edit="${esc(entry.key)}">${entry.deleted?'恢复并编辑':'编辑'}</button><button class="btn" data-ra-delete="${esc(entry.key)}" ${entry.deleted?'disabled':''}>删除</button></td></tr>`;
   }).join('')||'<tr><td colspan="5" class="ra-muted">没有符合条件的资源</td></tr>'}</tbody></table><div class="ra-summary"><span>共 ${list.length} 条 · 活动版本 ${esc(state.activeRelease?.slice(0,8)||'尚未接管')}</span><span><button class="btn" id="raPrev" ${page?'':'disabled'}>上一页</button> ${page+1} <button class="btn" id="raNext" ${(page+1)*30>=list.length?'disabled':''}>下一页</button></span></div></div><div class="ra-jobs card"><h3>上传与发布任务</h3>${state.jobs.slice(0,8).map(job=>`<div class="ra-job"><strong>${job.type==='publish'?'版本发布':'文件上传'}</strong> · ${esc(({uploading:'上传中',queued:'等待处理',processing:'处理中',ready:'已完成',failed:'失败',cancelled:'已取消'})[job.status])} <small>${esc(job.id.slice(0,8))}</small>${job.type==='upload'?`<progress value="${job.received||0}" max="${job.input.bytes||1}"></progress>`:''}${job.error?`<p class="ra-error">${esc(job.error)}</p>`:''}${job.status==='failed'?`<button class="btn" data-ra-retry="${job.id}">重试</button>`:''}${job.status==='uploading'?`<button class="btn" data-ra-resume="${job.id}">选择原文件续传</button><button class="btn" data-ra-cancel="${job.id}">取消</button>`:''}</div>`).join('')||'<p class="ra-muted">暂无任务</p>'}</div>`;
@@ -100,12 +103,16 @@
   const candidates=state.objects.filter(o=>!o.storage_key.startsWith('legacy/')).slice(-30).reverse();
   $('raReleaseBody').innerHTML='<p>只显示最近30个新文件。草稿、历史版本和固定清单引用的文件受保护；清理会在服务器再次核对引用。</p><div class="ra-release-list">'+candidates.map(o=>`<div class="ra-release-item"><strong>${esc(o.metadata?.name||o.id.slice(0,12))}</strong> · ${esc(o.kind)} · ${(o.bytes/1024).toFixed(1)} KiB <button class="btn" data-file="${o.id}">核对引用并清理</button></div>`).join('')+'</div><p class="ra-form-error" id="raReleaseError" role="alert">'+(candidates.length?'':'暂无可清理的新文件')+'</p>';
   $('raReleaseBody').querySelectorAll('[data-file]').forEach(button=>button.onclick=async()=>{
+   const generation=epoch;
    button.disabled=true;try{
     const refs=(await write('references',{objectId:button.dataset.file})).row;
+    if(generation!==epoch)return;
     if(refs.bindings||refs.fixed)throw Error('文件仍有引用：版本 '+refs.releases+'，关联组 '+refs.bindings+'；不能物理清理');
     if(!confirm('当前引用为零，确认永久清理此文件？服务器将再次核对。'))return;
-    state=(await write('cleanup',{objectId:button.dataset.file})).row;render();files();
-   }catch(error){$('raReleaseError').textContent=error.message;}finally{button.disabled=false;}
+    const result=await write('cleanup',{objectId:button.dataset.file});
+    if(generation!==epoch)return;
+    state=result.row;render();files();
+   }catch(error){if(generation===epoch)$('raReleaseError').textContent=error.message;}finally{button.disabled=false;}
   });openModal('resourceReleaseModal');
  }
  const input=(name,label,value='',type='text',extra='')=>`<label>${label}<input class="form-input" name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
@@ -233,14 +240,35 @@
   const publication={baseRelease:state.activeRelease,draftRevision:state.draftRevision,idempotencyKey:crypto.randomUUID()};
   $('raReleaseTitle').textContent='发布前核对';$('raReleaseBody').innerHTML=`<p>本次共 ${changes.length} 项变更，发布成功后前台统一切换到新版本。</p><div class="ra-release-list">${changes.map(e=>`<div class="ra-release-item"><strong>${esc(e.data.name||e.data.n)}</strong> · ${status(e)}<small class="ra-muted"> ${esc(e.kind)} / ${esc(e.key)}</small></div>`).join('')}</div><p class="ra-form-error" id="raReleaseError" role="alert"></p>`;
   const confirmButton=$('raReleaseConfirm');confirmButton.textContent='确认发布';confirmButton.disabled=!changes.length;
-  confirmButton.onclick=async()=>{confirmButton.disabled=true;try{const job=await write('releases',publication);$('raReleaseError').textContent='正在准备文件与发布，请等待…';await pollJob(job.row.id);await refresh();await ResourceCatalog.load(true);closeModal('resourceReleaseModal');showMessage('新版本已发布并回读确认');}catch(error){$('raReleaseError').textContent=error.message;await refresh().catch(()=>{});confirmButton.disabled=false;}};
+  confirmButton.onclick=async()=>{
+   const generation=epoch;
+   confirmButton.disabled=true;
+   try{
+    const job=await write('releases',publication);
+    if(generation!==epoch)return;
+    $('raReleaseError').textContent='正在准备文件与发布，请等待…';
+    await pollJob(job.row.id);await refresh();await ResourceCatalog.load(true);
+    if(generation===epoch){closeModal('resourceReleaseModal');showMessage('新版本已发布并回读确认');}
+   }catch(error){if(generation===epoch){$('raReleaseError').textContent=error.message;await refresh().catch(()=>{});confirmButton.disabled=false;}}
+  };
   openModal('resourceReleaseModal');
  }
  function history(){
   ensureModals();$('raReleaseTitle').textContent='版本记录';$('raReleaseBody').innerHTML='<p>回退会恢复对应版本的资料与绑定，并保留用户数据及后续版本文件。</p><div class="ra-release-list">'+state.releases.map(r=>`<div class="ra-release-item"><strong>${esc(r.id.slice(0,8))}</strong> · ${esc(new Date(r.created_at).toLocaleString())}${r.id===state.activeRelease?' · 当前版本':` <button class="btn" data-rollback="${r.id}">回退到此版本</button>`}</div>`).join('')+'</div><p class="ra-form-error" id="raReleaseError"></p>';
   $('raReleaseConfirm').disabled=true;$('raReleaseConfirm').textContent='请在列表选择版本';
-  $('raReleaseBody').querySelectorAll('[data-rollback]').forEach(button=>button.onclick=async()=>{if(!confirm('确认回退？当前草稿会按目标版本重新同步。'))return;button.disabled=true;try{state=(await write('rollback',{baseRelease:state.activeRelease,targetRelease:button.dataset.rollback})).row;await ResourceCatalog.load(true);render();history();showMessage('已回退并核验活动版本');}catch(error){$('raReleaseError').textContent=error.message;button.disabled=false;}});
+  $('raReleaseBody').querySelectorAll('[data-rollback]').forEach(button=>button.onclick=async()=>{
+   if(!confirm('确认回退？当前草稿会按目标版本重新同步。'))return;
+   const generation=epoch;
+   button.disabled=true;
+   try{
+    const result=await write('rollback',{baseRelease:state.activeRelease,targetRelease:button.dataset.rollback});
+    await ResourceCatalog.load(true);
+    if(generation!==epoch)return;
+    state=result.row;render();history();showMessage('已回退并核验活动版本');
+   }catch(error){if(generation===epoch){$('raReleaseError').textContent=error.message;button.disabled=false;}}
+  });
   openModal('resourceReleaseModal');
  }
- window.ResourceAdmin={mount,syncAccess,canView:active,request,readBack,isDirty:()=>dirty||busy,reset,disposePreview,closeEditor};
+ const canLeave=()=>!busy&&(!dirty||confirm('素材修改尚未保存，确定放弃吗？'));
+ window.ResourceAdmin={mount,canLeave,syncAccess,canView:active,request,readBack,isDirty:()=>dirty||busy,reset,disposePreview,closeEditor};
 })();
