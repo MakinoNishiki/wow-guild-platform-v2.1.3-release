@@ -120,3 +120,51 @@ test('SQL 64：两次迁移、草稿隔离、真实发布、时窗与覆盖回�
     assert.equal(await run('SELECT count(*)::int AS value FROM public.portal_home_audit'),state.revision);
   } finally {await db.close();}
 });
+
+test('SQL 68：按历史活动修订和当时的展示顺序对账，沿用首页、时间和本人过滤',
+  {skip: !process.env.WB_PGLITE_PATH && '设置 WB_PGLITE_PATH 运行隔离数据库验证'}, async()=>{
+  const {PGlite}=require(process.env.WB_PGLITE_PATH);
+  const db=new PGlite();
+  try {
+    await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+      CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY,raw_app_meta_data jsonb);
+      CREATE TABLE public.resource_objects(id text PRIMARY KEY,kind text,mime text,status text,storage_key text);`);
+    const migrate=file=>db.exec(readFileSync(join(__dirname,'../../sql',file),'utf8'));
+    await migrate('33_task054_analytics_events.sql');
+    await migrate('64_req226_home_placements.sql');
+    await migrate('62_req216_traffic_channels.sql');
+    const id='00000000-0000-4000-8000-000000000226';
+    const props={campaign:id,revision:1,slot:0,destination:'internal'};
+    const event=(type,meta,user=null,page='index:home',when='2026-12-06T00:00:00Z')=>
+      db.query('INSERT INTO analytics_events(ts,event,page,uid,props) VALUES ($1,$2,$3,$4,$5)',[when,type,page,user,JSON.stringify(meta)]);
+    await event('home_banner_visible',props); // 老客户端只记录稳定资源组。
+    await event('home_banner_click',{...props,position:2},actor);
+    await db.query(`INSERT INTO portal_campaign_versions(campaign_id,revision,slot,name,target,kind,image,start_at,end_at)
+       SELECT campaign_id,2,1,'新版活动',target,kind,image,start_at,end_at FROM portal_campaign_versions WHERE campaign_id=$1`,[id]);
+    await event('home_banner_click',{...props,revision:2,slot:1,position:1});
+    await event('home_banner_click',props,null,'index:home','2026-12-07T00:00:00Z'); // 右边界
+    await db.query('UPDATE portal_campaigns SET deleted=true WHERE id=$1',[id]);
+    const summary=async(page='all',exclude=null)=>(await db.query(
+      "SELECT analytics_overview_channels('2026-12-06Z','2026-12-07Z','day',$1,$2,null) AS summary",
+      [page,exclude])).rows[0].summary;
+    const previous=await summary();
+    await migrate('68_req226_banner_analytics.sql');
+    await migrate('68_req226_banner_analytics.sql');
+    const {banners,...unchanged}=await summary();
+    assert.deepEqual(unchanged,previous);
+    const rowsByPosition=[...banners].sort((a,b)=>(a.position ?? 0)-(b.position ?? 0));
+    assert.deepEqual(rowsByPosition.map(row=>[row.name,row.position,row.impressions,row.clicks]),[
+      ['雾中的车辙',null,1,0],['新版活动',1,0,1],['雾中的车辙',2,0,1]
+    ]);
+    assert.deepEqual((await summary('index:home')).banners,banners);
+    assert.equal((await summary('index:attendance')).banners,null);
+    const filtered=(await summary('index',actor)).banners;
+    assert.equal(filtered.length,2);
+    assert.equal(filtered.reduce((sum,row)=>sum+row.clicks,0),1);
+    for(const role of ['anon','authenticated']){
+      await db.exec('SET ROLE '+role);
+      await assert.rejects(summary(),/permission denied/);
+      await db.exec('RESET ROLE');
+    }
+  } finally {await db.close();}
+});

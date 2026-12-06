@@ -24,7 +24,8 @@ const releasePortalPatch = { version: 'v3.8.1', date: '2026-12-06' };
 const releasePtrAndLibrary = { version: 'v3.8.2', date: '2026-12-06' };
 const releaseHomeLanding = { version: 'v3.8.3', date: '2026-12-06' };
 const releaseNewsCoverage = { version: 'v3.8.4', date: '2026-12-06' };
-const APP_VERSION = releaseNewsCoverage.version;
+const releaseBannerMetrics = { version: 'v3.8.5', date: '2026-12-06' };
+const APP_VERSION = releaseBannerMetrics.version;
 
 let appData = {
   members: [],
@@ -2479,7 +2480,7 @@ function switchPage(pageName, routeHash) {
   const activePage = document.getElementById(`page-${pageName}`);
   activePage.classList.add('active');
   window.WowToken?.pageChanged();
-  if (pageName === 'home') window.PortalHome?.refresh();
+  window.PortalHome?.pageChanged();
   if (pageName === 'site-admin') {
     document.getElementById('page-site-admin').dataset.route = routeHash || '#/admin';
     window.PortalAdmin.mount((routeHash || '').split('/')[2] || 'banners');
@@ -9183,6 +9184,9 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req226-banner-metrics',...releaseBannerMetrics,type:'feature',typeLabel:'新增功能',title:'按活动核对首页曝光与点击',summary:'网站管理的访问统计按活动、发布版本和展示顺序列出曝光与点击，沿用查询时段及排除本人筛选。',details:[]},
+  {id:'req226-banner-links',...releaseBannerMetrics,type:'improve',typeLabel:'功能优化',title:'首页站外活动注明新窗口打开',summary:'横幅显示目标域名与打开方式，手机上的活动切换按钮也更容易点选。',details:[]},
+  {id:'req226-banner-exposure',...releaseBannerMetrics,type:'fix',typeLabel:'修复BUG',title:'返回首页后重新计时活动曝光',summary:'横幅在前台连续可见至少一半满一秒才计入曝光。同一次打开中，同一版活动只计一次。',details:[]},
   {id:'req225-ptr-pins',...releaseNewsCoverage,type:'improve',typeLabel:'功能优化',title:'官方蓝帖跟踪 PTR 置顶主题',summary:'除最近八个活跃主题外，也跟踪暴雪置顶的测试排期和开发说明。官方后续回复完成中文翻译后可在 PTR 测试前瞻中阅读。',details:[]},
   {id:'bug146-official-posts',...releaseNewsCoverage,type:'fix',typeLabel:'修复BUG',title:'补认魔兽开发者的测试回复',summary:'采集器可识别暴雪论坛的魔兽开发者身份。国服内容更新说明也可根据官方导语确认服别。',details:[]},
   {id:'bug145-home-landing',...releaseHomeLanding,type:'fix',typeLabel:'修复BUG',title:'公会成员打开主站时进入首页',summary:'从主域名进入即可看到首页推荐、职业测试和官方蓝帖。公会仪表盘和考勤书签仍可直达。',details:[]},

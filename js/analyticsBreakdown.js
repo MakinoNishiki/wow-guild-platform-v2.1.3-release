@@ -149,7 +149,21 @@ function anxBreakdownPanelsHtml(d, state) {
         <div class="anx-panel-title">事件 TOP</div>
         ${anxTableHtml(['事件', '次数'], events)}
         <p class="anx-count-note">应用出战名单和应用字体的成功次数从本版上线后开始记录。</p>
-      </div>`;
+      </div>${anxBannerPanelHtml(d.banners)}`;
+}
+
+function anxBannerPanelHtml(banners) {
+  if (banners === null) return ''; // 只在首页或包含首页的查询中展示。
+  let body = '<p class="anx-count-note">统计服务暂未提供活动明细。</p>';
+  if (Array.isArray(banners)) {
+    body = banners.length ? anxTableHtml(['活动与版本','展示顺序','曝光','点击'], banners.map(row => [
+      `<strong>${anxEsc(row.name)}</strong><small>第 ${anxEsc(row.revision)} 版 · ${row.destination === 'external' ? '站外' : '站内'}</small>`,
+      row.position ? '第 ' + anxEsc(row.position) + ' 项' : '未记录',
+      anxEsc(row.impressions), anxEsc(row.clicks)
+    ])) : '<div class="anx-panel-empty">所选时段没有首页活动曝光或点击。</div>';
+  }
+  return `<section class="card anx-panel anx-banner-report"><h3 class="anx-panel-title">首页活动效果</h3>
+    ${body}<p class="anx-count-note">同次打开，同版横幅连续可见一半满 1 秒计一次曝光。每次打开活动链接均计一次点击。</p></section>`;
 }
 
 function anxBindShareLinks(panel) {

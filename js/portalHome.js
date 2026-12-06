@@ -10,56 +10,72 @@
     if (cls) el.className = cls;
     return el;
   };
-  let selected, banners = [], timer, campaignsPending, newsPending, exposureTimer, lastRender, newsRender;
+  let selected, banners = [], timer, campaignsPending, newsPending, exposureTimer, observer, lastRender, newsRender;
+  let watchCurrentBanner;
   const seen = new Set();
-  function track(event, banner) {
-    window.WBTrack?.event(event, {slot:banner.slot, campaign:banner.id, revision:banner.revision,
+  function track(event, banner, position) {
+    window.WBTrack?.event(event, {slot:banner.slot, position, campaign:banner.id, revision:banner.revision,
       destination:new URL(banner.target, location.origin).origin === location.origin ? 'internal' : 'external'});
   }
-  const exposure = new IntersectionObserver(entries => {
-    const entry = entries.at(-1);
+  function stopExposure() {
     clearTimeout(exposureTimer);
-    if (entry.intersectionRatio < 0.5 || !visible()) return;
-    const banner = banners.find(b => b.id === selected);
-    if (!banner) return;
+    observer?.disconnect();
+    observer = null;
+  }
+  function watchExposure(link, banner, position) {
     const key = banner.id + ':' + banner.revision;
-    exposureTimer = setTimeout(() => {
-      if (!visible() || !entry.target.isConnected || seen.has(key)) return;
-      seen.add(key); track('home_banner_visible', banner);
-    }, 1000);
-  }, {threshold:[0,0.5]});
+    if (!visible() || seen.has(key)) return;
+    observer = new IntersectionObserver((entries, source) => {
+      if (source !== observer) return;
+      clearTimeout(exposureTimer);
+      if (entries.at(-1).intersectionRatio < 0.5 || !visible()) return;
+      exposureTimer = setTimeout(() => {
+        if (!visible() || !link.isConnected || banner.end <= Date.now() || source !== observer) return;
+        seen.add(key);
+        track('home_banner_visible', banner, position);
+        stopExposure();
+      }, 1000);
+    }, {threshold:0.5});
+    observer.observe(link);
+  }
   function drawBanners() {
     const live = banners.filter(b => b.end > Date.now());
     const banner = live.find(b => b.id === selected) || live[0];
     const signature = JSON.stringify([banner?.id, live]);
     if (signature === lastRender) return;
     lastRender = signature;
-    clearTimeout(exposureTimer);
-    exposure.disconnect();
+    stopExposure();
+    watchCurrentBanner = null;
     campaigns.replaceChildren();
     campaigns.hidden = !banner;
     if (!banner) { selected = null; return; }
-    selected = banner.id;
+    if (selected !== banner.id) selected = null;
+    const position = live.indexOf(banner) + 1;
     const target = new URL(banner.target, location.origin);
     const external = target.origin !== location.origin;
     const sponsor = banner.kind === '商务合作';
     const link = node('a', undefined, 'event-banner');
     link.href = target.href;
     if (external) { link.target = '_blank'; link.rel = sponsor ? 'sponsored noopener noreferrer' : 'noopener noreferrer'; }
-    link.onclick = event => {
-      if (banner.end > Date.now()) track('home_banner_click', banner);
+    const openBanner = event => {
+      if (banner.end > Date.now()) track('home_banner_click', banner, position);
       else { event.preventDefault(); drawBanners(); refresh(); }
     };
+    link.onclick = openBanner;
+    link.onauxclick = event => { if (event.button === 1) openBanner(event); };
     const img = node('img'); img.src = banner.img; img.alt = ''; img.fetchPriority = 'high';
     const copy = node('div', undefined, 'event-copy');
     copy.append(node('small', sponsor ? '广告 · 商务合作' : external ? '站外推荐' : '自营推荐'), node('strong', banner.name),
-      node('span', external ? target.hostname + ' ↗' : banner.target === '/trial/' ? '进入职业与专精测试 →' : '查看活动 →'));
-    link.append(img, copy); campaigns.append(link); exposure.observe(link);
+      node('span', external ? target.hostname + ' · 新窗口打开 ↗' : banner.target === '/trial/' ? '进入职业与专精测试 →' : '查看活动 →'));
+    link.append(img, copy); campaigns.append(link);
+    watchCurrentBanner = () => watchExposure(link, banner, position);
+    watchCurrentBanner();
     if (live.length < 2) return;
     const tabs = node('div', undefined, 'event-selector'); tabs.setAttribute('role','group'); tabs.setAttribute('aria-label','切换首页活动');
     for (const item of live) {
       const button = node('button', item.name);
-      button.type = 'button'; button.setAttribute('aria-pressed', String(item.id === selected));
+      button.type = 'button'; button.setAttribute('aria-pressed', String(item.id === banner.id));
+      button.title = item.name;
       button.onclick = () => { selected = item.id; drawBanners(); campaigns.querySelector('[aria-pressed=true]')?.focus({preventScroll:true}); };
       tabs.append(button);
     }
@@ -137,8 +153,20 @@
     if (!newsPending) newsPending = loadNews().finally(() => { newsPending = null; });
     return Promise.all([campaignsPending,newsPending]);
   }
-  window.PortalHome = {refresh};
+  function pageChanged() {
+    if (!visible()) { stopExposure(); return; }
+    if (!observer) watchCurrentBanner?.();
+    refresh();
+  }
+  window.PortalHome = {refresh, pageChanged};
   window.addEventListener('portal-config-updated', refresh);
-  window.addEventListener('pageshow', refresh);
-  document.addEventListener('visibilitychange', refresh);
+  function resume() {
+    stopExposure();
+    if (visible()) { watchCurrentBanner?.(); refresh(); }
+  }
+  window.addEventListener('pagehide', stopExposure);
+  window.addEventListener('pageshow', resume);
+  document.addEventListener('freeze', stopExposure);
+  document.addEventListener('resume', resume);
+  document.addEventListener('visibilitychange', resume);
 })();

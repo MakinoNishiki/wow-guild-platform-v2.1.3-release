@@ -4697,6 +4697,10 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
   gap: 16px;
 }
 .anx-panel { padding: 16px 20px; }
+.anx-banner-report { grid-column:1/-1; min-width:0; }
+.anx-banner-report .anx-table td:first-child { overflow-wrap:anywhere; }
+.anx-banner-report .anx-table small { display:block; color:var(--text-secondary); }
+.anx-banner-report .anx-table :is(td,th):not(:first-child) { white-space:nowrap; }
 .anx-panel-title { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
 .anx-panel-empty { color: var(--text-muted); font-size: 12px; padding: 12px 0; text-align: center; }
 .anx-source-history { margin-top: 12px; border-top: 1px solid var(--border-color); }

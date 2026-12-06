@@ -1838,10 +1838,11 @@ const server = http.createServer(async (req, res) => {
             : {};
         if (JSON.stringify(props).length > TRACK_MAX_PROPS_BYTES) return;
         if (['home_banner_visible','home_banner_click'].includes(body.event)) {
-          const {slot,campaign,revision,destination} = props;
-          if (![0,1,2].includes(slot) || !isGuildUuid(campaign) || !Number.isSafeInteger(revision) || revision < 1 ||
+          const {slot,position,campaign,revision,destination} = props;
+          if (body.page !== 'index:home' || ![0,1,2].includes(slot) || !isGuildUuid(campaign) || !Number.isSafeInteger(revision) || revision < 1 ||
               !['internal','external'].includes(destination)) return;
           props = {slot,campaign,revision,destination};
+          if ([1,2,3].includes(position)) props.position = position;
         }
         if (body.event === 'blue_news_interaction') {
           const {action,product} = props;

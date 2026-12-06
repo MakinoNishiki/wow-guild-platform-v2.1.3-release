@@ -176,7 +176,7 @@ async function checkBrowser(browser, summary) {
     iaSetHash('#/analytics');
     iaApplyRoute();
   });
-  assert.equal(await page.locator('#analyticsTab').isVisible(),false);
+  assert.equal(await page.locator('#portalAdminEntry').isVisible(),false);
   assert.equal(requests.length,0);
   await page.evaluate(() => {
     window.CloudSync.getAccessToken = async ()=>'isolated-test-session';
@@ -188,12 +188,13 @@ async function checkBrowser(browser, summary) {
     iaSetHash('#/home');
     iaApplyRoute();
   });
-  await page.locator('[data-ia-tab="changelog"] + #analyticsTab').click({timeout:5000});
+  await page.locator('#portalAdminEntry').click({timeout:5000});
+  await page.locator('.pa-nav a[href="#/admin/analytics"]').click();
   for (const width of [1366,1920]) {
     await page.setViewportSize({width,height:900});
-    const tab = await page.locator('#analyticsTab').boundingBox();
+    const tab = await page.locator('#portalAdminEntry').boundingBox();
     const actions = await page.locator('.ia-top-right').boundingBox();
-    assert.ok(tab.x + tab.width <= actions.x + 1 && tab.x + tab.width <= width);
+    assert.ok(tab.x >= actions.x - 1 && tab.x + tab.width <= actions.x + actions.width + 1 && tab.x + tab.width <= width);
   }
   await page.waitForFunction(()=>!anxState.loading && anxState.inited);
   await page.getByRole('button',{name:'自定义',exact:true}).click();
@@ -259,7 +260,7 @@ async function checkBrowser(browser, summary) {
   const staleResponse = page.waitForResponse(r=>r.url().endsWith('/api/analytics/summary'));
   releaseQuery();
   await (await staleResponse).finished();
-  assert.equal(await page.locator('#analyticsTab').isVisible(),false);
+  assert.equal(await page.locator('#portalAdminEntry').isVisible(),false);
   assert.equal(await page.locator('#analyticsPanel').innerHTML(),'');
   assert.equal(await page.evaluate(()=>location.hash),'#/home');
   assert.equal(await page.evaluate(()=>anxState.data),null);
@@ -267,12 +268,13 @@ async function checkBrowser(browser, summary) {
   await page.evaluate(()=>{
     CloudSync.getCachedUser=()=>({id:'outdated',app_metadata:{role:'superadmin'}});
     iaSyncTopRight();
-    iaSwitchTab('analytics');
+    iaSetHash('#/admin/analytics');
+    iaApplyRoute();
   });
-  await page.waitForFunction(()=>location.hash==='#/home' && document.getElementById('analyticsTab').hidden);
+  await page.waitForFunction(()=>location.hash==='#/home' && !anxCanView());
   assert.equal(await page.locator('#analyticsPanel').innerHTML(),'');
   assert.deepEqual(errors,[]);
   await page.close();
-  console.log('Chrome: independent admin tab, member and guest guard, logout, channel link, Beijing dates, source history, paging and four grains passed');
+  console.log('Chrome: site management analytics, member and guest guard, logout, channel link, Beijing dates, source history, paging and four grains passed');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});
