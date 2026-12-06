@@ -7,6 +7,8 @@ const path = require("path");
 const { execSync } = require("child_process");
 
 const ROOT = __dirname;
+const { publicConfig: authEmailConfig, tokenDeadline } = require('./lib/auth-email/config.cjs');
+const { templateResponse } = require('./lib/auth-email/templates.cjs');
 const {isResourceChunk}=require('./lib/resources/routes.cjs');
 const searchPages = require('./js/publicSearchPages.js');
 const searchOrigin = 'https://wow.ddctl.com';
@@ -35,6 +37,7 @@ function isPublicStaticFile(filePath) {
 // 读取项目根目录 .env 文件（手写解析，零依赖）。
 // 已存在的系统环境变量优先，.env 只补缺。
 function loadDotEnv() {
+  if (process.env.WOW_BUTLER_SKIP_DOTENV === '1') return;
   try {
     const content = fs.readFileSync(path.join(ROOT, ".env"), "utf8");
     for (const line of content.split(/\r?\n/)) {
@@ -224,15 +227,19 @@ function verifyToken(accessToken, callback) {
   req.end();
 }
 
-// Proxy request to Supabase using service_role key
-function proxyToSupabase(method, supabasePath, headers, body, callback) {
+// REQ-227：本人只读 RPC 保留已验真的调用者身份；表写仍由代理鉴权后使用服务身份。
+function proxyToSupabase(method, supabasePath, headers, body, callback, verifiedUserToken = null) {
+  if (verifiedUserToken && (method !== "POST" || supabasePath !== "/rest/v1/rpc/get_unread_notification_count")) {
+    callback({ statusCode: 403, headers: {}, body: JSON.stringify({ message: "不允许转发调用者身份" }) });
+    return;
+  }
   const supabaseUrl = getSupabaseUrl();
-  const serviceRoleKey = getServiceRoleKey();
+  const apiKey = verifiedUserToken ? getSupabaseConfig().anonKey : getServiceRoleKey();
   const url = new URL(`${supabaseUrl}${supabasePath}`);
 
   const forwardHeaders = {
-    "apikey": serviceRoleKey,
-    "Authorization": `Bearer ${serviceRoleKey}`,
+    "apikey": apiKey,
+    "Authorization": `Bearer ${verifiedUserToken || apiKey}`,
     "Content-Type": headers["content-type"] || "application/json",
     "Prefer": headers["prefer"] || "return=representation",
   };
@@ -551,7 +558,8 @@ function verifyTokenCached(accessToken) {
   const hit = jwtCache.get(accessToken);
   if (hit && hit.exp > Date.now()) return Promise.resolve(hit.user);
   return verifyTokenAsync(accessToken).then((user) => {
-    if (user) cacheSet(jwtCache, accessToken, { user, exp: Date.now() + JWT_CACHE_TTL });
+    const exp = tokenDeadline(accessToken);
+    if (user && exp > Date.now()) cacheSet(jwtCache, accessToken, { user, exp });
     return user;
   });
 }
@@ -1750,6 +1758,17 @@ const server = http.createServer(async (req, res) => {
   if (await handleWclUser(req, res)) return;
 
   // API: Supabase config
+  const authTemplate = templateResponse(urlPath, req.method);
+  if (authTemplate) {
+    res.writeHead(authTemplate.status, authTemplate.headers);
+    res.end(authTemplate.body);
+    return;
+  }
+  if (urlPath === '/api/auth-email-config' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type':'application/json', 'Cache-Control':'no-store', ...corsHeaders });
+    res.end(JSON.stringify(authEmailConfig(process.env, getSupabaseConfig().url)));
+    return;
+  }
   if (urlPath === "/api/supabase-config" && req.method === "GET") {
     const config = getSupabaseConfig();
     res.writeHead(200, { "Content-Type": "application/json", ...corsHeaders });
@@ -2087,7 +2106,7 @@ const server = http.createServer(async (req, res) => {
           const responseHeaders = { ...corsHeaders, "Content-Type": "application/json" };
           res.writeHead(result.statusCode, responseHeaders);
           res.end(result.body);
-        });
+        }, token);
       }).catch((e) => {
         res.writeHead(e.statusCode || 400, { "Content-Type": "application/json", ...corsHeaders });
         res.end(JSON.stringify({ message: e.message || "无法读取请求内容" }));

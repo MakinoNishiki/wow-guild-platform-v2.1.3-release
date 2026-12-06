@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-src 'self'; base-uri 'none'">
+<title>账号安全交互评审 · 魔兽管家</title>
+<link rel="stylesheet" href="../../css/main.css?v=20261205.204">
+<link rel="stylesheet" href="prototype.css?v=req227-v1">
+</head>
+<body class="req227-prototype">
+<header class="rp-top"><a class="rp-brand" href="#register"><img src="../../assets/brand/logo_B_64.png" alt=""><span>魔兽管家<small>WoW Butler</small></span></a><span class="rp-draft">账号安全 · 交互评审稿</span></header>
+<main class="rp-layout">
+  <aside class="rp-guide">
+    <span class="rp-eyebrow">账号与邮箱</span><h1>守护你的<br>冒险旅程</h1><p>从注册验证到密码找回，<br>让每一步都有清晰的下一步。</p>
+    <nav aria-label="评审流程"><button data-route="register">注册验证 <span>01</span></button><button data-route="password">修改密码 <span>02</span></button><button data-route="recovery">找回密码 <span>03</span></button><button data-route="templates">邮件预览 <span>04</span></button></nav>
+    <div class="rp-demo"><strong>仅用于交互评审</strong><p>不会真实发信、修改密码或连接网站账号。请使用演示数据。</p><p>演示验证码 <code>654321</code><br>演示原密码 <code>Oldpass123</code></p></div>
+  </aside>
+  <section class="rp-workspace">
+    <details class="rp-controls"><summary>评审场景</summary><div class="rp-control-grid"><label>修改密码的会话状态<select id="session-age"><option value="recent">24小时内：无须验证码</option><option value="old">超过24小时：需要重新认证</option></select></label><label>模拟反馈<select id="scenario"><option value="normal">正常完成</option><option value="expired">验证码已过期</option><option value="mailfail">请求验证码失败</option><option value="unknown">密码更新结果待确认</option><option value="logoutfail">密码已改，退出未确认</option><option value="noticefail">密码已改，安全提醒未送达</option></select></label><button type="button" id="skip-cooldown">模拟冷却结束</button></div></details>
+    <div id="flow" class="rp-card" aria-live="polite"></div>
+  </section>
+</main>
+<script src="prototype.js?v=req227-v1"></script>
+</body></html>

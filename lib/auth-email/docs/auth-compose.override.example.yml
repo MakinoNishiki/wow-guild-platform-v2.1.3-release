@@ -1,0 +1,36 @@
+# 合并到现有 Auth service 的候选片段；实际 service 名、Compose 文件与网络待核对。
+# 不替换 DB/JWT/站点 URL 等现有设置，不可当完整 Supabase 栈运行。
+services:
+  auth:
+    # 当前只读核查的官方 v2.189.0 digest；架构/实际运行 image ID 仍须发布前回读。
+    image: supabase/gotrue@sha256:385184459f57569c54c25209f51f3b2be99ddd7c4ce9e3555b5d3eea8447b7cf
+    environment:
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_ALLOW_UNVERIFIED_EMAIL_SIGN_INS: "false"
+      GOTRUE_MAILER_OTP_LENGTH: "6"
+      GOTRUE_MAILER_OTP_EXP: "600"
+      GOTRUE_SMTP_MAX_FREQUENCY: "60s"
+      GOTRUE_SMTP_HOST: ${AUTH_SMTP_HOST:?review SMTP host}
+      GOTRUE_SMTP_PORT: ${AUTH_SMTP_PORT:?review STARTTLS port}
+      GOTRUE_SMTP_USER: ${AUTH_SMTP_USER:?inject SMTP username}
+      GOTRUE_SMTP_PASS: ${AUTH_SMTP_PASSWORD:?inject dedicated SMTP credential}
+      GOTRUE_SMTP_ADMIN_EMAIL: noreply@ddctl.com
+      GOTRUE_SMTP_SENDER_NAME: 魔兽管家
+      GOTRUE_SMTP_LOGGING_ENABLED: "false"
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD: "true"
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION: "true"
+      GOTRUE_MAILER_NOTIFICATIONS_PASSWORD_CHANGED_ENABLED: "true"
+      GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: ${AUTH_TEMPLATE_BASE_URL:?review immutable template URL}/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_REAUTHENTICATION: ${AUTH_TEMPLATE_BASE_URL:?review immutable template URL}/reauthentication.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: ${AUTH_TEMPLATE_BASE_URL:?review immutable template URL}/recovery.html
+      GOTRUE_MAILER_TEMPLATES_PASSWORD_CHANGED_NOTIFICATION: ${AUTH_TEMPLATE_BASE_URL:?review immutable template URL}/password-changed-notification.html
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: 【魔兽管家】注册邮箱验证码
+      GOTRUE_MAILER_SUBJECTS_REAUTHENTICATION: 【魔兽管家】修改密码验证码
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: 【魔兽管家】找回密码验证码
+      GOTRUE_MAILER_SUBJECTS_PASSWORD_CHANGED_NOTIFICATION: 【魔兽管家】密码修改成功安全提醒
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: ${AUTH_EMAIL_SENT_RATE:?approve shared email budget}
+      GOTRUE_RATE_LIMIT_OTP: ${AUTH_OTP_RATE:?approve native OTP limiter}
+      GOTRUE_RATE_LIMIT_VERIFY: ${AUTH_VERIFY_RATE:?approve native verify limiter}
+      GOTRUE_RATE_LIMIT_HEADER: ${AUTH_RATE_LIMIT_HEADER:?verify trusted proxy header}

@@ -65,7 +65,7 @@ async function sendApprovedNotice(recipient, operationId) {
 
 成功：`{provider:'resend',status:'accepted',messageId:'供应商UUID'}`。仅表示供应商受理，不能显示为“已到达/已阅读”。成功ID需通过UUID格式校验才可进入结果与日志。
 
-失败拒绝Promise，EmailDeliveryError只保留安全本地中文message、code、deliveryState、retryable及可选httpStatus，无上游message、原文或cause。not_sent表示本地配置/参数拒绝；rejected表示供应商明确拒绝；unknown表示可能已受理，不可换键盲重发。错误码与精确映射见[设计D5](../../../openspec/changes/add-email-service/design.md)。频率限制是EMAIL_RATE_LIMIT；日/月额度分别EMAIL_DAILY_QUOTA/EMAIL_MONTHLY_QUOTA，不是短暂限流，需等待重置/调整额度后再决策；未知429为EMAIL_LIMIT_UNKNOWN。凭据、权限、域名分别分类；共享validation_error的域名错误只识别已知官方文案，未知403保守归拒绝。
+失败拒绝Promise，EmailDeliveryError只保留安全本地中文message、code、deliveryState、retryable及可选httpStatus，无上游message、原文或cause。not_sent表示本地配置/参数拒绝；rejected表示供应商明确拒绝；unknown表示可能已受理，不可换键盲重发。错误码与精确映射见[设计D5](../../../openspec/changes/archive/2026-12-06-add-email-service/design.md)。频率限制是EMAIL_RATE_LIMIT；日/月额度分别EMAIL_DAILY_QUOTA/EMAIL_MONTHLY_QUOTA，不是短暂限流，需等待重置/调整额度后再决策；未知429为EMAIL_LIMIT_UNKNOWN。凭据、权限、域名分别分类；共享validation_error的域名错误只识别已知官方文案，未知403保守归拒绝。
 
 无自动重试/队列/持久去重。相同逻辑邮件在Resend目前24小时幂等窗口内应使用相同键、相同完整请求；未提供键不保证去重，超期可能重复，同键不同内容报冲突。unknown需人工核对供应商，或窗口内以原键同内容恢复；retryable只提示可能恢复，不会触发发送。
 

@@ -3012,6 +3012,24 @@ body {
 .auth-form {
   text-align: left;
 }
+/* ---- REQ-227：认证状态复用主站暗金表单；不扩展移动端布局 ---- */
+.auth-email-description {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 0 0 20px;
+}
+.auth-email-reauth {
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+.auth-email-reauth label { display: block; margin-bottom: 8px; }
+.auth-email-reauth button { margin-top: 10px; }
+#authEmailPanel [hidden], #tab-password [hidden], #authForgotPassword[hidden], #authEmailResume[hidden] { display: none !important; }
+#authEmailPanel[hidden] { display: none !important; }
+#authEmailPanel[aria-busy="true"] { cursor: progress; }
 .auth-field {
   margin-bottom: 16px;
 }

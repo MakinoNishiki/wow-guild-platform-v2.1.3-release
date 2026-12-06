@@ -830,6 +830,7 @@ function isWeakPassword422(e) {
 // REQ-094（任务书 #29 WP1）：修改密码——当前密码服务端校验 + 强度规则同注册
 // REQ-096（2026-08-11 验收修复小包，口径变更推翻任务书 #29 WP1「会话保持」裁定）：改密成功 → 提示 → 强制登出回登录页
 async function changePassword() {
+  if (window.AuthEmailUI?.enabled()) return window.AuthEmailUI.changePassword();
   const cur = document.getElementById('ucPwCurrent').value;
   const nw = document.getElementById('ucPwNew').value;
   const cf = document.getElementById('ucPwConfirm').value;
@@ -1528,6 +1529,7 @@ function showAuthNotice(msg) {
 
 // BUG-009：Supabase Auth 英文错误 → 中文提示映射
 function mapAuthError(e) {
+  if (window.AuthEmailUI?.enabled()) return window.AuthEmailUI.message(e);
   const msg = (e && (e.message || e.error_description || e.msg)) || '';
   const lower = msg.toLowerCase();
   if (lower.includes('invalid login credentials')) return '邮箱或密码错误';
@@ -1543,6 +1545,7 @@ function mapAuthError(e) {
 
 // 显示登录表单
 function showLoginForm() {
+  window.AuthEmailUI?.navigate().catch(() => {});
   document.getElementById('authLoginForm').style.display = '';
   document.getElementById('authRegisterForm').style.display = 'none';
   document.getElementById('authGuildForm').style.display = 'none';
@@ -1551,6 +1554,7 @@ function showLoginForm() {
 
 // 显示注册表单
 function showRegisterForm() {
+  window.AuthEmailUI?.navigate().catch(() => {});
   document.getElementById('authLoginForm').style.display = 'none';
   document.getElementById('authRegisterForm').style.display = '';
   document.getElementById('authGuildForm').style.display = 'none';
@@ -1704,6 +1708,7 @@ async function handleLogin() {
 
 // 注册
 async function handleRegister() {
+  if (window.AuthEmailUI?.enabled()) return window.AuthEmailUI.register();
   const displayName = document.getElementById('regDisplayName').value.trim();
   const email = document.getElementById('regEmail').value.trim();
   const password = document.getElementById('regPassword').value;
@@ -9143,6 +9148,11 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req227-auth-compat',...releaseNov28,date:'2026-12-06',type:'fix',typeLabel:'修复BUG',title:'补齐跨标签会话及只读通知身份边界',summary:'避免注册确认覆盖另一标签页的账号。缺少安全会话协调能力时保留现有登录，邮箱验证、改密和找回提示使用新版浏览器。',details:['本人通知RPC保留已验真的调用者身份，表写代理授权保持原边界；新增最终隔离集成合同及上线前操作单，真实SMTP与生产门禁仍待验收。']},
+  {id:'req227-auth-email',...releaseNov28,date:'2026-12-06',type:'feature',typeLabel:'新增功能',title:'注册邮箱验证与找回密码进入验收',summary:'新注册验证邮箱后进入网站；找回密码可通过注册邮箱设置新密码。当前处于隔离验收，生产尚未开放。',details:[]},
+  {id:'req227-auth-feedback',...releaseNov28,date:'2026-12-06',type:'improve',typeLabel:'功能优化',title:'改密时显示所需验证与退出结果',summary:'按会话状态提示邮箱重新认证，重发有倒计时。密码修改成功后若退出未完成，可单独重试退出。',details:[]},
+  {id:'req227-auth-session',...releaseNov28,date:'2026-12-06',type:'fix',typeLabel:'修复BUG',title:'待验证注册与恢复流程不再提前切换账号',summary:'未验证注册不会进入个人资料；恢复另一账号时保留当前登录。修复迟到会话与初始化失败后的重试。',details:[]},
+  {id:'req227-auth-modules',...releaseNov28,date:'2026-12-06',type:'refactor',typeLabel:'模块调整',title:'认证邮件使用四份独立中文模板',summary:'注册确认、改密重新认证、找回密码与改密成功提醒分别维护，统一魔兽管家品牌。',details:[]},
   {id:'req175-six-acts',...releaseMistJourney,type:'improve',typeLabel:'功能优化',title:'陪药车走完六幕，再翻开职业手记',summary:'从装车、认药到桥头接应，每幕有四种行动。六次选择一起与 40 个专精比对，赶车人会记下你沿途做过的事。',details:['六幕各有一幅行旅插画，切幕时以墨迹显影过渡，右页直接呈现新正文和选项。六幕共用固定画幅，手机可滑动阅读选项。','结局可以同时翻阅主推荐与相近专精，返回前一幕可改写自己的选择。','40 张手记里的人物都能在《魔兽世界》找到出处。点开人物资料，可查看与专精相关的任务、战役或神器来历。']},
   {id:'bug144-roster-inspect',...releaseRosterInspect,type:'fix',typeLabel:'修复BUG',title:'团队专精读取结束后再保存阵容',summary:'插件会重试未读的在线队友；导入仍缺少专精时，可重新读取或逐人确认。',details:[]},
   {id:'req175-public-story',...releaseTrial,type:'feature',typeLabel:'新增功能',title:'在一段冒险中测出你的职业专精',summary:'免登录体验《雾中的车辙》。一路护送药车，结尾从 40 个专精里找到与你的行动相近的结果。',details:[]},

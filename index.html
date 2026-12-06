@@ -9,24 +9,24 @@
 <title>魔兽管家｜魔兽世界玩家的冒险手册与公会大厅</title>
 <meta name="description" content="魔兽管家是魔兽世界玩家的工具站和公会大厅。开荒前，按团队阵容排站位和减伤；休团时，查国服大秘境排名、找家宅家具、换游戏字体。角色档案馆和公会双向招募也在规划中。">
 <link rel="canonical" href="https://wow.ddctl.com/">
-<!-- 静态资源版本号：20261205.204（任务书 #22 WP3-②：凡改动 js/css 的 commit 必须同步递增此处与所有 ?v= 查询串，见 docs/开发规范.md 第五章） -->
+<!-- 静态资源版本号：20261206.206（任务书 #22 WP3-②：凡改动 js/css 的 commit 必须同步递增此处与所有 ?v= 查询串，见 docs/开发规范.md 第五章） -->
 <link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon-16.png">
-<link rel="stylesheet" href="css/main.css?v=20261205.204">
-<link rel="stylesheet" href="css/resource-admin.css?v=20261205.204">
-<link rel="stylesheet" href="css/data-public.css?v=20261205.204"><!-- 任务书 #28 WP5：副本掉落 tab（选择器全 .dp- 前缀 + #page-lootdrop 作用域，零泄漏） -->
-<link rel="stylesheet" href="css/housing-community.css?v=20261205.204">
-<link rel="stylesheet" href="css/housing-furniture.css?v=20261205.204">
-<link rel="stylesheet" href="css/guild-battle-editor.css?v=20261205.204">
-<link rel="stylesheet" href="css/decor-public.css?v=20261205.204"><!-- 任务书 #51：家宅图鉴（选择器全 .dh- 前缀，零泄漏，双壳共用） -->
-<link rel="stylesheet" href="css/decor-model.css?v=20261205.204">
-<script src="assets/vendor/supabase-js-2.js?v=20261205.204"></script>
-<link rel="stylesheet" href="css/guild-battle-public.css?v=20261205.204">
-<link rel="stylesheet" href="css/workspaces.css?v=20261205.204">
-<link rel="stylesheet" href="css/guild-intro.css?v=20261205.204">
-<link rel="stylesheet" href="css/tab-indicators.css?v=20261205.204">
-<link rel="stylesheet" href="css/cn-leaderboards.css?v=20261205.204">
-<link rel="stylesheet" href="css/guild-roles.css?v=20261205.204">
+<link rel="stylesheet" href="css/main.css?v=20261206.206">
+<link rel="stylesheet" href="css/resource-admin.css?v=20261206.206">
+<link rel="stylesheet" href="css/data-public.css?v=20261206.206"><!-- 任务书 #28 WP5：副本掉落 tab（选择器全 .dp- 前缀 + #page-lootdrop 作用域，零泄漏） -->
+<link rel="stylesheet" href="css/housing-community.css?v=20261206.206">
+<link rel="stylesheet" href="css/housing-furniture.css?v=20261206.206">
+<link rel="stylesheet" href="css/guild-battle-editor.css?v=20261206.206">
+<link rel="stylesheet" href="css/decor-public.css?v=20261206.206"><!-- 任务书 #51：家宅图鉴（选择器全 .dh- 前缀，零泄漏，双壳共用） -->
+<link rel="stylesheet" href="css/decor-model.css?v=20261206.206">
+<script src="assets/vendor/supabase-js-2.js?v=20261206.206"></script>
+<link rel="stylesheet" href="css/guild-battle-public.css?v=20261206.206">
+<link rel="stylesheet" href="css/workspaces.css?v=20261206.206">
+<link rel="stylesheet" href="css/guild-intro.css?v=20261206.206">
+<link rel="stylesheet" href="css/tab-indicators.css?v=20261206.206">
+<link rel="stylesheet" href="css/cn-leaderboards.css?v=20261206.206">
+<link rel="stylesheet" href="css/guild-roles.css?v=20261206.206">
 </head>
 <body>
 
@@ -2297,7 +2297,15 @@
               <input type="password" id="ucPwConfirm" class="uc-input" placeholder="再次输入新密码" autocomplete="new-password">
             </div>
             <div class="uc-hint" id="ucPwHint" style="display:none;margin-bottom:12px"></div>
+            <div id="ucReauth" class="auth-email-reauth" hidden>
+              <p class="uc-hint">当前会话需要绑定邮箱重新认证。请输入邮件中的验证码，10 分钟内有效。</p>
+              <label for="ucReauthCode">邮箱验证码</label>
+              <input id="ucReauthCode" class="uc-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 位数字验证码">
+              <button type="button" id="ucReauthSend" class="uc-btn">获取验证码</button>
+            </div>
             <button class="uc-btn uc-btn-primary" id="ucPwSubmitBtn" onclick="changePassword()">确认修改</button>
+            <button type="button" id="ucPwLogoutRetry" class="uc-btn uc-btn-primary" hidden>重试退出所有设备</button>
+            <button type="button" id="ucRecoverPassword" class="uc-btn" hidden>通过邮箱找回密码</button>
           </div>
         </div>
 
@@ -2482,6 +2490,7 @@
         <input type="password" id="authPassword" placeholder="登录密码" class="auth-input">
       </div>
       <button class="btn btn-primary auth-btn" id="authLoginBtn" onclick="handleLogin()">登录</button>
+      <button type="button" class="btn btn-ghost auth-btn" id="authForgotPassword" hidden>忘记密码？</button>
       <div class="auth-switch">
         还没有账号？<a href="javascript:void(0)" onclick="showRegisterForm()">立即注册</a>
       </div>
@@ -2507,8 +2516,39 @@
         </div>
       </div>
       <button class="btn btn-primary auth-btn" id="authRegisterBtn" onclick="handleRegister()">注册</button>
+      <button type="button" class="btn btn-ghost auth-btn" id="authEmailResume" hidden>已有注册码？继续验证邮箱</button>
       <button class="btn btn-ghost auth-btn" style="margin-top:8px" onclick="showLoginForm()">返回登录</button>
     </div>
+
+    <!-- REQ-227：仅原生 Auth 开关通过后可进入，恢复会话不写主客户端 -->
+    <section class="auth-form" id="authEmailPanel" aria-labelledby="authEmailHeading" hidden>
+      <h3 id="authEmailHeading">验证邮箱</h3>
+      <p id="authEmailDescription" class="auth-email-description"></p>
+      <div class="auth-field" id="authEmailAddressField" hidden>
+        <label for="authRecoveryEmail">注册邮箱</label>
+        <input type="email" id="authRecoveryEmail" class="auth-input" autocomplete="email" placeholder="your@email.com">
+      </div>
+      <div class="auth-field" id="authEmailCodeField" hidden>
+        <label for="authEmailCode">邮箱验证码</label>
+        <input id="authEmailCode" class="auth-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 位数字验证码" aria-describedby="authEmailDescription">
+      </div>
+      <div id="authRecoveryFields" hidden>
+        <div class="auth-field">
+          <label for="authRecoveryNew">新密码</label>
+          <input type="password" id="authRecoveryNew" class="auth-input" autocomplete="new-password" placeholder="至少8位，需含字母和数字">
+        </div>
+        <div class="auth-field">
+          <label for="authRecoveryConfirm">确认新密码</label>
+          <input type="password" id="authRecoveryConfirm" class="auth-input" autocomplete="new-password">
+        </div>
+      </div>
+      <p id="authEmailHint" class="auth-error" role="status" aria-live="polite"></p>
+      <button type="button" id="authEmailSubmit" class="btn btn-primary auth-btn">验证邮箱</button>
+      <button type="button" id="authEmailResend" class="btn btn-ghost auth-btn">重新获取验证码</button>
+      <button type="button" id="authEmailEdit" class="btn btn-ghost auth-btn" hidden>修改注册邮箱</button>
+      <button type="button" id="authEmailLogoutRetry" class="btn btn-primary auth-btn" hidden>重试退出所有设备</button>
+      <button type="button" id="authEmailBack" class="btn btn-ghost auth-btn">取消并返回登录</button>
+    </section>
 
     <!-- 创建/加入公会 -->
     <!-- REQ-138（任务书 #52 WP2，2026-09-18 运营拍板）：主次调换——多数注册者是团员，邀请码加入提为主路径
@@ -2558,29 +2598,31 @@
   </div>
 </div>
 
-<script src="js/cloud.js?v=20261205.204"></script>
+<script src="js/auth-email/service.js?v=20261206.206"></script>
+<script src="js/cloud.js?v=20261206.206"></script>
+<script src="js/auth-email/view.js?v=20261206.206"></script>
 <!-- 任务书 #14：主数据层（快照兜底 + 加载层），须在 app.js 之前 -->
-<script src="js/masterDataSnapshot.js?v=20261205.204"></script>
-<script src="js/masterData.js?v=20261205.204"></script>
+<script src="js/masterDataSnapshot.js?v=20261206.206"></script>
+<script src="js/masterData.js?v=20261206.206"></script>
 <!-- 任务书 #22 WP2：职业/专精/职责图标集中映射（全站唯一取图处） -->
-<script src="js/iconMap.js?v=20261205.204"></script>
+<script src="js/iconMap.js?v=20261206.206"></script>
 <!-- 任务书 #31（REQ-097）：装备分类词表单一真源（公示页 chips / picker 过滤 / BUG-057 回填三处消费，须在 dataPublic.js 与 app.js 之前） -->
-<script src="js/itemQualityData.js?v=20261205.204"></script>
-<script src="js/lootTaxonomy.js?v=20261205.204"></script>
+<script src="js/itemQualityData.js?v=20261206.206"></script>
+<script src="js/lootTaxonomy.js?v=20261206.206"></script>
 <!-- 任务书 #28 WP5：副本掉落渲染层（双壳同源；无 data-public-body 不自动启动，由 app.js 懒挂载，须在 app.js 之前） -->
-<script src="js/dataPublic.js?v=20261205.204"></script>
+<script src="js/dataPublic.js?v=20261206.206"></script>
 <!-- 任务书 #51（REQ-137 一期）：家宅图鉴词表单一真源（价格/分类/尺寸/来源词表，须在 decorData.js 之前） -->
-<script src="js/decorDict.js?v=20261205.204"></script>
+<script src="js/decorDict.js?v=20261206.206"></script>
 <!-- 任务书 #51：家宅图鉴数据层+渲染层（双壳同源；无 data-decor-body 不自动启动，由 app.js 懒挂载，须在 app.js 之前） -->
-<script src="js/decorIntroducedPatches.js?v=20261205.204"></script>
-<script src="js/decorEffectIds.js?v=20261205.204"></script>
-<script src="js/decorUseFacts.js?v=20261205.204"></script>
-<script src="js/decorFacts.js?v=20261205.204"></script>
-<script src="js/decorEngagement.js?v=20261205.204"></script>
-<script src="js/decorModelManifest.js?v=20261205.204"></script>
-<script src="js/resourceCatalog.js?v=20261205.204"></script>
-<script src="js/decorModelPreview.js?v=20261205.204"></script>
-<script src="js/decorData.js?v=20261205.204"></script>
+<script src="js/decorIntroducedPatches.js?v=20261206.206"></script>
+<script src="js/decorEffectIds.js?v=20261206.206"></script>
+<script src="js/decorUseFacts.js?v=20261206.206"></script>
+<script src="js/decorFacts.js?v=20261206.206"></script>
+<script src="js/decorEngagement.js?v=20261206.206"></script>
+<script src="js/decorModelManifest.js?v=20261206.206"></script>
+<script src="js/resourceCatalog.js?v=20261206.206"></script>
+<script src="js/decorModelPreview.js?v=20261206.206"></script>
+<script src="js/decorData.js?v=20261206.206"></script>
 <div id="housingBuildEditor" class="modal-overlay">
   <section class="modal" role="dialog" aria-modal="true" aria-labelledby="hbEditorTitle">
     <div class="modal-header"><h2 class="modal-title" id="hbEditorTitle">创建作品</h2><button type="button" class="modal-close" aria-label="关闭" onclick="requestCloseModal('housingBuildEditor')">×</button></div>
@@ -2616,11 +2658,11 @@
     </div></form>
   </section>
 </div>
-<script src="js/housingCommunity.js?v=20261205.204"></script>
-<script src="js/housingBuildFurniture.js?v=20261205.204"></script>
-<script src="js/housingBuildTags.js?v=20261205.204"></script>
-<script src="js/housingBuilds.js?v=20261205.204"></script>
-<script src="js/lootEvidence.js?v=20261205.204"></script>
+<script src="js/housingCommunity.js?v=20261206.206"></script>
+<script src="js/housingBuildFurniture.js?v=20261206.206"></script>
+<script src="js/housingBuildTags.js?v=20261206.206"></script>
+<script src="js/housingBuilds.js?v=20261206.206"></script>
+<script src="js/lootEvidence.js?v=20261206.206"></script>
 <template id="tokenTrendTemplate">
   <div class="token-trend">
     <div class="token-trend-heading"><strong>近期走势</strong><div class="token-periods" role="group" aria-label="走势时段">
@@ -2638,23 +2680,23 @@
     <div class="token-coverage" data-value="coverage"></div></details>
   </div>
 </template>
-<script src="js/wowTokenTrend.js?v=20261205.204"></script>
-<script src="js/wowToken.js?v=20261205.204"></script>
-<script src="js/guildBattlePublic.js?v=20261205.204"></script>
-<script src="js/guildIntroEditor.js?v=20261205.204"></script>
-<script src="js/guildRecruitment.js?v=20261205.204"></script>
-<script src="js/personalArchive.js?v=20261205.204"></script>
-<script src="js/workspaces.js?v=20261205.204"></script>
-<script src="js/cnLeaderboards.js?v=20261205.204"></script>
-<script src="js/guildRoles.js?v=20261205.204"></script>
-<script src="js/guildBattleEditor.js?v=20261205.204"></script>
-<script src="js/analyticsBreakdown.js?v=20261205.204"></script>
-<script src="js/publicSearchPages.js?v=20261205.204"></script>
-<script src="js/resourceAdmin.js?v=20261205.204"></script>
-<script src="js/app.js?v=20261205.204"></script>
-<script src="js/lootWorkflow.js?v=20261205.204"></script>
-<script src="js/personAttendance.js?v=20261205.204"></script>
-<script src="js/lootDetails.js?v=20261205.204"></script>
-<script src="js/track.js?v=20261205.204"></script><!-- 任务书 #54 WP1：全站埋点采集层（REQ-141，零依赖静默兜底） -->
+<script src="js/wowTokenTrend.js?v=20261206.206"></script>
+<script src="js/wowToken.js?v=20261206.206"></script>
+<script src="js/guildBattlePublic.js?v=20261206.206"></script>
+<script src="js/guildIntroEditor.js?v=20261206.206"></script>
+<script src="js/guildRecruitment.js?v=20261206.206"></script>
+<script src="js/personalArchive.js?v=20261206.206"></script>
+<script src="js/workspaces.js?v=20261206.206"></script>
+<script src="js/cnLeaderboards.js?v=20261206.206"></script>
+<script src="js/guildRoles.js?v=20261206.206"></script>
+<script src="js/guildBattleEditor.js?v=20261206.206"></script>
+<script src="js/analyticsBreakdown.js?v=20261206.206"></script>
+<script src="js/publicSearchPages.js?v=20261206.206"></script>
+<script src="js/resourceAdmin.js?v=20261206.206"></script>
+<script src="js/app.js?v=20261206.206"></script>
+<script src="js/lootWorkflow.js?v=20261206.206"></script>
+<script src="js/personAttendance.js?v=20261206.206"></script>
+<script src="js/lootDetails.js?v=20261206.206"></script>
+<script src="js/track.js?v=20261206.206"></script><!-- 任务书 #54 WP1：全站埋点采集层（REQ-141，零依赖静默兜底） -->
 </body>
 </html>
