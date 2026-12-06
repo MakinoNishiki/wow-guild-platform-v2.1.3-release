@@ -50,10 +50,28 @@ const SPEC_VECTORS = {
 const tankPages = new Set(['warrior_protection','paladin_protection','deathknight_blood','monk_brewmaster','druid_guardian','demonhunter_vengeance']);
 const healerPages = new Set(['paladin_holy','priest_holy','priest_discipline','druid_restoration','shaman_restoration','monk_mistweaver','evoker_preservation']);
 
+const choiceSignals = new WeakMap();
+
+function calibrateJourney(scenes) {
+  const profiles = Object.values(SPEC_VECTORS);
+  // A neutral choice averages to the centre of the forty profiles, in the
+  // one-decision units used below. No scene grants every option a care bonus.
+  const centre = profiles[0].map((_,axis) =>
+    profiles.reduce((sum,profile) => sum + profile[axis],0) / (profiles.length * 6));
+  for (const {options} of scenes) {
+    const mean = centre.map((_,axis) =>
+      options.reduce((sum,option) => sum + option.delta[axis],0) / options.length);
+    for (const option of options) {
+      choiceSignals.set(option,option.delta.map((value,axis) => value - mean[axis] + centre[axis]));
+    }
+  }
+}
+
 function journeyVector(answers) {
   const total = [0, 0, 0, 0, 0];
   for (const answer of answers) {
-    answer.delta.forEach((value, axis) => { total[axis] += value; });
+    const signal = choiceSignals.get(answer) || answer.delta;
+    signal.forEach((value, axis) => { total[axis] += value; });
   }
   return answers.length ? total.map(value => 6 * value / answers.length) : total;
 }

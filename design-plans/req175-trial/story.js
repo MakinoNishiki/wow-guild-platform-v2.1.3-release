@@ -7,12 +7,12 @@ const JOURNEY = [
     place: "药房后院",
     caption: "前车装满了草药，后车的篷布还敞着。",
     alt: "老药师把水壶递给米拉，旁边的药瓶还等着装车。",
-    intro: "药房后院，前一辆马车已经装满了草药。学徒米拉递给你一瓶退烧药，把你的拇指按在瓶底：“摸，三道刻痕。礼拜堂的伤员等着它呢。”你把瓶子放回后车的木箱。老药师递给米拉一个磕了个凹印的水壶。赶车人霍恩把备用的车轴绑在车底。前车的伙计提起了灯，后车还有几个箱子没装。",
+    intro: "前车的草药已经装好。米拉递给你一瓶退烧药，把你的拇指按在瓶底：“摸，三道刻痕。礼拜堂的伤员等着它呢。”你把瓶子放回后车的木箱。老药师递给米拉一个磕了个凹印的水壶。霍恩拍了拍绑在车底的备用车轴。前车的伙计提起了灯，后车还有几个箱子没装。",
     options: [
-      {text: "我上车接最沉的箱子。底下的人递过来就能松手。", effect: "你接住沉箱，米拉腾出双手，把瓶子之间的空隙塞满干草。霍恩赶车出了门。下第一个坡时，你坐着的那头车板突然一沉。", memory: "最沉的那只箱，是你在车上接住的", delta: [3,2,0,0,-1]},
-      {text: "我照着单子再查一遍，把那瓶退烧药放在米拉一伸手就能拿到的地方。", effect: "你把那瓶退烧药放在木箱靠车帘的一边。米拉试着伸手一摸，正好碰到瓶底的刻痕。出了门，车刚下第一个坡就往右一歪，整个木箱都往车边滑去。", memory: "照单装车时，是你把退烧药放在了米拉一伸手就能拿到的地方", delta: [-2,1,-1,3,0]},
-      {text: "捆绳给我。再挤出一掌宽，那只没人肯收的小箱也能捎上。", effect: "你收紧绳圈，把小箱也捆上了车。霍恩赶着马下坡，右后轮忽然一沉。绳圈兜住了小箱，旁边那只盛药瓶的箱子却歪了。", memory: "别人要合车帘，你又替小箱挤出了一掌地方", delta: [1,-2,1,-2,0]},
-      {text: "我跟最后一辆走。一路上哪副扣子松了，我就在哪儿停一下。", effect: "你跟着后车出了门。下坡时一枚松扣落在脚边，你刚捡起它，就看见右后轮正往路边的水沟里偏。你喊霍恩勒马。", memory: "第一枚松扣落地时，你还跟在后车旁", delta: [-2,1,-2,-1,-1]}
+      {text: "我上车接最沉的箱子。底下的人递过来就能松手。", effect: "你接住沉箱，米拉腾出双手，把瓶子之间的空隙塞满干草。霍恩赶车出了门。下第一个坡时，你坐着的那头车板突然一沉。", memory: "最沉的那只箱，是你在车上接住的", methods: ['brace'], delta: [3,2,0,0,-1]},
+      {text: "我照着单子再查一遍，把那瓶退烧药放在米拉一伸手就能拿到的地方。", effect: "你把那瓶退烧药放在木箱靠车帘的一边。米拉试着伸手一摸，正好碰到瓶底的刻痕。出了门，车刚下第一个坡就往右一歪，整个木箱都往车边滑去。", memory: "照单装车时，是你把退烧药放在了米拉一伸手就能拿到的地方", methods: ['prepare', 'anticipateCare'], delta: [-2,1,-1,3,0]},
+      {text: "捆绳给我。再挤出一掌宽，那只没人肯收的小箱也能捎上。", effect: "你收紧绳圈，把小箱也捆上了车。霍恩赶着马下坡，右后轮忽然一沉。绳圈兜住了小箱，旁边那只盛药瓶的箱子却歪了。", memory: "别人要合车帘，你又替小箱挤出了一掌地方", methods: ['improvise'], delta: [1,0,1,-2,0]},
+      {text: "我跟最后一辆走。一路上哪副扣子松了，我就在哪儿停一下。", effect: "你跟着后车出了门。下坡时一枚松扣落在脚边，你刚捡起它，就看见右后轮正往路边的水沟里偏。你喊霍恩勒马。", memory: "第一枚松扣落地时，你还跟在后车旁", methods: ['maintain'], delta: [-2,1,-2,-1,-1]}
     ]
   },
   {
@@ -23,10 +23,10 @@ const JOURNEY = [
     alt: "一口药箱浸在路沟，学徒手里的药瓶还封着蜡，湿纸签从瓶身脱落。",
     intro: "霍恩勒住马，右后轮已经陷进水沟。装药瓶的木箱翻进水里，箱盖被水冲进芦苇丛。米拉跪到沟边捞起一瓶，封蜡还好，纸签上的墨却在她手心里化开了。前车已经上了对面的坡，提灯的人回头喊：“要我等吗？”",
     options: [
-      {text: "请学徒认瓶底的刻痕。我捧着瓶子，一只认准了再递下一只。", effect: "你请坡上的人举高灯，自己托住湿瓶，让米拉腾出手摸瓶底。“三道，是退烧药。”她把那瓶单独包好，你把余下的瓶子递回车上。", memory: "你等那孩子自己认出了退烧药", delta: [-1,3,-2,2,-1]},
-      {text: "让前车把草药送走。我留下核对湿瓶，迟交的那份单子由我签。", effect: "你朝坡上挥手，前车先送草药去了。你和米拉按瓶底刻痕逐一核对，在湿单上签了名字。霍恩摘下帽子，把单子折好收进帽里。", memory: "湿单上签的是你的名字", delta: [-1,0,-2,1,3]},
-      {text: "我下沟托着箱底。上面慢慢掏，别叫碎玻璃扎了手。", effect: "你下沟托住箱底，米拉把药瓶一只只递给赶下来帮忙的人。等空箱也抬回车上，你才攀着车辕爬出来，两只靴子都在滴水。", memory: "箱底一直由你托着，直到旁人收回了手", delta: [3,2,-2,-1,-1]},
-      {text: "把我的毯子铺开。我从散开的瓶堆里先拣出封蜡完好的。", effect: "你把封蜡完好的瓶子兜进毯子，米拉把盛退烧药的那瓶护在怀里。“找到了，走吧！”她喊。坡上的人应了一声，提着灯上了前车。", memory: "一条毯子到了你手里就成了提篮", delta: [-1,-1,1,-2,-1]}
+      {text: "请学徒认瓶底的刻痕。我捧着瓶子，一只认准了再递下一只。", effect: "你请坡上的人举高灯，自己托住湿瓶，让米拉腾出手摸瓶底。“三道，是退烧药。”她把那瓶单独包好，你把余下的瓶子递回车上。", memory: "你托着湿瓶，米拉一只只摸过瓶底的刻痕", methods: ['relay', 'relieve'], delta: [-1,3,-2,2,-1]},
+      {text: "让前车把草药送走。我留下核对湿瓶，迟交的那份单子由我签。", effect: "你朝坡上挥手，前车先送草药去了。你和米拉按瓶底刻痕逐一核对，在湿单上签了名字。霍恩摘下帽子，把单子折好收进帽里。", memory: "湿单上签的是你的名字", methods: ['maintain'], delta: [-1,0,-2,1,3]},
+      {text: "我下沟托着箱底。上面慢慢掏，别叫碎玻璃扎了手。", effect: "你下沟托住箱底，米拉把药瓶一只只递给赶下来帮忙的人。等空箱也抬回车上，你才攀着车辕爬出来，两只靴子都在滴水。", memory: "箱底一直由你托着，直到旁人收回了手", methods: ['brace', 'relieve'], delta: [3,2,-2,-1,-1]},
+      {text: "把我的毯子铺开。我从散开的瓶堆里先拣出封蜡完好的。", effect: "你把封蜡完好的瓶子兜进毯子，米拉把盛退烧药的那瓶护在怀里。“找到了，走吧！”她喊。坡上的人应了一声，提着灯上了前车。", memory: "一条毯子到了你手里就成了提篮", methods: ['improvise'], delta: [0,0,1,-2,0]}
     ]
   },
   {
@@ -37,10 +37,10 @@ const JOURNEY = [
     alt: "矮墙后露出灰斗篷和铜哨，米拉指向另一边跟车的高个子。",
     intro: "两短，一长。车旁的伙计立刻收住脚：“哨子在贼手里。”守桥人就坐在他眼前，脖子上还挂着断绳。右边墙头露出半截灰斗篷。米拉指向另一边：刚才掀车帘的高个子正跟着左后轮走。霍恩没松缰绳。离木桥还有一个弯，你守哪儿？",
     options: [
-      {text:"我下车迎上高个子。他想碰药箱，先得过我这儿。", effect:"你刚站到车旁，高个子就一头撞过来。你踉跄两步，仍把他隔在车轮外头。米拉趁这一下把散在脚边的瓶子收进箱里。", memory:"高个子撞上来时，车轮旁站着的是你", delta:[3,2,1,0,-1]},
-      {text:"我留在车尾看住两个人。谁先靠近箱子，我就叫出他的位置。", effect:"你在车尾把两人都看得清楚。灰斗篷一伸手，你就喊了一声。伙计转身挡住他，没叫他从另一边钻进车篷。", memory:"前后两处有人来抢，你一直把两人都看在眼里", delta:[-2,1,-1,3,0]},
-      {text:"我和米拉换个位置，让她把老人和药瓶都接到车里。", effect:"你接过米拉手里的车帘，替她挨了迎面的一推。她扶老人坐稳，把装着退烧药的小囊贴着腰收好，又腾出一只手替你撑住帘口。", memory:"挤在车帘边时，你先替学徒腾出了照顾老人的手", delta:[1,3,-2,-1,-2]},
-      {text:"我从车辕跳到岔路口，赶在灰斗篷前面给这车药让出一条路。", effect:"你抢在灰斗篷之前踏上左路。他来拽你的衣襟，你和他滚进路边的湿草。霍恩赶着车从你身边过去，伙计伸手把你拉上车沿。", memory:"左路快被堵上时，是你先跳下了车辕", delta:[2,-2,3,-2,1]}
+      {text:"我下车迎上高个子。他想碰药箱，先得过我这儿。", effect:"你刚站到车旁，高个子就一头撞过来。你踉跄两步，仍把他隔在车轮外头。米拉趁这一下把散在脚边的瓶子收进箱里。", memory:"高个子撞上来时，车轮旁站着的是你", methods: ['hold', 'brace'], delta:[3,2,1,0,-1]},
+      {text:"我留在车尾看住两个人。谁先靠近箱子，我就叫出他的位置。", effect:"你在车尾把两人都看得清楚。灰斗篷一伸手，你就喊了一声。伙计转身挡住他，没叫他从另一边钻进车篷。", memory:"前后两处有人来抢，你一直把两人都看在眼里", methods: ['watch'], delta:[-2,1,-1,3,0]},
+      {text:"我和米拉换个位置，让她把老人和药瓶都接到车里。", effect:"你接过米拉手里的车帘，替她挨了迎面的一推。她扶老人坐稳，把装着退烧药的小囊贴着腰收好，又腾出一只手替你撑住帘口。", memory:"挤在车帘边时，你先替学徒腾出了照顾老人的手", methods: ['relieve', 'anticipateCare'], delta:[1,3,-2,-1,-2]},
+      {text:"我从车辕跳到岔路口，赶在灰斗篷前面给这车药让出一条路。", effect:"你抢在灰斗篷之前踏上左路。他来拽你的衣襟，你和他滚进路边的湿草。霍恩赶着车从你身边过去，伙计伸手把你拉上车沿。", memory:"左路快被堵上时，是你先跳下了车辕", methods: ['breakThrough'], delta:[2,-2,3,-2,1]}
     ]
   },
   {
@@ -50,10 +50,10 @@ const JOURNEY = [
     alt: "高个子和伙计在车尾争一口木箱，披灰斗篷的贼伸手去抓米拉的药囊。",
     intro: "车速慢，两个贼又追上来了。高个子攀上踏板，抱住大药箱就往外拖。伙计跟他扭在一处，谁也松不了手。另一头，灰斗篷伸手抓住米拉腰间的小药囊。车板已经空出半截，箱子眼看就要落地。",
     options: [
-      {text:"我跟着高个子一步也不松。他退一步，我就把箱子往回推一点。", effect:"你同他顶住箱子，在踏板上来回挪了三步。他的靴子掉了一只，终于松手。你和伙计一道坐倒在车上，木箱夹在你们中间。", memory:"对方每退一步，你就把木箱推回来一点", delta:[3,-1,-2,-2,0]},
-      {text:"我守住车沿，等箱子翘起来，把全身力气留给这一回。", effect:"箱角一翘，你猛地把它推回车篷。高个子抱了个空，一屁股坐进路边的泥里。伙计还攥着你的袖子，一时竟忘了撒手。", memory:"箱角翘起的那一瞬，你才把攒住的力气使出来", delta:[2,-2,3,1,1]},
-      {text:"我在篷里接人。伙计只管松手，我保证他和箱子都不会摔下去。", effect:"伙计听见你的话，放心松了手。你接住他的后背，两个人一起把药箱压回车里。高个子被带得跌下踏板，你脚下的瓶子一个也没滚出去。", memory:"伙计敢松手，是因为你已经在身后接他", delta:[-1,3,-1,2,-2]},
-      {text:"我顾两边。把米拉往我身后一带，再腾出腿把滑来的箱子挡住。", effect:"你把米拉拉回车里，横过来的箱子撞得你膝盖发麻。伙计趁机合上篷板，高个子只得撒手跳车。米拉平安落座，手里还死死攥着那根腰带。", memory:"两头都缺人的时候，你一边接人一边顶住了箱子", delta:[1,2,2,-2,0]}
+      {text:"我顶着箱子不松手。他退一步，我就把箱子往回推一点。", effect:"你同他顶住箱子，在踏板上来回挪了三步。他的靴子掉了一只，终于松手。你和伙计一道坐倒在车上，木箱夹在你们中间。", memory:"对方每退一步，你就把木箱推回来一点", methods: ['maintain', 'brace'], delta:[3,-1,-2,-2,0]},
+      {text:"我守住车沿，等箱子翘起来，把全身力气留给这一回。", effect:"箱角一翘，你猛地把它推回车篷。高个子抱了个空，一屁股坐进路边的泥里。伙计还攥着你的袖子，一时竟忘了撒手。", memory:"箱角翘起的那一瞬，你才把攒住的力气使出来", methods: ['window'], delta:[2,-2,3,1,1]},
+      {text:"我在篷里接人。伙计只管松手，我保证他和箱子都不会摔下去。", effect:"伙计听见你的话，放心松了手。你接住他的后背，两个人一起把药箱压回车里。高个子被带得跌下踏板，你脚下的瓶子一个也没滚出去。", memory:"伙计敢松手，是因为你已经在身后接他", methods: ['relieve', 'anticipateCare'], delta:[-1,3,-1,2,-2]},
+      {text:"我顾两边。把米拉往我身后一带，再腾出腿把滑来的箱子挡住。", effect:"你把米拉拉回车里，横过来的箱子撞得你膝盖发麻。伙计趁机合上篷板，高个子只得撒手跳车。米拉平安落座，手里还死死攥着那根腰带。", memory:"两头都缺人的时候，你一边接人一边顶住了箱子", methods: ['brace'], delta:[1,2,2,-2,0]}
     ]
   },
   {
@@ -63,10 +63,10 @@ const JOURNEY = [
     alt: "米拉留在受伤的伙计身旁，沿河逃走的灰斗篷手里带着药囊。",
     intro: "大箱保住了，小药囊的皮带却断在米拉手里。“退烧药！”灰斗篷拎着药囊沿河岸往桥跑，高个子也跟了去。霍恩指给你看：前车刚上桥，两个人要过河，得从它旁边挤过去。你们还能赶上。伙计刚才摔伤了手，米拉蹲在他身边。",
     options: [
-      {text:"我留在伙计身边。先让他坐稳，手能松开了我再走。", effect:"你陪伙计坐稳，用布托住他的手。车追到桥边时，他已经能自己站住，还能替你照看守桥人。", memory:"追药的当口，你把时间留给了疼得说不出话的伙计", delta:[0,3,-2,1,-2]},
-      {text:"我在车上来回照看。谁还腾得出手，就帮身旁那人一把。", effect:"你让米拉把布递给伙计，又把老人的灯交给没受伤的人。到桥边时，车里的人已经能互相照应，你也腾出了双手。", memory:"车上几个人各缺一只手，你让他们接应上了彼此", delta:[-2,3,-2,-1,-1]},
-      {text:"我先赶到桥边拖住拿药的人。伙计交给米拉。", effect:"你沿着车辙追上木桥。灰斗篷刚要从前车旁边挤过去，你抢先一步挡在他面前：“把药还给米拉！”他攥紧药囊，往后退了两步。身后传来米拉的喊声：“我来了！”霍恩的车已经到了桥头。", memory:"为了追回那瓶药，你独自跑完了到桥头的那段路", delta:[3,-2,2,-1,1]},
-      {text:"我举灯叫前车停一停，请他们在对岸看住药囊的去向。", effect:"你站上车座摇灯。前车的人认出了你，把车停在远端的桥口，回灯应你。你们赶到时，灰斗篷离对岸的车还差几步。", memory:"桥那头肯停下来，是你先让他们看见了这头的灯", delta:[-2,1,-1,3,0]}
+      {text:"我留在伙计身边。先让他坐稳，手能松开了我再走。", effect:"你陪伙计坐稳，用布托住他的手。车追到桥边时，他已经能自己站住，还能替你照看守桥人。", memory:"追药的当口，你用布托住伙计的伤手，陪他坐到车稳下来", methods: ['relieve', 'maintain'], delta:[0,3,-2,1,-2]},
+      {text:"我在车上来回照看。谁还腾得出手，就帮身旁那人一把。", effect:"你让米拉把布递给伙计，又把老人的灯交给没受伤的人。到桥边时，车里的人已经能互相照应，你也腾出了双手。", memory:"你让米拉给伤了手的伙计递布，又给守桥人找了个提灯的人", methods: ['relay', 'anticipateCare'], delta:[-2,3,-2,-1,-1]},
+      {text:"我先赶到桥边拖住拿药的人。伙计交给米拉。", effect:"你沿着车辙追上木桥。灰斗篷刚要从前车旁边挤过去，你抢先一步挡在他面前：“把药还给米拉！”他攥紧药囊，往后退了两步。身后传来米拉的喊声：“我来了！”霍恩的车已经到了桥头。", memory:"为了追回那瓶药，你独自跑完了到桥头的那段路", methods: ['breakThrough'], delta:[3,-2,2,-1,1]},
+      {text:"我留在车上盯着药囊往哪儿去，举灯叫对岸的伙计接应。", effect:"你站上车座，盯着沿河跑的两个人，朝前车摇灯。前车的人认出了你，把车停在远端的桥口，回灯应你。你们赶到时，灰斗篷离对岸的车还差几步。", memory:"桥那头肯停下来，是你先让他们看见了这头的灯", methods: ['watch'], delta:[-2,1,-1,3,0]}
     ]
   },
   {
@@ -75,12 +75,12 @@ const JOURNEY = [
     place: "礼拜堂外的木桥",
     caption: "前车堵在对岸，湿桥只容一辆车通过。",
     alt: "木桥出口被车堵住，灰斗篷攥着药囊回身，米拉认出了囊口的红线。",
-    intro: "前车横在出口，灰斗篷只好回身。他攥着药囊往回挤，正撞上追来的高个子。霍恩才把后车赶上桥，挽马就被这两人惊得朝栏杆一偏。米拉看见囊口露出那截红线：“就是那一瓶！”你离他们只隔半辆车。",
+    intro: "前车的车头已经转向礼拜堂，车尾还占着桥口。灰斗篷挤不过去，只好回身。他攥着药囊往回挤，正撞上追来的高个子。霍恩才把后车赶上桥，挽马就被这两人惊得朝栏杆一偏。米拉看见囊口露出那截红线：“就是那一瓶！”你离他们只隔半辆车。",
     options: [
-      {text:"我上去跟拿药的人争。药囊一脱手，米拉来接。", effect:"你和灰斗篷各扯住药囊一头，肩膀咚地撞上桥栏。米拉在车沿接住滑出来的瓶子，你这才放开空囊。", memory:"你跟灰斗篷争的那几步，给米拉留出了接药的位置", delta:[3,1,1,0,-1]},
-      {text:"我守在米拉身前。她只管拿药，撞过来的人我来挡。", effect:"高个子想从米拉身旁挤过去，你挡住了他，两个人一道跌在桥板上。她趁机从灰斗篷敞开的囊口抽出退烧药，揣进怀里。", memory:"米拉伸手拿药时，你替她接住了撞过来的人", delta:[2,3,-1,1,-2]},
-      {text:"我留在车上盯紧囊口。那瓶药一露出来，我就接它。", effect:"灰斗篷被前车的人拦了一下，半个药瓶滑出囊口。你等到这时才探身，把它稳稳接回车里。米拉摸到瓶底那三道刻痕，冲你点了头。", memory:"混乱里你只盯着那只药瓶，直到它落进你手里", delta:[-2,-1,3,3,0]},
-      {text:"我拿自己的盘缠换那瓶药。让米拉腾出手来接。", effect:"你把行囊扔在他脚边：“干粮和钱换药。”灰斗篷松开药囊去捡你的包。你先把退烧药交给米拉，回头时他已揣走了你的钱袋。", memory:"桥上能拿自己的盘缠换回药时，你真把包递了出去", delta:[-1,1,2,-2,3]}
+      {text:"我上去跟拿药的人争。药囊一脱手，米拉来接。", effect:"你和灰斗篷各扯住药囊一头，肩膀咚地撞上桥栏。米拉在车沿接住滑出来的瓶子，你这才放开空囊。", memory:"你跟灰斗篷争的那几步，给米拉留出了接药的位置", methods: ['brace', 'hold'], delta:[3,1,1,0,-1]},
+      {text:"我守在米拉身前。她只管拿药，撞过来的人我来挡。", effect:"高个子想从米拉身旁挤过去，你挡住了他，两个人一道跌在桥板上。她趁机从灰斗篷敞开的囊口抽出退烧药，揣进怀里。", memory:"米拉伸手拿药时，你替她接住了撞过来的人", methods: ['relieve', 'anticipateCare'], delta:[2,3,-1,1,-2]},
+      {text:"我留在车上盯紧囊口。那瓶药一露出来，我就接它。", effect:"灰斗篷被前车的人拦了一下，半个药瓶滑出囊口。你等到这时才探身，把它稳稳接回车里。米拉摸到瓶底那三道刻痕，冲你点了头。", memory:"混乱里你只盯着那只药瓶，直到它落进你手里", methods: ['window', 'watch'], delta:[-2,0,3,3,0]},
+      {text:"我把钱袋解下来跟他换药，叫米拉在车上接住瓶子。", effect:"你把钱袋托在手上。灰斗篷盯着钱，把药囊朝车上一扔。米拉双手抱住了它。你松开手，钱袋落到他脚边，被他一把捞走。", memory:"米拉接住药囊时，你把自己的钱袋留在了桥上", methods: ['improvise'], delta:[-1,1,2,-2,3]}
     ]
   },
   {
@@ -88,12 +88,12 @@ const JOURNEY = [
     title: "药回来了，人呢", art: "scene-bridge-recovered.webp",
     place: "木桥上的车旁", caption: "退烧药回到了米拉怀里，受惊的马还在后退。",
     alt: "米拉将药瓶收进怀里，伙计拦在灰斗篷前面，身后的车尾正往桥边滑。",
-    intro: "米拉把退烧药塞进怀里，喊你一声：“拿到了！”前车的伙计从对岸赶来，拦住了灰斗篷。高个子还在跟车旁的人扭打。马又退了一步，守桥人够不着滑向桥边的车尾。你听得见车轮在湿木板上打滑。",
+    intro: "米拉把退烧药塞进怀里，朝你喊：“{称呼}拿到了！”前车的伙计从对岸赶来，拦住了灰斗篷。高个子还在跟车旁的人扭打。马又退了一步，守桥人够不着滑向桥边的车尾。你听得见车轮在湿木板上打滑。",
     options: [
-      {text:"我留下看住灰斗篷，把他交给前车的人，再回来推车。", effect:"你和伙计合力把灰斗篷按坐在桥板上。他终于摊开手，铜哨落了下来。高个子见同伴被拿住，翻过低栏逃上河滩。伙计留下看人，你带着哨子赶回车尾。", memory:"药已经到手，你仍留下把抢哨的人交给了伙计", delta:[3,-1,1,3,1]},
-      {text:"我先接替挨打的伙计，让他退回车边。两个贼跑了也罢。", effect:"你挡在伙计面前，高个子又推了你一把，拉起灰斗篷就跑。伙计靠在车板上喘匀了气。你俩赶回车尾时，米拉还紧紧护着那瓶药。", memory:"你明知道贼会跑，还是先接回了挨打的伙计", delta:[2,3,-1,-1,-2]},
-      {text:"我退回车旁叫大家收手。把人放过去，先让整车药上岸。", effect:"听见你喊，前车的人让开一条路。两个贼一前一后逃下河滩。原本要追过去的伙计折回桥上，到你身边搭住摇晃的车尾。", memory:"众人还想追，你先把他们叫回了快滑下桥的车旁", delta:[-2,2,-1,2,-1]},
-      {text:"我追几步，把高个子赶离车轮。赶开就回，药车还在桥上。", effect:"你赶上去和高个子撞了个满怀。他站起来便往河滩跑，灰斗篷也挣开伙计跟了上去。你听见车轮又响了一声，收住脚，折回车尾。", memory:"你把最后一个贼赶离车轮，也记得在哪一步回头", delta:[3,-2,3,-1,0]}
+      {text:"我看住拿哨的那个，叫前车来一个人接手，其余人先去推车。", effect:"你和伙计合力把灰斗篷按坐在桥板上。他终于摊开手，铜哨落了下来。高个子见同伴被拿住，翻过低栏逃上河滩。伙计留下看人，你带着哨子赶回车尾。", memory:"药已经到手，你仍留下把抢哨的人交给了伙计", methods: ['hold', 'relay'], delta:[2,0,0,3,0]},
+      {text:"我去替那个挨打的伙计挡一下，让他先退到车边喘口气。", effect:"你挡在伙计面前，高个子又推了你一把，拉起灰斗篷就跑。伙计靠在车板上喘匀了气。你俩赶回车尾时，米拉还紧紧护着那瓶药。", memory:"你替伙计挡下那一推，他才有空靠在车边喘气", methods: ['relieve'], delta:[2,3,-1,-1,-2]},
+      {text:"我拿肩顶住车尾，叫追人的伙计回来一起推。霍恩只管牵马。", effect:"你肩上一沉，湿车板顶得衣领里全是水。伙计听见你喊，松开灰斗篷，回来跟你并肩托住车尾。两个贼顺着河滩跑了。霍恩趁你们撑着，去牵受惊的马。", memory:"你先用肩托住车尾，又叫伙计回来一起推，让霍恩腾出手去牵马", methods: ['relay', 'brace'], delta:[2,2,0,2,0]},
+      {text:"我守住桥口。高个子一靠近，我就迎上去，给推车的人留条路。", effect:"你赶在高个子前面占住桥口。他迎面撞上来，见你站住了，只得转身往河滩跑。灰斗篷也跟着溜了。两名伙计从你让出的路上赶到车后，伸手接住了车板。", memory:"你迎上高个子，把桥口留给了赶来推车的伙计", methods: ['hold', 'breakThrough'], delta:[3,-2,3,-1,0]}
     ]
   },
   {
@@ -101,27 +101,27 @@ const JOURNEY = [
     title: "桥沿剩下半只轮", art: "scene-4.webp",
     alt: "护车人拉住牵绳，几双手抵住车身，湿滑的桥板外就是河水。",
     caption: "药瓶回到了米拉手里，车轮还悬在湿滑的桥沿。",
-    intro: "你赶到车尾时，右后轮已经悬出去半截。挽马被方才的争斗惊得直往后退。前面的人只看得见马，还在拉缰绳，车后的人却使不上劲。守桥人把桥桩上的牵绳递给你。对岸那段上坡已看得清清楚楚，就差这半个车身了。",
+    intro: "人都回到了车旁，右后轮还有半截悬在桥外。霍恩拉住了马，后轮却纹丝不动。米拉低头一看，一股套绳绷在轮底下。守桥人从桥桩上解下另一根粗绳，递给你：“得把车尾往桥心挪一挪。”",
     options: [
-      {text: "我接过他的绳头站到最前面。等我脚跟站稳，再喊大家推。", effect: "你拉住车头，脚跟抵紧桥桩才喊：“往我这儿推！”车后几双肩膀一起使劲，右后轮转回桥板正中。你握着绳，一直走到对岸的灯底下。", memory: "你先在摇晃的桥板上站定，才请身后的人动手", delta: [3,1,0,2,-1]},
-      {text: "我陪扶车的人走。谁腾不开手，我就替他接一段。", effect: "你用肩顶住车尾，旁边的伙计终于能抽出手，把套绳从右轮旁拨开。霍恩缓缓牵马，你跟伙计轮流扶着车过了桥。到了平地，你们才腾出手扶老人上车。", memory: "车尾有人换肩，伙计才腾得出手去护右轮", delta: [0,3,-2,-2,-2]},
-      {text: "让他们先松绳。我走到一旁看清哪股绳吃紧，只解那一股。", effect: "你叫大家先松手。垂下来的绳子里，只有压在右轮底下的那股还绷着。你把它抽出来，霍恩重新牵马，车尾也跟着转正。到对岸，你把绳子盘回老人手里。", memory: "桥头那么多绳，你只动了卡死的那一股", delta: [-2,-2,2,2,0]},
-      {text: "把我的斗篷撕成两幅，给两边的人搭把手。过桥后漏风我自己受着。", effect: "你拆开斗篷中间的旧缝，把两幅布各穿过一只铁环。两边的人有了抓手，合力把车尾抬回桥心。到了岸上，米拉捡起那两幅湿布替你收好。", memory: "桥头用来抬车的那两幅布，是你的斗篷", delta: [1,1,-1,-1,2]}
+      {text: "我接过他的绳头站到最前面。等我脚跟站稳，再喊大家推。", effect: "你拉住车头，脚跟抵紧桥桩才喊：“往我这儿推！”车后几双肩膀一起使劲，右后轮转回桥板正中。你握着绳，一直走到对岸的灯底下。", memory: "你先在摇晃的桥板上站定，才请身后的人动手", methods: ['brace'], delta: [3,1,0,2,-1]},
+      {text: "我陪扶车的人走。谁腾不开手，我就替他接一段。", effect: "你用肩顶住车尾，旁边的伙计终于能抽出手，把套绳从右轮旁拨开。霍恩缓缓牵马，你跟伙计轮流扶着车过了桥。到了平地，你们才腾出手扶老人上车。", memory: "车尾有人换肩，伙计才腾得出手去护右轮", methods: ['relieve'], delta: [0,3,-2,-2,-2]},
+      {text: "让他们先松绳。我走到一旁看清哪股绳吃紧，只解那一股。", effect: "你叫大家先松手。垂下来的绳子里，只有压在右轮底下的那股还绷着。你把它抽出来，霍恩重新牵马，车尾也跟着转正。到对岸，你把绳子盘回老人手里。", memory: "桥头那么多绳，你只动了卡死的那一股", methods: ['watch'], delta: [-2,-2,2,2,0]},
+      {text: "把我的斗篷撕成两幅，给两边的人搭把手。过桥后漏风我自己受着。", effect: "你拆开斗篷中间的旧缝，把两幅布各穿过一只铁环。两边的人有了抓手，合力把车尾抬回桥心。到了岸上，米拉捡起那两幅湿布替你收好。", memory: "桥头用来抬车的那两幅布，是你的斗篷", methods: ['improvise', 'relay'], delta: [1,1,-1,-1,2]}
     ]
   },
   {
-    act: 5,
+    act: 5, id:'chapel-door',
     title: "钟声前的最后一道关",
     place: "礼拜堂后门",
     caption: "药师的手伸得出来，药箱却过不了门槛。",
     alt: "石砌后院的厚木门仅开一条缝，门里伸出一只手，门外的整口药箱比缝宽。",
-    recall: {from:'pursuit',beforeIntro:true,lines:["到了对岸，你把铜哨还给老人。前车留了一个人看守灰斗篷，等礼拜堂来人接手。","到了对岸，那位挨了打的伙计自己走上坡，还替你提了一路灯。","两个贼已经跑远。你叫回来的伙计一个也没少，帮着把药车一直推上坡顶。","你在上坡时回头看了一眼。河滩上已没了高个子的身影，车上的药仍在。"]},
+    recall: {from:'pursuit',beforeIntro:true,lines:["到礼拜堂门前，你把铜哨放回老人手里。他用好手攥住，又朝后看了一眼。伙计还守着灰斗篷，门房已提灯去接人。","礼拜堂的石阶有点滑。桥上挨过打的伙计抢先把灯举到你脚边：“刚才你替我挨了一下。这几级我给你照着。”","到了礼拜堂，跟你一起顶过车的伙计来接木箱。他揉了揉肩，笑起来：“嘿，这回咱俩换边抬。”你们一人一头，把箱子放到门槛边。","礼拜堂门前，刚从桥口跑来帮忙的两个伙计正往下搬药。一个抱住木箱，另一个替他让开了石阶。见你上来，两人也给你留了条路。"]},
     intro: "守桥人随你们去礼拜堂换伤布。你们赶到后门时，送草药的人正从门缝往里塞最后一包：“门闩卡住了。软药包能塞，木箱进不去。”隔着矮窗，你看见伤员裹紧被子还在发抖。米拉从怀里取出桥上夺回的退烧药，门里的药师伸出一只手。",
     options: [
-      {text: "把瓶子从缝里递进去。我守着交接，一只报完名字才递下一只。", effect: "你接过米拉手里的瓶子，把它送进门缝：“三道刻痕，退烧药。”药师应了一声，先把这瓶送去床边。门房留下跟你一瓶瓶对数。", memory: "隔着一扇门，你也让每一瓶药都有人接应", delta: [-1,2,-2,3,-1]},
-      {text: "先请里头的人退开。我和霍恩用备用的车轴顶门；木闩坏了，我赔。", effect: "里面应了声“让开了”。你和霍恩解下备用的车轴，一下顶断木闩。米拉抢先进门把退烧药交给药师。你俩把断木搬到墙边，好让整车药进院。", memory: "你等到门里的人退开，才押上车轴去顶门", delta: [3,-2,3,0,2]},
-      {text: "借我车座下的工具匣。我看看卡住的门闩能不能拨回来。", effect: "你从工具匣里取出薄铁片，托住下坠的木闩。门房趁势一抽，门开了。你把铁片放回匣子时，米拉已经把退烧药放进了药师手里。", memory: "门闩卡住时，你先想到车座底下还有一匣工具", delta: [-2,-2,1,1,2]},
-      {text: "我去窗下接人，把里面会用药的人先接到车边来。", effect: "你在低窗下扶了药师一把。他蹲在车边，就着米拉手里的退烧药量好一杯，从窗台递给照看伤员的人。门房还在拔闩，药已经到了床边。", memory: "门打不开，你就把会用药的人接到了车边", delta: [2,2,1,-2,-1]}
+      {text: "把瓶子从缝里递进去。我守着交接，每递一瓶，都等药师报回药名再松手。", effect: "你接过米拉手里的瓶子，把它送进门缝：“三道刻痕，退烧药。”药师应了一声，先把这瓶送去床边。门房留下跟你一瓶瓶对数。", memory: "隔着一扇门，你也让每一瓶药都有人接应", methods: ['relay', 'anticipateCare'], delta: [-1,2,-2,3,-1]},
+      {text: "先请里头的人退开。我和霍恩用备用的车轴顶门；木闩坏了，我赔。", effect: "里面应了声“让开了”。你和霍恩解下备用的车轴，一下顶断木闩。米拉抢先进门把退烧药交给药师。你俩把断木搬到墙边，好让整车药进院。", memory: "你等到门里的人退开，才押上车轴去顶门", methods: ['window'], delta: [3,-2,3,0,2]},
+      {text: "借我车座下的工具匣。我看看卡住的门闩能不能拨回来。", effect: "你从工具匣里取出薄铁片，托住下坠的木闩。门房趁势一抽，门开了。你把铁片放回匣子时，米拉已经把退烧药放进了药师手里。", memory: "门闩卡住时，你先想到车座底下还有一匣工具", methods: ['improvise'], delta: [0,-1,1,-1,0]},
+      {text: "我去窗下接人，把里面会用药的人先接到车边来。", effect: "你在低窗下扶了药师一把。他蹲在车边，就着米拉手里的退烧药量好一杯，从窗台递给照看伤员的人。门房还在拔闩，药已经到了床边。", memory: "门打不开，你就把会用药的人接到了车边", methods: ['relay'], delta: [2,2,1,-2,-1]}
     ]
   },
   {
@@ -134,22 +134,144 @@ const JOURNEY = [
     recall: {from:'wet-medicine',lines:["米拉从兜里掏出一张小纸。她把瓶底的三道刻痕描在上头，旁边歪歪扭扭地写着药名。","赶车人从帽子里掏出那张湿单。药师在你的签名边上添了四个小字：“余药已收”。","学徒把你的靴子摆到火盆边，一只倒出半杯水。你俩这才笑出了声。","毯子还挂在门口晾着。药师认出上头一圈圈的蜡印，叫人给你找了条干的。"]},
     question: "坡下又亮起一盏车灯。“是送伤员的车，”门房说，“等它到门口，我就摇铃，得有人进屋报一声。”你打算怎样过这最后一会儿？",
     options: [
-      {text: "我替守桥人到院门外迎车。让他坐稳，把这碗汤喝完。", effect: "你提灯走到院门口。赶车的人看见灯，放慢了马，稳稳停在你身边。回头看，守桥人还坐在炭盆边，用没受伤的手端着汤碗，肩膀终于松了下来。", memory: "最后提灯去接车，让老人喝完热汤的还是你", delta: [2,3,-2,0,-2]},
-      {text: "借块炭，把路上最耽误事的两处画下来，给下一辆车看。", effect: "下一位赶车人认出了你画的桥，在旁边添了一条小径。那张纸第二天还贴在门上。", memory: "你把自己走过的路画给了下一辆车", delta: [-2,1,-1,3,-1]},
-      {text: "我趁天亮独自走回去，沿着车辙慢慢找。落下的东西能捡一样是一样。", effect: "米拉分你半块面包。天亮后你沿着车辙走回水沟，在芦苇丛里摸到了药箱的木盖。回到院里，你把盖子往空箱上一合，正好。米拉把另半块面包递给你。", memory: "炭火还暖，你已经回头去捡路上落下的东西", delta: [1,-2,-2,-1,2]},
-      {text: "等下一声铃响，我替门房跑一趟报信。现在先坐这儿，听他们把话说完。", effect: "铃响时你一口气跑过长廊。病房里的人提前腾出了床位；你回来，杯里还留着半口热的。", memory: "该跑的那一趟，你把力气留到了铃响才用", delta: [-1,0,3,-1,-2]}
+      {text: "我替守桥人到院门外迎车。让他坐稳，把这碗汤喝完。", effect: "你提灯走到院门口。赶车的人看见灯，放慢了马，稳稳停在你身边。回头看，守桥人还坐在炭盆边，用没受伤的手端着汤碗，肩膀终于松了下来。", memory: "最后提灯去接车，让老人喝完热汤的还是你", methods: ['relieve'], delta: [2,3,-2,0,-2]},
+      {text: "借块炭，把路上最耽误事的两处画下来，给下一辆车看。", effect: "下一位赶车人认出了你画的桥，在旁边添了一条小径。那张纸第二天还贴在门上。", memory: "你把自己走过的路画给了下一辆车", methods: ['prepare'], delta: [-2,1,-1,3,-1]},
+      {text: "我趁天亮独自走回去，沿着车辙慢慢找。落下的东西能捡一样是一样。", effect: "米拉分你半块面包。天亮后你沿着车辙走回水沟，在芦苇丛里摸到了药箱的木盖。回到院里，你把盖子往空箱上一合，正好。米拉把另半块面包递给你。", memory: "炭火还暖，你已经回头去捡路上落下的东西", methods: ['maintain'], delta: [0,-2,-2,0,0]},
+      {text: "等下一声铃响，我替门房跑一趟报信。现在先坐这儿，听他们把话说完。", effect: "铃响时你一口气跑过长廊。病房里的人提前腾出了床位；你回来，杯里还留着半口热的。", memory: "该跑的那一趟，你把力气留到了铃响才用", methods: ['window'], delta: [-1,0,3,-1,-2]}
     ]
   }
 ];
 
+// Each answer belongs to exactly one scene. The answered prefix is sufficient
+// to reconstruct the entire route, including which comparisons were offered.
+const yardLamp = {
+  act:1, title:'出门前的两盏灯', art:'scene-yard-flask.webp', place:'药房后院',
+  caption:'两辆车停在檐下。前车亮着灯，后车的人还在摸黑装箱。',
+  alt:'药房檐下有人提灯，老药师和学徒守在准备出门的后车旁。',
+  intro:'米拉拍拍身旁的车板：“{称呼}咱俩坐这辆。”前车的伙计挑高了灯：“后头看得见吗？”霍恩伸手去摸车底的绳结，米拉蹲在箱边辨认瓶上的字，两个人恰好挡住了彼此的光。门钩上还有一盏灯。你把它拿下来。',
+  options:[
+    {text:'我钻到车底给霍恩举灯。他两只手都能用，绳子就扎得牢。',effect:'你蹲在泥里举着灯。霍恩打好最后一个结，拉你起来。米拉拍了拍木箱，招呼你过去。',memory:'你蹲到车底给霍恩举灯，让他空出两只手打结',methods:['relieve'],delta:[2,3,-1,0,-1]},
+    {text:'我站到院门口举灯，请他们各退半步，看能不能两边都照到。',effect:'霍恩在车底朝你摆了摆手。你把灯举高半尺，他和米拉一前一后应了声：“看得见！”',memory:'你在院门口换了两次位置，直到两处都说看得清',methods:['watch'],delta:[-2,1,-1,2,0]},
+    {text:'我先把灯借给米拉，趁她认瓶的工夫，把剩下的箱子搬到车边。',effect:'你把剩下的木箱搬到车边。米拉念完最后一张纸签，把灯递给霍恩，叫住正要搬箱的你。',memory:'等米拉认瓶的那阵，你一个人把剩下的箱子搬到了车边',methods:['maintain'],delta:[1,-1,-2,0,0]},
+    {text:'我取下自己包上的铜扣，把灯挂在车帮上，腾出手干活。',effect:'灯挂牢了。米拉一抬头，笑你腰上的包已经敞开。你把包搁在一旁，过去看她手里的药。',memory:'你把自己包上的铜扣留在车帮上挂灯',methods:['improvise'],delta:[0,0,1,-2,2]}
+  ]
+};
+const looseBottles = {
+  act:2, title:'没了盖子的木箱', place:'下坡的水沟',
+  caption:'瓶子都捞了回来，箱盖还陷在芦苇里。',
+  alt:'车轮陷在沟边，敞开的湿药箱旁，米拉正在查验药瓶。',
+  intro:'药瓶都找回来了，箱盖还在芦苇深处。霍恩在轮旁垫好木板：“还差一个人搭把手，扶稳了咱们就走。”米拉怀里揣着退烧药。脚下那只敞口箱只要再一歪，其余的瓶子就得重新捞。',
+  options:[
+    {text:'我跟箱子坐一块儿。路上一颠，我就扶它一下。',effect:'你在车板上给自己腾了个窄座，把敞口箱夹在两膝之间。米拉拍了一下车帮，示意霍恩可以推车。',memory:'为了让敞口箱一路有人扶，你在它旁边挤了个窄座',methods:['brace','maintain'],delta:[2,1,-2,-1,0]},
+    {text:'借米拉的围裙一用。我把四角拴在箱耳上，给箱子蒙个软盖。',effect:'米拉替你拉住布角。箱子微微一晃，瓶子还好端端待在布底下。你朝霍恩点了头。',memory:'水沟边少了个箱盖，你借围裙给木箱蒙上了布',methods:['improvise'],delta:[0,0,1,-2,0]},
+    {text:'我在坡上看轮子。等车板平了我就喊，米拉听到再放箱。',effect:'你走到坡上，那里能看清两个后轮。米拉先把敞口箱搁在平地上，一手搭着箱耳等你喊。',memory:'你选了个能看清两只后轮的位置，跟米拉约好放箱的时机',methods:['watch','window'],delta:[-2,0,2,2,0]},
+    {text:'把好瓶分给我们几个抱着。等车上了坡，我挨个收回来。',effect:'你让每个人记住自己抱的几瓶，给空木箱留了个位置。米拉护着退烧药，腾出一只手向霍恩打招呼。',memory:'你让同车人各抱几瓶，约好上坡后由你一一收回',methods:['relay','prepare'],delta:[-1,2,-1,2,-1]}
+  ]
+};
+const bridgeCall = {
+  act:4, title:'车尾那一声“停”', place:'礼拜堂外的木桥', art:'scene-4.webp',
+  caption:'马已经停住，车后的几双手还顶在湿木板上。',
+  alt:'几个人挤在湿滑的车轮旁，等着把车从桥沿扶回去。',
+  intro:'“停一下！”霍恩好不容易稳住马，车后却还有人使劲。车篷挡在中间，前后两拨人谁也看不见谁。你听见桥板响了一声。',
+  options:[
+    {text:'我站到车尾用肩接住，让后头的人先松手。',effect:'车板的分量落到你肩上。身旁的伙计终于能松开手，抹去眼睛上的雨水。',memory:'桥上喊停时，你先用肩接住车尾的分量',methods:['brace','relieve'],delta:[3,2,-1,0,-1]},
+    {text:'我站到栏边，等前后两人都看见我，再给他们同一个手势。',effect:'你靠着桥栏举起手，直到霍恩和最后一个伙计都跟着举手。车前车后终于一起停住。',memory:'你找到了前后两拨人都看得见的地方，定下了同一个手势',methods:['watch','prepare'],delta:[-2,1,1,3,0]},
+    {text:'我从后往前挨个儿拍肩，拍到谁，谁就把话往下传。',effect:'“停一下”沿着车身传到了霍恩耳边。最后一个人应了声，大家慢慢卸了力。',memory:'你沿着车身挨个儿拍肩，让后面的人也听见了喊停声',methods:['relay','maintain'],delta:[1,2,-2,-1,0]},
+    {text:'我绕到空出来的那侧跑一趟，把后轮的情形直接告诉霍恩。',effect:'你从空着的一侧赶到霍恩身边。他听清了后轮的位置，举起缰绳叫大家停手。',memory:'车篷挡住视线时，你独自跑到车前报出了后轮的位置',methods:['window'],delta:[1,-2,3,-1,1]}
+  ]
+};
+const atDoor = {act:5, place:'礼拜堂后门', art:'scene-5.webp',caption:'第一瓶药已经到了床边，接班的人还在门内外来回跑。',alt:'礼拜堂石墙下，送药的人守在木门和矮窗旁。'};
+const doorQuestions = [
+  {...atDoor, title:'谁来接下一箱',intro:'第一瓶药送到了。石阶下还有几箱，门房刚抱走一箱又折回来。他在矮窗边喘着气说：“我一走，下一个人就不知道往哪儿送。”',
+   options:[
+    {text:'我守在窗下。每到一箱，我就把它送到等着的人手里。',effect:'你接过门房手里的箱子。几趟下来，后来的人都知道走到窗下就有人接。',memory:'你留在窗下，让每个送箱来的人都找得到接手的人',methods:['relieve','maintain'],delta:[2,3,-2,0,-1]},
+    {text:'我去石阶下看着两边。哪边空出手，我就指给抬箱的人。',effect:'你退到能看见门窗的地方。原先挤成一团的人分开了，最后一箱在两边都没停。',memory:'你站在能看见门窗的位置，把药箱指给刚刚空出手的人',methods:['watch','relay'],delta:[-2,2,1,2,0]},
+    {text:'把最难挪的那一箱留给我。你们接着送，我自己找地方落脚。',effect:'你把沉箱抱到石阶上的平地，沿着矮墙慢慢挪过去。等你放下时，后面的小箱也都到了。',memory:'你自己抱走了最沉的一箱，让别人接着送余下的药',methods:['maintain'],delta:[3,-2,-2,-1,1]},
+    {text:'先把放箱的地方画在空板上。我带第一趟，后面的人照着走。',effect:'门房把你画的板子举到窗旁。你回来时，下一班人已经找对了窗。',memory:'你领过第一趟，又留下了一块指路的木板',methods:['prepare'],delta:[-2,0,-1,3,0]}
+   ]},
+  {...atDoor, title:'一窄条干地方',intro:'药师收了退烧药，叫人把余下的草药也送来。檐下只有一窄条干地方。石阶底下还有人抱着药包等，滴下来的水已经洇湿了第一层纸。',
+   options:[
+    {text:'我等门房腾出地方，把怀里这摞一趟送完。',effect:'门房刚挪开空筐，你就接过整摞药包送到檐下。几双抱酸的胳膊一齐放下了。',memory:'等干地方空出来，你才抱起整摞药包一次送完',methods:['window'],delta:[2,0,3,1,0]},
+    {text:'我给每包都换一层干纸。哪怕只能一次送一包，也能一直往里送。',effect:'你拆开干纸，包好一份递进去一份。最后放到药师桌上的那包，纸角还是干的。',memory:'你在檐下一包一包地换纸，一直做到最后',methods:['maintain'],delta:[-1,1,-2,1,-1]},
+    {text:'把我的行囊腾空吧。草药先装进去，我的东西淋会儿没事。',effect:'你把自己的东西堆在檐外。门房提着装满草药的行囊进去，出来时顺手给你捎了块干布。',memory:'檐下滴着水，你把自己行囊里的干地方全让给了药包',methods:['improvise'],delta:[0,1,1,-2,3]},
+    {text:'让抱药的人先过来躲雨。我替他们守着路口，里面一空就招手。',effect:'抱药的人躲进檐下。你在雨里朝窗内看着，给门房和石阶下的人来回传信。',memory:'你站在雨里来回传信，把檐下的位置留给抱药的人',methods:['watch','relieve'],delta:[-2,3,-1,2,-2]}
+   ]},
+  {...atDoor, title:'两张湿单子',intro:'药师收下了退烧药。门房拿来两张单子。一张记着前车的草药，一张记着后车的瓶子。雨水把两个墨印洇到一起，他拿不准该在哪一张上签收。',
+   options:[
+    {text:'我把两张单子铺平，请前后车各来一人，把刚送到的东西逐件对上。',effect:'两边的伙计轮流念，你对一件就压住一行。门房签完名，把两张单子分别交还给他们。',memory:'你请前后车的人一起把单子对清，两份东西各有去处',methods:['relay','prepare'],delta:[-2,2,-2,3,-1]},
+    {text:'我去听药师报最后一瓶的名。趁他还记得，把后车那张先对清。',effect:'药师还记得最后接的是哪一瓶。你赶紧认下后车的单子，另一张也找到了主人。',memory:'你赶在药师忘记之前，凭最后那一瓶把两张单子分开',methods:['window'],delta:[1,-1,3,1,0]},
+    {text:'我把自己的名字留在缺字的地方。让车上的人歇会儿，余下的我来核对。',effect:'门房收下你署名的单子。别人去擦雨水的时候，你跟着他逐个找回那些洇掉的字。',memory:'你签下自己的名字，独自补齐了湿单上缺掉的几行',methods:['maintain'],delta:[0,-1,-2,1,3]},
+    {text:'让两个赶车人各挑一块不同颜色的布。我把布系在各自的单子上。',effect:'霍恩扯了块褐布，前车给了块蓝的。两人认清各自那张单子，签过名，把自己的联收了回去。',memory:'你就着两辆车上现有的布，把容易拿混的单子分开了',methods:['improvise'],delta:[0,1,1,-2,0]}
+   ]}
+];
+const dawnArrival = JOURNEY.at(-1);
+const dawnQuestions = [dawnArrival, {
+  ...dawnArrival, title:'火边那盏灯',
+  question:'坡下亮起一盏摇晃的车灯。又一车伤员到了。门房只有两只手，一只端着给老人喝的汤，一只举着灯。米拉抬头看你。天快亮了，你去做哪件事？',
+  options:[
+    {text:'灯给我。我下坡走到车旁，一直陪着赶车的人走到门口。',effect:'你提灯走到马头旁，一路陪着车上坡。到了门口，那人把一路拽紧的缰绳松了下来，朝你点了点头。',memory:'天快亮时，你提着灯，陪赶车的人走完了最后一段上坡路',methods:['relieve','maintain'],delta:[2,3,-2,0,-2]},
+    {text:'我站在石阶上听车轮声。等车停稳了再喊，让屋里的人一趟出来接。',effect:'车轮在石阶下停了。你朝屋里喊了一声，干毯和抬人的伙伴一起到了，伤员进屋时还裹着车上的被子。',memory:'你等到车轮停稳才喊，让屋里的人一趟接到了伤员',methods:['watch','window'],delta:[-2,1,3,2,0]},
+    {text:'我把自己的铺盖摊在火边，先给来的人留个暖和的位置。',effect:'车里最后下来的人坐在你的铺盖上烘手。你挨着米拉坐上空药箱。等他缓过劲，那锅汤还热着。',memory:'你把自己的铺盖留在了火边，接住了最后下车的人',methods:['anticipateCare','prepare'],delta:[-1,2,-2,1,2]},
+    {text:'我把空药箱拖到石阶旁当矮凳。腿脚不利索的人可以自己踩着下来。',effect:'第一个下车的人试了试药箱，笑着说比车凳还稳。等车空了，他又弯腰帮你把箱子拖回火边。',memory:'一口空药箱到了你手里，成了伤员下车的矮凳',methods:['improvise'],delta:[1,1,1,-2,0]}
+  ]
+}];
+const afterWetMedicine = JOURNEY.findIndex(step => step.id === 'wet-medicine') + 1;
+const afterPursuit = JOURNEY.findIndex(step => step.id === 'pursuit') + 1;
+const chapterScenes = [yardLamp,...JOURNEY,looseBottles,bridgeCall,...doorQuestions,...dawnQuestions.slice(1)];
+const sceneOfAnswer = new Map(chapterScenes.flatMap(step => step.options.map(answer => [answer,step])));
+calibrateJourney(chapterScenes);
+const FOLLOW_UP_GAP = 0.06;
+const SHARED_READING_GAP = 0.035;
+
+// Try all four answers to each available scene. Prefer a scene that can
+// put either of the two leading pages ahead, then a wider score spread.
+function comparisonScene(history, scenes, leaders) {
+  const [a,b] = leaders.map(({id}) => SPEC_VECTORS[id]);
+  let best = scenes[0], bestCross = false, bestSpan = -1;
+  for (const scene of scenes) {
+    const gaps = scene.options.map(option => {
+      const vector = journeyVector([...history,option]);
+      return matchScore(vector,a) - matchScore(vector,b);
+    });
+    const low = Math.min(...gaps), high = Math.max(...gaps);
+    const crosses = low < 0 && high > 0;
+    if ((crosses && !bestCross) || (crosses === bestCross && high-low > bestSpan)) {
+      best = scene; bestCross = crosses; bestSpan = high-low;
+    }
+  }
+  return best;
+}
+
+function leadingPages(history) { return rankJourney(history).slice(0,2); }
+function nextScene(history) {
+  if (!history.length) return yardLamp;
+  const prior = sceneOfAnswer.get(history.at(-1));
+  if (prior === yardLamp) return JOURNEY[0];
+  if (prior.id === 'wet-medicine') return looseBottles;
+  if (prior === looseBottles) return JOURNEY[afterWetMedicine];
+  if (prior.id === 'pursuit') {
+    const [a,b] = leadingPages(history);
+    return a.score-b.score <= FOLLOW_UP_GAP ? bridgeCall : JOURNEY[afterPursuit];
+  }
+  if (prior === bridgeCall) return JOURNEY[afterPursuit];
+  if (prior.id === 'chapel-door') return comparisonScene(history,doorQuestions,leadingPages(history));
+  if (doorQuestions.includes(prior)) {
+    const leaders = leadingPages(history);
+    return leaders[0].score-leaders[1].score <= FOLLOW_UP_GAP
+      ? comparisonScene(history,dawnQuestions,leaders) : dawnArrival;
+  }
+  if (dawnQuestions.includes(prior)) return null;
+  return JOURNEY[JOURNEY.indexOf(prior)+1];
+}
+
 const whistleInterlude = {
-  after: 2,
+
   title: '被扯断的哨绳',
   place: '坡顶的矮墙', art: 'scene-stolen-whistle.webp',
   alt: '矮墙边，披灰斗篷的人攥着铜哨退开，倒地的守桥人身旁还有人争夺车尾的药箱。',
   caption: '铜哨离了老人的手，另一个贼已经摸到了车边。',
   paragraphs: [
-    '霍恩把木板塞到右后轮底下。你们推着马车脱了困。坡顶起雾时，米拉摸到瓶底的三道刻痕，把这瓶退烧药单独装进系着红线的小药囊，扣在腰间。几个伙计走回车旁，一起望见墙边那盏灯。',
+    '霍恩招呼大家推车。右后轮顺着垫好的木板爬出水沟，你们在坡顶停了一会儿，把瓶子和敞口箱都安置稳当。雾起来时，米拉摸到瓶底的三道刻痕，把这瓶退烧药单独装进系着红线的小药囊，扣在腰间。几个伙计走回车旁，一起望见墙边那盏灯。',
     '守桥的老人吹了两短一长。哨音刚落，一个披灰斗篷的人扯断哨绳，把老人推倒在石头上。另一个高个子揭开车帘来抢药箱。你跟他各抱住箱子一头，磕得车帮直响。伙计赶来帮你，高个子松手退回雾里。灰斗篷也跑了，手里攥着老人的铜哨。',
     '米拉把老人的伤臂吊起来。霍恩当着车前车后的伙计说：“哨子叫那两个人拿走了。再听见，谁也别跟着走。”老人用好手给他指路：“贴着左边这条车辙，就是木桥。”'
   ]
@@ -158,7 +280,12 @@ const whistleInterlude = {
 const paper = document.querySelector('#paper');
 const prologue = document.querySelector('#prologue');
 const reviewMode = location.pathname.startsWith('/design-plans/req175-trial/');
-document.querySelector('#begin-story').onclick = () => go('act');
+const travelerName = prologue.querySelector('#traveler-name');
+prologue.querySelector('form').onsubmit = event => {
+  event.preventDefault();
+  nickname = cleanNickname(travelerName.value);
+  go('act');
+};
 if (!reviewMode) {
   const tracking = document.createElement('script');
   tracking.src = '/js/track.js';
@@ -186,7 +313,7 @@ soundtrack.addEventListener('play', musicState);
 soundtrack.addEventListener('pause', musicState);
 
 let screen = 'prologue', pick, runnerUp, shared, saved;
-// The answered prefix is the only source of progress and scores. Its length identifies the next act.
+// Moving back removes the decision and any basis for a later comparison.
 const answers = [];
 let nickname = '', logged = false, profilePublic = false, displayResult = false;
 let previewUrl = '';
@@ -235,9 +362,9 @@ function showPlate(ending) {
   plate.replaceChildren(seal, el('div', '冒险手记　／　' + ending.title, 'region'), el('h1', ending.job + ' · ' + ending.spec));
 }
 function illustration(view) {
-  if (view === 'interlude') return {act: JOURNEY[whistleInterlude.after].act, src: whistleInterlude.art, order: whistleInterlude.after + 0.5};
+  if (view === 'interlude') return {act:3, src:whistleInterlude.art, order:answers.length + 0.5};
   if (view === 'act') {
-    const step = JOURNEY[answers.length];
+    const step = nextScene(answers);
     return {act: step.act, src: step.art || 'scene-' + step.act + '.webp', order: answers.length + 1};
   }
   return {act: 0, src: 'road.png', order: 0};
@@ -245,7 +372,7 @@ function illustration(view) {
 function go(next) {
   const oldArt = Number(scene.dataset.spread);
   const newArt = illustration(next).order;
-  const turning = oldArt && newArt && oldArt !== newArt;
+  const turning = oldArt && newArt && oldArt !== newArt && illustration(next).src !== scene.dataset.painting;
   const turn = turning ? chapterTurn.capture(scene, sceneCamera, newArt < oldArt) : null;
   if (!turning) chapterTurn.cancel();
   screen = next;
@@ -268,16 +395,16 @@ const actNumbers = ['一','二','三','四','五','六'];
 
 function previousAct() {
   pick = runnerUp = shared = null;
-  if (screen === 'act' && answers.length === whistleInterlude.after) { go('interlude'); return; }
+  if (screen === 'act' && sceneOfAnswer.get(answers.at(-1)) === looseBottles) { go('interlude'); return; }
   if (!answers.length) { go('prologue'); return; }
   answers.pop();
   go('act');
 }
 
 function showInterlude() {
-  const {after, title, place, caption, paragraphs} = whistleInterlude;
+  const {title, place, caption, paragraphs} = whistleInterlude;
   paper.append(el('div','幕间　／　东瘟疫之地','chapter'), el('h2',title));
-  note(answers[after - 1].effect,'arrival');
+  note(answers.at(-1).effect,'arrival');
   for (const paragraph of paragraphs) paper.append(el('p',paragraph));
   plate.replaceChildren(el('div','东瘟疫之地　／　幕间','region'),el('h1',place),el('p',caption));
   scene.setAttribute('aria-label',whistleInterlude.alt);
@@ -286,16 +413,17 @@ function showInterlude() {
 
 function showAct() {
   const index = answers.length;
-  const act = JOURNEY[index];
+  const act = nextScene(answers);
   const setting = JOURNEY.find(step => step.act === act.act);
   const chapterName = '第' + actNumbers[act.act - 1] + '幕';
-  const chapter = chapterName + '　／　抉择 ' + (index + 1) + ' / ' + JOURNEY.length;
+  const chapter = chapterName + '　／　抉择 ' + (index + 1);
   paper.append(el('div',chapter,'chapter'),el('h2',act.title));
-  if (index && index !== whistleInterlude.after) paper.append(el('p',answers[index - 1].effect,'arrival'));
-  const paragraphs = [act.intro];
+  const afterInterlude = sceneOfAnswer.get(answers.at(-1)) === looseBottles;
+  if (index && !afterInterlude) paper.append(el('p',answers[index - 1].effect,'arrival'));
+  const paragraphs = [act.intro.replace('{称呼}',() => nickname ? nickname + '，' : '')];
   if (act.recall) {
-    const origin = JOURNEY.findIndex(step => step.id === act.recall.from);
-    const memory = act.recall.lines[JOURNEY[origin].options.indexOf(answers[origin])];
+    const earlier = answers.find(answer => sceneOfAnswer.get(answer).id === act.recall.from);
+    const memory = act.recall.lines[sceneOfAnswer.get(earlier).options.indexOf(earlier)];
     if (act.recall.beforeIntro) paragraphs.unshift(memory);
     else paragraphs.push(memory);
   }
@@ -307,15 +435,15 @@ function showAct() {
   for (const option of act.options) {
     buttons.append(btn(option.text, () => {
       answers.push(option);
-      if (answers.length === whistleInterlude.after) { go('interlude'); return; }
-      if (answers.length < JOURNEY.length) { go('act'); return; }
+      if (act === looseBottles) { go('interlude'); return; }
+      if (nextScene(answers)) { go('act'); return; }
       const [first, second] = rankJourney(answers);
       pick = endings.get(first.id);
       runnerUp = endings.get(second.id);
       go('result');
     }, 'choice'));
   }
-  const backLabel = index === whistleInterlude.after ? '返回幕间' : index ? '返回上一步' : '回到序幕';
+  const backLabel = afterInterlude ? '返回幕间' : index ? '返回上一步' : '回到序幕';
   zone().append(btn(backLabel, previousAct, 'link'));
 }
 
@@ -327,6 +455,7 @@ function render() {
   scene.className = '';
   const {act:actNumber, src, order} = illustration(screen);
   scene.dataset.spread = String(order);
+  scene.dataset.painting = src;
   scene.parentElement.classList.toggle('reading-act',Boolean(actNumber));
   paper.scrollTop = 0;
   scene.dataset.act = String(actNumber);
@@ -336,12 +465,13 @@ function render() {
   paper.classList.toggle('cover-page',screen === 'prologue');
   switch (screen) {
     case 'prologue':
+      travelerName.value = nickname;
       paper.append(prologue);
       break;
     case 'act': showAct(); break;
     case 'interlude': showInterlude(); break;
     case 'invite':
-      heading('冒险手记　／　群友来信',shared ? '一页从东瘟疫之地寄来的手记' : '你的车队也要出发了','天亮前，这车药得送进圣光之愿礼拜堂。赶车人给你也留了一个位置。');
+      heading('冒险手记　／　群友来信',shared ? '一页从东瘟疫之地寄来的手记' : '你的车队也要出发了','天亮前，这车药得送进礼拜堂。赶车人给你也留了一个位置。');
       if (shared) paper.append(cardPanel(shared.ending, shared.nickname));
       zone().append(btn('开始我的故事', start, 'gold'));
       if (shared) {
@@ -528,6 +658,45 @@ function specializationGuide(ending) {
   section.append(head,el('p',profile.summary,'guide-summary'),abilityChart(ending,profile.ratings),lore);
   return section;
 }
+// Each label describes an action visible in the option and its outcome.
+const observedMethods = {
+  brace:       {axis:0, sign:1, phrase:'亲自顶了上去，把压过来的力道接住了'},
+  hold:        {axis:0, sign:1, phrase:'留在对方跟前，守住让同伴过去的位置'},
+  watch:       {axis:0, sign:-1, phrase:'先从旁看清位置，再动手接应'},
+  relieve:     {axis:1, sign:1, phrase:'先帮身旁那个人缓过手来'},
+  relay:       {axis:1, sign:1, phrase:'把活分开，让同伴能一手接一手做下去'},
+  anticipateCare: {axis:1, sign:1, phrase:'先替同伴安排好了接应'},
+  breakThrough:{axis:1, sign:-1, phrase:'自己先赶到路口，拦住抢药的人'},
+  window:      {axis:2, sign:1, phrase:'盯住一个当口，把力气留到那一刻'},
+  maintain:    {axis:2, sign:-1, phrase:'盯住手上的事，一点点做下去'},
+  prepare:     {axis:3, sign:1, phrase:'把下一程要用的东西预先备好'},
+  improvise:   {axis:3, sign:-1, phrase:'就用手边现成的东西解围'},
+};
+
+// A single observation can affect the ranking. Only corroborated actions from
+// separate acts can support a statement about a recurring way of playing.
+function journalReading(evidence, player, baseline, journalMethods) {
+  let repeated = null;
+  for (const method of journalMethods) {
+    const {axis, sign, phrase} = observedMethods[method];
+    if (baseline[axis] * sign <= 0 || player[axis] * sign <= 0) continue;
+    const matches = evidence.filter(({answer}) => answer.methods.includes(method) && answer.delta[axis] * sign > 0);
+    if (matches.length < 2) continue;
+    const first = matches.find(({index}) => sceneOfAnswer.get(answers[index]).combat) || matches[0];
+    const second = matches.find(({index}) => sceneOfAnswer.get(answers[index]).act !== sceneOfAnswer.get(answers[first.index]).act);
+    if (second) {
+      repeated = {entries:[first, second], phrase};
+      break;
+    }
+  }
+  const clash = evidence.find(({index}) => sceneOfAnswer.get(answers[index]).combat);
+  const entries = repeated ? repeated.entries.slice() : [
+    clash, evidence.find(({index}) => sceneOfAnswer.get(answers[index]).act !== sceneOfAnswer.get(answers[clash.index]).act)
+  ];
+  if (!entries.some(({index}) => sceneOfAnswer.get(answers[index]).combat)) entries.push(clash);
+  return {entries:entries.sort((a,b) => a.index - b.index), phrase:repeated?.phrase};
+}
+
 function resultView() {
   showPlate(pick);
   const byline = el('span','','plate-byline');
@@ -540,39 +709,18 @@ function resultView() {
   const margin = gap(total);
   const evidence = answers.map((answer,index) => {
     const without = gap(journeyVector(answers.filter((_,i) => i !== index)));
-    return {index,answer,without,impact:margin - without};
+    return {index,answer,impact:margin - without};
   }).sort((a,b) => b.impact - a.impact || a.index - b.index);
-  const clash = evidence.find(item => JOURNEY[item.index].combat);
-  const other = evidence.find(item => item.index !== clash.index);
-  const leanings = [
-    ['站到事发的人和物跟前，亲自接下那一下','退开半步看清全局，从旁找准位置'],
-    ['把同伴照应到还能继续走','先接下一个难题，自己打开缺口'],
-    ['等一个要紧的当口，把力气一齐使出来','一点一点做下去，把急事消在前头'],
-    ['把先后和分寸弄清，再领大家动手','看眼前有什么，就拿它变个办法'],
-    ['肯担一笔损失，换一条本来没有的路','愿意把人和物都好好留给下一程']
-  ];
-  const direction = (axis, value) => leanings[axis][value >= 0 ? 0 : 1];
-  const axes = total.map((value,i) => ({i, agreement:value * primary[i], contrast:Math.abs(primary[i] - secondary[i])}));
-  const aligned = axes.reduce((best,axis) => axis.agreement > best.agreement ? axis : best);
-  const contrast = axes.reduce((best,axis) => axis.contrast > best.contrast ? axis : best);
-  const combatAxes = clash.answer.delta.map((value,axis) => {
-    const neutral = answers.map((answer,index) => index !== clash.index ? answer : {
-      delta: answer.delta.map((v,i) => i === axis ? 0 : v)
-    });
-    return {axis,value,gain:margin - gap(journeyVector(neutral))};
-  });
-  const telling = combatAxes.reduce((best,axis) => axis.gain > best.gain ? axis : best);
+  const reading = journalReading(evidence, total, primary, specializationPortraits[pick.id].journalMethods);
   const voice = el('div','','testimony');
-  voice.append(el('h3','赶车人在手记里写道'),
-    el('p','“' + clash.answer.memory + '。' + (telling.gain > 1e-9 && clash.impact > 0
-      ? '那一刻，你愿意' + direction(telling.axis,telling.value) + '。' : '') + (clash.without < 0
-      ? '单把这笔盖住，' + runnerUp.spec + runnerUp.job + '那页就会排在' + pick.spec + pick.job + '前头。'
-      : clash.impact > 0 ? '这笔让' + pick.spec + pick.job + '那页比旁边那页更像你些。'
-      : '光看交手这一笔，我还得把旁边那页也留着。') + '”'),
-    el('p','“我还记得，' + other.answer.memory + '。”'),
-    el('p',aligned.agreement > 0
-      ? '“看你这一路，我想你愿意' + direction(aligned.i,total[aligned.i]) + '。我替你翻到这一页：' + pick.spec + pick.job + '。”'
-      : '“你在不同地方用了不同的办法，我替你挑了两页。先翻开' + pick.spec + pick.job + '，再看看旁边那页。”'));
+  voice.append(el('h3','赶车人在手记里写道'));
+  for (const {answer,index} of reading.entries) {
+    voice.append(el('p','《' + sceneOfAnswer.get(answers[index]).title + '》里，' + answer.memory + '。'));
+  }
+  const pageName = pick.spec + pick.job;
+  voice.append(el('p',reading.phrase
+    ? '“这两回，你都' + reading.phrase + '。把这一路的事写下来，我替你翻到了' + pageName + '这一页。”'
+    : '“这几笔各有各的缘由。一路记到天亮，我替你挑的是' + pageName + '这一页。”'));
   paper.append(voice);
   const diary = el('ol','','diary');
   for (const answer of answers) {
@@ -584,20 +732,14 @@ function resultView() {
   journal.append(el('summary','翻看沿路的 ' + answers.length + ' 笔记录'),diary);
   paper.append(journal,specializationGuide(pick));
   const companion = el('details','','alternate-guide');
-  companion.append(el('summary','相近的一页 · ' + runnerUp.spec + runnerUp.job),
-    el('p','把这两页摆在一起，' + pick.spec + pick.job + '那页更偏向' +
-      direction(contrast.i,primary[contrast.i] - secondary[contrast.i]) + '；' + runnerUp.spec + runnerUp.job +
-      '那页更偏向' + direction(contrast.i,secondary[contrast.i] - primary[contrast.i]) + '。'));
-  for (const {index,answer} of evidence.filter(item => JOURNEY[item.index].combat)) {
-    const alternative = JOURNEY[index].options.find(option => option !== answer &&
-      rankJourney(answers.map((a,i) => i === index ? option : a))[0].id === runnerUp.id);
-    if (alternative) {
-      companion.append(el('p','你在《' + JOURNEY[index].title + '》中选了「' + answer.text +
-        '」。如果当时选「' + alternative.text + '」，其余九步照旧，排在首位的就会是' +
-        runnerUp.job + ' · ' + runnerUp.spec + '。','alternate-choice'));
-      break;
-    }
-  }
+  companion.append(el('summary','相近的一页 · ' + runnerUp.spec + runnerUp.job));
+  companion.open = margin <= SHARED_READING_GAP;
+  if (companion.open) voice.append(el('p','这一路留下的选择，和两页手记都很接近。两页都为你翻开了。'));
+  const supporting = evidence.find(entry => entry.impact > 0);
+  const leaningBack = evidence.slice().reverse().find(entry => entry.impact < 0);
+  if (supporting) companion.append(el('p','两页相比，最支持' + pick.spec + pick.job + '的一笔，是你当时选的「' + supporting.answer.text + '」','alternate-choice'));
+  if (leaningBack) companion.append(el('p','另一次，你选了「' + leaningBack.answer.text +
+    '」这一笔更偏向' + runnerUp.spec + runnerUp.job + '。'));
   companion.append(specializationGuide(runnerUp));
   paper.append(companion);
   const label = el('label','昵称（选填）');
@@ -699,10 +841,22 @@ const sceneCamera = setupSceneCamera();
 const chapterTurn = createChapterTurn();
 window.addEventListener('hashchange', openAddress);
 openAddress();
-if (reviewMode) {
+// Review links replay actual choices. The public entry always starts at the prologue.
+const reviewSamples = new Map([
+  ['bridge',{label:'桥头', choices:[0,3,0,0,0,0,1,2]}],
+  ['dawn',{label:'尾声', choices:[2,1,2,2,2,2,0,1,1,1,2,2,2]}]
+]);
+const sample = reviewMode && !location.hash && reviewSamples.get(new URLSearchParams(location.search).get('sample'));
+if (sample) {
+  for (const choice of sample.choices) answers.push(nextScene(answers).options[choice]);
+  const fullStory = el('a',sample.label + '试读 · 从序幕重玩','motion-entry');
+  fullStory.href = location.pathname;
+  document.querySelector('.controls').prepend(fullStory);
+  go('act');
+} else if (reviewMode) {
   chapterTurn.review({
     reset() {
-      answers.splice(0, answers.length, JOURNEY[0].options[0]);
+      answers.splice(0, answers.length, yardLamp.options[0], JOURNEY[0].options[0], JOURNEY[1].options[0]);
       pick = runnerUp = shared = null;
       nickname = '';
       screen = 'act';

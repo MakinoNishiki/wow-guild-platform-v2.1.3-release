@@ -17,7 +17,9 @@ async function verify(browser, width, height, touch) {
     await press(page.locator('#begin-story'));
     let first, longestScroll = 0;
     const illustrations = new Set();
-    for (const [step,act] of [1,2,3,3,3,4,4,4,5,6].entries()) {
+    const acts = [];
+    for (let step=0; await page.locator('.answers button').count(); step++) {
+      assert.ok(step < 14);
       await page.locator('.scene-camera img').evaluate(img => img.decode());
       const state = await page.evaluate(() => {
         const rect = sel => {
@@ -33,9 +35,9 @@ async function verify(browser, width, height, touch) {
         };
       });
       const src = await page.locator('.scene-camera img').getAttribute('src');
-      assert.ok(!illustrations.has(src), 'Every decision opens with its own scene');
+      assert.ok(src, 'Every decision has an illustration');
       illustrations.add(src);
-      assert.equal(state.step,String(act));
+      acts.push(Number(state.step));
       if (!first) first = state.bounds;
       assert.deepEqual(state.bounds,first,'All six spreads, illustrations and text frames must align');
       assert.ok(state.drawn <= state.natural + 1,'No upscaling of act illustrations');
@@ -43,7 +45,7 @@ async function verify(browser, width, height, touch) {
       assert.ok(state.pageWidth <= state.viewport);
       assert.ok(state.scrollTop < 2,'New text starts at the top');
       longestScroll = Math.max(longestScroll,state.scrollRange);
-      if (step === 2) {
+      if (step === 4) {
         await press(page.getByRole('button',{name:'返回幕间'}));
         await press(page.getByRole('button',{name:'返回第二幕'}));
         assert.equal(await page.locator('#scene').getAttribute('data-act'),'2');
@@ -51,7 +53,7 @@ async function verify(browser, width, height, touch) {
         await press(page.getByRole('button',{name:'跟着守桥人去岔路'}));
       }
       await press(page.locator('.answers button').last());
-      if (act === 2) {
+      if (step === 3) {
         await page.getByRole('heading',{name:'被扯断的哨绳'}).waitFor();
         assert.equal(await page.locator('.answers button').count(),0);
         await page.locator('.scene-camera img').evaluate(img => img.decode());
@@ -63,6 +65,8 @@ async function verify(browser, width, height, touch) {
         await press(page.getByRole('button',{name:'跟着守桥人去岔路'}));
       }
     }
+    assert.deepEqual([...new Set(acts)],[1,2,3,4,5,6]);
+    assert.ok([13,14].includes(acts.length));
     assert.equal(illustrations.size,11);
     const result = await page.locator('#scene .plate h1').innerText();
     assert.match(result,/ · /);

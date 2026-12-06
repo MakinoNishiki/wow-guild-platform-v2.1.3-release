@@ -87,38 +87,42 @@ async function run() {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const button = name => page.getByRole('button',{name,exact:true});
-    const arms = [0,0,0,1,0,0,3,2,1,1];
+    const {examples:cases} = require('./verify-req175-decisions.cjs').checkRoutes();
+    const arms = cases.find(c=>c.id === 'warrior_arms').steps;
     const choose = index => page.locator('.answers button').nth(index).click();
     await page.goto(base);
     await page.getByRole('button',{name:'跟上车队'}).click();
     await checkSceneCamera(page);
     assert.equal(await page.getByRole('button',{name:/翻页声/}).count(),0);
     await choose(0);
+    assert.equal(await page.locator('#scene > .turn-ink').count(),0);
+    await choose(0);
     const ink = page.locator('#scene > .turn-ink');
     await ink.waitFor();
     assert.deepEqual(await ink.boundingBox(),await page.locator('#scene .scene-camera').boundingBox());
     assert.equal(await ink.textContent(),'');
+    await choose(0);
     for (let i = 0; i < 4; i++) {
-      const expected = await page.evaluate(n => JOURNEY[1].options[n].effect,i);
+      const expected = await page.evaluate(n => looseBottles.options[n].effect,i);
       await choose(i);
       await page.getByRole('heading',{name:'被扯断的哨绳'}).waitFor();
       assert.equal(await page.locator('#paper .arrival').textContent(),expected);
-      assert.equal(await page.evaluate(() => answers.length),2);
+      assert.equal(await page.evaluate(() => answers.length),4);
       await button('跟着守桥人去岔路').click();
       await page.getByRole('heading',{name:'谁在雾里吹哨'}).waitFor();
       await button('返回幕间').click();
       assert.equal(await page.locator('#paper .arrival').textContent(),expected);
       await button('返回第二幕').click();
-      assert.equal(await page.evaluate(() => answers.length),1);
+      assert.equal(await page.evaluate(() => answers.length),3);
     }
-    await button('返回上一步').click();
+    for (let i = 0; i < 3; i++) await button('返回上一步').click();
     const track = page.locator('#soundtrack');
     assert.ok(await track.evaluate(audio => audio.paused));
     await button('♫ 音乐关').click();
     await page.waitForFunction(() => document.querySelector('#soundtrack').currentTime > 0);
     for (const [index,choice] of arms.entries()) {
       await choose(choice);
-      if (index === 1) await button('跟着守桥人去岔路').click();
+      if (index === 3) await button('跟着守桥人去岔路').click();
     }
     await button('♫ 音乐开').click();
     await page.getByRole('heading',{name:'战士 · 武器'}).waitFor();
@@ -127,12 +131,17 @@ async function run() {
     assert.equal(new Set(baselineGuides).size,2);
     const testimony = await page.locator('.testimony').innerText();
     const records = await page.locator('.diary li').allTextContents();
-    assert.equal(records.length,10);
-    await page.locator('.alternate-guide summary').click();
+    assert.equal(records.length,arms.length);
+    if (!await page.locator('.alternate-guide').evaluate(el => el.open)) await page.locator('.alternate-guide summary').click();
     await page.locator('.alternate-guide .radar-label').first().click();
     await button('返回上一步').click();
-    await page.getByText(/她把瓶底的三道刻痕描在上头/).waitFor();
-    await choose(0);
+    const recall = await page.evaluate(() => {
+      const step = nextScene(answers);
+      const source = answers.find(a => sceneOfAnswer.get(a).id === step.recall.from);
+      return step.recall.lines[sceneOfAnswer.get(source).options.indexOf(source)];
+    });
+    await page.getByText(recall,{exact:true}).waitFor();
+    await choose((arms.at(-1)+1)%4);
     assert.notDeepEqual(await page.locator('.diary li').allTextContents(),records);
     await button('返回上一步').click();
     await choose(arms.at(-1));
@@ -289,35 +298,51 @@ async function run() {
     await mobile.waitForSelector('.card-byline');
     await mobile.getByRole('button',{name:'开始我的故事'}).click();
     await mobile.getByRole('button',{name:'跟上车队'}).click();
-    await mobile.getByRole('heading',{name:'起雾前的装车'}).waitFor();
+    await mobile.getByRole('heading',{name:'出门前的两盏灯'}).waitFor();
     for (const [index,choice] of arms.entries()) {
       await mobile.locator('.answers button').nth(choice).click();
-      if (index === 1) await mobile.getByRole('button',{name:'跟着守桥人去岔路'}).click();
+      if (index === 3) await mobile.getByRole('button',{name:'跟着守桥人去岔路'}).click();
     }
     assert.equal(await mobile.getByLabel('昵称（选填）').inputValue(),'');
 
-    // Select a real ten-choice route for every primary, then replay it via the controls.
+    // Replay the reported bridge example, including the scene that remembers the decision.
+    const bridgePage = await ctx.newPage();
+    await bridgePage.goto(base);
+    await bridgePage.getByRole('button',{name:'跟上车队'}).click();
+    const bridgeRoute = [1,4,1,1,1,1,2,3,3];
+    for (const [i,option] of bridgeRoute.entries()) {
+      if (i === 4) await bridgePage.getByRole('button',{name:'跟着守桥人去岔路'}).click();
+      await bridgePage.locator('.answers button').nth(option - 1).click();
+    }
+    while (await bridgePage.evaluate(() => nextScene(answers)?.act === 4)) {
+      await bridgePage.locator('.answers button').last().click();
+    }
+    assert.match(await bridgePage.locator('#paper').innerText(),/咱俩换边抬/);
+    // Rewind past the optional bridge exchange and change the fate of the whistle.
+    while (await bridgePage.locator('#paper h2').textContent() !== '药回来了，人呢') {
+      await bridgePage.getByRole('button',{name:'返回上一步'}).click();
+    }
+    await bridgePage.locator('.answers button').first().click();
+    while (await bridgePage.evaluate(() => nextScene(answers)?.act === 4)) {
+      await bridgePage.locator('.answers button').last().click();
+    }
+    assert.match(await bridgePage.locator('#paper').innerText(),/把铜哨放回老人手里/);
+    assert.doesNotMatch(await bridgePage.locator('#paper').innerText(),/咱俩换边抬/);
+    const dawnUrl = new URL(base);
+    dawnUrl.searchParams.set('sample','dawn');
+    await bridgePage.goto(dawnUrl.href);
+    await bridgePage.getByRole('heading',{name:'火边那盏灯'}).waitFor();
+    await bridgePage.locator('.answers button').first().click();
+    assert.equal(await bridgePage.locator('#paper > .spec-guide').getAttribute('data-spec'),'druid_restoration');
+    await bridgePage.getByRole('button',{name:'返回上一步'}).click();
+    await bridgePage.locator('.answers button').nth(2).click();
+    assert.equal(await bridgePage.locator('#paper > .spec-guide').getAttribute('data-spec'),'priest_discipline');
+    await bridgePage.close();
+
+    // Use a complete adaptive route for every primary, then replay it via the controls.
     const specFiles = (await fs.readdir(require('node:path').join(__dirname,'../assets/icons/specs')))
       .filter(f => /^[a-z]+_[a-z]+\.png$/.test(f)).map(f => f.slice(0,-4)).sort();
-    const cases = await page.evaluate(() => {
-      const examples = new Map();
-      for (let i = 0; i < 4 ** JOURNEY.length; i++) {
-        const steps = i.toString(4).padStart(JOURNEY.length,'0').split('').map(Number);
-        const journey = steps.map((j,k)=>JOURNEY[k].options[j]);
-        const [primary,secondary] = rankJourney(journey);
-        if (!examples.has(primary.id)) examples.set(primary.id,{
-          steps,id:primary.id,spec:endings.get(primary.id).spec,peer:secondary.id,
-          choices:journey.map(o=>o.text),effects:journey.map(o=>o.effect)
-        });
-      }
-      return [...examples.values()];
-    });
     assert.deepEqual(cases.map(c=>c.id).sort(),specFiles);
-    const timingPair = await page.evaluate(() => [0,1].map(timing => {
-      const choices = [2,0,2,timing,2,3,3,1,1,1].map((n,i) => JOURNEY[i].options[n]);
-      return rankJourney(choices)[0].id;
-    }));
-    assert.deepEqual(timingPair,['warrior_fury','warrior_arms']);
     const queue = cases.slice();
     await Promise.all(Array.from({length:3},async () => {
       const test = await ctx.newPage();
@@ -333,16 +358,33 @@ async function run() {
           await buttons.nth(choice).click();
           const feedback = index < c.steps.length - 1 ? '#paper .arrival' : '#paper > p';
           assert.equal(await test.locator(feedback).first().textContent(),c.effects[index]);
-          if (index === 1) await test.getByRole('button',{name:'跟着守桥人去岔路'}).click();
+          if (index === 3) await test.getByRole('button',{name:'跟着守桥人去岔路'}).click();
         }
-        await test.getByText('翻看沿路的 10 笔记录',{exact:true}).click();
+        await test.getByText('翻看沿路的 ' + c.steps.length + ' 笔记录',{exact:true}).click();
         assert.ok(await test.evaluate(() => {
           const message = document.querySelector('.testimony').textContent;
-          return answers.some((a,i) => JOURNEY[i].combat && message.includes(a.memory));
+          return answers.some((a,i) => sceneOfAnswer.get(a).combat && message.includes(a.memory));
         }),'The result quotes a combat decision this player made');
+        assert.ok(await test.evaluate(() => {
+          const message = document.querySelector('.testimony').textContent;
+          for (const [method,{phrase,axis,sign}] of Object.entries(observedMethods)) {
+            if (!message.includes(phrase)) continue;
+            const acts = new Set();
+            answers.forEach((answer,index) => {
+              if (answer.methods.includes(method) && message.includes(answer.memory)) acts.add(sceneOfAnswer.get(answer).act);
+            });
+            return acts.size >= 2 && sign * SPEC_VECTORS[pick.id][axis] > 0 &&
+              specializationPortraits[pick.id].journalMethods.includes(method);
+          }
+          return message.includes('各有各的缘由');
+        }),'A recurring play style needs two quoted actions from different acts');
         assert.deepEqual(await test.locator('.diary li strong').allTextContents(),c.choices);
         assert.deepEqual(await test.locator('.diary li').evaluateAll(rows=>rows.map(li=>li.lastChild.textContent)),c.effects);
         assert.equal(await test.locator('.alternate-guide .spec-guide').getAttribute('data-spec'),c.peer);
+        assert.ok(await test.evaluate(() => {
+          const [first,second] = rankJourney(answers);
+          return document.querySelector('.alternate-guide').open === (first.score-second.score <= SHARED_READING_GAP);
+        }));
         await test.waitForFunction(() => document.querySelector('.seal img')?.naturalWidth > 0);
         assert.ok((await test.locator('.seal img').getAttribute('src')).endsWith('/'+c.id+'.png'));
         const guide = test.locator('#paper > .spec-guide');
@@ -353,7 +395,7 @@ async function run() {
           await guide.getByText('查看人物出处',{exact:true}).click();
           const entry = guide.locator('.guide-lore details');
           if (await entry.getByRole('link',{name:/勇士记录/}).count()) {
-            assert.ok((await entry.locator('p').innerText()).includes(c.spec));
+            assert.ok((await entry.locator('p').innerText()).includes(await test.evaluate(id=>endings.get(id).spec,c.id)));
             assert.equal(await entry.getByRole('link',{name:/专精记录/}).count(),1);
           } else {
             assert.match(await entry.locator('p').innerText(),/游戏任务《.+》/);
@@ -376,7 +418,7 @@ async function run() {
       await test.close();
     }));
     assert.deepEqual(errors,[]);
-    console.log('PASS: camera pan across four edges, hold on exit, re-entry, reduced motion, ' + cases.length + ' different primary pages reached by ten choices, secondary pages, rewind, diary, 40 specialization portraits with character sources and eight selectable ratings, optional byline pixels, PNG and clipboard, named/anonymous/legacy links, mobile landing, archive visibility, music and silent story navigation.');
+    console.log('PASS: camera pan across four edges, hold on exit, re-entry, reduced motion, ' + cases.length + ' different primary pages reached by adaptive choices, secondary pages, rewind, diary, 40 specialization portraits with character sources and eight selectable ratings, optional byline pixels, PNG and clipboard, named/anonymous/legacy links, mobile landing, archive visibility, music and silent story navigation.');
   } finally { await browser.close(); }
 }
 run().catch(error => {console.error(error);process.exitCode=1;});
