@@ -23,7 +23,8 @@ const releasePortal = { version: 'v3.8.0', date: '2026-12-05' };
 const releasePortalPatch = { version: 'v3.8.1', date: '2026-12-06' };
 const releasePtrAndLibrary = { version: 'v3.8.2', date: '2026-12-06' };
 const releaseHomeLanding = { version: 'v3.8.3', date: '2026-12-06' };
-const APP_VERSION = releaseHomeLanding.version;
+const releaseNewsCoverage = { version: 'v3.8.4', date: '2026-12-06' };
+const APP_VERSION = releaseNewsCoverage.version;
 
 let appData = {
   members: [],
@@ -9182,6 +9183,8 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req225-ptr-pins',...releaseNewsCoverage,type:'improve',typeLabel:'功能优化',title:'官方蓝帖跟踪 PTR 置顶主题',summary:'除最近八个活跃主题外，也跟踪暴雪置顶的测试排期和开发说明。官方后续回复完成中文翻译后可在 PTR 测试前瞻中阅读。',details:[]},
+  {id:'bug146-official-posts',...releaseNewsCoverage,type:'fix',typeLabel:'修复BUG',title:'补认魔兽开发者的测试回复',summary:'采集器可识别暴雪论坛的魔兽开发者身份。国服内容更新说明也可根据官方导语确认服别。',details:[]},
   {id:'bug145-home-landing',...releaseHomeLanding,type:'fix',typeLabel:'修复BUG',title:'公会成员打开主站时进入首页',summary:'从主域名进入即可看到首页推荐、职业测试和官方蓝帖。公会仪表盘和考勤书签仍可直达。',details:[]},
   {id:'req225-ptr',...releasePtrAndLibrary,type:'feature',typeLabel:'新增功能',title:'官方蓝帖新增 PTR 测试前瞻',summary:'按内容类型查看暴雪测试帖，阅读中文套装说明与 PvP 旅程，并对照同一主题的国服公告。',details:[]},
   {id:'req226-inline-library',...releasePtrAndLibrary,type:'improve',typeLabel:'功能优化',title:'在网站管理直接维护素材与版本',summary:'点击「素材与版本」即可查看资源、保存草稿、上传素材和查看发布版本。',details:[]},

@@ -64,7 +64,7 @@ def article(url, product, title, source, date, summary, original, author='魔兽
                 author=author, digest=hashlib.sha256(original.encode()).hexdigest(), **coverage_fields(url))
 
 
-def cn_product(title, description):
+def cn_product(title, description, lead=''):
     """Use an explicit product in the headline, or the subject of a moderation notice."""
     def matches(text):
         products = set()
@@ -79,6 +79,10 @@ def cn_product(title, description):
         if re.search(r'怀旧|泰坦重铸|时光服', title + description):
             return None
         products = matches(description)
+    if not products and '内容更新说明' in title:
+        evidence = ' '.join((title, description, lead))
+        if not re.search(r'怀旧|泰坦重铸|时光服|周年纪念版', evidence):
+            products = matches(evidence)
     return next(iter(products)) if len(products) == 1 else None
 
 
@@ -99,6 +103,12 @@ def china():
             date = re.search(r'data-time="([0-9-]+)"', content)
             desc = plain(detail[1]) if detail else ''
             product = cn_product(title, desc)
+            markup = None
+            if not product and '内容更新说明' in title:
+                markup = sanitize_article(fetch(url), url, detail_only=True)
+                paragraphs = re.findall(r'<p\b[^>]*>(.*?)</p>', markup, re.S)
+                lead = next((plain(p) for p in paragraphs if plain(p)), '')
+                product = cn_product(title, desc, lead)
             if not product:
                 continue
             summary = ''
@@ -107,7 +117,8 @@ def china():
             if '24316984/' in url and '奖励' in desc:
                 summary = '开发团队回顾第 2 赛季奖励系统，并介绍下次大型内容更新的调整方向。'
             item = article(url, product, title, '国服公告', date[1] if date else '', summary, title + '\n' + desc)
-            markup = sanitize_article(fetch(url), url, detail_only=True)
+            if markup is None:
+                markup = sanitize_article(fetch(url), url, detail_only=True)
             if not markup:
                 raise ValueError('official article body unavailable: ' + url)
             fetched.add(url)
@@ -137,7 +148,8 @@ def forum(product):
 
 def official_post(post):
     return (post.get('staff') is True and not post.get('hidden') and not post.get('deleted_at')
-            and post.get('primary_group_name') in ('community-manager', 'blizzard', 'developer'))
+            and post.get('post_type', 1) in (1, 2)
+            and post.get('primary_group_name') in ('community-manager', 'blizzard', 'developer', 'wow-developer'))
 
 
 def forum_item(product, topic, post):

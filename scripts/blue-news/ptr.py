@@ -12,23 +12,30 @@ POSTS_PER_TOPIC = 40
 RESCAN_SECONDS = 86400
 
 
-def recent_topics(fetch, forum_url):
-    # Discourse places pinned threads ahead of recently bumped discussions.
-    # Read enough ordinary entries to compare both groups by the same timestamp.
+def watched_topics(fetch, forum_url):
+    # Pinned threads lead the anonymous listing, even when their activity is old.
     topics = {}
-    for page in range(2):
+    seen_ids = set()
+    page = 0
+    while True:
         url = f'{forum_url}/c/{CATEGORY}/l/latest.json?order=activity'
         if page:
             url += f'&page={page}'
         data = json.loads(fetch(url))['topic_list']
+        page_ids = {topic['id'] for topic in data['topics']}
         for topic in data['topics']:
             if topic.get('category_id') == CATEGORY:
                 topics[topic['id']] = topic
         if sum(not topic.get('pinned') for topic in topics.values()) >= RECENT_TOPICS or not data.get('more_topics_url'):
             break
+        if not page_ids - seen_ids:
+            raise ValueError('PTR category pagination made no progress')
+        seen_ids.update(page_ids)
+        page += 1
     def activity(topic):
         return (topic.get('bumped_at') or topic.get('last_posted_at') or topic.get('created_at') or '', topic['id'])
-    return sorted(topics.values(), key=activity, reverse=True)[:RECENT_TOPICS]
+    ranked = sorted(topics.values(), key=activity, reverse=True)
+    return ranked[:RECENT_TOPICS] + [t for t in ranked[RECENT_TOPICS:] if t.get('pinned')]
 
 
 def collect(db, fetch, forum_url, make_item):
@@ -39,14 +46,13 @@ def collect(db, fetch, forum_url, make_item):
         last_turn INTEGER NOT NULL DEFAULT 0, last_scan INTEGER NOT NULL DEFAULT 0)''')
     selected = {SEASON_SETS}
     db.execute('INSERT OR IGNORE INTO ptr_topics(id) VALUES (?)', (SEASON_SETS,))
-    for topic in recent_topics(fetch, forum_url):
+    for topic in watched_topics(fetch, forum_url):
         selected.add(topic['id'])
         activity = json.dumps([topic.get('bumped_at') or topic.get('last_posted_at'), topic.get('highest_post_number')])
         db.execute('''INSERT INTO ptr_topics(id,activity) VALUES (?,?)
             ON CONFLICT(id) DO UPDATE SET activity=excluded.activity''', (topic['id'], activity))
 
-    # Always budget for the whole current window, the featured thread if outside
-    # that window, and one older unfinished topic per run. Completed history stays.
+    # Include active and pinned discussions plus one older unfinished topic per run.
     pending = db.execute('''SELECT id FROM ptr_topics WHERE scanned_activity IS NOT activity OR next_post > 0
         ORDER BY last_turn,id''')
     older = next((topic_id for (topic_id,) in pending if topic_id not in selected), None)

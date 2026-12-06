@@ -29,6 +29,16 @@ class PilotChecks(unittest.TestCase):
             with self.subTest(title=title, description=description):
                 self.assertEqual(pilot.cn_product(title, description), expected)
 
+    def test_patch_notes_can_use_the_official_lead(self):
+        url = pilot.CN + '/news/24317868/index.html'
+        title = '“世界之核的回响”内容更新说明'
+        listing = f'<a href="{url}"><div class="list-title">{title}</div></a>'
+        for lead, expected in [('这一切尽在至暗之夜：世界之核的回响。', ['retail']),
+                               ('正式服与无限服的更新。', []), ('怀旧服与正式服。', []), ('本周调整。', [])]:
+            detail = f'<div class="detail"><p>{lead}</p><p>另见至暗之夜。</p></div>'
+            with self.subTest(lead=lead), patch.object(pilot, 'fetch', side_effect=lambda target: detail if target == url else listing):
+                self.assertEqual([row['product'] for row in pilot.china()], expected)
+
     def test_structured_body_and_preview(self):
         url = 'https://wow.blizzard.cn/news/sample'
         raw = ('<aside>其他区域</aside><div class="detail"><h2>猎人</h2><blockquote>开发说明</blockquote>'
@@ -135,19 +145,26 @@ class PilotChecks(unittest.TestCase):
         with sqlite3.connect(':memory:') as db, patch.object(pilot, 'fetch', side_effect=fetch), \
                 patch.object(ptr, 'POSTS_PER_TOPIC', 2):
             self.assertEqual(list(pilot.ptr_forum(db)),[])
-            self.assertEqual(set(recorded), {*range(3,11), ptr.SEASON_SETS})
+            self.assertEqual(set(recorded), {1, *range(3,11), ptr.SEASON_SETS})
             topics[1]['bumped_at'] = '2026-12-12T13:00:00.000Z'
             topics[0]['bumped_at'] = '2026-12-01T00:00:00.000Z'
             recorded.clear()
             rows = list(pilot.ptr_forum(db))
             # 3 fell out of eight while halfway through its replies. Finish it
-            # alongside 2's first check, keep 3's history, never collect 1.
-            self.assertEqual(set(recorded), {*range(2,11), ptr.SEASON_SETS})
+            # alongside 2's first check and the older pinned topic.
+            self.assertEqual(set(recorded), {*range(1,11), ptr.SEASON_SETS})
             self.assertIn(f'{pilot.FORUM}/t/3/4', [r['url'] for r in rows])
             recorded.clear()
             self.assertEqual([r['url'] for r in pilot.ptr_forum(db)], [f'{pilot.FORUM}/t/2/4'])
             self.assertEqual(recorded, [2])
             self.assertIsNotNone(db.execute('SELECT id FROM ptr_topics WHERE id=3').fetchone())
+
+    def test_ptr_developer_reply_and_moderation_actions(self):
+        post = dict(staff=True, primary_group_name='wow-developer', post_type=1)
+        self.assertTrue(pilot.official_post(post))
+        for changes in [dict(staff=False), dict(hidden=True), dict(deleted_at='2026-12-06'),
+                        dict(post_type=3), dict(post_type=4), dict(primary_group_name='player')]:
+            self.assertFalse(pilot.official_post(dict(post, **changes)), changes)
 
     def test_existing_snapshot_gets_editorial_links_without_altering_digest(self):
         with sqlite3.connect(':memory:') as db:
