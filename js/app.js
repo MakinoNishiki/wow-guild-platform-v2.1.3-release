@@ -9181,6 +9181,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req225-chinese-release',...releasePortalPatch,type:'improve',typeLabel:'功能优化',title:'美服蓝帖译完再发布',summary:'从首页或分享链接打开已发布蓝帖，即可阅读中文标题和全文，也能对照英文原文。',details:[]},
   {id:'req175-journey-art',...releasePortalPatch,type:'improve',typeLabel:'功能优化',title:'沿药车的行程逐页换景',summary:'从铜哨失窃、车尾争箱到木桥夺回药瓶，左页随每次抉择切换对应插画。',details:[]},
   {id:'req226-report-ticket',...releasePortalPatch,type:'feature',typeLabel:'新增功能',title:'家宅举报可按工单号追踪',summary:'每条举报显示固定编号、举报人、被举报内容和处理记录。',details:[]},
   {id:'req226-home-detail',...releasePortalPatch,type:'improve',typeLabel:'功能优化',title:'从时光徽章卡展开完整走势图',summary:'首页简介改为现有玩法，功能卡的跳转箭头移至右下角。',details:[]},
