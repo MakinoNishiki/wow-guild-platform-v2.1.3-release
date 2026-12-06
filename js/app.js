@@ -22,7 +22,8 @@ const releaseMistJourney = { version: 'v3.7.0', date: '2026-12-05' };
 const releasePortal = { version: 'v3.8.0', date: '2026-12-05' };
 const releasePortalPatch = { version: 'v3.8.1', date: '2026-12-06' };
 const releasePtrAndLibrary = { version: 'v3.8.2', date: '2026-12-06' };
-const APP_VERSION = releasePtrAndLibrary.version;
+const releaseHomeLanding = { version: 'v3.8.3', date: '2026-12-06' };
+const APP_VERSION = releaseHomeLanding.version;
 
 let appData = {
   members: [],
@@ -1693,7 +1694,7 @@ async function handleLogin() {
       iaSyncTopRight();
       iaApplyRoute();
     } else {
-      // 有公会，跳转到应用界面（当前 hash 有效则尊重；无 hash 默认 '#/team/dashboard'）
+      // 恢复公会上下文后，按当前地址打开首页或指定页面。
       showAppView();
       iaSyncTopRight();
       iaApplyRoute();
@@ -2788,7 +2789,7 @@ function iaApplyRoute() {
     h = legacy;
   }
   const hasGuild = iaIsLoggedIn() && iaHasGuild();
-  const defaultHash = hasGuild ? '#/team/dashboard' : '#/home';
+  const defaultHash = '#/home';
   if (!h || h === '#' || h === '#/') {
     iaLastHash = defaultHash;
     location.replace(defaultHash); // 默认落地不进历史栈
@@ -2836,11 +2837,11 @@ function iaApplyRoute() {
       }
     } // 未知 key 落下方默认分支
   }
-  if (!page) { // 未知 hash → 按态默认
+  if (!page) { // 无法识别的地址与主站入口共用首页兜底。
     iaLastHash = defaultHash;
     location.replace(defaultHash);
-    page = hasGuild ? 'dashboard' : 'home';
-    tab = hasGuild ? 'team' : null;
+    page = 'home';
+    tab = null;
   }
 
   if (page !== 'guild-settings' && !Workspaces.canLeaveProfile()) {
@@ -9181,6 +9182,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug145-home-landing',...releaseHomeLanding,type:'fix',typeLabel:'修复BUG',title:'公会成员打开主站时进入首页',summary:'从主域名进入即可看到首页推荐、职业测试和官方蓝帖。公会仪表盘和考勤书签仍可直达。',details:[]},
   {id:'req225-ptr',...releasePtrAndLibrary,type:'feature',typeLabel:'新增功能',title:'官方蓝帖新增 PTR 测试前瞻',summary:'按内容类型查看暴雪测试帖，阅读中文套装说明与 PvP 旅程，并对照同一主题的国服公告。',details:[]},
   {id:'req226-inline-library',...releasePtrAndLibrary,type:'improve',typeLabel:'功能优化',title:'在网站管理直接维护素材与版本',summary:'点击「素材与版本」即可查看资源、保存草稿、上传素材和查看发布版本。',details:[]},
   {id:'req225-chinese-release',...releasePortalPatch,type:'improve',typeLabel:'功能优化',title:'美服蓝帖译完再发布',summary:'从首页或分享链接打开已发布蓝帖，即可阅读中文标题和全文，也能对照英文原文。',details:[]},
@@ -11814,7 +11816,7 @@ async function init() {
             await window.CloudSync.selectGuild(guild.id);
           }
           showAppView();
-          // 任务书 #59 WP1：登录有公会——应用路由（无 hash 默认 '#/team/dashboard'）
+          // 与主动登录共用路由，打开主域名时进入首页。
           iaSyncTopRight();
           iaApplyRoute();
           iaAuthWakeCheck(); // 任务书 #59 WP2 需求 5：已登录带 auth=login 参数落地——忽略并抹参

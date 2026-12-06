@@ -127,8 +127,8 @@ function staticAsserts() {
   // A3 track.js 锚点
   check('A3a vid = localStorage wb_vid + crypto.randomUUID（降级拼接）',
     /wb_vid/.test(track) && /randomUUID/.test(track) && /Date\.now\(\)\.toString\(36\)/.test(track));
-  check('A3b page 推导三分支（decor.html/data.html/index:dashboard 起始）',
-    /indexOf\("decor\.html"\)/.test(track) && /indexOf\("data\.html"\)/.test(track) && /return "index:dashboard"/.test(track));
+  check('A3b 独立页面沿用 decor/data，主站缺省为首页',
+    /indexOf\("decor\.html"\)/.test(track) && /indexOf\("data\.html"\)/.test(track) && /return "index:home";\s*\}/.test(track));
   check('A3c sendBeacon 优先 + fetch keepalive 兜底',
     /navigator\.sendBeacon\(\s*"\/api\/track"/.test(track) && /keepalive: true/.test(track));
   check('A3d switchPage 包装（判存在性+幂等+原函数执行后上报 index:<key>）',

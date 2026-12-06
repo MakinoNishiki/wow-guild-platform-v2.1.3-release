@@ -34,10 +34,7 @@
     if (p.startsWith("/blue-news/")) return "index:blue-news";
     if (p.indexOf("decor.html") !== -1) return "decor";
     if (p.indexOf("data.html") !== -1) return "data";
-    // 任务书 #59 WP3（顾问授权本批唯一埋点修改例外）：index 壳按实际落地 hash 页签推导——
-    // 原缺省 'index:dashboard' 是门户化前起始页假设，游客落 #/home 首条 PV 虚报 dashboard（WP1 开核实证）；
-    // 空/未知 hash 保留旧缺省（公会成员空 hash 默认 dashboard 口径不变；游客首条 PV 由 boot 改造后的
-    // switchPage 包装按路由实测上报，不再经本缺省）
+    // 主壳首条 PV 随 switchPage 上报。路由生效前的缺省页与主站入口一致。
     var h = location.hash || "";
     var m = h.match(/^#\/house\/(decor|plan|community)$/);
     if (m) return "index:" + (m[1] === "plan" ? "decor-plan" : m[1]);
@@ -45,7 +42,7 @@
     if (m) return "index:" + m[1];
     if (h === "#/home") return "index:home";
     if (h === "#/team" || h === "#/team/") return "index:team-guide";
-    return "index:dashboard"; // index 壳旧缺省（空 hash 兼容口径）
+    return "index:home";
   }
 
   // ---- ref_dom：referrer 只取域（hostname），空 = 直接访问 → null ----

@@ -64,7 +64,7 @@
 
 ## 3. 路由与页面清单
 
-域名统一为 `https://wow.ddctl.com`。表中的 `#/…` 接在站点根路径后，可直接定位门户页；`/…` 是独立路径。`{id}` 等是占位符。主壳从 `js/app.js` 的 `iaKeyToHash`、`iaApplyRoute`、`switchPage` 分发，干净网址见 `js/publicSearchPages.js`。登录且已有公会时，空路由可落当前公会仪表盘；明确访问 `/#/home` 可回门户首页。
+域名统一为 `https://wow.ddctl.com`。表中的 `#/…` 接在站点根路径后，可直接定位门户页；`/…` 是独立路径。`{id}` 等是占位符。主壳从 `js/app.js` 的 `iaKeyToHash`、`iaApplyRoute`、`switchPage` 分发，干净网址见 `js/publicSearchPages.js`。从主域名或 `/#/home` 打开均进入门户首页，包括已加入公会的账号。公会仪表盘和考勤链接直接打开对应页面。
 
 ### 3.1 门户、公共目录和分享页
 
