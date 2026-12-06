@@ -808,6 +808,7 @@
 
   // ---- 重新加载指定模块数据（写成功后回读数据库最新状态） ----
   async function reloadData(dataType, payload) {
+    if (dataType === 'portalAdmin') return window.PortalAdmin.readBack(payload);
     if (dataType === 'resourceAdmin') return window.ResourceAdmin.readBack(payload);
     if (dataType === 'guildRoles') return window.GuildRoles.readBack(payload);
     if (dataType === 'guildRecruitment') {
@@ -1119,6 +1120,11 @@
   }
 
   async function saveCloudData(dataType, operation, item, extra) {
+    if (dataType === 'portalAdmin') {
+      item.operation = operation;
+      item.receipt = await window.PortalAdmin.write(operation, item);
+      return;
+    }
     if (dataType === 'resourceAdmin') {
       item.operation = operation;
       item.receipt = await window.ResourceAdmin.request(operation, item);

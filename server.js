@@ -10,6 +10,7 @@ const ROOT = __dirname;
 const { publicConfig: authEmailConfig, tokenDeadline } = require('./lib/auth-email/config.cjs');
 const { templateResponse } = require('./lib/auth-email/templates.cjs');
 const {isResourceChunk}=require('./lib/resources/routes.cjs');
+const {createPortalRoutes,isPortalImageUpload}=require('./lib/portal/routes.cjs');
 const searchPages = require('./js/publicSearchPages.js');
 const searchOrigin = 'https://wow.ddctl.com';
 const publicSearchPaths = new Map(Object.entries(searchPages).map(([key, page]) => [page.path, key]));
@@ -339,6 +340,7 @@ function proxyToSupabase(method, supabasePath, headers, body, callback, verified
 // 家宅保存一次最多八张已压缩图片（每张 175 KiB，再作 Base64 编码）。
 // ------------------------------------------------------------
 function requestBodyLimit(req) {
+  if (isPortalImageUpload(req)) return 32 * 1024 * 1024;
   if (isResourceChunk(req)) return 4 * 1024 * 1024;
   if (req.method === 'POST' && req.url.split('?', 1)[0] === '/api/housing-builds/save-v2') {
     return 2 * 1024 * 1024;
@@ -401,7 +403,7 @@ function isJsonRequest(req) {
 const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join", "attendance_save", "loot_assign", "wishlist_add", "smart_import",
   "decor_plan_add", "decor_plan_save", "decor_plan_export_text",
   "decor_plan_create", "decor_plan_switch", "decor_plan_export_image",
-  "tab_click", "font_apply_success", "raid_roster_apply"];
+  "tab_click", "font_apply_success", "raid_roster_apply", "home_banner_click", "home_banner_visible", "blue_news_interaction"];
 const TRACK_PAGE_RE = /^(decor|data|index:[a-z-]+)$/; // 任务书 #58-WP2-3：index 页签 key 放行连字符（修复 index:decor-plan PV 被吞）
 const TRACK_MAX_BODY_BYTES = 8 * 1024;   // body >8KB → 204 吞掉
 const TRACK_MAX_PROPS_BYTES = 2 * 1024;  // props 序列化 >2KB → 204 吞掉
@@ -1654,6 +1656,13 @@ const handleResources = require('./lib/resources/routes.cjs').createResourceRout
   legacyRoot:process.env.WB_RESOURCE_LEGACY_ROOT||'',
 });
 const handleHousingSupplies = require('./lib/housingSupplyRoutes.cjs')({auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody});
+const handlePortal = createPortalRoutes({
+  auth:verifyTokenAsync,get:supabaseRestGet,write:supabaseRestWrite,body:readBody,
+  root:process.env.WB_PORTAL_RESOURCE_ROOT || process.env.WB_RESOURCE_ROOT || '',legacyRoot:process.env.WB_RESOURCE_LEGACY_ROOT || '',
+});
+const handleBlueNews = require('./lib/blue-news/routes.cjs')({
+  auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody,signingKey:getServiceRoleKey,origin:searchOrigin,
+});
 const handleHousingCommunity = require('./lib/housingCommunityRoutes.cjs')({auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody});
 const handleDecorEngagement = require('./lib/decorEngagementRoutes.cjs')({ auth: verifyTokenCached, get: supabaseRestGet, write: supabaseRestWrite, body: readBody, signingKey: getServiceRoleKey });
 const handleTankEvidence = require('./lib/wclTankRoute.cjs')({
@@ -1725,7 +1734,7 @@ const server = http.createServer(async (req, res) => {
   if (
     urlPath.startsWith("/api/") &&
     (req.method === "POST" || req.method === "PATCH" || req.method === "PUT") &&
-    !isResourceChunk(req) &&
+    !isResourceChunk(req) && !isPortalImageUpload(req) &&
     !isJsonRequest(req)
   ) {
     res.writeHead(415, { "Content-Type": "application/json", ...corsHeaders });
@@ -1752,6 +1761,8 @@ const server = http.createServer(async (req, res) => {
   if (await handlePeople(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingBuilds(req, res, corsHeaders, urlPath)) return;
   if (await handleResources(req, res, corsHeaders, urlPath)) return;
+  if (await handlePortal(req, res, corsHeaders, urlPath)) return;
+  if (await handleBlueNews(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingSupplies(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingCommunity(req, res, corsHeaders, urlPath)) return;
   if (await handleDecorEngagement(req, res, corsHeaders, urlPath)) return;
@@ -1840,11 +1851,24 @@ const server = http.createServer(async (req, res) => {
         // 白名单校验：event 不在名单 / page 格式非法 → 吞掉（不入库不报错）
         if (!TRACK_EVENTS.includes(body.event)) return;
         if (typeof body.page !== "string" || !TRACK_PAGE_RE.test(body.page)) return;
-        const props =
+        let props =
           body.props && typeof body.props === "object" && !Array.isArray(body.props)
             ? body.props
             : {};
         if (JSON.stringify(props).length > TRACK_MAX_PROPS_BYTES) return;
+        if (['home_banner_visible','home_banner_click'].includes(body.event)) {
+          const {slot,position,campaign,revision,destination} = props;
+          if (body.page !== 'index:home' || ![0,1,2].includes(slot) || !isGuildUuid(campaign) || !Number.isSafeInteger(revision) || revision < 1 ||
+              !['internal','external'].includes(destination)) return;
+          props = {slot,campaign,revision,destination};
+          if ([1,2,3].includes(position)) props.position = position;
+        }
+        if (body.event === 'blue_news_interaction') {
+          const {action,product} = props;
+          if (!['visible','open','read','like','unlike','comment','delete_comment'].includes(action) ||
+              !['retail','forever'].includes(product)) return;
+          props = {action,product};
+        }
         // uid 取 body.uid（前端显式传；WP1 不验 JWT，统计自用口径）；
         // 轻格式校验防脏值打爆 uuid 列，缺失/非法 → null
         const uid =
@@ -2165,9 +2189,9 @@ const server = http.createServer(async (req, res) => {
   if (urlPath === '/robots.txt' || urlPath === '/sitemap.xml') {
     const robots = urlPath === '/robots.txt';
     res.writeHead(200, { 'Content-Type': robots ? 'text/plain; charset=utf-8' : 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
-    res.end(robots ? 'User-agent: *\nAllow: /\nSitemap: ' + searchOrigin + '/sitemap.xml\n' :
+    res.end(robots ? 'User-agent: *\nAllow: /\nSitemap: ' + searchOrigin + '/sitemap.xml\nSitemap: ' + searchOrigin + '/blue-news/sitemap.xml\n' :
       '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-      [...publicSearchPaths.keys()].map(p => '  <url><loc>' + searchOrigin + p + '</loc></url>').join('\n') + '\n</urlset>\n');
+      [...publicSearchPaths.keys(), '/blue-news/'].map(p => '  <url><loc>' + searchOrigin + p + '</loc></url>').join('\n') + '\n</urlset>\n');
     return;
   }
   const normalizedPublicPath = urlPath.endsWith('/') ? urlPath.slice(0,-1) : urlPath + '/';
@@ -2180,7 +2204,7 @@ const server = http.createServer(async (req, res) => {
   const trialPath = searchPages.trial.path;
   if (urlPath.startsWith(trialPath)) {
     const asset = urlPath.slice(trialPath.length) || 'index.html';
-    if (['index.html','story.css','story.js','chapter-turn.css','chapter-turn.js','ink-mask.png','ink-edge.png','cards.js','encounter.js','qrcode.js','qrcode-LICENSE.txt','road.png','mist-road.mp3'].includes(asset) || /^scene-[1-6]\.webp$/.test(asset)) {
+    if (['index.html','story.css','story.js','chapter-turn.css','chapter-turn.js','ink-mask.png','ink-edge.png','cards.js','encounter.js','qrcode.js','qrcode-LICENSE.txt','road.png','mist-road.mp3',...require('./lib/trialSceneFiles.cjs')].includes(asset) || /^scene-[1-6]\.webp$/.test(asset)) {
       serveFile(res, path.join(ROOT, 'design-plans', 'req175-trial', asset), req);
     } else {
       res.writeHead(404);

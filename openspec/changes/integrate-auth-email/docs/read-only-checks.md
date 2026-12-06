@@ -1,5 +1,7 @@
 # 生产事实安全只读核查命令
 
+2026-12-06生产采集后：部署路径/版本/网络/配额及RLS-RPC附件已回传；Auth缺省按固定v2.189.0源码解释。关键缺口为未配RATE_LIMIT_HEADER导致相关IP limiter跳过，整改候选为Caddy强制覆盖专用头，不信任公网/整个Docker段或动态容器IP。world_boss_loot、28零策略表和6个anon DEFINER仍须有效ACL/定义核查；尤其SQL59的公会/通知撤权不能只凭策略存在判断。生产差异、必要只读查询与发布步骤见scripts/auth-email-live/docs/production.md及launch.md。4/7、历史47风险接受和REQ-226归档不变，不改生产、账号或执行SQL。
+
 2026-12-06：准备阶段基本版本/47账号聚合已经验收，无需重复跑这些已确认步骤。本轮网站开发没有生产安全连接，仍不读取.env、密钥或真实用户。新增需运营在受控流程补的仅为历史邮箱归属结论、原始入口可达/行为、其他业务资产引用、可信IP/副本、SMTP/模板/配额负责人。覆盖recover/otp/magiclink/GET和POST verify及PUT/user邮箱/身份变更，不能仅据确认时间放行。集中处置方案见[实施报告](../../../../docs/REQ-227-网站认证实现与验收.md)；只返回聚合与风险结论，勿发账号行/请求凭据或展开配置。
 
 代理未连接生产。用户已回传2026-12-05T14:44:12Z的image ID/digest、health v2.189.0及部分白名单环境，见evidence。DB阶段因旧命令PGSERVICE空值失败，下方已改env -i移除继承变量。以下由已登录正确主机、具有既有只读权限的操作方执行；不读取.env、私钥、SMTP密码、JWT密钥、密码hash或验证码。集中版为[scripts/auth-email/production-readonly.sh](../../../../scripts/auth-email/production-readonly.sh)；不是部署脚本，代理未执行这些生产命令。

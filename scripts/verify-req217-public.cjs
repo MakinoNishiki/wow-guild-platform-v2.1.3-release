@@ -15,7 +15,7 @@ async function verify() {
   const sitemap = await fetch(origin + '/sitemap.xml');
   assert.equal(sitemap.status, 200);
   const urls = Array.from((await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g), match => match[1]);
-  assert.deepEqual(urls, Object.values(pages).map(page => publicOrigin + page.path));
+  assert.deepEqual(urls, [...Object.values(pages).map(page => publicOrigin + page.path), publicOrigin + '/blue-news/']);
   assert.match(await (await fetch(origin + '/robots.txt')).text(), /Sitemap: https:\/\/wow\.ddctl\.com\/sitemap\.xml/);
   const redirect = await fetch(origin + '/font-manager?from=test', {redirect:'manual'});
   assert.equal(redirect.status, 308);
@@ -38,9 +38,9 @@ async function verify() {
           Boolean(element.compareDocumentPosition(document.getElementById('authOverlay')) & Node.DOCUMENT_POSITION_FOLLOWING));
         assert.ok(beforeAuth, '首页产品介绍应先于登录表单出现在源码');
         assert.equal(await intro.getByRole('link', {name:'排团队战术'}).getAttribute('href'), pages.tactics.path);
-        assert.match(await intro.innerText(), /公会战报.*装备心愿单.*战友新布置的家/s);
-        assert.match(info.description, /按团队阵容排站位和减伤.*换游戏字体.*角色档案馆和公会双向招募也在规划中/);
-        assert.match(await intro.innerText(), /规划角色档案馆和双向招募/);
+        assert.match(await intro.innerText(), /装备心愿单.*公会大厅.*家宅图鉴/s);
+        assert.match(info.description, /查副本掉落.*官方蓝帖.*职业与专精测试/);
+        assert.match(await intro.innerText(), /官方蓝帖.*时光徽章.*职业测试/);
       }
     }
     const page = await browser.newPage();
@@ -65,12 +65,9 @@ async function verify() {
     assert.ok(await page.locator('#authEmail').isVisible());
     await page.reload();
     await verifyHeading(page, headings.home);
-    for (const name of ['职业与专精测试','家宅图鉴','副本掉落','家宅分享']) {
-      const card = page.locator('#page-home').getByRole('link', {name:new RegExp(name)});
-      assert.ok(await card.isVisible(), name);
-      assert.equal(await card.getByRole('img').count(), 0);
+    for (const key of ['trial','fonts','planner','drops','news']) {
+      assert.ok(await page.locator('#homeModules a[data-home-module="'+key+'"]').isVisible(), key);
     }
-    assert.equal(await page.locator('#page-home img:visible,#iaTopbar img[alt=""]:visible').count(), 0);
     await page.locator('#feedbackBtn').click();
     await page.getByRole('img', {name:'魔兽管家用户群 QQ 群二维码'}).waitFor();
     await page.locator('#feedbackBtn').click();
@@ -97,7 +94,8 @@ async function verify() {
     await page.waitForURL(origin + pages.rankings.path);
     assert.ok(await page.locator('#page-rankings.page.active').isVisible());
     await verifyHeading(page, headings.rankings);
-    await page.locator('.ia-tabs a[href="/font-manager/"]').click();
+    await page.locator('[data-ia-tab="home"]').click();
+    await page.locator('#homeModules a[href="/font-manager/"]').click();
     await page.locator('#pickFonts').waitFor({state:'visible'});
     await verifyHeading(page, headings.fonts);
     await page.waitForFunction(() => window.testVisits.length > 0);
@@ -111,11 +109,12 @@ async function verify() {
     assert.equal(await page.locator('#latestChangeDate').getAttribute('datetime'), await cards.first().locator('.changelog-date').textContent());
     assert.ok(await cards.filter({hasText:'从顶部导航打开国服字体管理器'}).count());
     assert.ok(await cards.filter({hasText:'为不同游戏版本分别选字体'}).count());
-    await page.locator('.ia-tabs a[href="/font-manager/"]').click();
+    await page.locator('[data-ia-tab="home"]').click();
+    await page.locator('#homeModules a[href="/font-manager/"]').click();
     await page.getByRole('link',{name:'返回魔兽管家首页'}).click();
     await page.locator('#page-home.page.active').waitFor();
     await verifyHeading(page, headings.home);
-    await page.locator('.ia-tabs a[href="/raid-planner/"]').click();
+    await page.locator('#homeModules a[href="/raid-planner/"]').click();
     await page.locator('#team-empty').waitFor();
     await verifyHeading(page, headings.tactics);
     await page.waitForFunction(() => window.testVisits.length > 0);

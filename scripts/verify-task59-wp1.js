@@ -216,7 +216,8 @@ async function svcDel(p) {
   check('用户A 游客浏览后登录：停留 #/home（hash 尊重现状记录）', aLoginHash === '#/home');
   // 空 hash 默认分支实证：同会话直开无 hash 根路径（会话恢复等价路径）
   await pa.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
-  check('用户A 空 hash 落地 #/team/dashboard', await hashIs(pa, '#/team/dashboard', 15000), '实际=' + await pa.evaluate(() => location.hash));
+  check('用户A 重开主站进入首页', await hashIs(pa, '#/home', 15000) && await pageActive(pa, 'page-home'), '实际=' + await pa.evaluate(() => location.hash));
+  await pa.goto(BASE + '/#/team/dashboard', { waitUntil: 'domcontentloaded' });
   await pa.waitForSelector('#page-dashboard.active', { timeout: 15000 });
   check('用户A 仪表盘渲染', await visible(pa, '#page-dashboard .stats-grid'));
   check('用户A 数据中心 pill 对非超管隐藏', !(await visible(pa, '#iaPillDatacenter')));

@@ -148,36 +148,54 @@ window.HousingCommunity = (() => {
     const entry = btn('社区举报管理', openAdmin); entry.dataset.hcAdmin = ''; container.append(entry);
   }
   function openAdmin() {
-    if (!isAdmin()) return;
-    let overlay = document.getElementById('housingCommunityAdmin');
-    if (!overlay) {
-      overlay = el('div', null, 'modal-overlay'); overlay.id = 'housingCommunityAdmin';
-      const modal = el('div', null, 'modal hc-admin'); modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', '社区举报管理');
-      const head = el('div', null, 'modal-header'); head.append(el('h2', '社区举报管理'), btn('关闭', () => closeModal(overlay.id)));
-      const body = el('div', null, 'modal-body'); body.id = 'hcAdminBody'; modal.append(head, body); overlay.append(modal); document.body.append(overlay);
-      overlay.addEventListener('click', event => { if (event.target === overlay) closeModal(overlay.id); });
-    }
-    openModal(overlay.id);
-    const body = document.getElementById('hcAdminBody'); body.replaceChildren();
-    const filter = select({ pending: '待处理', resolved: '已处理', rejected: '已驳回', all: '全部举报' }, 'report-status');
+    if (isAdmin()) location.hash = '/admin/reports';
+  }
+  function mountAdmin(body) {
+    if (!body || !isAdmin()) return;
+    body.replaceChildren();
+    body.classList.add('hc-ticket-desk');
+    const statuses = { all: '全部举报', pending: '待处理', resolved: '已处理', rejected: '已驳回' };
+    const filter = select(statuses, 'report-status');
     const listing = el('div'), pager = el('div', null, 'hc-tools'), status = statusNode();
     body.append(field('举报状态', filter), status, listing, pager);
     let page = 0, ticket = 0;
     async function load() {
-      const stamp = ++ticket; status.textContent = '正在读取举报…';
+      const stamp = ++ticket; listing.replaceChildren(); pager.replaceChildren(); status.textContent = '正在读取举报…';
       try {
         const data = await request('admin-reports', { status: filter.value, page });
         if (stamp !== ticket || !isAdmin()) return;
         listing.replaceChildren(); pager.replaceChildren(); status.textContent = data.rows.length ? '' : '没有符合条件的举报';
         for (const row of data.rows) {
           const item = el('article', null, 'hc-report'); item.dataset.reportId = row.id;
-          item.append(el('h3', row.work_title + (row.comment_id ? ' · 留言举报' : ' · 作品举报')),
-            el('p', (reasons[row.reason] || row.reason) + ' · ' + new Date(row.created_at).toLocaleString('zh-CN'), 'hc-hint'),
-            el('p', row.target_text || '（作品未填写说明）', 'hc-body'), el('p', '举报说明：' + (row.details || '未补充'), 'hc-body'));
-          const view = el('a', '查看公开作品（新标签页）'); view.href = '#/house/community/' + row.work_id; view.target = '_blank'; view.rel = 'noopener'; item.append(view);
+          const type = row.comment_id ? '留言举报' : '作品举报';
+          const header = el('header', null, 'hc-ticket-head');
+          const state = el('span', statuses[row.status], 'hc-ticket-state');
+          state.dataset.status = row.status;
+          header.append(el('span', '工单 #' + String(row.ticket_no).padStart(4, '0'), 'hc-ticket-number'), el('h3', type), state);
+          const facts = el('dl', null, 'hc-ticket-fields');
+          function addFact(label, value) { facts.append(el('dt', label), el('dd', value)); }
+          addFact('举报人', row.reporter_name);
+          addFact('提交时间', new Date(row.created_at).toLocaleString('zh-CN'));
+          const work = el('a', row.work_title || '查看公开作品');
+          work.href = '#/house/community/' + row.work_id; work.target = '_blank'; work.rel = 'noopener';
+          work.title = '在新标签页查看公开作品';
+          const workValue = el('dd'); workValue.append(work); facts.append(el('dt', '相关作品'), workValue);
+          addFact('被举报内容', row.target_text || '作品未填写说明');
+          addFact('举报理由', reasons[row.reason] || row.reason);
+          addFact('补充说明', row.details || '未填写');
+          item.append(header, facts);
           if (row.history?.length) {
-            const history = el('details'); history.append(el('summary', '处理记录 · ' + row.history.length));
-            row.history.forEach(h => history.append(el('p', new Date(h.at).toLocaleString('zh-CN') + ' · ' + (decisions[h.decision] || h.decision) + '：' + h.note, 'hc-body'))); item.append(history);
+            const history = el('details', null, 'hc-ticket-history');
+            history.append(el('summary', '处理记录 · ' + row.history.length));
+            const timeline = el('ol');
+            for (const h of row.history) {
+              const entry = el('li');
+              entry.append(el('strong', decisions[h.decision] || h.decision), el('time', new Date(h.at).toLocaleString('zh-CN')), el('p', h.note));
+              timeline.append(entry);
+            }
+            history.append(timeline); item.append(history);
+          } else {
+            item.append(el('p', '暂无处理记录', 'hc-ticket-history hc-hint'));
           }
           const choices = row.status === 'pending' ? { dismiss: decisions.dismiss, ...(row.comment_id ? { hide_comment: decisions.hide_comment } : {}), hide_work: decisions.hide_work }
             : row.decision === 'hide_comment' ? { restore_comment: decisions.restore_comment } : row.decision === 'hide_work' ? { restore_work: decisions.restore_work } : {};
@@ -196,7 +214,7 @@ window.HousingCommunity = (() => {
         }
         if (page) pager.append(btn('上一页举报', () => { page--; load(); }));
         if (data.hasMore) pager.append(btn('下一页举报', () => { page++; load(); }));
-      } catch (error) { if (stamp === ticket) status.replaceChildren(el('span', error.message), btn('重试', load)); }
+      } catch (error) { if (stamp === ticket) { listing.replaceChildren(); pager.replaceChildren(); status.replaceChildren(el('span', error.message), btn('重试', load)); } }
     }
     filter.onchange = () => { page = 0; load(); }; load(); filter.focus();
   }
@@ -206,8 +224,6 @@ window.HousingCommunity = (() => {
     return { ...data, rows: data.rows.map(row => ({ ...row, id: 'hc-' + row.id, type: 'community' })) };
   }
   function reset() {
-    const modal = document.getElementById('housingCommunityAdmin');
-    if (modal) { if (modal.classList.contains('show')) closeModal(modal.id); modal.querySelector('.modal-body').replaceChildren(); }
     document.querySelectorAll('[data-hc-admin]').forEach(node => node.remove());
   }
   let badgeBusy = false;
@@ -229,5 +245,5 @@ window.HousingCommunity = (() => {
   document.addEventListener('visibilitychange', refreshBadge);
   setInterval(refreshBadge, 60000);
   setTimeout(refreshBadge, 3000);
-  return { request, reload, mutate, mount, adminEntry, openAdmin, notifications, reset };
+  return { request, reload, mutate, mount, adminEntry, openAdmin, mountAdmin, notifications, reset };
 })();

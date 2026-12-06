@@ -67,6 +67,14 @@ async function run() {
   const browser = await chromium.launch({channel:process.env.TRIAL_BROWSER || 'msedge'});
   try {
     const ctx = await browser.newContext({permissions:['clipboard-read','clipboard-write']});
+    // A loopback preview intentionally hides cross-device links. Give only the isolated
+    // browser a share origin and serve its recipient page from the same local preview.
+    const localReview = ['127.0.0.1', 'localhost'].includes(new URL(base).hostname);
+    if (localReview) await ctx.route(base, async route => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace('name="trial-share-origin" content=""', 'name="trial-share-origin" content="https://trial.example.test"');
+      await route.fulfill({response, body});
+    });
     const page = await ctx.newPage();
     await page.addInitScript(() => {
       window.soundEffectsStarted = 0;
@@ -79,7 +87,7 @@ async function run() {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const button = name => page.getByRole('button',{name,exact:true});
-    const arms = [0,0,0,2,1,1];
+    const arms = [0,0,0,1,0,0,3,2,1,1];
     const choose = index => page.locator('.answers button').nth(index).click();
     await page.goto(base);
     await page.getByRole('button',{name:'跟上车队'}).click();
@@ -90,12 +98,28 @@ async function run() {
     await ink.waitFor();
     assert.deepEqual(await ink.boundingBox(),await page.locator('#scene .scene-camera').boundingBox());
     assert.equal(await ink.textContent(),'');
-    await button('返回上一幕').click();
+    for (let i = 0; i < 4; i++) {
+      const expected = await page.evaluate(n => JOURNEY[1].options[n].effect,i);
+      await choose(i);
+      await page.getByRole('heading',{name:'被扯断的哨绳'}).waitFor();
+      assert.equal(await page.locator('#paper .arrival').textContent(),expected);
+      assert.equal(await page.evaluate(() => answers.length),2);
+      await button('跟着守桥人去岔路').click();
+      await page.getByRole('heading',{name:'谁在雾里吹哨'}).waitFor();
+      await button('返回幕间').click();
+      assert.equal(await page.locator('#paper .arrival').textContent(),expected);
+      await button('返回第二幕').click();
+      assert.equal(await page.evaluate(() => answers.length),1);
+    }
+    await button('返回上一步').click();
     const track = page.locator('#soundtrack');
     assert.ok(await track.evaluate(audio => audio.paused));
     await button('♫ 音乐关').click();
     await page.waitForFunction(() => document.querySelector('#soundtrack').currentTime > 0);
-    for (const i of arms) await choose(i);
+    for (const [index,choice] of arms.entries()) {
+      await choose(choice);
+      if (index === 1) await button('跟着守桥人去岔路').click();
+    }
     await button('♫ 音乐开').click();
     await page.getByRole('heading',{name:'战士 · 武器'}).waitFor();
     const guideIds = () => page.locator('#paper .spec-guide').evaluateAll(nodes => nodes.map(n=>n.dataset.spec));
@@ -103,7 +127,7 @@ async function run() {
     assert.equal(new Set(baselineGuides).size,2);
     const testimony = await page.locator('.testimony').innerText();
     const records = await page.locator('.diary li').allTextContents();
-    assert.equal(records.length,6);
+    assert.equal(records.length,10);
     await page.locator('.alternate-guide summary').click();
     await page.locator('.alternate-guide .radar-label').first().click();
     await button('返回上一步').click();
@@ -111,7 +135,7 @@ async function run() {
     await choose(0);
     assert.notDeepEqual(await page.locator('.diary li').allTextContents(),records);
     await button('返回上一步').click();
-    await choose(arms[5]);
+    await choose(arms.at(-1));
     assert.deepEqual(await page.locator('.diary li').allTextContents(),records);
     assert.deepEqual(await guideIds(),baselineGuides);
     assert.equal(await page.locator('.testimony').innerText(),testimony);
@@ -193,11 +217,19 @@ async function run() {
     await button('复制图片').click();
     await page.getByRole('status').filter({hasText:'右键上方卡图'}).waitFor();
     assert.equal(await button('保存 PNG').isEnabled(),true);
-    await page.route('**/icons/specs/warrior_arms.png', route => route.fulfill({status:404,body:''}));
+    // A previously decoded icon can be reused without a second network request.
+    await page.evaluate(() => {
+      const decode = HTMLImageElement.prototype.decode;
+      window.restoreIconDecode = () => { HTMLImageElement.prototype.decode = decode; };
+      HTMLImageElement.prototype.decode = function () {
+        if (new URL(this.src).pathname.endsWith('/warrior_arms.png')) return Promise.reject(new Error('Test missing icon'));
+        return decode.call(this);
+      };
+    });
     await signature.fill('另一页');
     await page.getByText('手记图未生成，请刷新后重试。',{exact:true}).waitFor();
     assert.equal(await button('复制图片').isDisabled(),true);
-    await page.unroute('**/icons/specs/warrior_arms.png');
+    await page.evaluate(() => window.restoreIconDecode());
     await signature.fill(writer);
     await page.waitForFunction(() => document.querySelector('.png-preview')?.naturalWidth === 960);
 
@@ -233,6 +265,10 @@ async function run() {
     assert.equal(await page.locator('.card-byline').count(),0);
 
     const mobile = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    if (localReview) await mobile.route('https://trial.example.test/**', async route => {
+      const url = new URL(route.request().url());
+      await route.fulfill({response: await mobile.request.get(new URL(url.pathname + url.search, base).href)});
+    });
     await mobile.goto(url);
     assert.equal(await mobile.locator('.scene-camera canvas').count(),0);
     const sharedGuide = mobile.locator('.spec-guide');
@@ -254,10 +290,13 @@ async function run() {
     await mobile.getByRole('button',{name:'开始我的故事'}).click();
     await mobile.getByRole('button',{name:'跟上车队'}).click();
     await mobile.getByRole('heading',{name:'起雾前的装车'}).waitFor();
-    for (const choice of arms) await mobile.locator('.answers button').nth(choice).click();
+    for (const [index,choice] of arms.entries()) {
+      await mobile.locator('.answers button').nth(choice).click();
+      if (index === 1) await mobile.getByRole('button',{name:'跟着守桥人去岔路'}).click();
+    }
     assert.equal(await mobile.getByLabel('昵称（选填）').inputValue(),'');
 
-    // Select a real six-choice route for every primary, then replay it via the controls.
+    // Select a real ten-choice route for every primary, then replay it via the controls.
     const specFiles = (await fs.readdir(require('node:path').join(__dirname,'../assets/icons/specs')))
       .filter(f => /^[a-z]+_[a-z]+\.png$/.test(f)).map(f => f.slice(0,-4)).sort();
     const cases = await page.evaluate(() => {
@@ -274,6 +313,11 @@ async function run() {
       return [...examples.values()];
     });
     assert.deepEqual(cases.map(c=>c.id).sort(),specFiles);
+    const timingPair = await page.evaluate(() => [0,1].map(timing => {
+      const choices = [2,0,2,timing,2,3,3,1,1,1].map((n,i) => JOURNEY[i].options[n]);
+      return rankJourney(choices)[0].id;
+    }));
+    assert.deepEqual(timingPair,['warrior_fury','warrior_arms']);
     const queue = cases.slice();
     await Promise.all(Array.from({length:3},async () => {
       const test = await ctx.newPage();
@@ -287,8 +331,15 @@ async function run() {
           assert.equal(await buttons.count(),4);
           assert.equal(await buttons.nth(choice).textContent(),c.choices[index]);
           await buttons.nth(choice).click();
+          const feedback = index < c.steps.length - 1 ? '#paper .arrival' : '#paper > p';
+          assert.equal(await test.locator(feedback).first().textContent(),c.effects[index]);
+          if (index === 1) await test.getByRole('button',{name:'跟着守桥人去岔路'}).click();
         }
-        await test.getByText('翻看沿路的 6 笔记录',{exact:true}).click();
+        await test.getByText('翻看沿路的 10 笔记录',{exact:true}).click();
+        assert.ok(await test.evaluate(() => {
+          const message = document.querySelector('.testimony').textContent;
+          return answers.some((a,i) => JOURNEY[i].combat && message.includes(a.memory));
+        }),'The result quotes a combat decision this player made');
         assert.deepEqual(await test.locator('.diary li strong').allTextContents(),c.choices);
         assert.deepEqual(await test.locator('.diary li').evaluateAll(rows=>rows.map(li=>li.lastChild.textContent)),c.effects);
         assert.equal(await test.locator('.alternate-guide .spec-guide').getAttribute('data-spec'),c.peer);
@@ -325,7 +376,7 @@ async function run() {
       await test.close();
     }));
     assert.deepEqual(errors,[]);
-    console.log('PASS: camera pan across four edges, hold on exit, re-entry, reduced motion, ' + cases.length + ' different primary pages reached by six choices, secondary pages, rewind, diary, 40 specialization portraits with character sources and eight selectable ratings, optional byline pixels, PNG and clipboard, named/anonymous/legacy links, mobile landing, archive visibility, music and silent story navigation.');
+    console.log('PASS: camera pan across four edges, hold on exit, re-entry, reduced motion, ' + cases.length + ' different primary pages reached by ten choices, secondary pages, rewind, diary, 40 specialization portraits with character sources and eight selectable ratings, optional byline pixels, PNG and clipboard, named/anonymous/legacy links, mobile landing, archive visibility, music and silent story navigation.');
   } finally { await browser.close(); }
 }
 run().catch(error => {console.error(error);process.exitCode=1;});

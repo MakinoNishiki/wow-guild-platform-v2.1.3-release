@@ -7,16 +7,15 @@
   const menu = document.getElementById('tokenMenu');
   if (!home || !menu) return;
   const summary = menu.querySelector('summary');
-  const menuPrice = document.getElementById('tokenMenuPrice');
   // Both views use the same card markup. Give the second copy its own accessible heading and IDs.
   const detail = home.cloneNode(true);
   detail.querySelectorAll('[id]').forEach(node => { node.id = node.id.replace('homeToken', 'topToken'); });
   detail.setAttribute('aria-labelledby', 'topTokenTitle');
-  detail.querySelector('.home-token-trend').replaceWith(document.getElementById('tokenTrendTemplate').content.cloneNode(true));
+  detail.append(document.getElementById('tokenTrendTemplate').content.cloneNode(true));
   menu.querySelector('.token-menu-body').append(detail);
   const views = ['homeToken', 'topToken'].map(prefix => {
     const field = name => document.getElementById(prefix + name);
-    return { price: field('Price'), unit: field('Unit'), status: field('Status'), range: field('Range'), chart: field('Chart'), note: field('TrendNote') };
+    return { price: field('Price'), unit: field('Unit'), status: field('Status') };
   });
   const formatGold = new Intl.NumberFormat('zh-CN');
   const formatReadTime = new Intl.DateTimeFormat('zh-CN', {
@@ -30,35 +29,10 @@
   const updateDetailedTrend = window.mountWowTokenTrend(detail.querySelector('.token-trend'), formatGold, formatReadTime);
   updateDetailedTrend([], Date.now());
 
-  function drawTrend(samples, { range, chart, note }) {
-    chart.toggleAttribute('hidden', samples.length < 2);
-    note.hidden = samples.length > 1;
-    range.textContent = '';
-    if (samples.length < 2) {
-      note.textContent = samples.length ? '已记录首个报价，等待下次采样' : '等待报价';
-      return;
-    }
-    const first = samples[0];
-    const last = samples[samples.length - 1];
-    const low = Math.min(...samples.map(sample => sample.gold));
-    const high = Math.max(...samples.map(sample => sample.gold));
-    const commands = samples.map((sample, index) => {
-      const x = 2 + 176 * (sample.at - first.at) / (last.at - first.at);
-      const y = high === low ? 19 : 35 - 32 * (sample.gold - low) / (high - low);
-      // A break in successful readings should leave a gap in the line.
-      const newSegment = !index || sample.at - samples[index - 1].at > 10 * minute;
-      return (newSegment ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1) + (newSegment ? 'h0.1' : '');
-    });
-    chart.querySelector('path').setAttribute('d', commands.join(' '));
-    range.textContent = formatReadTime.format(first.at) + ' – ' + formatReadTime.format(last.at);
-    chart.setAttribute('aria-label', '本站采样走势，最低 ' + formatGold.format(low) + ' 金币，最高 ' + formatGold.format(high) + ' 金币');
-  }
-
   function render(quote, failed) {
     const usable = quote && Date.now() - quote.readAt < day;
     const stale = !usable || quote.stale || failed;
     const amount = usable ? formatGold.format(quote.gold) : '—';
-    menuPrice.textContent = usable ? (stale ? '上次 ' : '') + amount + ' 金' : '暂无报价';
     const message = usable
       ? (stale ? '更新暂缓，上次读取 ' : '本站读取 ') + formatReadTime.format(quote.readAt) + '（北京时间）'
       : '暂时无法取得报价，稍后自动重试';
@@ -69,12 +43,11 @@
       view.status.textContent = message;
     }
     const history = usable ? quote.samples : [];
-    drawTrend(history, views[0]);
     updateDetailedTrend(history, usable && !stale ? quote.readAt : Date.now());
   }
 
   async function refresh() {
-    if (loading || document.hidden || !menu.getClientRects().length) return;
+    if (loading || document.hidden || !home.getClientRects().length) return;
     loading = true;
     try {
       const response = await fetch('/api/wow-token/cn', { cache: 'no-store', signal: AbortSignal.timeout(12_000) });
@@ -115,7 +88,15 @@
   summary.addEventListener('click', event => {
     if (hoverOpen && menu.open) { event.preventDefault(); hoverOpen = false; }
   });
-  menu.addEventListener('toggle', () => { if (!menu.open) hoverOpen = false; });
+  function fitDashboard() {
+    if (!menu.open) return;
+    const width = menu.querySelector('.token-menu-body').offsetWidth;
+    const left = menu.getBoundingClientRect().left;
+    const offset = Math.max(8 - left, Math.min(0, document.documentElement.clientWidth - 8 - width - left));
+    menu.style.setProperty('--token-offset', offset + 'px');
+  }
+  menu.addEventListener('toggle', () => { if (menu.open) fitDashboard(); else hoverOpen = false; });
+  window.addEventListener('resize', fitDashboard);
   document.addEventListener('click', event => {
     if (menu.open && !menu.contains(event.target)) menu.open = false;
   });
@@ -134,7 +115,10 @@
       clearTimeout(leaveTimer);
       hoverOpen = false;
       menu.open = false;
-      if (started) return;
+      if (started) {
+        if (!lastQuote || Date.now()-lastQuote.readAt >= minute) void refresh();
+        return;
+      }
       started = true;
       schedule();
     }

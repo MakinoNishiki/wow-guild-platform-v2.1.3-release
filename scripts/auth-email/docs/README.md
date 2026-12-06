@@ -87,4 +87,3 @@ node scripts/auth-email/preview.cjs
 准备323核心合同及清理已由用户验收，不重复运行。新增fixtures/website.cjs提供真实主站/SDK+合成HTTP Auth，本机18228/18229，无外发/不读.env；三个website-*-browser.cjs做主链路检查。新增fixtures/incremental.py/cjs仅运行尚未完成的TTL/61秒重发/24h邻近/verify限流，不调用base/aged/matrix，尚未执行。两类不能混称真实原生或真实邮件成功。详见[网站报告](../../../docs/REQ-227-网站认证实现与验收.md)及[夹具](../fixtures/docs/website.md)。
 
 增量run/check/cleanup均使用fixtures/incremental.py，沿用原stack隔离/锁/资源/固定镜像/清理护栏；profile改变JWT/verify测试速率，手工cleanup不能混用原stack.py。只在已授权隔离环境执行，生产配置/用户/网络/密钥不得挂入。
-

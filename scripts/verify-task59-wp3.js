@@ -13,7 +13,7 @@ const V_RD_DECOR = `wp3-verify-rdd-${TS}`; // decor.html 重定向
 const V_RD_DATA = `wp3-verify-rdt-${TS}`;  // data.html 重定向
 const V_HOME = `wp3-verify-home-${TS}`;    // 勘定: 游客空 hash
 const V_DECOR = `wp3-verify-decor-${TS}`;  // 勘定: 直开 #/house/decor
-const V_DASH = `wp3-verify-dash-${TS}`;    // 勘定: 公会成员空 hash
+const V_MEMBER_HOME = `wp3-verify-member-home-${TS}`;
 const V_EVT = `wp3-verify-evt-${TS}`;      // 主站业务事件
 
 const env = {};
@@ -217,9 +217,10 @@ async function login(page, email) {
     await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#iaLoginBtn', { state: 'visible', timeout: 15000 });
     await login(page, 'wp3-owner@example.com');
-    await page.evaluate(v => { localStorage.setItem('wb_vid', v); }, V_DASH);
+    await page.evaluate(v => { localStorage.setItem('wb_vid', v); }, V_MEMBER_HOME);
     await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' }); // 空 hash 会话恢复
-    await page.waitForFunction(() => location.hash === '#/team/dashboard', null, { timeout: 20000 });
+    await page.waitForSelector('#page-home.active', { timeout: 20000 });
+    await page.waitForURL('**/#/home');
     await sleep(1500);
     await ctx.close();
   }
@@ -255,12 +256,12 @@ async function login(page, email) {
   check('d2. 游客空 hash 全程无 index:dashboard', !pvOf(vHome).includes('index:dashboard'), JSON.stringify(pvOf(vHome)));
   const vDecor = await vidRows(V_DECOR);
   check('d3. 直开 #/house/decor 首条 PV=index:decor', pvOf(vDecor)[0] === 'index:decor', JSON.stringify(pvOf(vDecor)));
-  const vDash = await vidRows(V_DASH);
-  check('d4. 公会成员空 hash 首条 PV=index:dashboard（旧口径不虚）', pvOf(vDash)[0] === 'index:dashboard', JSON.stringify(pvOf(vDash)));
+  const memberViews = pvOf(await vidRows(V_MEMBER_HOME));
+  check('d4. 公会成员重开主站仅上报首页浏览', memberViews.length === 1 && memberViews[0] === 'index:home', JSON.stringify(memberViews));
 
   // ============ 8. 清理埋点测试行 ============
   console.log('\n===== 8 埋点行清理 =====');
-  const allVids = [V_RD_DECOR, V_RD_DATA, V_HOME, V_DECOR, V_DASH, V_EVT];
+  const allVids = [V_RD_DECOR, V_RD_DATA, V_HOME, V_DECOR, V_MEMBER_HOME, V_EVT];
   let totalRows = 0;
   for (const v of allVids) totalRows += (await vidRows(v)).length;
   const preSweep = await svcGet(`/rest/v1/analytics_events?vid=like.wp3-verify-*&select=id`);

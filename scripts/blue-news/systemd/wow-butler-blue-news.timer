@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh WoW Butler official news after the previous collection finishes
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=5min
+AccuracySec=10s
+Unit=wow-butler-blue-news.service
+
+[Install]
+WantedBy=timers.target

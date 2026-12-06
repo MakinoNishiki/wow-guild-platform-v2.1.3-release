@@ -23,4 +23,3 @@ design-plans/req227-auth-email/
 # 最终集成增量
 
 无WebLocks的实测竞态、沿用错误区的最小修复与验收见[补充审计](no-lock-audit.md)；原交互稿主体保持不变。
-

@@ -1,0 +1,7 @@
+// 四篇来自 REQ-225 本机公开来源快照。预览截取正文，原帖保留完整内容。
+const stories = [
+ {id:'midnight-hotfix',realm:'retail',category:'热修',title:'World of Warcraft: Midnight Hotfixes – December 4',date:'2026-12-05',author:'Linxy',source:'暴雪论坛',url:'https://us.forums.blizzard.com/en/wow/t/2437078/11',intro:'',body:'<p><strong>Housing</strong></p><ul><li>Winter Veil Pine Tree decor can now be added to the Housing catalog.</li></ul>'},
+ {id:'forever-tuning',realm:'forever',category:'职业调整',title:'Class Tuning Incoming – December 4, 7',date:'2026-12-04',author:'Kaivax',source:'暴雪论坛',url:'https://us.forums.blizzard.com/en/wow/t/2438971/1',intro:'',body:'<p>We’ve come to the conclusion that a round of class tuning is in order.</p>'},
+ {id:'forever-raids',realm:'forever',category:'公告',title:'“无限”团队副本将于12月10日全球同步开放',date:'2026-12-04',author:'魔兽世界运营团队',source:'国服官网',url:'https://wow.blizzard.cn/news/24303009/index.html',intro:'12 月 10 日开放三处团队副本：深穴、海加尔峰和奥妮克希亚的巢穴。官方公告列出了建议人数和入场要求。',body:'<h2>团队副本快速一览</h2><ul><li>深穴</li><li>海加尔峰</li><li>奥妮克希亚的巢穴</li></ul><h3>团队副本重置时间</h3><blockquote>全部三个新团队副本将于北京时间每周四上午7:00重置。</blockquote>'},
+ {id:'midnight-rewards',realm:'retail',category:'公告',title:'“至暗之夜”第2赛季奖励回顾与后续改动前瞻',date:'2026-12-03',author:'魔兽世界运营团队',source:'国服官网',url:'https://wow.blizzard.cn/news/24316984/index.html',intro:'开发团队回顾第 2 赛季奖励系统，并介绍下次大型内容更新的调整方向。',body:'<h2>异闻装备：初尝泰坦之力</h2><p>随着奥林·迷光不断试验化生台的力量，“至暗之夜”第3赛季将引入一类全新的强力装备。</p>'}
+];

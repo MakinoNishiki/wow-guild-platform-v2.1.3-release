@@ -26,7 +26,10 @@ def summarize(folder):
         if item['source'] == '国服公告' or 'T' not in item['date']:
             continue
         published = datetime.fromisoformat(item['date'].replace('Z','+00:00')).timestamp()
-        source = '无限服论坛' if product == 'forever' else '正式服论坛'
+        if item.get('stage') == 'ptr':
+            source = '正式服 PTR 论坛'
+        else:
+            source = '无限服论坛' if product == 'forever' else '正式服论坛'
         if starts.get(source, seen) < published <= seen:
             delays.append(seen - published)
     if delays:

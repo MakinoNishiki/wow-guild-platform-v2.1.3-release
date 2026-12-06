@@ -1,0 +1,4 @@
+.news-stats{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 14px;font-size:12px;line-height:1.5;color:var(--text-secondary,#8b949e);font-variant-numeric:tabular-nums}
+.news-stats>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.news-stats svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+.news-stats b{font-weight:500}

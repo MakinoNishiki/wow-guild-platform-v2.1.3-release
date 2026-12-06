@@ -21,7 +21,7 @@ async function verify() {
     await page.clock.install();
     await page.route('**/api/track', route => route.fulfill({ status: 204 }));
     const liveResponse = page.waitForResponse(r => r.url() === base + '/api/wow-token/cn');
-    await page.goto(base + '/#/house/decor', { waitUntil: 'domcontentloaded' });
+    await page.goto(base + '/#/home', { waitUntil: 'domcontentloaded' });
     const response = await liveResponse;
     assert.equal(response.status(), 200);
     const live = await response.json();
@@ -32,8 +32,8 @@ async function verify() {
     const menu = page.locator('#tokenMenu');
     const summary = menu.locator(':scope > summary');
     const card = menu.locator('.home-token');
-    assert.equal(await menu.evaluate(el => el.parentElement.classList.contains('ia-top-right') && el.previousElementSibling.id === 'feedbackEntry'), true);
-    assert.equal(await page.locator('#tokenMenuPrice').innerText(), formatted(live.gold) + ' 金');
+    assert.equal(await menu.evaluate(el => el.parentElement.dataset.homeModule === 'token'), true);
+    assert.equal(await page.locator('#homeTokenPrice').innerText(), formatted(live.gold));
     await summary.press('Enter');
     await card.waitFor();
     await card.getByText('区间统计',{exact:true}).click();
@@ -63,9 +63,9 @@ async function verify() {
       }));
       await page.screenshot({ path: path.join(output, 'header-' + width + '.png') });
     }
-    await page.locator('#pageTitle').click();
+    await page.locator('.home-hero-title').click();
     assert.equal(await card.isVisible(), false);
-    assert.equal(page.url(), base + '/housing-decor');
+    assert.equal(new URL(page.url()).pathname, '/');
     let gold = 101234;
     let failing = false;
     let requests = 0;
@@ -81,13 +81,11 @@ async function verify() {
       } });
     });
     await go('house');
-    await summary.click();
-    assert.ok(await card.isVisible());
-    await go('team');
     assert.equal(await card.isVisible(), false);
-    await summary.click();
-    assert.ok(await card.isVisible());
     assert.equal(requests, 0);
+    await go('home');
+    await summary.press('Enter');
+    assert.ok(await card.isVisible());
     await page.clock.fastForward(65_000);
     await waitPrice(formatted(gold));
     assert.equal(requests, 1);
@@ -122,26 +120,23 @@ async function verify() {
     assert.match(await field('reading'), /101,000 金币/);
     assert.equal(page.url(), businessRoute);
     assert.equal(requests, 1);
-    await go('house');
-    await summary.click();
     await chart.focus();
     await chart.press('End');
     await page.screenshot({ path: path.join(output, 'trend-1h-fixture.png') });
     await card.screenshot({ path: path.join(output, 'trend-panel-fixture.png') });
-    await go('home');
-    assert.ok(await page.locator('#homeTokenChart').isVisible());
-    assert.match(await page.locator('#homeTokenChart').getAttribute('aria-label'), /97,000/);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#homeTokenChart').count(),0);
     gold++;
     await page.clock.fastForward(60_000);
     await waitPrice(formatted(gold));
     failing = true;
     await page.clock.fastForward(60_000);
     await page.locator('#homeTokenStatus[data-stale=true]').waitFor();
-    assert.match(await page.locator('#tokenMenuPrice').innerText(), /^上次 /);
+    assert.match(await page.locator('#homeTokenStatus').innerText(), /上次读取/);
     assert.equal(await page.locator('#homeTokenPrice').innerText(), formatted(gold));
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.locator('#page-home').getByText('暂时无法取得报价，稍后自动重试').waitFor();
-    assert.equal(await page.locator('#tokenMenuPrice').innerText(), '暂无报价');
+    await page.locator('#homeTokenStatus[data-stale=true]').waitFor();
+    assert.equal(await page.locator('#homeTokenPrice').innerText(), '—');
     assert.equal(await page.locator('#homeTokenUnit').isVisible(), false);
     await summary.click();
     await card.getByText('区间统计',{exact:true}).click();
@@ -164,8 +159,8 @@ async function verify() {
     assert.equal(requests, previousRequests + 1);
     assert.equal((await fetch(base + '/api/wow-token/cn', { method: 'DELETE' })).status, 405);
     const result = { liveGold: live.gold, readAt: new Date(live.readAt).toISOString(), source: 'https://wowdata.top/wowtoken_retail',
-      liveChecks: ['guest deep link', 'source attribution', '20px local icon', '1366/1920 header', 'keyboard dismissal', 'outside dismissal'],
-      simulatedChecks: ['house/team/home navigation', 'single shared poll', '1/6/24h change and extremes', 'pointer in sampling gap', 'accessible keyboard quotation', 'time range without navigation or new request', 'last known price', 'cold failure', 'recovery', 'hidden tab pause/resume'] };
+      liveChecks: ['guest homepage', 'source attribution', '20px local icon', '1366/1920 dashboard', 'keyboard dismissal', 'outside dismissal'],
+      simulatedChecks: ['house/home navigation', 'single shared poll', '1/6/24h change and extremes', 'pointer in sampling gap', 'accessible keyboard quotation', 'time range without navigation or new request', 'last known price', 'cold failure', 'recovery', 'hidden tab pause/resume'] };
     fs.writeFileSync(path.join(output, 'verification.json'), JSON.stringify(result, null, 2) + '\n');
     console.log(JSON.stringify(result));
   } finally {

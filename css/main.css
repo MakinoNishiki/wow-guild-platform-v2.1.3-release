@@ -4715,6 +4715,10 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
   gap: 16px;
 }
 .anx-panel { padding: 16px 20px; }
+.anx-banner-report { grid-column:1/-1; min-width:0; }
+.anx-banner-report .anx-table td:first-child { overflow-wrap:anywhere; }
+.anx-banner-report .anx-table small { display:block; color:var(--text-secondary); }
+.anx-banner-report .anx-table :is(td,th):not(:first-child) { white-space:nowrap; }
 .anx-panel-title { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
 .anx-panel-empty { color: var(--text-muted); font-size: 12px; padding: 12px 0; text-align: center; }
 .anx-source-history { margin-top: 12px; border-top: 1px solid var(--border-color); }
@@ -4923,16 +4927,12 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
   background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px;
 }
 .home-token h2 { margin: 0; display: flex; gap: 8px; align-items: center; font-size: 16px; color: var(--text-primary); }
-.home-token h2 small, .home-token-meta, .home-token-trend { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+.home-token h2 small, .home-token-meta { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
 .home-token-price { margin: 4px 0; color: var(--text-secondary); font-size: 13px; }
 .home-token-price strong { margin-right: 4px; color: var(--gold); font-size: 26px; font-variant-numeric: tabular-nums; }
 .home-token-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .home-token-meta a { color: inherit; text-underline-offset: 3px; }
 .home-token-meta a:hover, .home-token-meta a:focus-visible, .home-token [data-stale="true"] { color: var(--gold); }
-.home-token-trend { min-width: 180px; }
-.home-token-trend-title { margin-bottom: 4px; color: var(--text-primary); }
-.home-token-trend-title span { margin-left: 4px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
-.home-token-trend svg { display: block; color: var(--gold); }
 .home-token [hidden] { display: none !important; }
 .token-menu { position: relative; }
 .token-menu[open] { z-index: 55; }

@@ -15,3 +15,5 @@ verify/
 查看已验收数据：`node scripts/resources/verify/local.cjs --resume backup/req221-local-<本机记录>`；仅允许本仓库backup中的本任务隔离库，重新启用本地合成超管，不接触生产账号。登录local-admin@example.invalid / LocalTest221!，普通对照账号local-viewer@example.invalid同密码。该密码只用于合成测试网关，不能用于正式站。已有测试数据包括下架字体、历史方案和任务失败样本，不当作空白生产初始化。
 
 人工查看入口http://127.0.0.1:15683/#/resources。15683仅本地同源代理，替换公开测试配置中的Auth地址，向后仍是同一个真实server.js和隔离库；无须向系统安装测试证书。自动化直测15682时使用当前测试证书。只开放回环端口，不作为生产部署方式。
+
+网站管理的「素材与版本」专项可用 `node scripts/resources/verify/local.cjs --verify-library`。脚本选取十二条本地家具资料，使用隔离的 SQL 63/64、正式路由和 Chrome 验证侧栏切换、刷新、旧链接、草稿保存、PNG 上传、发布、版本记录和权限。人工查看用 `--library`，打开回环代理的 `/preview/library` 可用本次合成超管直接体验。正式应用沿用原登录和权限校验。旧书签 `/#/resources` 会自动进入同一栏目。用 `WB_LOCAL_TEST_PORT` 指定其它应用端口时，人工查看端口为指定值加一。
