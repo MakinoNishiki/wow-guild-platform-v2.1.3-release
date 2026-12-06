@@ -150,11 +150,21 @@ CROSS JOIN (VALUES ('anon'),('authenticated')) r(role)
 WHERE n.nspname='public' AND c.relkind IN ('v','m','S') ORDER BY c.relname,r.role;
 ```
 
-## 网站发布命令仍有一个不可猜测项
+## 复用已记录的实际网站发布入口
 
-GitHub Actions deploy.yml在master push及workflow_dispatch触发，通过SSH连接部署用户；仓库没有给出远端执行命令（由受限SSH账号/forced command等服务器机制决定），不能据此声称已找到实际docker启动脚本。网站非Compose，不能执行先前候选网站docker compose命令。
+仓库docs/DEPLOYMENT.md及RELEASE-REQ185-20261106.md已记录实际受限SSH入口为/usr/local/sbin/deploy-wow-cn：快进更新、Docker重启、本机健康检查；2026-12-03只读摘要确认脚本存在并使用--ff-only、未命中git clean。Actions deploy.yml在master push/workflow_dispatch触发SSH，不在仓库内保存服务器脚本。复用这些证据，不再要求重新寻找脚本，也不读取authorized_keys或密钥。
 
-管理员只需回传：现行发布脚本绝对路径、谁触发、是否会执行pull/build/stop/run、是否完整保留原mount/env/network/端口及镜像回滚方式。不回传authorized_keys内容或私钥。脚本内容如带秘密只由管理员本地审查；保留新版本所需网站MODE与四APPROVED变量进入原有env-file，不在docker命令上拼秘密。
+仍需管理员本地核对当前脚本如何重载网站环境：若只是docker restart，旧容器注入的env不会改变；但仅由/app/.env经server loadDotEnv读取的新开关会在进程启动读取。确认四APPROVED/MODE没有被旧容器环境覆盖，再在网站.env中配置并通过既有入口重启。若需要改变容器注入值，必须由现行脚本按原env-file/mount/network/127.0.0.1:5100完整重建，不猜docker run参数。当前完整脚本及回滚分支未现场审计，不把历史摘要当本轮环境重载实测。
+
+现在只需管理员本地确认存在与行为，不执行部署：
+
+```bash
+stat -c '%a %U %n' /usr/local/sbin/deploy-wow-cn
+docker inspect --format '{{range .Mounts}}{{if eq .Source "/opt/supabase/volumes/proxy/caddy/Caddyfile"}}{{.Destination}}{{end}}{{end}}' supabase-caddy
+# 在服务器私有终端审阅该脚本，只回传是否restart/重建、env来源和回滚机制；不回传含秘密正文。
+```
+
+正式授权且入口/备份/模板及配置前置完成后，网站更新复用sudo -n /usr/local/sbin/deploy-wow-cn，不在本轮调用。该脚本会pull远端，故必须先把已批准merge普通推送，并防止push自动部署抢在前置配置之前；[skip ci]提交+审核后手动触发已有workflow或调用固定脚本，不要同时双触发。回滚必须按现行脚本已支持且已确认的旧版本机制，未确认则保持阻断。
 
 待正式授权的最少命令顺序：
 
@@ -178,6 +188,8 @@ docker compose -f docker-compose.yml up -d --no-deps --force-recreate auth
 
 不重建DB/Kong；本方案不改Kong插件，Kong已有配置需先核对专用头透传。Auth更新后白名单回读与无发信的入口验证；再由已确认网站脚本加载production+四签核值，在IP维护白名单内进行另行授权的受控真实联调。LEGACY_OWNERSHIP=true仅代表风险已接受，不造归属验证记录。受控通过后才移除来源限制并全量开放。8443始终不重开。
 
-回滚：先Auth入口全暂停、网站MODE=off；使用已确认脚本恢复上一镜像/环境，SMTP/模板回到已验映射但不把AUTOCONFIRM改回true或关原密码/reauth；Auth配置定点重建，DB不动。旧密码、已撤销refresh不随回滚恢复，access有限残留按实测解释。备份旧.env若含不安全值不能整份盲覆盖，应保留安全差异。操作方需确认脚本和容器配置路径后才能把本单变成可直接逐条执行的发布单。
+回滚：先Auth入口全暂停、网站MODE=off；使用已确认脚本恢复上一镜像/环境，SMTP/模板回到已验映射但不把AUTOCONFIRM改回true或关原密码/reauth；Auth配置定点重建，DB不动。旧密码、已撤销refresh不随回滚恢复，access有限残留按实测解释。备份旧.env若含不安全值不能整份盲覆盖，应保留安全差异。操作方需确认当前脚本环境重载/回滚行为和容器配置路径后才能把本单变成可直接逐条执行的发布单。
 
 附件索引：操作方提供REQ-227-production-rls-rpc.txt，SHA256=39a5b6e37ec9a70766bcc90ed502b5125faf0901bb9fc22733b99a58cc3edeaa；原件保留操作方私有存储，仓库仅保留脱敏结论。
+
+本轮最终合并：保存提交6d09583，merge提交01bafd2合入origin/master=138e20c；无push。Node242项中239pass/3skip/0fail，蓝帖Python19/19，OpenSpec全量6/6、归档1/1；Spec/安全与Standards独审均无新增已证实P1/P2。生产权限与现场验证仍未闭合。

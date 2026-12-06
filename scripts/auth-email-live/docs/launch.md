@@ -9,7 +9,7 @@
 ## 你现在只需补两项
 
 1. 运行[production.md中的必要只读事务](production.md)，复用原env -i/本地socket/psql命令，补实际表/列ACL、关键策略、六函数owner/search_path。不重查47账号、不调用函数、不执行迁移。尤其核查guild_members/notifications是否符合SQL59的直连撤权，world_boss_loot是否有客户端权限。生产函数体只在管理员私有环境与仓库审阅，不能仅用名称/现有哈希判安全。
-2. 回传网站现行部署脚本路径及无秘密行为说明；Actions仅SSH调用，仓库无法证明服务器forced command脚本。确认发布与回滚保留原env-file、挂载/app、网络、127.0.0.1:5100及镜像；不要粘贴authorized_keys/私钥或.env。
+2. 复用docs/DEPLOYMENT.md已记录的/usr/local/sbin/deploy-wow-cn。只补当前脚本环境重载与回滚行为：是否仅restart、网站.env是否被容器注入覆盖、重建是否保留原env-file/挂载/app/网络/127.0.0.1:5100。无需再查找脚本；不要粘贴authorized_keys/私钥或.env。
 
 ## 获正式上线授权后的最短顺序
 
@@ -58,3 +58,5 @@ docker compose -f docker-compose.yml up -d --no-deps --force-recreate auth
 【验证】完整回归239通过/3可选SQL测试跳过/0失败，严格规范6/6与归档1/1；生产门禁及受控联调未伪称通过。
 
 空白检查：相对origin/master的本轮增量检查通过；相对合并前HEAD的暂存检查提示若干远端既有末尾空白/Markdown双空格换行，保留同事原内容，不为本轮整理重写无关文件。
+
+本轮最终Git结果：6d09583保存本地，01bafd2完成merge，origin/master=138e20c已合入，无push。补充远端蓝帖Python19/19；脚本入口复用历史已核记录/usr/local/sbin/deploy-wow-cn，当前环境重载/回退行为待核，不把历史摘要写作本轮实测。
