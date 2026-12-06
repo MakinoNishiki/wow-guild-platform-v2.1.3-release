@@ -1,0 +1,39 @@
+{
+  "version": "req227-v1",
+  "provider": "supabase-auth-smtp",
+  "from": {
+    "name": "魔兽管家",
+    "address": "noreply@ddctl.com"
+  },
+  "otp": {
+    "length": 6,
+    "expiresInSeconds": 600,
+    "resendAfterSeconds": 60
+  },
+  "templates": [
+    {
+      "slot": "CONFIRMATION",
+      "file": "confirmation.html",
+      "subject": "【魔兽管家】注册邮箱验证码",
+      "sha256": "b05e8918ca0b601fa3923109e1cafc0fd293d61f4217f2f00fc4d8f832a5c43e"
+    },
+    {
+      "slot": "REAUTHENTICATION",
+      "file": "reauthentication.html",
+      "subject": "【魔兽管家】修改密码验证码",
+      "sha256": "65fc34878fef77ba83b944008c59364a1858bf3c6f5729791cfa9dea2bf5b743"
+    },
+    {
+      "slot": "RECOVERY",
+      "file": "recovery.html",
+      "subject": "【魔兽管家】找回密码验证码",
+      "sha256": "d70485571a201b3994d23e384d10559245e66056a00c433d339bc2dc384fb9f3"
+    },
+    {
+      "slot": "PASSWORD_CHANGED_NOTIFICATION",
+      "file": "password-changed-notification.html",
+      "subject": "【魔兽管家】密码修改成功安全提醒",
+      "sha256": "23ca52437d767c0eb9688f574356c2f983b00fef2758c96d41d2c0dd1aaf5088"
+    }
+  ]
+}

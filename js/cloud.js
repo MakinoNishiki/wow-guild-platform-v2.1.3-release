@@ -23,9 +23,41 @@
   let userGuilds = [];          // 用户所属的所有公会
   let isCloudMode = false;      // 是否启用云端模式
   let configLoaded = false;
+  let authEmail = null;
+  let authEmailEnabled = false;
+  let authListenerReady = false;
+  let signedInBusiness = null;
+  let signedInBusinessUser = null;
+  let authInitPromise = null;
+  let authIntent = 0;
+  let authTransition = Promise.resolve();
+  let passwordLogin = null;
+  let localSignOut = false;
+
+  function transitionAuth(action) {
+    const locked = () => window.navigator?.locks
+      ? window.navigator.locks.request('wow-butler-auth-transition',action) : action();
+    const next = authTransition.then(locked,locked);
+    authTransition = next.catch(() => {});
+    return next;
+  }
+  function cancelledAuth() { return Object.assign(new Error('cancelled'), { code:'cancelled' }); }
+  async function signOutMain(options) {
+    localSignOut = true;
+    try { return await supabaseClient.auth.signOut(options); }
+    finally { localSignOut = false; }
+  }
+
+  // ---- REQ-227：复用一个主客户端；临时客户端不写主存储、不消费 URL ----
+  function initSupabase() {
+    if (authInitPromise) return authInitPromise;
+    if (supabaseClient) return Promise.resolve(supabaseClient);
+    if (!authInitPromise) authInitPromise = initializeSupabase().finally(() => { authInitPromise = null; });
+    return authInitPromise;
+  }
 
   // ---- 初始化 Supabase 客户端 ----
-  async function initSupabase() {
+  async function initializeSupabase() {
     if (supabaseClient) return supabaseClient;
 
     const t0 = performance.now(); // BUG-030（任务书 #12 补丁）：诊断埋点
@@ -50,8 +82,16 @@
           persistSession: true,
           storage: localStorage,
           storageKey: 'wow_raid_supabase',
+          detectSessionInUrl: false,
         },
       });
+
+      try {
+        const response = await fetch('/api/auth-email-config', { cache:'no-store' });
+        const flags = response.ok ? await response.json() : {};
+        authEmailEnabled = flags.enabled === true && !!window.AuthEmailService;
+      } catch { authEmailEnabled = false; }
+      if (authEmailEnabled) configureAuthEmail(config);
 
       configLoaded = true;
       console.debug(`[diag] initSupabase ok ${Math.round(performance.now() - t0)}ms`);
@@ -60,6 +100,49 @@
       console.error('[diag] initSupabase FAIL:', e);
       return null;
     }
+  }
+
+  function configureAuthEmail(config) {
+    let serial = 0;
+    authEmail = window.AuthEmailService.createAuthEmail({
+      main:supabaseClient, getUserId:() => currentUser?.id || null,
+      canCoordinate:() => typeof window.navigator?.locks?.request === 'function',
+      promote: (tokens, valid) => transitionAuth(async () => {
+        if (!valid() || currentUser) throw cancelledAuth();
+        const existing = await supabaseClient.auth.getSession();
+        if (existing.error || existing.data?.session || !valid() || currentUser) throw cancelledAuth();
+        const result = await supabaseClient.auth.setSession(tokens);
+        if (!valid()) {
+          await signOutMain({ scope:'local' });
+          throw cancelledAuth();
+        }
+        return result;
+      }),
+      makeClient:() => window.supabase.createClient(config.url, config.anonKey, { auth:{
+        persistSession:false, autoRefreshToken:false, detectSessionInUrl:false,
+        storageKey:'wow_raid_auth_temporary_' + Date.now() + '_' + (++serial) + '_' + Math.random().toString(36).slice(2),
+      } }),
+      onGlobalSignOut:async id => {
+        await clearAuthEmailUser(id);
+        authChannel?.postMessage({ type:'password_changed', userId:id });
+      },
+    });
+  }
+
+  // 只广播账号标识；恢复 A 不清理主客户端中的 B，不广播任何凭据。
+  const authChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('wow-butler-auth-events') : null;
+  if (authChannel) authChannel.onmessage = event => {
+    if (authEmailEnabled && event.data?.type === 'password_changed') {
+      clearAuthEmailUser(event.data.userId).catch(() => {});
+    }
+  };
+  function clearAuthEmailUser(userId) {
+    return transitionAuth(async () => {
+      const { data } = await supabaseClient.auth.getSession();
+      if (data?.session?.user.id !== userId) return;
+      const { error } = await signOutMain({ scope:'local' });
+      if (error) throw Object.assign(new Error('local_cleanup_failed'), { code:'local_cleanup_failed' });
+    });
   }
 
   // ---- 获取当前 access_token ----
@@ -169,7 +252,8 @@
 
   // ---- 认证监听 ----
   function setupAuthListener() {
-    if (!supabaseClient) return;
+    if (!supabaseClient || authListenerReady) return;
+    authListenerReady = true;
 
     // BUG-029/030（任务书 #12 补丁）：onAuthStateChange 回调触发期间 supabase-js 持有
     // auth 锁，回调里直接 await 长链路（loadUserGuilds/selectGuild/loadCloudData）时，
@@ -178,7 +262,11 @@
     supabaseClient.auth.onAuthStateChange((event, session) => {
       console.debug(`[diag] auth event: ${event}`);
       if (event === 'SIGNED_IN' && session) {
+        if (passwordLogin && (passwordLogin.intent !== authIntent
+          || passwordLogin.email !== session.user.email?.toLowerCase())) return;
+        if (authEmailEnabled && !session.user.email_confirmed_at) return;
         if (currentUser?.id && currentUser.id !== session.user.id) {
+          currentTagNum = null;
           currentGuild = currentMembership = null;
           userGuilds = [];
           window.Workspaces?.clearProfile();
@@ -187,13 +275,16 @@
         }
         currentUser = session.user;
         window.ResourceAdmin?.syncAccess();
-        setTimeout(() => { onUserSignedIn(); }, 0);
+        setTimeout(() => { onUserSignedIn().catch(() => {}); }, 0);
       } else if (event === 'SIGNED_OUT') {
+        if (!localSignOut) authIntent++;
         currentUser = null;
+        currentTagNum = null;
         window.ResourceAdmin?.syncAccess();
         currentGuild = null;
         currentMembership = null;
         userGuilds = [];
+        signedInBusiness = signedInBusinessUser = null;
         onUserSignedOut();
       } else if (event === 'TOKEN_REFRESHED') {
         currentUser = session ? session.user : null;
@@ -203,12 +294,29 @@
   }
 
   // ---- 登录 ----
-  async function cloudSignIn(email, password) {
+  function cloudSignIn(email, password) {
+    const intent = ++authIntent;
+    return transitionAuth(() => signInOperation(email,password,intent));
+  }
+  async function signInOperation(email, password, intent) {
+    if (intent !== authIntent) throw cancelledAuth();
     const client = await initSupabase();
     if (!client) throw new Error('云端服务不可可用');
-
-    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    passwordLogin = { intent, email:email.toLowerCase() };
+    let result;
+    try { result = await client.auth.signInWithPassword({ email, password }); }
+    finally { passwordLogin = null; }
+    if (intent !== authIntent) {
+      await signOutMain({ scope:'local' });
+      throw cancelledAuth();
+    }
+    const { data, error } = result;
     if (error) throw error;
+
+    if (authEmailEnabled && (!data.session || !data.user?.email_confirmed_at)) {
+      await signOutMain({ scope:'local' });
+      throw Object.assign(new Error('email_not_confirmed'), { code:'email_not_confirmed' });
+    }
 
     currentUser = data.user;
     isCloudMode = true;
@@ -220,6 +328,7 @@
   async function cloudSignUp(email, password, displayName) {
     const client = await initSupabase();
     if (!client) throw new Error('云端服务不可可用');
+    if (authEmailEnabled) return authEmail.register(email, password, displayName);
 
     const { data, error } = await client.auth.signUp({
       email,
@@ -230,36 +339,32 @@
     });
     if (error) throw error;
 
-    let user = data.user;
-    if (!user && data.session) {
-      user = data.session.user;
-    }
-    if (!user) {
-      const { data: sessionData } = await client.auth.getSession();
-      if (sessionData?.session?.user) {
-        user = sessionData.session.user;
-      }
-    }
+    const user = data.session?.user;
 
     if (user) {
       currentUser = user;
       isCloudMode = true;
       await onUserSignedIn();
-    } else {
-      isCloudMode = true;
     }
     return data;
   }
 
   // ---- 登出 ----
-  async function cloudSignOut() {
+  function cloudSignOut() {
+    authIntent++;
+    if (authEmail && !authEmail.state().passwordChanged) authEmail.cancel().catch(() => {});
+    return transitionAuth(signOutOperation);
+  }
+  async function signOutOperation() {
     if (!supabaseClient) return;
-    await supabaseClient.auth.signOut();
+    const { error } = await signOutMain({ scope:'global' });
+    if (error) throw error;
     currentUser = null;
     currentGuild = null;
     currentMembership = null;
     userGuilds = [];
     currentTagNum = null; // REQ-094：玩家ID 数字段随会话清除
+    signedInBusiness = signedInBusinessUser = null;
     isCloudMode = false;
     onUserSignedOut();
   }
@@ -302,20 +407,25 @@
   function pickTagNum() { return 10000 + Math.floor(Math.random() * 90000); }
   async function ensureTagNum() {
     if (!isCloudMode || !currentUser || !supabaseClient) return null;
+    const userId = currentUser.id;
+    const stillCurrent = () => currentUser?.id === userId && isCloudMode;
     try {
       const { data: row } = await supabaseClient
-        .from('user_profiles').select('tag_num').eq('user_id', currentUser.id).maybeSingle();
+        .from('user_profiles').select('tag_num').eq('user_id', userId).maybeSingle();
+      if (!stillCurrent()) return null;
       if (row && row.tag_num) { currentTagNum = row.tag_num; return currentTagNum; }
       for (let attempt = 0; attempt < 5; attempt++) {
         const candidate = pickTagNum();
         if (!row) {
           // 无资料行：插入建行（23505 = tag_num 撞车或并发建行）
           const { error } = await supabaseClient
-            .from('user_profiles').insert({ user_id: currentUser.id, tag_num: candidate });
+            .from('user_profiles').insert({ user_id: userId, tag_num: candidate });
+          if (!stillCurrent()) return null;
           if (!error) { currentTagNum = candidate; return currentTagNum; }
           if (error.code === '23505') {
             const { data: reread } = await supabaseClient
-              .from('user_profiles').select('tag_num').eq('user_id', currentUser.id).maybeSingle();
+              .from('user_profiles').select('tag_num').eq('user_id', userId).maybeSingle();
+            if (!stillCurrent()) return null;
             if (reread && reread.tag_num) { currentTagNum = reread.tag_num; return currentTagNum; }
             continue; // 撞号重试
           }
@@ -325,7 +435,8 @@
         // 有行缺号：仅当仍为空时写入（并发双标签页不互覆盖）
         const { data: upd, error } = await supabaseClient
           .from('user_profiles').update({ tag_num: candidate })
-          .eq('user_id', currentUser.id).is('tag_num', null).select('tag_num');
+          .eq('user_id', userId).is('tag_num', null).select('tag_num');
+        if (!stillCurrent()) return null;
         if (error) {
           if (error.code === '23505') continue; // 撞号重试
           console.warn('[tag_num] 分配失败:', error);
@@ -333,7 +444,8 @@
         }
         if (upd && upd.length) { currentTagNum = upd[0].tag_num; return currentTagNum; }
         const { data: reread } = await supabaseClient
-          .from('user_profiles').select('tag_num').eq('user_id', currentUser.id).maybeSingle();
+          .from('user_profiles').select('tag_num').eq('user_id', userId).maybeSingle();
+        if (!stillCurrent()) return null;
         if (reread && reread.tag_num) { currentTagNum = reread.tag_num; return currentTagNum; }
       }
       console.warn('[tag_num] 5 次碰撞重试均未成功，登录后下次再试');
@@ -379,12 +491,27 @@
     if (!client) return null;
 
     const { data: { user } } = await client.auth.getUser();
+    if (authEmailEnabled && user && !user.email_confirmed_at) {
+      await client.auth.signOut({ scope:'local' });
+      return null;
+    }
     currentUser = user;
     return user;
   }
 
   // ---- 用户登录后加载公会列表 ----
-  async function onUserSignedIn() {
+  function onUserSignedIn() {
+    if (!currentUser) return Promise.resolve();
+    if (signedInBusinessUser === currentUser.id && signedInBusiness) return signedInBusiness;
+    signedInBusinessUser = currentUser.id;
+    const pending = initializeSignedInBusiness().catch(error => {
+      if (signedInBusiness === pending) signedInBusiness = signedInBusinessUser = null;
+      throw error;
+    });
+    signedInBusiness = pending;
+    return signedInBusiness;
+  }
+  async function initializeSignedInBusiness() {
     if (!currentUser) return;
     isCloudMode = true;
     const signInUserId = currentUser.id; // BUG-045：竞态守卫锚点
@@ -409,7 +536,8 @@
         showAppView();
       }
     } catch (e) {
-      console.error('加载公会列表失败', e);
+      console.warn('[auth] 业务初始化未完成，可重试');
+      throw e;
     }
   }
 
@@ -2242,6 +2370,9 @@
       return data;
     },
     getAccessToken: getAccessToken,
+    authEmailEnabled: () => authEmailEnabled,
+    getAuthEmail: () => authEmail,
+    completeEmailRegistration: async () => { await getCurrentUser(); await onUserSignedIn(); },
     // 用户中心
     getUserProfile: getUserProfile,
     saveUserProfile: saveUserProfile,

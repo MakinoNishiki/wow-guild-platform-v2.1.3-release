@@ -1,6 +1,10 @@
 # OpenSpec 文档结构与工作边界
 
-2026-12-05新增独立Change `changes/add-email-service/`（REQ-226），含proposal、design、tasks、specs/email-delivery/spec.md及[目录说明](../changes/add-email-service/docs/README.md)。初次规划后人工审查通过，已授权规范修订及apply一期开发；与资源管理Change独立，不修改主specs，不archive。最新开发及自测状态见tasks与REQ-226交付记录，真实发信、部署及运营验收分别记录。
+2026-12-06最终上线准备：REQ-226正式验收并归档到openspec/changes/archive/2026-12-06-add-email-service，主规格email-delivery已合入11条Requirement。REQ-227基础SMTP人审通过，4/7简化验收被接受，第3封/公共邮件Delivered已人工补证；不再隔离补发。47账号邮箱归属未知由运营接受风险，本期全部数据保持，不专项核验；生产入口/有效配置/RLS-RPC/IP/共享额度仍须核对。完整流程留受控上线联调，REQ-227不归档，不改生产、不提交推送或部署。执行入口：scripts/auth-email-live/docs/launch.md。下文为各阶段历史，不覆盖本裁定。
+
+2026-12-06 `changes/integrate-auth-email/`（REQ-227）准备阶段已验收，原生核心323断言通过并完成服务器测试产物清理。现已授权网站apply并完成代码接入/主站增量测试；保留方案A、OTP原生恢复类及近期豁免，生产默认关闭。21 Requirement/45 Scenario/27tasks的实现与未验门禁分开记录，详见[报告/核查/验收索引](../changes/integrate-auth-email/docs/README.md)。47历史邮箱归属、原始入口/业务权限、原生增量及SMTP真实联调仍阻断启用，未生产操作/真实发信/提交/部署；两个Change均不archive。
+
+2026-12-05新增独立Change `changes/add-email-service/`（REQ-226），含proposal、design、tasks、specs/email-delivery/spec.md及[目录说明](../changes/archive/2026-12-06-add-email-service/docs/README.md)。初次规划后人工审查通过，已授权规范修订及apply一期开发；与资源管理Change独立，不修改主specs，不archive。最新开发及自测状态见tasks与REQ-226交付记录，真实发信、部署及运营验收分别记录。
 
 2026-12-03：使用本机 OpenSpec 2.2.0 初始化，工具集选择 `none`；不覆盖既有 AGENTS 或安装代理配置。本目录负责行为规格与开发任务，不保存资源二进制、账号备份或服务器密钥。
 
