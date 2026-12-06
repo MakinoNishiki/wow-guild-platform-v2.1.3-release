@@ -38,9 +38,9 @@ OTP采用单个文本框、inputmode=numeric、autocomplete=one-time-code，保�
 
 原生密码更新成功通知由Auth触发；界面不显示未经证实的“邮件已送达”。近期无需OTP和旧session补码都需交互验收，不能因新增OTP字段恢复“每次必填”的冲突目标。Turnstile如后续采用，沿用原生校验和Vanilla JS，先补网络失败/键盘状态评审，本轮不创建控件。
 
-需要新增控件时先登记局部规范，禁写全局样式覆盖既有表单。状态矩阵覆盖default、hover、focus-visible、active、disabled、loading、error、empty、expanded（不适用项说明）；密码与验证码未保存状态按现有脏表单规则确认离开。独立稿位于[查看说明](../../../../design-plans/req227-auth-email/docs/README.md)，真实Chrome已检查三流程、错误/冷却/退出及两档桌面，证据见preparation-report。原型没有网络延时，尚不能代表正式loading或Auth竞态验收；人审通过才落地主站，不把源码审计或原型自测当运营验收。
+需要新增控件时先登记局部规范，禁写全局样式覆盖既有表单。状态矩阵覆盖default、hover、focus-visible、active、disabled、loading、error、empty、expanded（不适用项说明）；密码与验证码未保存状态按现有脏表单规则确认离开。独立稿位于[查看说明](../../../../../design-plans/req227-auth-email/docs/README.md)，真实Chrome已检查三流程、错误/冷却/退出及两档桌面，证据见preparation-report。原型没有网络延时，尚不能代表正式loading或Auth竞态验收；人审通过才落地主站，不把源码审计或原型自测当运营验收。
 # 2026-12-06 主站实现与验证补记
 
 准备阶段可点击稿已由运营验收，本轮获准主站apply。复用原有暗金auth/uc类、密码规则与账号菜单，不新增视觉体系。实际主站Chrome注册→验码、普通/旧会话改密、A恢复/B保留及B后续改密、编辑/刷新/429等34项；1366×768和1920×1080验证码面板无视口溢出，已查看1920恢复错误截图。用真实本机页面/SDK，Auth HTTP是合成替身，真实发信/原生业务权限不算通过。无移动端扩展、动画库或npm依赖。
 
-四处代码审查问题已修复；真实控制台存在负例HTTP/外网阻断噪音，pageerror0。最终范围、证据和演示见[实施报告](../../../../docs/REQ-227-网站认证实现与验收.md)。以下保留准备阶段源码审计。
+四处代码审查问题已修复；真实控制台存在负例HTTP/外网阻断噪音，pageerror0。最终范围、证据和演示见[实施报告](../../../../../docs/REQ-227-网站认证实现与验收.md)。以下保留准备阶段源码审计。

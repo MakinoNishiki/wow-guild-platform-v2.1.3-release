@@ -87,7 +87,7 @@ postgres:17.6-alpine、node:22.16.0-alpine均返回preexisting，因此保留。
 ## Change状态与验证
 
 - [add-email-service/tasks.md](../../../openspec/changes/archive/2026-12-06-add-email-service/tasks.md)：22/22开发任务；本轮真实公共邮件受理与收件已记录，独立Delivered待核对。开发任务完成不代表所有生产验收完成。
-- [integrate-auth-email/tasks.md](../../../openspec/changes/integrate-auth-email/tasks.md)：9/27整项任务完成；其余组合项含生产事实、真实邮件完整流程或未覆盖故障场景，继续保留未勾选，不以局部成功代替整项完成。
+- [integrate-auth-email/tasks.md](../../../openspec/changes/archive/2026-12-07-integrate-auth-email/tasks.md)：9/27整项任务完成；其余组合项含生产事实、真实邮件完整流程或未覆盖故障场景，继续保留未勾选，不以局部成功代替整项完成。
 - 本轮仅整理脱敏报告、修正tasks清理状态并同步目录索引，不修改业务代码或任务勾选。OpenSpec严格校验及文档检查结果以本次交付输出为准。
 
 详细分阶段记录保留在[准备与执行记录](preparation.md)、[单封与清理记录](public-one.md)。本报告提供最终状态，历史记录中的旧预算、待授权或待清理描述不作为当前操作指令。

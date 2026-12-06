@@ -1,5 +1,7 @@
 # REQ-227 生产上线操作历史与验收入口
 
+2026-12-07最终裁定：运营批准G1必要受限原生审计完整邮箱/不可配置消除原生行为的有限例外，密码/验证码/令牌/Key及网站脱敏保护不放宽；G1实际审计ACL、日志传播与保留策略未知，已列明维护核查。O1–O5按风险/责任/触发/后续验收条件正式移交，不标测试通过。7.3/7.5完成验收处置，当前27/27，允许正式归档及同步三项主specs。风险接受不等于风险消除，BUG-148/历史47/原生会话边界/Turnstile既有决定不变。最终依据见docs/REQ-227-最终集成与上线技术验收.md首节；下文未批准/25或21任务状态均为历史。
+
 2026-12-07归档收尾：生产发布/人工三流程已验，不再执行本单旧部署命令。新增轻量回退算法演练9项通过（真实临时Git/Node，Docker/健康替身），不称生产整栈回退通过。当前25/27，G1原生受限审计完整邮箱及上游错误/原始API差异仍需裁定；7.3/7.5未完成，不归档、不push。模板缓存/默认回退和风险处置见docs/REQ-227-最终集成与上线技术验收.md。
 2026-12-07生产收尾：用户回传已上线28f64249d00885dec8536fc9bd7537a8afb6d661，后续83d1781821e2e547cd5197bf258695462788a18b仅4份文档变化（用户核对，非本轮独立Git比较）。四模板公网/容器HTTPS与SHA通过，Auth原镜像仅定点重建、32项变量校验通过，SMTP与确认关闭已生效；可信IP真实覆盖、防伪造、原生限流配置及8443关闭已确认；网站6/600/60启用、.env404，用户确认注册/改密/找回/历史兼容通过；维护解除且保留可信头，API根404。上述为用户生产回传，不称代理本轮实测。生产旧会话/global跨标签/限流压力/实际邮件数与逐封Delivered/解除维护后手机公网仍无独立证据。新授权最多6封，不等于6封实发；47归属风险、原生会话边界、Turnstile暂缓和BUG-148延期沿用。本轮任务21/27，2.2/2.4/3.3/6.2/7.3/7.5仍有未明确移交的交付缺口，归档条件未满足；不archive、不写主specs。最终审计以docs/REQ-227-最终集成与上线技术验收.md当前首节为准，后文均历史采样。
 
@@ -188,7 +190,7 @@ docker compose -f docker-compose.yml up -d --no-deps --force-recreate auth
 docker inspect --format 'status={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' supabase-auth
 ```
 
-不重建DB/Kong/整套Supabase，不拉新Auth镜像。Auth健康通过后，仅运行已有[非敏感配置白名单核查第2节](../../../openspec/changes/integrate-auth-email/docs/read-only-checks.md)回读目标；不printenv全部、不输出SMTP密码。确认Docker环境修改真正进入容器。复核可信头/无发信入口行为，UNSET不能算目标已生效。
+不重建DB/Kong/整套Supabase，不拉新Auth镜像。Auth健康通过后，仅运行已有[非敏感配置白名单核查第2节](../../../openspec/changes/archive/2026-12-07-integrate-auth-email/docs/read-only-checks.md)回读目标；不printenv全部、不输出SMTP密码。确认Docker环境修改真正进入容器。复核可信头/无发信入口行为，UNSET不能算目标已生效。
 
 ## 6. 网站受控启用（W，先签核再true）
 

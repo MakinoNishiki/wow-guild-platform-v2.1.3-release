@@ -1,5 +1,7 @@
 # 原生Auth邮件配置与运行设计
 
+2026-12-07最终裁定：运营批准G1必要受限原生审计完整邮箱/不可配置消除原生行为的有限例外，密码/验证码/令牌/Key及网站脱敏保护不放宽；G1实际审计ACL、日志传播与保留策略未知，已列明维护核查。O1–O5按风险/责任/触发/后续验收条件正式移交，不标测试通过。7.3/7.5完成验收处置，当前27/27，允许正式归档及同步三项主specs。风险接受不等于风险消除，BUG-148/历史47/原生会话边界/Turnstile既有决定不变。最终依据见docs/REQ-227-最终集成与上线技术验收.md首节；下文未批准/25或21任务状态均为历史。
+
 2026-12-07机制补证：固定Auth模板获取失败有旧缓存则保留旧版，冷缓存会回退默认模板/主题；不能以网站503断言停止发信。模板异常判验收失败、授权后在权威入口暂停并恢复已验证固定URL/主题/指纹，不能关闭确认或原密码验证。临时Git/Node算法演练9项通过，容器/健康为替身，不代表生产整栈回退已演练。原生审计含完整邮箱是G1未批准隐私门禁，关闭SMTP协议日志不足以满足脱敏。详见最终验收报告；本轮不执行任何生产操作。
 2026-12-07生产收尾：用户回传已上线28f64249d00885dec8536fc9bd7537a8afb6d661，后续83d1781821e2e547cd5197bf258695462788a18b仅4份文档变化（用户核对，非本轮独立Git比较）。四模板公网/容器HTTPS与SHA通过，Auth原镜像仅定点重建、32项变量校验通过，SMTP与确认关闭已生效；可信IP真实覆盖、防伪造、原生限流配置及8443关闭已确认；网站6/600/60启用、.env404，用户确认注册/改密/找回/历史兼容通过；维护解除且保留可信头，API根404。上述为用户生产回传，不称代理本轮实测。生产旧会话/global跨标签/限流压力/实际邮件数与逐封Delivered/解除维护后手机公网仍无独立证据。新授权最多6封，不等于6封实发；47归属风险、原生会话边界、Turnstile暂缓和BUG-148延期沿用。本轮任务21/27，2.2/2.4/3.3/6.2/7.3/7.5仍有未明确移交的交付缺口，归档条件未满足；不archive、不写主specs。最终审计以docs/REQ-227-最终集成与上线技术验收.md当前首节为准，后文均历史采样。
 
@@ -19,11 +21,11 @@
 
 新增单文件public_only.py，复用服务器首轮冻结邮件源码和固定Node镜像，只启动一个临时Node容器，无Auth/DB/新网络，不读.env或真实Key；Key仅操作者后续隐藏输入，不进入命令参数/配置/证据，容器环境随清理销毁。一次发信自动输出Resend UUID；不在CLI录入回执，供应商Delivered与人工收件事后独立核对，未回传时保持pending_manual。共享O_EXCL预算标记防三封/单封方案叠加，失败未知不重试。
 
-新增合成测试6/6、独立只读审查无剩余P1/P2；无真实Docker/发信，等待用户运行单封入口。不会提交、推送、部署或archive。详见[单封操作说明](../../../../scripts/auth-email-live/docs/public-one.md)。
+新增合成测试6/6、独立只读审查无剩余P1/P2；无真实Docker/发信，等待用户运行单封入口。不会提交、推送、部署或archive。详见[单封操作说明](../../../../../scripts/auth-email-live/docs/public-one.md)。
 
 2026-12-06补测准备：用户在确认认证邮件基础接入成功后要求继续。保留首轮已通过的注册验码/近期安全通知，不重发。第3封旧会话码仅补录已有投递/收件证明；新环境只发找回码、找回成功通知、REQ-226公邮3封，累计3+3=6，不超过原授权7。原先5封/累计8的完整补齐方案不采用；旧会话完整真实改密链仍未验，不因此勾选完整验收。实际补测尚未运行，未追加真实发送。
 
-新工具修复回执格式错误：只重新输入UUID/PASS，不重发；网络/发信失败、未知结果和STOP仍停止。补测必须读取首轮安全evidence、继承3槽、单次上限3；一次性预算标记防止中断后重领，禁用整套7封重跑，旧邮件ID不得复用为新证明。仅在新Auth用原生管理接口建立不发信的合成账号，不连接生产或读取真实密钥。见[三封补测操作单](../../../../scripts/auth-email-live/docs/remaining.md)。
+新工具修复回执格式错误：只重新输入UUID/PASS，不重发；网络/发信失败、未知结果和STOP仍停止。补测必须读取首轮安全evidence、继承3槽、单次上限3；一次性预算标记防止中断后重领，禁用整套7封重跑，旧邮件ID不得复用为新证明。仅在新Auth用原生管理接口建立不发信的合成账号，不连接生产或读取真实密钥。见[三封补测操作单](../../../../../scripts/auth-email-live/docs/remaining.md)。
 
 ## 本轮真实SMTP部分成功（当前状态）
 
@@ -31,23 +33,23 @@
 
 本轮授权预算7封，已触发3封、不自动重发或扩大；原栈已cleanup completed且既有容器状态不变，退出1。state=/tmp/req227-smtp-lmcgg4wh、project=req227smtp_92f7bdb27b17，源码目录=/tmp/req227-smtp-bundle.Pq6Lok；剩余私有状态/源码/ZIP/候选镜像保留至定点清理，不声称文件已清除。生产及47账号门禁继续保留，不提交/推送/部署/archive。
 
-2026-12-06新阶段：REQ-227最终隔离集成及清理已获人工验收，不再重跑。已准备独立真实Resend联调工具：原生Auth SMTP6封+REQ-226公共REST1封，合计7封、逐封人工触发、不重试。当前仅工具/文档和合成护栏准备，实际建栈、Key注入、发信、投递和人工收件均未执行，等待本轮明确授权；生产/历史47门禁继续保留。不提交/推送/部署/archive。见[准备交付](../../../../scripts/auth-email-live/docs/preparation.md)及[最短操作单](../../../../scripts/auth-email-live/docs/runbook.md)。
+2026-12-06新阶段：REQ-227最终隔离集成及清理已获人工验收，不再重跑。已准备独立真实Resend联调工具：原生Auth SMTP6封+REQ-226公共REST1封，合计7封、逐封人工触发、不重试。当前仅工具/文档和合成护栏准备，实际建栈、Key注入、发信、投递和人工收件均未执行，等待本轮明确授权；生产/历史47门禁继续保留。不提交/推送/部署/archive。见[准备交付](../../../../../scripts/auth-email-live/docs/preparation.md)及[最短操作单](../../../../../scripts/auth-email-live/docs/runbook.md)。
 
-第五轮真实隔离SDK安全链42/0、ready2/0、schema3/0、EXIT0；全局退出读写矩阵、跨账号RLS/RPC与recovery真实权限已验证。复用前轮原生TTL/24h/重发/消费、direct49/0、limits4/0和已接受323/218/34，不累加重复前置。Node缓存及access JWT有限残留按实测记录，生产等价性、47归属、真实SMTP/IP/额度门禁继续保留。测试栈已清理、既有容器不变，最后16个登记路径及两张新增测试镜像已回传completed，生产Auth及0B锁保留。详见[最终报告](../../../../docs/REQ-227-最终集成与上线技术验收.md)。下文旧轮次是历史采样。
+第五轮真实隔离SDK安全链42/0、ready2/0、schema3/0、EXIT0；全局退出读写矩阵、跨账号RLS/RPC与recovery真实权限已验证。复用前轮原生TTL/24h/重发/消费、direct49/0、limits4/0和已接受323/218/34，不累加重复前置。Node缓存及access JWT有限残留按实测记录，生产等价性、47归属、真实SMTP/IP/额度门禁继续保留。测试栈已清理、既有容器不变，最后16个登记路径及两张新增测试镜像已回传completed，生产Auth及0B锁保留。详见[最终报告](../../../../../docs/REQ-227-最终集成与上线技术验收.md)。下文旧轮次是历史采样。
 
 最终集成补充门禁：目标Auth须只读确认GOTRUE_JWT_DEFAULT_GROUP_NAME与GOTRUE_JWT_AUD为项目预期authenticated，并验证新合成用户JWT的普通数据库role能进入PostgREST。固定版本的默认组为空不是自动authenticated；网站用户的app_metadata.role（超管授权）与此数据库普通角色不同。生产有效值尚未回传，不从隔离修正推定，不批量修改历史用户role/确认状态，不改JWT密钥或数据库授权来替代核查。
 
 ## 最终集成操作补充
 
-本轮新七服务profile和精确清理使用[scripts/auth-email-integration](../../../../scripts/auth-email-integration/docs/README.md)，不重跑旧323矩阵。实际运行容器image ID查digest，check只adapt候选Caddy不reload；848MiB/1.45CPU，资源预检回传不是run授权。历史47按[逐个双证明处置](../../../../scripts/auth-email-integration/docs/history-operations.md)，真实SMTP6封预算/独立配置、模板先发布、Auth与网站协调启用、回滚见[发布操作单](../../../../scripts/auth-email-integration/docs/release-and-smtp.md)。本轮不操作生产、发信或真实账号；捕获internal栈不能直接改成真实SMTP。
+本轮新七服务profile和精确清理使用[scripts/auth-email-integration](../../../../../scripts/auth-email-integration/docs/README.md)，不重跑旧323矩阵。实际运行容器image ID查digest，check只adapt候选Caddy不reload；848MiB/1.45CPU，资源预检回传不是run授权。历史47按[逐个双证明处置](../../../../../scripts/auth-email-integration/docs/history-operations.md)，真实SMTP6封预算/独立配置、模板先发布、Auth与网站协调启用、回滚见[发布操作单](../../../../../scripts/auth-email-integration/docs/release-and-smtp.md)。本轮不操作生产、发信或真实账号；捕获internal栈不能直接改成真实SMTP。
 
 ## 2026-12-06 网站实施交付
 
-本轮已获网站apply授权并完成接入，生产未执行。无密钥的完整示例为 [网站开关](../../../../lib/auth-email/docs/website.env.example)、[SMTP插值](../../../../lib/auth-email/docs/auth-smtp.env.example)、[已有Auth Compose映射候选](../../../../lib/auth-email/docs/auth-compose.override.example.yml)。网站 `/api/auth-email-config` 默认关闭；四项生产签核只是人工门禁，不自动证明历史归属/入口/会话/SMTP已安全。旧公共REST模块配置不改。
+本轮已获网站apply授权并完成接入，生产未执行。无密钥的完整示例为 [网站开关](../../../../../lib/auth-email/docs/website.env.example)、[SMTP插值](../../../../../lib/auth-email/docs/auth-smtp.env.example)、[已有Auth Compose映射候选](../../../../../lib/auth-email/docs/auth-compose.override.example.yml)。网站 `/api/auth-email-config` 默认关闭；四项生产签核只是人工门禁，不自动证明历史归属/入口/会话/SMTP已安全。旧公共REST模块配置不改。
 
 固定模板源码/manifest未变，现有Node提供 `/auth-email/req227-v1/` 四文件窄路由；校验SHA，immutable缓存，漂移503。当前只在本机测试，不是已发布地址。实际模板主机/负责人/TLS可达、Auth抓取缓存/失败回退仍待验。发布后不覆盖既有版本；后续改文案须增加新版本并保留旧路由/四文件，不能仅更新manifest导致旧URL内容漂移。
 
-历史47账号安全处置、直接Auth入口清单、部署/回退顺序及真实6封预算见[网站实施报告](../../../../docs/REQ-227-网站认证实现与验收.md)。不批量改历史账号。SMTP/恢复开放前必须处理recover/otp/magiclink/GET和POST verify及email/identity旁路；原生不能以网页名单逐账号关闭恢复，不能仅按type标签宣称用途隔离，暂不整体启用。
+历史47账号安全处置、直接Auth入口清单、部署/回退顺序及真实6封预算见[网站实施报告](../../../../../docs/REQ-227-网站认证实现与验收.md)。不批量改历史账号。SMTP/恢复开放前必须处理recover/otp/magiclink/GET和POST verify及email/identity旁路；原生不能以网页名单逐账号关闭恢复，不能仅按type标签宣称用途隔离，暂不整体启用。
 
 新增原生边界用 fixtures/incremental.py，只补未执行的TTL/轮换/24h邻近/verify请求限制；现无Docker/安全远端连接，未执行。该profile固定JWT300秒/verify补充1每5分钟，仍由既有stack隔离护栏保护；cleanup必须用同一增量入口。精确秒边界、原始IP信任/多副本/REST-RLS-RPC、实际SMTP仍保留验收门禁。
 
@@ -55,7 +57,7 @@ Turnstile本轮暂缓，不新增secret/widget或网络依赖。原生verify/rea
 
 以下2026-12-05内容为原有配置与能力分析，状态以本节及最新evidence为准。
 
-2026-12-05：方案A及准备阶段已授权，当前四份候选源码见[模板目录](../../../../auth-email/docs/README.md)，隔离工具不接生产/真实SMTP。本文件配置映射仍未在生产执行；有效值未知，按[只读核查](read-only-checks.md)补证。
+2026-12-05：方案A及准备阶段已授权，当前四份候选源码见[模板目录](../../../../../auth-email/docs/README.md)，隔离工具不接生产/真实SMTP。本文件配置映射仍未在生产执行；有效值未知，按[只读核查](read-only-checks.md)补证。
 
 ## Configuration ownership
 
@@ -160,4 +162,4 @@ Auth取模板/缓存/失败默认回退需隔离实测；缺码/英文回退不�
 
 通用发码反馈：如果该邮箱可用于本次操作，我们会发送验证码，请检查收件箱及垃圾邮件。语法错误可提示，不前查注册用户。原始存在/不存在响应、SMTP错误/耗尽及时序仍测量；差异只说明风险和最小措施，不宣称绝对不可枚举，不借此新增网关。
 
-Auth审计/内置警告也可能含user_email或上游错误，不能只约束项目console。隔离核对日志字段和既有采集脱敏/关闭详细输出的配置；如无法满足秘密不入日志的红线则阻断并报告，不擅改源码。正常SDK会话存储保留；新增OTP临时状态/业务缓存/URL/埋点不存凭据。生产证据只安全类别、场景、关联ID、耗时和聚合，供应商个人日志不复制进仓库。
+Auth审计/内置警告可能含user_email或上游错误。2026-12-07运营批准必要且受控原生审计完整邮箱及现有官方配置无法消除行为的有限例外；核查依据与ACL/传播/保留未知项在最终验收报告G1表，不假称生产已核验。维护者在既有维护窗口核查并由运营确认访问人/保留期，不关闭必要审计或新建平台。项目console/业务日志仍严格脱敏；密码、验证码、令牌、Key泄漏或非批准公开传播仍为实质缺陷，须报告并另授权治理，不适用例外、不擅改源码。正常SDK会话存储保留；新增OTP临时状态/业务缓存/URL/埋点不存凭据。生产证据只安全类别、场景、关联ID、耗时和聚合，供应商个人日志不复制进仓库。
