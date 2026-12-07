@@ -1625,7 +1625,7 @@ function serveFile(res, filePath, req, searchKey) {
             const tag = key === searchKey ? 'h1' : 'h2';
             return `<${tag} data-page-heading="${key}"${attrs}>${body}</${tag}>`;
           })
-          .replace('id="pageTitle">首页', 'id="pageTitle">' + (searchKey === 'decor' ? '家宅图鉴' : '国服排行榜'));
+          .replace('id="pageTitle">首页', 'id="pageTitle">' + (searchKey === 'decor' ? '家宅图鉴' : '排行榜'));
       }
       res.writeHead(200, headers);
       res.end(data);
@@ -1885,7 +1885,10 @@ const server = http.createServer(async (req, res) => {
           ip_h: trackIpHash(ip),
           ref_dom: typeof body.ref_dom === "string" && body.ref_dom ? body.ref_dom : null,
           props: body.event === 'page_view'
-            ? (["nga","qq","wechat","bilibili"].includes(props.utm_source) ? {utm_source:props.utm_source} : {})
+            ? {
+                ...(["nga","qq","wechat","bilibili"].includes(props.utm_source) ? {utm_source:props.utm_source} : {}),
+                ...(body.page === "index:trial" && props.entry === "trial_invite" ? {entry:"trial_invite"} : {})
+              }
             : (["font_apply_success","raid_roster_apply"].includes(body.event) ? {} : props),
         };
         proxyToSupabase(
@@ -1984,8 +1987,9 @@ const server = http.createServer(async (req, res) => {
           { "content-type": "application/json" }, JSON.stringify(rpc === "analytics_overview" ? query : {
             ...query, p_exclude_uid: excludeSelf ? user.id : null, p_current_vid: excludeSelf ? currentVid : null
           }), (result) => {
-            if (rpc === "analytics_overview_channels" && result?.statusCode === 404 &&
+            if (rpc !== "analytics_overview" && result?.statusCode === 404 &&
                 /"code"\s*:\s*"PGRST202"/.test(result.body)) {
+              if (rpc === "analytics_overview_registrations") return summary("analytics_overview_channels");
               if (excludeSelf) return send(503, {error:"排除本人访问需要更新统计数据库。取消勾选可查看原始统计。"});
               return summary("analytics_overview"); // SQL 62 尚未部署，原统计仍可查。
             }
@@ -2001,7 +2005,7 @@ const server = http.createServer(async (req, res) => {
             res.end(result.body); // jsonb 原样透传
           }
         );
-        summary("analytics_overview_channels");
+        summary("analytics_overview_registrations");
       } catch (e) {
         console.error("[analytics] 查询端点异常:", e);
         send(500, { error: "统计服务暂不可用" });

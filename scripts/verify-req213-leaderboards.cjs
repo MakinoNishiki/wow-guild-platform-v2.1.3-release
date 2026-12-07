@@ -19,6 +19,18 @@ async function verify(browser,width,height) {
     await enter('#/team');
     await page.locator('.ia-tab[data-ia-tab=rankings]').click();
     await ready();
+    assert.deepEqual(await page.locator('.rb-scenes a').allTextContents(),['全球名人堂','国服名人堂','史诗钥石地下城','PvP 排行榜']);
+    for (const [id,label] of [['rbGlobal','全球名人堂'],['rbChina','国服名人堂']]) {
+      if (id==='rbChina') await page.locator('#rbChina').click();
+      await page.waitForFunction(label=>document.querySelector('#rbTitle').textContent.includes(label) && !document.querySelector('#rbScroll').hidden,label);
+      assert.equal(await page.locator('#'+id).getAttribute('aria-current'),'page');
+      assert.equal(await page.locator(rankRow).first().locator('td').first().innerText(),'1');
+      await page.locator('#rbNext').click();
+      assert.equal(await page.locator(rankRow).first().locator('td').first().innerText(),'26');
+      await page.locator('#rbPrev').click();
+    }
+    await page.locator('#rbPve').click();
+    await page.waitForFunction(()=>!document.querySelector('#rbScroll').hidden && document.querySelector('.rb-player'));
     assert.match(await page.locator('#rbTitle').innerText(),/诸王之眠.*阿比迪斯/);
     assert.ok(await page.locator(rankRow).count()>1);
     assert.ok(await page.locator('.rb-player').count()>=5);

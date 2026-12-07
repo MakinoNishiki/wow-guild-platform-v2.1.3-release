@@ -4630,6 +4630,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 /* ==================== REQ-141 访问统计看板（任务书 #55 WP2） ====================
    全部 .anx- 前缀作用域（数据中心「访问统计」tab 内），零泄漏；复用 .card 体系与 CSS 变量。 */
 .anx-controls {
+  --anx-control-height:36px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -4638,9 +4639,29 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 }
 .anx-range-group { display: flex; gap: 6px; flex-wrap: wrap; }
 .anx-date-pair { display: inline-flex; align-items: center; gap: 6px; }
-.anx-date { max-width: 150px; }
+.anx-controls :is(.anx-range-btn,.anx-date,.anx-select,.anx-query-btn) {
+  box-sizing:border-box;
+  height:var(--anx-control-height);
+  min-height:var(--anx-control-height);
+  padding:0 12px;
+  font-family:inherit;
+  font-size:13px;
+  line-height:1.4;
+}
+.anx-controls .date-zh-wrap, .anx-controls .anx-date { width:134px; }
+.anx-controls .anx-date {
+  background:var(--bg-input);
+  border:1px solid var(--border-color);
+  border-radius:5px;
+}
+.anx-controls .anx-date:disabled { opacity:.75; }
+.anx-controls .anx-range-btn { transition-property:color,background-color,border-color; }
+@media (max-width:600px) {
+  .anx-controls { --anx-control-height:44px; }
+  .anx-controls .date-zh-wrap, .anx-controls .anx-date { width:min(128px,31vw); }
+}
 .anx-date-sep { color: var(--text-muted); font-size: 12px; }
-.anx-select { width: auto; min-width: 96px; }
+.anx-controls .anx-select { width:auto; min-width:66px; max-width:100%; }
 .anx-query-btn { transition: transform 0.1s ease; }
 .anx-query-btn:active { transform: scale(0.97); }
 .anx-inline-err { color: var(--danger); font-size: 12px; }
@@ -4667,11 +4688,11 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 
 .anx-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
   gap: 16px;
   margin-bottom: 16px;
 }
-.anx-card { padding: 16px 20px; }
+.anx-cards > .anx-card { padding:16px 20px; margin:0; min-width:0; }
 .anx-card-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
 .anx-card-num { font-size: 26px; font-weight: 700; color: var(--gold); }
 .anx-card:nth-child(2) .anx-card-num { color: #39c5cf; }
@@ -4710,12 +4731,13 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 
 .anx-panels {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: start;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-auto-rows: 320px;
   gap: 16px;
 }
-.anx-panel { padding: 16px 20px; }
-.anx-banner-report { grid-column:1/-1; min-width:0; }
+.anx-panels > .anx-panel { padding:16px 20px; min-width:0; min-height:0; overflow:auto; margin:0; }
+.anx-invite-line { margin:0 0 12px; font-size:13px; color:var(--text-secondary); }
+.anx-invite-line strong { color:var(--text-primary); margin-inline-end:6px; }
 .anx-banner-report .anx-table td:first-child { overflow-wrap:anywhere; }
 .anx-banner-report .anx-table small { display:block; color:var(--text-secondary); }
 .anx-banner-report .anx-table :is(td,th):not(:first-child) { white-space:nowrap; }

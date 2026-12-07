@@ -22,12 +22,19 @@
     return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
   }
   const pageSize = 25;
+  const halls = {
+    'hall-global': {label:'全球名人堂', source:'暴雪美服官网', url:'https://worldofwarcraft.blizzard.com/en-us/worldsoul/us/leaderboards/hall-of-fame/mythic-raid/the-venomous-abyss'},
+    'hall-cn': {label:'国服名人堂', source:'魔兽世界国服官网', url:'https://wow.blizzard.cn/game/hall-of-fame/mythic-raid/#/'+encodeURIComponent('烈毒之渊')}
+  };
+  const regions = {us:'美洲及大洋洲',eu:'欧洲',cn:'中国大陆',kr:'韩国',tw:'中国台湾'};
+  const completedTime = new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+  let hall = null;
   const picks = {realm:'abbendis', dungeon:'249', classId:'6', specId:'250', faction:''};
   const minute = 60000;
   const recent = new Map();
   const pending = new Map();
   const keyFor = (resource,query) => resource+'?'+new URLSearchParams(query);
-  const ttl = resource => (resource==='params' || resource==='realms' ? 60 : 5)*minute;
+  const ttl = resource => (halls[resource] ? 15 : resource==='params' || resource==='realms' ? 60 : 5)*minute;
   const canPreview = result => result && Date.now()-result.readAt<30*minute;
   let displayed = null;
   let mode = null, lastMode = modes[0], serial = 0, page = 0, rows = [], classes = [], specs = [];
@@ -97,18 +104,23 @@
   }
   function paintPages() {
     const start = page*pageSize, pages = Math.ceil(rows.length/pageSize);
-    const headings = mode ? ['名次','评分','玩家','职业','阵营','服务器','胜场',mode.specialize?'比赛场次':'败场'] :
+    const headings = hall ? ['名次','公会','服务器',...(hall==='hall-global'?['地区']:[]),'完成时间（北京时间）'] :
+      mode ? ['名次','评分','玩家','职业','阵营','服务器','胜场',mode.specialize?'比赛场次':'败场'] :
       ['名次','钥石层数','用时','队伍','完成日期'];
     const header = make('tr');
     headings.forEach(label=>{ const th = make('th',label); th.scope='col'; header.append(th); });
     $('rbHeaders').replaceChildren(header);
     const trList = rows.slice(start,start+pageSize).map(row=>{
       const tr = make('tr');
-      const rank = mode ? row.rank : row.ranking;
+      const rank = mode || hall ? row.rank : row.ranking;
       const td = make('td',rank ?? '—');
       if (rank>0 && rank<=3) td.className='rb-medal';
       tr.append(td);
-      if (mode) {
+      if (hall) {
+        tr.append(make('td',row.guild),make('td',row.realm));
+        if (hall==='hall-global') tr.append(make('td',regions[row.region] || row.region));
+        tr.append(make('td',dateText(row.timestamp,completedTime)));
+      } else if (mode) {
         const cls = classes.find(c=>String(c.id)===String(row.class_id));
         const values = [row.rating,row.name,cls?.name,row.faction,row.realm?.name,row.won,mode.specialize?row.played:row.lost];
         values.forEach((v,i)=>{
@@ -148,7 +160,7 @@
     $('rbScroll').hidden = $('rbPagination').hidden = true;
     $('rbRows').replaceChildren();
     $('rbCount').textContent = $('rbStamp').textContent = '';
-    $('rbPeriod').textContent='国服正式服';
+    $('rbPeriod').textContent=hall ? '正式服 · 史诗团队副本' : '国服正式服';
   }
   function paintResult(key,result) {
     const {data,readAt}=result;
@@ -166,6 +178,29 @@
   async function load(focusKey) {
     const version = ++serial;
     const current = () => version===serial;
+    if (hall) {
+      const board=halls[hall];
+      clearStandings();
+      $('rbFilters').replaceChildren();
+      $('rbTitle').textContent='烈毒之渊 · '+board.label;
+      $('rbOfficial').href=board.url;
+      $('rbStatus').textContent='正在读取官方榜单…';
+      $('rbRetry').hidden=true;
+      try {
+        const result=await read(hall);
+        if (!current()) return;
+        rows=result.data.rows;
+        $('rbCount').textContent=rows.length+' 家公会';
+        $('rbStatus').textContent=rows.length?'':'暂无官方上榜记录。';
+        $('rbStamp').textContent='来源：'+board.source+' · 本站读取 '+dateText(result.readAt,cnTime)+'（北京时间）';
+        paintPages();
+      } catch {
+        if (!current()) return;
+        $('rbStatus').textContent='暂时无法读取'+board.label+'，可重试或查看官方榜单。';
+        $('rbRetry').hidden=false;
+      }
+      return;
+    }
     const resource=mode?'pvp':'runs';
     const firstQuery=scoreQuery();
     let key=keyFor(resource,firstQuery);
@@ -252,10 +287,11 @@
     }
   }
   function show(hash) {
+    hall=hash==='#/rankings' ? 'hall-global' : hash==='#/rankings/hall-cn' ? 'hall-cn' : null;
     mode=modes.find(m=>hash.endsWith('/pvp/'+m.key)) || null;
     if (mode) lastMode=mode;
     $('rbPvp').href='#/rankings/pvp/'+lastMode.key;
-    for (const [id,selected] of [['rbPve',!mode],['rbPvp',!!mode]]) {
+    for (const [id,selected] of [['rbGlobal',hall==='hall-global'],['rbChina',hall==='hall-cn'],['rbPve',!hall && !mode],['rbPvp',!!mode]]) {
       if (selected) $(id).setAttribute('aria-current','page');
       else $(id).removeAttribute('aria-current');
     }

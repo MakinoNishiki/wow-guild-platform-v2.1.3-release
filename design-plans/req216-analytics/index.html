@@ -7,41 +7,64 @@
   <link rel="stylesheet" href="../../css/main.css">
   <style>
     body { overflow:auto; height:auto; }
-    main { max-width:1320px; margin:40px auto; padding:0 24px; }
+    main { max-width:960px; margin:40px auto; padding:0 24px; }
     h1 { margin-bottom:12px; }
     .anx-controls { align-items:center; }
+    #counts { margin-block-end:20px; line-height:1.6; }
   </style>
 </head>
 <body>
   <main>
     <h1>访问统计</h1>
     <p class="anx-count-note">本地评审使用模拟访问记录。可生成推广链接，也可按时间查看来源。</p>
-    <label class="anx-controls">统计时间粒度
-      <select class="form-select anx-select" id="grain">
+    <div class="anx-controls">
+      <div class="anx-range-group" aria-label="样本时段">
+        <button type="button" class="filter-btn anx-range-btn active" data-range="custom" aria-pressed="true">样本全段</button>
+        <button type="button" class="filter-btn anx-range-btn" data-range="3d" aria-pressed="false">近3天</button>
+      </div>
+      <select class="form-select anx-select" id="grain" aria-label="统计时间粒度">
         <option value="hour">小时</option><option value="day" selected>天</option>
         <option value="week">周</option><option value="month">月</option>
       </select>
-    </label>
     <label><input type="checkbox" id="excludeSelf" checked> 排除我的访问</label>
+    </div>
+    <p class="anx-count-note" id="sampleRange"></p>
+    <div class="anx-cards" id="registrationCounts" aria-label="访问与注册概览"></div>
     <p id="counts" aria-live="polite"></p>
     <div id="anxBody" class="anx-panels"></div>
   </main>
   <script src="../../js/analyticsBreakdown.js"></script>
   <script src="sample.js"></script>
   <script>
-    const state = { appliedGrain: 'day', sourceName: '', sourcePage: 0, sourceOpen: false };
+    const state = { range:'custom', appliedGrain: 'day', sourceName: '', sourcePage: 0, sourceOpen: false };
     function renderReview() {
       state.appliedGrain = document.getElementById('grain').value;
       state.sourcePage = 0;
-      const raw = analyticsSamples[state.appliedGrain];
-      const sample = document.getElementById('excludeSelf').checked ? raw.filtered : raw;
+      const {raw, filtered} = analyticsSamples[state.range][state.appliedGrain];
+      const sample = document.getElementById('excludeSelf').checked ? filtered : raw;
       document.getElementById('counts').textContent = '原始 ' + raw.cards.pv + ' 次浏览，排除本人 ' + sample.excluded_pv + ' 次，保留 ' + sample.cards.pv + ' 次，' + sample.cards.uv + ' 名访客。';
-      const data = { ...sample, series: sample.buckets.map(bucket => ({bucket})) };
-      document.getElementById('anxBody').innerHTML = anxBreakdownPanelsHtml(data, state);
+      // The reviewed fixture contains four confirmed accounts, created Nov 16, 17, 26 and 28.
+      // Hourly uses Nov 26, the other three views use Nov 17–27 inclusive.
+      document.getElementById('sampleRange').textContent = state.range === '3d' ? '样本时段 · 11月25日至27日' :
+        state.appliedGrain === 'hour' ? '样本时段 · 11月26日' : '样本时段 · 11月17日至27日';
+      document.getElementById('registrationCounts').innerHTML = anxOverviewCardsHtml(sample,state.range);
+      const data = { ...sample, banners:[], series: sample.buckets.map(bucket => ({bucket})) };
+      document.getElementById('anxBody').innerHTML = '<section id="reviewPages" class="card anx-panel" aria-label="分页面" tabindex="0"><h2 class="anx-panel-title">分页面</h2>'+
+        anxTableHtml(['页面','PV','UV'],sample.pages.map(p=>[anxEsc(anxPageLabel(p.page)),p.pv,p.uv]))+'</section>'+anxBreakdownPanelsHtml(data, state);
       anxBindSourceHistory(data, state);
       anxBindShareLinks(document.getElementById('anxBody'));
     }
     document.getElementById('grain').addEventListener('change', renderReview);
+    document.querySelector('.anx-range-group').addEventListener('click', event => {
+      const range = event.target.dataset.range;
+      if (!range) return;
+      state.range = range;
+      for (const button of document.querySelectorAll('[data-range]')) {
+        button.classList.toggle('active',button.dataset.range === range);
+        button.setAttribute('aria-pressed',String(button.dataset.range === range));
+      }
+      renderReview();
+    });
     document.getElementById('excludeSelf').addEventListener('change', renderReview);
     renderReview();
   </script>

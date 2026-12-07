@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const pages = require('../js/publicSearchPages.js');
 const origin = process.env.WB_REVIEW_URL || 'http://127.0.0.1:56817';
 const publicOrigin = 'https://wow.ddctl.com';
-const headings = {home:'魔兽管家', decor:'魔兽世界家宅家具图鉴', rankings:'国服排行榜', fonts:'国服字体管理器', tactics:'乌拉特克战术规划器', trial:'雾中的车辙'};
+const headings = {home:'魔兽管家', decor:'魔兽世界家宅家具图鉴', rankings:'排行榜', fonts:'国服字体管理器', tactics:'乌拉特克战术规划器', trial:'雾中的车辙'};
 
 async function verifyHeading(page, title) {
   await page.getByRole('heading', {level:1, name:title, exact:true}).waitFor();

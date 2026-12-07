@@ -9,8 +9,8 @@ const PublicSearchPages = {
     description: '查询魔兽世界家宅家具的获取方式、商人和参考价格，按来源、风格或摆放环境筛选装饰，把想收集的家具加入方案单。'
   },
   rankings: {
-    path: '/rankings', route: '#/rankings', title: '魔兽世界国服排行榜｜大秘境与 PvP 排名｜魔兽管家',
-    description: '查看魔兽世界国服正式服史诗钥石地下城队伍和 PvP 玩家排名，按服务器、地下城或竞技赛制切换榜单，成绩来自魔兽世界国服官网。'
+    path: '/rankings', route: '#/rankings', title: '魔兽世界排行榜｜全球与国服名人堂、大秘境与 PvP｜魔兽管家',
+    description: '查看烈毒之渊全球名人堂和国服名人堂的公会排名、服务器与完成时间。也可按服务器、地下城或竞技赛制查询国服大秘境和 PvP 成绩。'
   },
   tactics: {
     path: '/raid-planner/', title: '乌拉特克战术规划器｜魔兽管家',

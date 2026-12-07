@@ -44,7 +44,7 @@ async function run() {
     let rpc = 'analytics_overview';
     const summary = async (start, end, grain, page='all', exclude=null, browserId=null) => {
       const args = [start,end,grain,page];
-      if (rpc === 'analytics_overview_channels') args.push(exclude,browserId);
+      if (rpc !== 'analytics_overview') args.push(exclude,browserId);
       const placeholders = args.map((_,i)=>'$'+(i+1)).join(',');
       return (await db.query('select public.'+rpc+'('+placeholders+') as data',args)).rows[0].data;
     };
@@ -125,19 +125,84 @@ async function run() {
     assert.equal((await summary(first,last,'day','index:operator',operator,'shared')).excluded_pv,2);
     assert.equal((await summary(first,last,'day','index:operator')).cards.pv,5);
     await db.query('rollback');
-    const sampleJS = 'const analyticsSamples = '+JSON.stringify(samples,null,2)+';\n';
-    if (process.argv.includes('--samples')) fs.writeFileSync(path.join(review,'sample.js'), sampleJS);
-    else assert.equal(read('design-plans/req216-analytics/sample.js').replace(/\r\n/g,'\n'), sampleJS);
     console.log('PostgreSQL: upgrade, repeat, original totals, deduplication, Beijing buckets, page filter and ACL passed');
+    await db.query(`create schema auth;
+      create table auth.users(created_at timestamptz, email_confirmed_at timestamptz, deleted_at timestamptz, is_anonymous boolean);
+      insert into auth.users values
+        ('2026-11-16 23:59+08',now(),null,null),
+        ('2026-11-17 00:00+08',now(),null,false),
+        ('2026-11-26 12:00+08',now(),null,false),
+        ('2026-11-28 00:00+08',now(),null,false),
+        ('2026-11-26 12:00+08',null,null,false),
+        ('2026-11-26 12:00+08',now(),now(),false),
+        ('2026-11-26 12:00+08',now(),null,true);`);
+    // This isolated fixture supplies the four campaign fields read by migration 68.
+    await db.query('create table portal_campaign_versions(campaign_id uuid, revision integer, slot integer, name text)');
+    await db.query(read('sql/68_req226_banner_analytics.sql'));
+    const beforeRegistration = await summary(first,last,'day');
+    rpc = 'analytics_overview_registrations';
+    const registrationsSql = read('sql/69_req216_registration_counts.sql');
+    await db.query(registrationsSql);
+    await db.query(registrationsSql);
+    for (const filter of [[],['index:unused',reviewOwner,'a']]) {
+      const data = await summary(first,last,'day',...filter);
+      assert.deepEqual(data.registrations,{total:4,new:2});
+    }
+    assert.equal((await summary('2026-11-20 00:00+08','2026-11-21 00:00+08','day')).registrations.new,0);
+    const {registrations, ...existingOverview} = await summary(first,last,'day');
+    assert.deepEqual(existingOverview,beforeRegistration);
+    const nextDay = await summary(last,'2026-11-29 00:00+08','day');
+    assert.deepEqual(nextDay.registrations,{total:4,new:1});
+    const registrationAcl = await db.query("select has_function_privilege(r,'analytics_overview_registrations(timestamptz,timestamptz,text,text,uuid,text)','execute') as allowed from unnest(array['anon','authenticated','service_role']) r");
+    assert.deepEqual(registrationAcl.rows.map(r=>r.allowed),[false,false,true]);
+    const inviteSql = read('sql/70_req216_trial_invite_traffic.sql');
+    await db.query(inviteSql);
+    await db.query(inviteSql);
+    assert.deepEqual((await summary(first,last,'day')).trial_invites,{pv:0,uv:0});
+    assert.equal((await summary(first,last,'day','index:home')).trial_invites,null);
     browser = await chromium.launch({channel:'chrome',headless:true});
     await checkBrowser(browser, summary);
+    // Simulate two opens by one friend, one by the reviewer and one ordinary trial visit.
+    await db.query(`insert into analytics_events(ts,event,page,vid,props)
+      select '2026-11-26 09:00+08','page_view','index:trial',vid,
+        case when invited then '{"entry":"trial_invite"}'::jsonb else '{}'::jsonb end
+      from (values ('b',true),('b',true),('a',true),('c',false)) v(vid,invited)`);
+    assert.deepEqual((await summary(first,last,'day','index:trial')).trial_invites,{pv:3,uv:2});
+    const invited = await summary(first,last,'day','index:trial',reviewOwner);
+    assert.deepEqual(invited.trial_invites,{pv:2,uv:1});
+    assert.equal(invited.cards.pv,3);
+    // Populate a long ranking in the review database so keyboard and scroll access can be tested.
+    await db.query(`insert into analytics_events(ts,event,page,vid)
+      select '2026-11-26 10:00+08','page_view','index:'||p,'b' from unnest(
+        array['dashboard','members','attendance','loot','wishlist','reports','personal','characters',
+        'guild','guild-settings','guild-permissions','lootdrop','font-manager','rankings','blue-news','community']) p`);
+    const reviewData = {};
+    for (const range of ['custom','3d']) {
+      reviewData[range] = {};
+      for (const grain of ['hour','day','week','month']) {
+        const start = range === '3d' ? '2026-11-25 00:00+08' : grain === 'hour' ? '2026-11-26 00:00+08' : first;
+        const end = range === 'custom' && grain === 'hour' ? '2026-11-27 00:00+08' : last;
+        const collect = async owner => {
+          const {series,refs,events,channels,cards,pages,registrations,trial_invites,excluded_pv} = await summary(start,end,grain,'all',owner);
+          return {buckets:series.map(s=>s.bucket),refs,events,channels,cards,pages,registrations,trial_invites,excluded_pv};
+        };
+        reviewData[range][grain] = {raw:await collect(null), filtered:await collect(reviewOwner)};
+      }
+    }
+    const sampleJS = 'const analyticsSamples = '+JSON.stringify(reviewData)+';\n';
+    if (process.argv.includes('--samples')) fs.writeFileSync(path.join(review,'sample.js'),sampleJS);
+    else assert.equal(read('design-plans/req216-analytics/sample.js').replace(/\r\n/g,'\n'),sampleJS);
     const preview = await browser.newPage({viewport:{width:1440,height:900}});
     await preview.goto(pathToFileURL(path.join(review,'index.html')).href);
     await preview.getByLabel('排除我的访问').uncheck();
     await preview.getByText('按时间查看',{exact:true}).click();
     await preview.getByLabel('访问来源',{exact:true}).selectOption({label:'ngabbs.com'});
     assert.equal(await preview.locator('.anx-source-rows tbody tr').count(),8);
-    if (process.argv.includes('--samples')) await preview.locator('main').screenshot({path:path.join(review,'after.png')});
+    await preview.getByRole('button',{name:'近3天',exact:true}).click();
+    assert.equal(await preview.getByText('近3天新增注册',{exact:true}).count(),1);
+    const sizes = await preview.locator('.anx-panel').evaluateAll(els=>els.map(el=>[el.offsetWidth,el.offsetHeight]));
+    assert.ok(sizes.every(([w,h])=>w===sizes[0][0] && h===sizes[0][1]));
+    assert.ok(await preview.locator('#reviewPages').evaluate(el=>el.scrollHeight>el.clientHeight));
     await preview.close();
   } finally {
     if (browser) await browser.close();
@@ -197,6 +262,19 @@ async function checkBrowser(browser, summary) {
     assert.ok(tab.x >= actions.x - 1 && tab.x + tab.width <= actions.x + actions.width + 1 && tab.x + tab.width <= width);
   }
   await page.waitForFunction(()=>!anxState.loading && anxState.inited);
+  await page.getByRole('button',{name:'近3天',exact:true}).click();
+  await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/analytics/summary')),page.locator('#anxQueryBtn').click()]);
+  await page.waitForFunction(()=>!anxState.loading);
+  assert.equal(await page.getByText('近3天新增注册',{exact:true}).count(),1);
+  const threeDays = requests.at(-1);
+  const endDay = new Date(Date.parse(threeDays.end)+8*3600000).toISOString().slice(0,10);
+  assert.equal(Date.parse(threeDays.start),Date.parse(endDay+'T00:00:00+08:00')-2*86400000);
+  for (const width of [1366, 820, 390]) {
+    await page.setViewportSize({width,height:900});
+    const heights = await page.locator('#analyticsPanel .anx-controls :is(button,select,input[type=date])').evaluateAll(items=>items.map(el=>el.offsetHeight));
+    assert.ok(heights.length>6 && heights.every(h=>h===(width<=600?44:36)),'toolbar control heights: '+width+' / '+heights);
+  }
+  await page.setViewportSize({width:1440,height:900});
   await page.getByRole('button',{name:'自定义',exact:true}).click();
   await page.locator('#anxStart').fill('2026-11-17');
   await page.locator('#anxEnd').fill('2026-11-27');
@@ -208,6 +286,14 @@ async function checkBrowser(browser, summary) {
   assert.equal(requests.at(-1).start,'2026-11-16T16:00:00.000Z');
   assert.equal(requests.at(-1).end,'2026-11-27T16:00:00.000Z');
   assert.equal(requests.at(-1).excludeSelf,true);
+  assert.equal(await page.locator('.anx-card').filter({hasText:'总注册用户'}).locator('.anx-card-num').innerText(),'4');
+  assert.equal(await page.locator('.anx-card').filter({hasText:'所选时段新增注册'}).locator('.anx-card-num').innerText(),'2');
+  await page.locator('#anxPage').selectOption('index:rankings');
+  await query();
+  assert.match(await page.locator('#anxBody').innerText(),/暂无访问数据/);
+  assert.equal(await page.locator('.anx-card').filter({hasText:'所选时段新增注册'}).locator('.anx-card-num').innerText(),'2');
+  await page.locator('#anxPage').selectOption('all');
+  await query();
   assert.match(await page.locator('#anxBody').innerText(),/已排除本人/);
   assert.equal(await page.locator('#anxBody [title="page_view"]').textContent(),'浏览页面');
   assert.equal(await page.locator('#anxBody [title="tab_click"]').textContent(),'点击导航页签');
@@ -239,12 +325,14 @@ async function checkBrowser(browser, summary) {
   const oldResponse = await summary(first,last,'day');
   oldResponse.refs.forEach(ref=>delete ref.periods);
   delete oldResponse.exclude_self;
+  delete oldResponse.registrations;
   await page.route('**/api/analytics/summary',route=>route.fulfill({json:oldResponse}));
   await query();
   await page.getByText(/当前服务尚未支持排除本人访问/).waitFor();
   await page.getByLabel('排除我的访问').uncheck();
   await page.waitForFunction(()=>!anxState.loading);
   assert.equal(await page.getByText('来源分时明细暂未就绪。').count(),1);
+  assert.equal(await page.locator('.anx-card-num').filter({hasText:'暂不可用'}).count(),2);
   await page.getByText('生成带渠道标记的链接',{exact:true}).click();
   await page.getByLabel('推广页面').selectOption('/raid-planner/');
   await page.getByLabel('推广渠道').selectOption('nga');

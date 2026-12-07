@@ -76,15 +76,32 @@ async function verify() {
       await route.fulfill({response:await route.fetch({url:origin + request.pathname + request.search})});
     });
     await visitor.route('**/api/track', route => route.fulfill({status:204}));
+    await visitor.addInitScript(() => {
+      window.reviewVisits = [];
+      navigator.sendBeacon = (url,payload) => {
+        if (url === '/api/track') window.reviewVisits.push(payload.text().then(JSON.parse));
+        return true;
+      };
+    });
     const mobile = await visitor.newPage();
     await mobile.goto(url,{waitUntil:'domcontentloaded'});
     await mobile.getByText('署名　雾路来客',{exact:true}).waitFor();
+    await mobile.waitForFunction(()=>window.reviewVisits.length>0);
+    const visits = await mobile.evaluate(()=>Promise.all(window.reviewVisits));
+    assert.deepEqual(visits.map(v=>[v.event,v.page,v.props]),[['page_view','index:trial',{entry:'trial_invite'}]]);
     await mobile.getByRole('button',{name:/^回复，/}).click();
     await mobile.getByRole('button',{name:'开始我的故事'}).click();
     assert.equal(await mobile.getByRole('textbox',{name:'你的称呼（选填）'}).inputValue(),'');
     await mobile.getByRole('button',{name:'跟上车队'}).click();
     await mobile.getByRole('heading',{name:'出门前的两盏灯'}).waitFor();
     await mobile.getByText('“咱俩坐这辆。”',{exact:false}).waitFor();
+    assert.equal(await mobile.evaluate(()=>window.reviewVisits.length),1);
+    await mobile.goto(shared.origin+'/trial/?utm_source=qq#s=unknown');
+    await mobile.waitForFunction(()=>window.reviewVisits.length===1);
+    assert.deepEqual((await mobile.evaluate(()=>Promise.all(window.reviewVisits)))[0].props,{utm_source:'qq'});
+    await mobile.evaluate(()=>{location.hash='s=warrior_arms';});
+    await mobile.waitForFunction(()=>window.reviewVisits.length===2);
+    assert.deepEqual((await mobile.evaluate(()=>Promise.all(window.reviewVisits)))[1].props,{entry:'trial_invite',utm_source:'qq'});
     console.log('PASS 首页首卡、米拉问名与桥上称呼、返回序幕、署名继承与清空、重玩、署名 PNG、手机收件人匿名开局',url);
   } finally { await browser.close(); }
 }

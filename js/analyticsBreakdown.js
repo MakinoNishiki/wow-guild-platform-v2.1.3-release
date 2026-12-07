@@ -13,6 +13,36 @@ function anxEsc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+const ANX_TAB_LABEL = {
+  personal:'个人生涯', characters:'我的角色', guild:'公会战报', 'guild-settings':'公会资料', 'guild-permissions':'成员权限', 'blue-news':'官方蓝帖',
+  dashboard: '仪表盘', members: '成员管理', attendance: '考勤记录', loot: '装备分配',
+  wishlist: '心愿单', reports: '统计报表', data: '数据管理', changelog: '更新日志',
+  lootdrop: '副本掉落', decor: '家宅图鉴', datacenter: '数据中心', login: '登录墙',
+  // 任务书 #60 WP1：新 IA 页签四键（旧键原样保留，历史数据兼容展示）
+  home: '首页', 'team-guide': '团队引导', 'decor-plan': '方案单', community: '家宅分享', rankings: '排行榜', 'font-manager': '字体管理器', 'raid-planner': '战术规划器', trial: '职业与专精测试'
+};
+
+function anxPageLabel(p) {
+  if (p === 'decor') return '家宅公示页';
+  if (p === 'data') return '掉落公示页';
+  if (p.startsWith('index:')) return '主站·' + (ANX_TAB_LABEL[p.slice(6)] || p.slice(6));
+  return p;
+}
+
+function anxOverviewCardsHtml(d, range) {
+  return `<div class="card anx-card"><div class="anx-card-label">总 PV</div><div class="anx-card-num">${d.cards.pv}</div></div>
+      <div class="card anx-card"><div class="anx-card-label">总 UV</div><div class="anx-card-num">${d.cards.uv}</div></div>
+      <div class="card anx-card"><div class="anx-card-label">日均 DAU</div><div class="anx-card-num">${d.cards.dau_avg}</div></div>
+      ${anxRegistrationCardsHtml(d.registrations, range)}`;
+}
+
+function anxRegistrationCardsHtml(registrations, range) {
+  const period = {today:'今日', '3d':'近3天', '7d':'近7天', '30d':'近30天', '90d':'近90天', custom:'所选时段'}[range] || '所选时段';
+  const accountCount = value => Number.isSafeInteger(value) && value >= 0 ? value.toLocaleString('zh-CN') : '暂不可用';
+  return `<div class="card anx-card"><div class="anx-card-label">总注册用户</div><div class="anx-card-num">${accountCount(registrations?.total)}</div></div>
+      <div class="card anx-card"><div class="anx-card-label">${period}新增注册</div><div class="anx-card-num">${accountCount(registrations?.new)}</div></div>`;
+}
+
 function anxBarsHtml(items, getLabel, getV1, getV2, v1Name, v2Name) {
   if (!items.length) return '<div class="anx-panel-empty">暂无数据</div>';
   const max = Math.max(1, ...items.map(getV1));
@@ -120,8 +150,11 @@ function anxBreakdownPanelsHtml(d, state) {
     return [`<span title="${code}">${name}</span>`, cnt];
   });
   return `
-      <div class="card anx-panel">
+      <div class="card anx-panel" role="region" aria-label="流量渠道" tabindex="0">
         <div class="anx-panel-title">流量渠道</div>
+        ${d.trial_invites === null ? '' : d.trial_invites
+          ? `<p class="anx-invite-line"><strong>职业手记邀请</strong> ${anxEsc(d.trial_invites.pv)} 次浏览 · ${anxEsc(d.trial_invites.uv)} 位访客</p>`
+          : '<p class="anx-count-note">职业手记邀请流量暂不可用。</p>'}
         ${Array.isArray(d.channels) ? anxTableHtml(['渠道','浏览量 PV','访客数 UV'],
           d.channels.map(row => [anxEsc(ANX_CHANNEL_LABEL[row.channel] || row.channel),row.pv,row.uv])) :
           '<p class="anx-count-note">渠道汇总尚未就绪，可先查看来源域明细。</p>'}
@@ -140,12 +173,12 @@ function anxBreakdownPanelsHtml(d, state) {
           <span aria-live="polite" data-share-status></span>
         </details>
       </div>
-      <div class="card anx-panel">
+      <div class="card anx-panel" role="region" aria-label="来源域 TOP10" tabindex="0">
         <div class="anx-panel-title">来源域 TOP10</div>
         ${anxBarsHtml(refs, it => anxRefLabel(it.ref_dom), it => it.pv || 0, it => it.uv || 0, 'PV', 'UV')}
         ${anxSourceHistoryHtml(refs, state)}
       </div>
-      <div class="card anx-panel">
+      <div class="card anx-panel" role="region" aria-label="事件 TOP" tabindex="0">
         <div class="anx-panel-title">事件 TOP</div>
         ${anxTableHtml(['事件', '次数'], events)}
         <p class="anx-count-note">应用出战名单和应用字体的成功次数从本版上线后开始记录。</p>

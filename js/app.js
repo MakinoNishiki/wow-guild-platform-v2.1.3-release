@@ -2808,7 +2808,7 @@ function iaApplyRoute() {
     page = 'home'; tab = null;
   } else if (['#/personal','#/personal/characters','#/personal/claims','#/personal/privacy','#/personal/assets'].includes(h)) {
     page = iaIsLoggedIn() ? h.split('/').at(-1) : 'personal'; tab = 'personal';
-  } else if (h === '#/rankings' || /^#\/rankings\/pvp\/(2v2|3v3|battlegrounds|shuffle|blitz)$/.test(h)) {
+  } else if (['#/rankings', '#/rankings/hall-cn', '#/rankings/keystone'].includes(h) || /^#\/rankings\/pvp\/(2v2|3v3|battlegrounds|shuffle|blitz)$/.test(h)) {
     page = 'rankings'; tab = page;
   } else if (/^#\/admin(?:\/(?:banners|modules|reports|analytics|library|data))?$/.test(h) && window.MasterData?.isSuperadmin()) {
     page = 'site-admin'; tab = page;
@@ -9189,6 +9189,8 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req213-halls',...releaseBannerMetrics,date:'2026-12-08',type:'feature',typeLabel:'新增功能',title:'排行榜可查看全球与国服名人堂',summary:'查看烈毒之渊的史诗公会名次、服务器与完成时间。',details:[]},
+  {id:'req216-registration-counts',...releaseBannerMetrics,date:'2026-12-08',type:'improve',typeLabel:'功能优化',title:'访问统计增加近3天、注册人数与职业手记邀请流量',summary:'按所选时段核对新增注册、邀请浏览与访客，明细卡内可滚动查看全部条目。',details:[]},
   {id:'req227-auth-compat',...releaseNov28,date:'2026-12-06',type:'fix',typeLabel:'修复BUG',title:'补齐跨标签会话及只读通知身份边界',summary:'避免注册确认覆盖另一标签页的账号。缺少安全会话协调能力时保留现有登录，邮箱验证、改密和找回提示使用新版浏览器。',details:['本人通知RPC保留已验真的调用者身份，表写代理授权保持原边界；新增最终隔离集成合同及上线前操作单，真实SMTP与生产门禁仍待验收。']},
   {id:'req227-auth-email',...releaseNov28,date:'2026-12-06',type:'feature',typeLabel:'新增功能',title:'注册邮箱验证与找回密码进入验收',summary:'新注册验证邮箱后进入网站；找回密码可通过注册邮箱设置新密码。当前处于隔离验收，生产尚未开放。',details:[]},
   {id:'req227-auth-feedback',...releaseNov28,date:'2026-12-06',type:'improve',typeLabel:'功能优化',title:'改密时显示所需验证与退出结果',summary:'按会话状态提示邮箱重新认证，重发有倒计时。密码修改成功后若退出未完成，可单独重试退出。',details:[]},
@@ -16329,7 +16331,7 @@ async function mdImportDict() {
 function newAnalyticsState(owner) {
   return {
     owner, inited: false, loading: false, error: '', forbidden: false, excludeSelf: true,
-    range: '30d', grain: 'day', appliedGrain: 'day',
+    range: '30d', appliedRange: '30d', grain: 'day', appliedGrain: 'day',
     sourceName: '', sourceOpen: false, sourcePage: 0,
     page: 'all', start: '', end: '', data: null
   };
@@ -16352,23 +16354,8 @@ function anxSyncAccess() {
   }
 }
 
-const ANX_RANGE_DAYS = { today: 0, '7d': 6, '30d': 29, '90d': 89 };
+const ANX_RANGE_DAYS = { today: 0, '3d': 2, '7d': 6, '30d': 29, '90d': 89 };
 const ANX_MAX_RANGE_MS = 92 * 24 * 3600 * 1000;
-const ANX_TAB_LABEL = {
-  dashboard: '仪表盘', members: '成员管理', attendance: '考勤记录', loot: '装备分配',
-  wishlist: '心愿单', reports: '统计报表', data: '数据管理', changelog: '更新日志',
-  lootdrop: '副本掉落', decor: '家宅图鉴', datacenter: '数据中心', login: '登录墙',
-  // 任务书 #60 WP1：新 IA 页签四键（旧键原样保留，历史数据兼容展示）
-  home: '首页', 'team-guide': '团队引导', 'decor-plan': '方案单', community: '家宅分享', rankings: '排行榜', 'font-manager': '字体管理器', 'raid-planner': '战术规划器', trial: '职业与专精测试'
-};
-
-function anxPageLabel(p) {
-  if (p === 'decor') return '家宅公示页';
-  if (p === 'data') return '掉落公示页';
-  if (p.startsWith('index:')) return '主站·' + (ANX_TAB_LABEL[p.slice(6)] || p.slice(6));
-  return p;
-}
-
 // 与数据库分桶使用同一个北京日历，查询区间左闭右开。
 function anxComputeRange() {
   if (anxState.range === 'custom') {
@@ -16389,8 +16376,8 @@ function anxFmtDate(d) {
 
 // 控制条渲染（每次切 tab 重建 DOM，状态全部来自 anxState）
 function renderAnalytics(panel) {
-  const rangeBtns = [['today', '今日'], ['7d', '近7天'], ['30d', '近30天'], ['90d', '近90天'], ['custom', '自定义']]
-    .map(([k, label]) => `<button class="filter-btn anx-range-btn${anxState.range === k ? ' active' : ''}" data-range="${k}" onclick="anxSetRange('${k}')">${label}</button>`).join('');
+  const rangeBtns = [['today', '今日'], ['3d', '近3天'], ['7d', '近7天'], ['30d', '近30天'], ['90d', '近90天'], ['custom', '自定义']]
+    .map(([k, label]) => `<button class="filter-btn anx-range-btn${anxState.range === k ? ' active' : ''}" data-range="${k}" aria-pressed="${anxState.range === k}" onclick="anxSetRange('${k}')">${label}</button>`).join('');
   const grainOpts = [['hour', '小时'], ['day', '天'], ['week', '周'], ['month', '月']]
     .map(([v, l]) => `<option value="${v}"${anxState.grain === v ? ' selected' : ''}>${l}</option>`).join('');
   // 任务书 #60 WP1：4 项旧筛（保留不动）+ 14 个单页签选项（label「主站·××」）
@@ -16407,9 +16394,9 @@ function renderAnalytics(panel) {
     <div class="anx-controls">
       <div class="anx-range-group">${rangeBtns}</div>
       <span class="anx-date-pair">
-        <input type="date" id="anxStart" class="anx-date" value="${anxState.start}"${custom ? '' : ' disabled'} onchange="anxState.start=this.value">
+        <input type="date" id="anxStart" aria-label="开始日期" class="anx-date" value="${anxState.start}"${custom ? '' : ' disabled'} onchange="anxState.start=this.value">
         <span class="anx-date-sep">至</span>
-        <input type="date" id="anxEnd" class="anx-date" value="${anxState.end}"${custom ? '' : ' disabled'} onchange="anxState.end=this.value">
+        <input type="date" id="anxEnd" aria-label="结束日期" class="anx-date" value="${anxState.end}"${custom ? '' : ' disabled'} onchange="anxState.end=this.value">
       </span>
       <select id="anxGrain" class="form-select anx-select" aria-label="统计时间粒度" onchange="anxState.grain=this.value">${grainOpts}</select>
       <select id="anxPage" class="form-select anx-select" aria-label="统计页面" onchange="anxState.page=this.value">${pageOpts}</select>
@@ -16417,7 +16404,7 @@ function renderAnalytics(panel) {
       <button id="anxQueryBtn" class="btn btn-primary anx-query-btn" ${anxState.loading ? 'disabled' : ''} onclick="anxQuery()">${anxState.loading ? '查询中…' : '查询'}</button>
       <span id="anxInlineErr" class="anx-inline-err"></span>
     </div>
-    <p class="anx-count-note">勾选后，所有图表排除当前账号，以及能唯一关联到该账号或当前浏览器的匿名访问。共用浏览器上的匿名访问保留。换测试浏览器时，先用运营账号登录首页一次。UV 按账号或访客标识去重。</p>
+    <p class="anx-count-note">勾选后，访问数据排除当前账号，以及能唯一关联到该账号或当前浏览器的匿名访问。共用浏览器上的匿名访问保留。换测试浏览器时，先用运营账号登录首页一次。UV 按账号或访客标识去重。</p>
     <div id="anxBody"></div>`;
   // REQ-052：动态日期输入同步包裹中文遮罩（数据中心先例 mdOpenEditor）
   zhWrapDateInput(document.getElementById('anxStart'));
@@ -16441,7 +16428,11 @@ function renderAnalytics(panel) {
 
 function anxSetRange(k) {
   anxState.range = k;
-  document.querySelectorAll('.anx-range-btn').forEach(b => b.classList.toggle('active', b.dataset.range === k));
+  document.querySelectorAll('.anx-range-btn').forEach(button => {
+    const selected = button.dataset.range === k;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
   const custom = k === 'custom';
   const sEl = document.getElementById('anxStart'), eEl = document.getElementById('anxEnd');
   sEl.disabled = !custom; eEl.disabled = !custom;
@@ -16473,7 +16464,7 @@ async function anxQuery() {
   const btn = document.getElementById('anxQueryBtn');
   const selfFilter = document.getElementById('anxExcludeSelf');
   if (selfFilter) selfFilter.disabled = true;
-  const { grain, page } = anxState;
+  const { grain, page, range } = anxState;
   anxState.loading = true;
   if (btn) { btn.disabled = true; btn.textContent = '查询中…'; }
   anxRenderBody();
@@ -16513,6 +16504,7 @@ async function anxQuery() {
     }
     anxState.data = data;
     anxState.appliedGrain = grain;
+    anxState.appliedRange = range;
     anxState.sourcePage = 0;
     anxState.error = '';
     anxState.inited = true;
@@ -16553,17 +16545,16 @@ function anxRenderBody() {
   const basis = d.exclude_self
     ? `<p class="anx-count-note">原始 ${d.cards.pv + d.excluded_pv} 次浏览，已排除本人 ${d.excluded_pv} 次，保留 ${d.cards.pv} 次。</p>`
     : '<p class="anx-count-note">原始统计，包含运营自测。</p>';
+  const cards = `
+    <div class="anx-cards">
+      ${anxOverviewCardsHtml(d,anxState.appliedRange)}
+    </div>
+    <p class="anx-count-note">注册人数按全站已验证邮箱的现有账号统计。新增按北京时间的账号创建日期归入所选时段，包含尚未加入公会的用户。页面筛选和「排除我的访问」仅影响访问数据。</p>`;
   if (!d.cards.pv && !d.events?.length) {
-    body.innerHTML = basis + '<div class="anx-state">该时间范围内暂无数据</div>' + anxPanelsHtml(d);
+    body.innerHTML = basis + cards + '<div class="anx-state">该时间范围内暂无访问数据</div>' + anxPanelsHtml(d);
     anxBindShareLinks(body);
     return;
   }
-  const cards = `
-    <div class="anx-cards">
-      <div class="card anx-card"><div class="anx-card-label">总 PV</div><div class="anx-card-num">${d.cards.pv}</div></div>
-      <div class="card anx-card"><div class="anx-card-label">总 UV</div><div class="anx-card-num">${d.cards.uv}</div></div>
-      <div class="card anx-card"><div class="anx-card-label">日均 DAU</div><div class="anx-card-num">${d.cards.dau_avg}</div></div>
-    </div>`;
   body.innerHTML = basis + cards + anxChartHtml(d.series || [], anxState.appliedGrain) + anxPanelsHtml(d);
   anxBindChart(d.series || [], anxState.appliedGrain);
   anxBindSourceHistory(d, anxState);
@@ -16672,11 +16663,11 @@ function anxPanelsHtml(d) {
   const pages = (d.pages || []).map(it => [anxEsc(anxPageLabel(it.page)), it.pv, it.uv]);
   return `
     <div class="anx-panels">
-      <div class="card anx-panel">
+      <div class="card anx-panel" role="region" aria-label="导航 TAB 排行" tabindex="0">
         <div class="anx-panel-title">导航 TAB 排行</div>
         ${anxBarsHtml(nav, it => it.label, it => it.clicks || 0, it => it.people || 0, '次', '人')}
       </div>
-      <div class="card anx-panel">
+      <div class="card anx-panel" role="region" aria-label="分页面" tabindex="0">
         <div class="anx-panel-title">分页面</div>
         ${anxTableHtml(['页面', 'PV', 'UV'], pages)}
       </div>

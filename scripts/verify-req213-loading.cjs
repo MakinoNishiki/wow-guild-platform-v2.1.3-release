@@ -43,7 +43,7 @@ async function check(browser, baselineFile) {
   }
   const measuredOpen=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
     const start=performance.now();
-    location.hash='#/rankings';
+    location.hash='#/rankings/keystone';
     function frame(){
       if(document.querySelector('#page-rankings.active #rbScroll:not([hidden]) #rbRows tr')) return resolve(Math.round(performance.now()-start));
       if(performance.now()-start>15000) return reject(Error('榜单未显示'));
@@ -68,7 +68,7 @@ async function check(browser, baselineFile) {
     clockOffset=6*60000;
     await page.evaluate(offset=>{window.testOffset=offset;},clockOffset);
     rejectRuns=true;
-    await navigate('#/rankings');
+    await navigate('#/rankings/keystone');
     await page.getByText('正在更新成绩…',{exact:true}).waitFor();
     assert.equal(await team.isVisible(),true);
     await page.getByText('本次更新失败，当前显示上次读取的成绩。',{exact:true}).waitFor();
@@ -86,13 +86,13 @@ async function check(browser, baselineFile) {
     await page.locator('#rbRows').getByText('赛制2',{exact:true}).waitFor();
     await delay(500);
     assert.equal(await page.locator('#rbRows').getByText('赛制2',{exact:true}).isVisible(),true);
-    await navigate('#/rankings');
+    await navigate('#/rankings/keystone');
     await page.locator('#rbRows').getByText('anzu-250',{exact:true}).waitFor();
     await leave();
     clockOffset+=31*60000;
     await page.evaluate(offset=>{window.testOffset=offset;},clockOffset);
     rejectRuns=true;
-    await navigate('#/rankings');
+    await navigate('#/rankings/keystone');
     await page.locator('#rbRetry:visible').waitFor();
     assert.equal(await page.locator('#rbScroll').isVisible(),false);
     assert.deepEqual(errors,[]);

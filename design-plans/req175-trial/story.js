@@ -289,7 +289,16 @@ prologue.querySelector('form').onsubmit = event => {
 if (!reviewMode) {
   const tracking = document.createElement('script');
   tracking.src = '/js/track.js';
-  tracking.onload = () => window.WBTrack?.pageView('index:trial');
+  const hasSharedResult = () => endings.has(new URLSearchParams(location.hash.slice(1)).get('s'));
+  function recordLanding(invited) {
+    const report = () => window.WBTrack?.pageView('index:trial', invited ? {entry:'trial_invite'} : {});
+    if (window.WBTrack) report();
+    else tracking.addEventListener('load',report,{once:true});
+  }
+  recordLanding(hasSharedResult());
+  window.addEventListener('hashchange',() => {
+    if (hasSharedResult()) recordLanding(true);
+  });
   document.head.append(tracking);
 }
 const scene = document.querySelector('#scene');
