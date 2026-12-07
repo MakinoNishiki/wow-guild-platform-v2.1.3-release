@@ -146,8 +146,10 @@ main.reading-act {
 .share-panel { display: grid; gap: 12px; }
 .preview-frame { width: min(100%, 480px); aspect-ratio: 960 / 620; background: var(--ink); }
 .png-preview { width: 100%; height: auto; border: 1px solid var(--rim); }
-.link-controls { display: flex; gap: 7px; margin-top: 12px; }
-.link-controls input { min-width: 0; flex: 1; font: inherit; font-size: 12px; padding: 8px; color: var(--muted); background: var(--ink); border: 1px solid var(--rim); }
+.link-controls { display: grid; gap: 8px; margin-block: 12px; }
+.link-controls textarea { box-sizing: border-box; width: 100%; resize: vertical; font: inherit; font-size: 14px; line-height: 1.6; padding: 8px 12px; color: var(--text); background: var(--ink); border: 1px solid var(--rim); border-radius: 4px; }
+.link-controls textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.link-controls button { justify-self: start; }
 button:disabled { opacity: .55; cursor: wait; }
 @media (min-width: 761px) {
   #scene[class^="motif-"] { align-self: start; position: sticky; top: 12px; height: min(820px,calc(100vh - 118px)); min-height: 420px; }
@@ -157,5 +159,4 @@ button:disabled { opacity: .55; cursor: wait; }
   .brand, .controls { flex-wrap: wrap; }
   article { min-width: 0; }
   aside { min-height: 200px; }
-  .link-controls { flex-wrap: wrap; }
 }

@@ -54,12 +54,13 @@ async function verify() {
     const signature = page.getByLabel('昵称（选填）');
     assert.equal(await signature.inputValue(),name);
     await signature.fill('');
-    assert.equal(new URL(await page.getByRole('textbox',{name:'这张手记的分享链接'}).inputValue()).hash,'#s=warrior_arms');
+    const invitation = page.getByRole('textbox',{name:'群聊邀请文案和链接'});
+    const inviteUrl = async () => (await invitation.inputValue()).split('\n').at(-1);
+    assert.equal(new URL(await inviteUrl()).hash,'#s=warrior_arms');
     await signature.fill('雾路来客');
-    const link = page.getByRole('textbox',{name:'这张手记的分享链接'});
-    const url = await link.inputValue();
+    const url = await inviteUrl();
     const shared = new URL(url);
-    assert.equal(shared.origin + shared.pathname,origin+'/trial/');
+    assert.equal(shared.origin + shared.pathname,'https://wow.ddctl.com/trial/');
     assert.deepEqual([...new URLSearchParams(shared.hash.slice(1))],[['s','warrior_arms'],['n','雾路来客']]);
     const download = page.waitForEvent('download');
     await page.getByRole('button',{name:'保存 PNG'}).click();
@@ -70,6 +71,10 @@ async function verify() {
     await page.getByRole('button',{name:'重走故事'}).click();
     assert.equal(await traveler.inputValue(),'');
     const visitor = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    if (origin !== shared.origin) await visitor.route(shared.origin + '/**', async route => {
+      const request = new URL(route.request().url());
+      await route.fulfill({response:await route.fetch({url:origin + request.pathname + request.search})});
+    });
     await visitor.route('**/api/track', route => route.fulfill({status:204}));
     const mobile = await visitor.newPage();
     await mobile.goto(url,{waitUntil:'domcontentloaded'});

@@ -67,14 +67,6 @@ async function run() {
   const browser = await chromium.launch({channel:process.env.TRIAL_BROWSER || 'msedge'});
   try {
     const ctx = await browser.newContext({permissions:['clipboard-read','clipboard-write']});
-    // A loopback preview intentionally hides cross-device links. Give only the isolated
-    // browser a share origin and serve its recipient page from the same local preview.
-    const localReview = ['127.0.0.1', 'localhost'].includes(new URL(base).hostname);
-    if (localReview) await ctx.route(base, async route => {
-      const response = await route.fetch();
-      const body = (await response.text()).replace('name="trial-share-origin" content=""', 'name="trial-share-origin" content="https://trial.example.test"');
-      await route.fulfill({response, body});
-    });
     const page = await ctx.newPage();
     await page.addInitScript(() => {
       window.soundEffectsStarted = 0;
@@ -151,10 +143,14 @@ async function run() {
     assert.equal(await page.evaluate(() => window.soundEffectsStarted),0);
     const signature = page.getByLabel('昵称（选填）');
     const writer = '雾舟 & 林🐺';
-    const link = page.getByLabel('这张手记的分享链接');
+    const invitation = page.getByLabel('群聊邀请文案和链接');
+    const invitationUrl = async () => (await invitation.inputValue()).split('\n').at(-1);
     assert.equal(await signature.inputValue(),'');
-    const anonymousUrl = await link.inputValue();
-    assert.equal(new URL(anonymousUrl).hash,'#s=warrior_arms');
+    const anonymousUrl = await invitationUrl();
+    assert.equal(anonymousUrl,'https://wow.ddctl.com/trial/#s=warrior_arms');
+    const anonymousMessage = await invitation.inputValue();
+    const armsMessage = '分享了一个《魔兽世界》职业测试，我的测试结果是「战士 · 武器」！来魔兽管家测测你的命途吧~\n';
+    assert.equal(anonymousMessage,'我' + armsMessage + anonymousUrl);
     async function bylinePixels() {
       const img = page.locator('.png-preview:visible');
       await img.waitFor();
@@ -171,7 +167,7 @@ async function run() {
     await signature.fill('   ');
     await signature.blur();
     assert.equal(await signature.inputValue(),'');
-    assert.equal(await link.inputValue(),anonymousUrl);
+    assert.equal(await invitationUrl(),anonymousUrl);
     await signature.fill('一二三四五六七八九十甲乙丙');
     await signature.blur();
     assert.equal(await signature.inputValue(),'一二三四五六七八九十甲乙');
@@ -180,10 +176,11 @@ async function run() {
     assert.notEqual(signedPixels,blankPixels);
     assert.equal(await page.locator('.plate-byline').innerText(),'署名　' + writer);
     await signature.fill('');
-    assert.equal(await link.inputValue(),anonymousUrl);
+    assert.equal(await invitationUrl(),anonymousUrl);
+    assert.equal(await invitation.inputValue(),anonymousMessage);
     assert.equal(await bylinePixels(),blankPixels);
     await signature.fill(writer);
-    const url = await link.inputValue();
+    const url = await invitationUrl();
     const params = new URLSearchParams(new URL(url).hash.slice(1));
     assert.deepEqual([...params],[['s','warrior_arms'],['n',writer]]);
     assert.ok(!/localhost|127\.0\.0\.1/.test(url));
@@ -216,8 +213,10 @@ async function run() {
     });
     assert.equal(copied,expected);
     if (process.env.TRIAL_PNG_CHECK) await fs.writeFile(process.env.TRIAL_PNG_CHECK,png);
-    await button('复制链接').click();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()),url);
+    await button('复制邀请文案和链接').click();
+    const copiedInvitation = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g,'\n');
+    assert.equal(copiedInvitation,await invitation.inputValue());
+    assert.equal(copiedInvitation,writer + armsMessage + url);
     await page.evaluate(() => {
       Object.defineProperty(navigator.clipboard, 'write', {configurable:true, value: async () => {
         throw new DOMException('Test denied clipboard','NotAllowedError');
@@ -274,9 +273,13 @@ async function run() {
     assert.equal(await page.locator('.card-byline').count(),0);
 
     const mobile = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-    if (localReview) await mobile.route('https://trial.example.test/**', async route => {
-      const url = new URL(route.request().url());
-      await route.fulfill({response: await mobile.request.get(new URL(url.pathname + url.search, base).href)});
+    // Exercise the public invitation URL with this checkout's assets.
+    await mobile.route('https://wow.ddctl.com/**', async route => {
+      const request = new URL(route.request().url());
+      if (request.pathname === '/js/track.js') return route.fulfill({contentType:'text/javascript',body:''});
+      const localPath = request.pathname.startsWith('/trial/')
+        ? request.pathname.slice('/trial/'.length) || './' : request.pathname;
+      await route.fulfill({response: await mobile.request.get(new URL(localPath + request.search, base).href)});
     });
     await mobile.goto(url);
     assert.equal(await mobile.locator('.scene-camera canvas').count(),0);
@@ -293,17 +296,33 @@ async function run() {
     assert.match(await mobile.locator('.profile-card').innerText(),/战士 · 武器/);
     assert.doesNotMatch(await mobile.locator('.profile-card').innerText(),/MBTI|INTJ/);
     assert.equal(await mobile.locator('.card-byline').count(),0);
-    assert.equal(await mobile.getByLabel('这张手记的分享链接').inputValue(),anonymousUrl);
+    const mobileInvitation = mobile.getByLabel('群聊邀请文案和链接');
+    assert.ok((await mobileInvitation.inputValue()).endsWith('\n' + anonymousUrl));
+    assert.equal(await mobileInvitation.inputValue(),anonymousMessage);
     await mobile.goto(url);
     await mobile.waitForSelector('.card-byline');
+    assert.equal(await mobileInvitation.inputValue(),copiedInvitation);
     await mobile.getByRole('button',{name:'开始我的故事'}).click();
     await mobile.getByRole('button',{name:'跟上车队'}).click();
     await mobile.getByRole('heading',{name:'出门前的两盏灯'}).waitFor();
-    for (const [index,choice] of arms.entries()) {
+    const second = cases.find(c => c.id === 'druid_restoration');
+    for (const [index,choice] of second.steps.entries()) {
       await mobile.locator('.answers button').nth(choice).click();
       if (index === 3) await mobile.getByRole('button',{name:'跟着守桥人去岔路'}).click();
     }
     assert.equal(await mobile.getByLabel('昵称（选填）').inputValue(),'');
+    await mobile.getByLabel('昵称（选填）').fill('第二位旅人');
+    const reply = await mobileInvitation.inputValue();
+    assert.ok(reply.startsWith('第二位旅人分享了一个《魔兽世界》职业测试'));
+    assert.match(reply,/我的测试结果是「德鲁伊 · 恢复」！/);
+    const replyUrl = reply.split('\n').at(-1);
+    assert.equal(new URLSearchParams(new URL(replyUrl).hash.slice(1)).get('s'),second.id);
+    await mobile.locator('.png-preview:visible').waitFor();
+    await mobile.goto(replyUrl);
+    assert.equal(await mobile.locator('.card-byline').textContent(),'署名　第二位旅人');
+    assert.equal(await mobile.locator('.profile-card strong').textContent(),'德鲁伊 · 恢复');
+    await mobile.getByRole('button',{name:'开始我的故事'}).click();
+    assert.equal(await mobile.getByLabel('你的称呼（选填）').inputValue(),'');
 
     // Replay the reported bridge example, including the scene that remembers the decision.
     const bridgePage = await ctx.newPage();

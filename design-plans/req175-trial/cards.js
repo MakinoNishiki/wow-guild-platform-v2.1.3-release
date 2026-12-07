@@ -58,26 +58,20 @@ function cardPanel(ending, nickname) {
   return panel;
 }
 function shareLink(ending, nickname) {
-  const origin = document.querySelector('meta[name="trial-share-origin"]').content || location.origin;
-  if (!/^https?:\/\//.test(origin)) return '';
-  const url = new URL(location.pathname, origin);
-  if (['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return '';
+  const url = new URL(document.querySelector('link[rel="canonical"]').href);
   const params = new URLSearchParams({s: ending.id});
   if (nickname) params.set('n', nickname);
   url.hash = params.toString();
   return url.href;
 }
-function networkHint(url) {
-  const local = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
-  return local.test(new URL(url).hostname) ? '同一局域网可打开' : '扫码查看手记';
-}
-function qrStamp(url) {
+function qrStamp(url, maxSize) {
   const code = qrcode(0, 'M');
   code.addData(url, 'Byte');
   code.make();
   const n = code.getModuleCount();
   const canvas = document.createElement('canvas');
-  const cell = 5, quiet = 4;
+  const quiet = 4;
+  const cell = Math.floor(maxSize / (n + quiet * 2));
   canvas.width = canvas.height = (n + quiet * 2) * cell;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff';
@@ -123,16 +117,13 @@ async function cardImage(ending, nickname, url) {
   line(ending.job + ' · ' + ending.spec, 64, 55, 315, '#fff2d6', true);
   line(ending.title, 34, 58, 382, '#fff2d6');
   if (nickname) line('署名　' + nickname, 23, 58, 439, '#f4dfb5', false, 580);
-  line('东瘟疫之地　／　雾中的车辙', 21, 58, 548, '#e7c784');
-  if (url) {
-    const qr = qrStamp(url);
-    const cell = Math.max(2, Math.floor(210 / (qr.width / 5)));
-    const size = qr.width / 5 * cell;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(qr, 914 - size, 538 - size, size, size);
-    ctx.textAlign = 'right';
-    line(networkHint(url), 19, 914, 568, '#fff2d6');
-  }
+  line('东瘟疫之地　／　雾中的车辙', 21, 58, 515, '#e7c784');
+  line('换你护送这车药，会测出什么专精？', 30, 56, 562, '#fff2d6', true);
+  const qr = qrStamp(url, 244);
+  const qrCenter = 797;
+  ctx.drawImage(qr, Math.round(qrCenter - qr.width / 2), 532 - qr.height);
+  ctx.textAlign = 'center';
+  line('扫码或长按识码参与', 22, qrCenter, 568, '#fff2d6', true);
   return new Promise((resolve, reject) => canvas.toBlob(blob =>
     blob ? resolve(blob) : reject(Error('PNG 编码失败')), 'image/png'));
 }

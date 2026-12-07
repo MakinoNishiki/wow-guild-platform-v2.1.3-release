@@ -476,7 +476,7 @@ function render() {
       zone().append(btn('开始我的故事', start, 'gold'));
       if (shared) {
         paper.append(specializationGuide(shared.ending));
-        linkControls(shareLink(shared.ending, shared.nickname));
+        linkControls(shared.ending, shared.nickname);
       }
       if (pick) zone().append(btn('返回本次结果', () => go('result'), 'link'));
       break;
@@ -528,18 +528,22 @@ function archiveView() {
   }
   zone().append(btn('以访客身份查看', () => go('visitor')), btn('返回本次结果', () => go('result'),'link'));
 }
-function linkControls(url, parent = paper) {
-  if (!url) { note('此预览仅在本机开放，暂无跨设备链接。','muted'); return; }
+function linkControls(ending, signature, parent = paper) {
+  const url = shareLink(ending, signature);
   const row = el('div', '', 'link-controls');
   parent.append(row);
-  const field = el('input');
+  const field = el('textarea');
   field.readOnly = true;
-  field.value = url;
-  field.setAttribute('aria-label','这张手记的分享链接');
-  row.append(field, btn('复制链接', async () => {
-    const ok = await copyLink(url, field);
-    status(ok ? '链接已复制，可以发到手机或电脑。' : '已选中链接，请使用系统复制。');
-  }));
+  field.rows = 4;
+  const resultName = ending.job + ' · ' + ending.spec;
+  field.value = (signature || '我') + '分享了一个《魔兽世界》职业测试，我的测试结果是「' +
+    resultName + '」！来魔兽管家测测你的命途吧~\n' + url;
+  field.setAttribute('aria-label','群聊邀请文案和链接');
+  row.append(field, btn('复制邀请文案和链接', async () => {
+    const ok = await copyLink(field.value, field);
+    status(ok ? '邀请文案和链接已复制，可以一起发到群里。' : '已选中邀请文案和链接，请使用系统复制。');
+  }, 'gold'));
+  return url;
 }
 const guideAxes = ['爆发','持续','单体','范围','耐久','机动','控制','回复'];
 const roleReadings = {
@@ -756,7 +760,7 @@ function resultView() {
 
   const shareBox = zone('share-panel');
   const preview = el('img','','png-preview');
-  preview.alt = '可保存和复制的职业手记分享图';
+  preview.alt = '职业手记邀请卡，扫码可查看手记并开始自己的故事';
   preview.hidden = true;
   let blob = null;
   let generation = 0;
@@ -776,19 +780,18 @@ function resultView() {
     a.download = '职业手记-' + pick.job + pick.spec + '.png';
     a.click();
     status('已生成 PNG。');
-  },'gold');
+  });
   const actions = el('div','','row');
   actions.append(download,copy,btn('预览收件人页面',() => {shared={ending:pick,nickname}; go('invite');}));
   const shareLabel = el('small');
-  const links = zone('share-link');
+  const links = el('div');
   const frame = el('div', '', 'preview-frame');
   frame.append(preview);
-  shareBox.append(frame,shareLabel,actions);
+  shareBox.append(frame,shareLabel,links,actions);
   const draw = async (editing = false) => {
     const current = ++generation;
     byline.hidden = !nickname;
     byline.textContent = nickname ? '署名　' + nickname : '';
-    const url = shareLink(pick, nickname);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = '';
     preview.hidden = true;
@@ -797,7 +800,7 @@ function resultView() {
     blob = null;
     shareLabel.textContent = '正在绘制手记…';
     links.replaceChildren();
-    if (url) linkControls(url, links);
+    const url = linkControls(pick, nickname, links);
     try {
       if (editing) {
         await new Promise(resolve => setTimeout(resolve, 140));
@@ -810,7 +813,7 @@ function resultView() {
       preview.src = previewUrl;
       preview.hidden = false;
       download.disabled = copy.disabled = false;
-      shareLabel.textContent = url ? networkHint(url) + ' · 扫描卡图或复制链接' : '本机卡图 · 可保存或复制';
+      shareLabel.textContent = '朋友可以识别图中二维码，也可以点开群聊里的邀请链接。';
     } catch {
       if (shareBox.isConnected && current === generation) shareLabel.textContent = '手记图未生成，请刷新后重试。';
     }

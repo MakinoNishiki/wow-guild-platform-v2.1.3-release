@@ -31,10 +31,7 @@ async function serve(req, res) {
   if (location === folder) location += 'index.html';
   if (!files.has(location) && !/^\/assets\/icons\/specs\/[a-z]+_[a-z]+\.png$/.test(location)) { res.writeHead(404).end(); return; }
   try {
-    let body = await fs.readFile(path.join(root, location));
-    if (location === folder + 'index.html' && lan) {
-      body = Buffer.from(body.toString().replace('name="trial-share-origin" content=""', 'name="trial-share-origin" content="http://' + lan + ':' + port + '"'));
-    }
+    const body = await fs.readFile(path.join(root, location));
     res.writeHead(200, {'Content-Type':mime[path.extname(location)], 'Content-Length':body.length,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
     res.end(req.method === 'HEAD' ? undefined : body);
   } catch { res.writeHead(404).end(); }
