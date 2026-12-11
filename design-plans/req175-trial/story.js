@@ -862,6 +862,8 @@ function openAddress() {
   } else start();
 }
 const twoStage = document.body.hasAttribute('data-two-stage') ? createTravelExperience() : null;
+travelerName.disabled = false;
+prologue.querySelector('#begin-story').disabled = false;
 const sceneCamera = setupSceneCamera();
 const chapterTurn = createChapterTurn();
 window.addEventListener('hashchange', openAddress);

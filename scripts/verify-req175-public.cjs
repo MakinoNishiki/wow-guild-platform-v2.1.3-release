@@ -13,6 +13,19 @@ async function verify() {
     const context = await browser.newContext({viewport:{width:1366,height:915}});
     await context.route('**/api/track', route => route.fulfill({status:204}));
     const page = await context.newPage();
+    let resumeScript;
+    const scriptGate = new Promise(resolve => { resumeScript = resolve; });
+    await page.route('**/trial/story.js*', async route => {
+      await scriptGate;
+      await route.continue();
+    });
+    await page.goto(origin+'/trial/', {waitUntil:'commit'});
+    await page.locator('#begin-story').waitFor();
+    assert.equal(await page.locator('#begin-story').isDisabled(),true);
+    assert.equal(await page.locator('#traveler-name').isDisabled(),true);
+    resumeScript();
+    await page.waitForFunction(()=>!document.querySelector('#begin-story').disabled);
+    await page.unroute('**/trial/story.js*');
     await page.goto(origin, {waitUntil:'domcontentloaded'});
     const first = page.locator('#homeModules > :first-child');
     assert.equal(await first.getAttribute('data-home-module'),'trial');
