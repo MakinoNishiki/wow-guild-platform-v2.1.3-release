@@ -12,6 +12,7 @@ from urllib import error, parse, request, robotparser
 
 from terms import local_name, read_names
 from richtext import sanitize_article
+from translation import reviewed_translation
 import ptr
 
 FORUM = 'https://us.forums.blizzard.com/en/wow'
@@ -279,9 +280,9 @@ def snapshot_data(db, catalog):
             if npc:
                 row['termNote'] = f'原文涉及 Jaina。人物全名 Lady Jaina Proudmoore 在本机正式服为「{npc}」（NPC 244643，构建 71263）。'
         row['revision'] = seq
-        local = translations.get(url)
-        if local and (local['product'], local['digest']) == (row['product'], row['digest']):
-            row['translation'] = local['translation']
+        local = reviewed_translation(translations, row)
+        if local:
+            row['translation'] = local
         row['history'] = [dict(time=time.strftime('%Y-%m-%d %H:%M',time.localtime(t)), title=json.loads(v)['title']) for t,v in db.execute('SELECT seen_at,payload FROM revisions WHERE url=? ORDER BY seq DESC',(url,))]
         items.append(row)
     items.sort(key=lambda x:x['date'], reverse=True)

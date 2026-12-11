@@ -28,6 +28,15 @@ def complete(translation):
         for key in ('title', 'summary', 'bodyHtml'))
 
 
+def reviewed_translation(catalog, item):
+    entry = catalog.get(item['url'])
+    if not entry or entry['product'] != item['product'] or not item.get('digest'):
+        return None
+    if entry['digest'] == item['digest']:
+        return entry['translation']
+    return entry.get('previousTranslations', {}).get(item['digest'])
+
+
 def numbers(text):
     return [token.replace(' ', '').replace('％', '%').replace('−', '-') for token in NUMBER.findall(text)]
 

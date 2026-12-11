@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from pilot import atomic, coverage_fields, run, snapshot_data
 from richtext import sanitize_article
-from translation import TranslationQueue, complete
+from translation import TranslationQueue, complete, reviewed_translation
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = {'美服蓝帖': ('us.forums.blizzard.com', r'/en/wow/t/\d+/\d+'),
@@ -43,9 +43,9 @@ def publication_rows(items, queue=None, held=None):
         payload['bodyHtml'] = sanitize_article(item['bodyHtml'], url)
         translated = {}
         if item['source'] == '美服蓝帖':
-            entry = catalog.get(url)
-            if entry and entry['product'] == item['product'] and entry['digest'] == item.get('digest'):
-                translated = dict(entry['translation'])
+            edition = reviewed_translation(catalog, item)
+            if edition:
+                translated = dict(edition)
             elif queue and item.get('digest'):
                 translated = queue.resolve(item) or {}
             if translated:
