@@ -15,6 +15,16 @@ from terms import local_name
 
 
 class PilotChecks(unittest.TestCase):
+    def test_forever_reads_subforum_hotfix_once_even_outside_recent_eight(self):
+        recent = [dict(id=i, title='Discussion') for i in range(1, 10)]
+        pin = dict(id=9, category_id=352, pinned=True, title='Forever Hotfixes - December 10')
+        subforum = [pin, dict(pin, id=1), dict(pin, id=10, pinned=False),
+                    dict(pin, id=11, title='Forum Guidelines'), dict(pin, id=12, category_id=347)]
+        responses = {pilot.FORUM+'/c/wow-forever/346/l/latest.json': recent,
+                     pilot.FORUM+'/c/352/l/latest.json': subforum}
+        with patch.object(pilot, 'fetch', side_effect=lambda url: json.dumps({'topic_list': {'topics': responses[url]}})):
+            self.assertEqual(list(pilot.forum_topics('forever')), recent[:8]+[pin])
+
     def test_reviewed_floor_rechecked_without_topic_activity_and_preserves_newer_official_raw(self):
         url = pilot.FORUM + '/t/42/8'
         post = dict(topic_id=42, post_number=8, staff=True, post_type=1, primary_group_name='blizzard',
@@ -86,9 +96,12 @@ class PilotChecks(unittest.TestCase):
         for number, staff, group in [(1, False, None), (2, True, 'community-manager'), (3, True, None)]:
             posts.append(dict(id=number, post_number=number, staff=staff, primary_group_name=group,
                               username='same-display-name', created_at='2026-12-05', cooked='<p>News</p>'))
-        with patch.object(pilot, 'fetch', side_effect=[json.dumps(topics), json.dumps({'post_stream': {'posts': posts}})]):
+        detail = {'title': 'Updated Forever title', 'post_stream': {'posts': posts}}
+        with patch.object(pilot, 'fetch', side_effect=[json.dumps(topics), json.dumps(detail),
+                                                       json.dumps({'topic_list': {'topics': []}})]):
             rows = list(pilot.forum('forever'))
         self.assertEqual([row['url'] for row in rows], [pilot.FORUM + '/t/42/2'])
+        self.assertEqual(rows[0]['originalTitle'], detail['title'])
 
     def test_ptr_walk_resumes_history_and_accepts_only_verified_floors(self):
         first = ptr.SEASON_SETS

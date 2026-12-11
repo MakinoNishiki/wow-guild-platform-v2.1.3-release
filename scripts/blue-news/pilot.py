@@ -128,21 +128,33 @@ def china():
             raise ValueError('news list layout changed')
 
 
-def forum(product):
+def forum_topics(product):
     category = 'wow-forever/346' if product == 'forever' else 'community/general-discussion/171'
     topics = json.loads(fetch(f'{FORUM}/c/{category}/l/latest.json'))['topic_list']['topics']
-    # Pilot checks recent topics and the pinned hotfix thread. Coverage is sampled.
-    for topic in topics[:8]:
+    recent = topics[:8]
+    yield from recent
+    if product == 'forever':
+        # Pins in the Forever Bug Report subforum can disappear from its parent's feed.
+        subforum = json.loads(fetch(f'{FORUM}/c/352/l/latest.json'))['topic_list']['topics']
+        seen = {topic['id'] for topic in recent}
+        for topic in subforum:
+            if (topic.get('category_id') == 352 and topic.get('pinned') and topic['id'] not in seen
+                    and re.search(r'\bhotfixes\b', topic['title'], re.I)):
+                yield topic
+
+
+def forum(product):
+    for topic in forum_topics(product):
         if product == 'retail' and not re.search(r'\bMidnight\b', topic['title'], re.I):
             continue
         topic_id = topic['id']
-        data = json.loads(fetch(f'{FORUM}/t/{topic_id}.json'))
+        data = {**topic, **json.loads(fetch(f'{FORUM}/t/{topic_id}.json'))}
         posts = data['post_stream']['posts']
-        if topic['highest_post_number'] > max((p['post_number'] for p in posts), default=0):
-            tail = json.loads(fetch(f"{FORUM}/t/{topic_id}/{topic['highest_post_number']}.json"))
+        if data['highest_post_number'] > max((p['post_number'] for p in posts), default=0):
+            tail = json.loads(fetch(f"{FORUM}/t/{topic_id}/{data['highest_post_number']}.json"))
             posts += tail['post_stream']['posts']
         for post in {p['id']: p for p in posts}.values():
-            item = forum_item(product, topic, post)
+            item = forum_item(product, data, post)
             if item:
                 yield item
 
