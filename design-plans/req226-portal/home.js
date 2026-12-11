@@ -148,7 +148,7 @@ function drawHeadlines() {
     seen.add(headline);
     return true;
   }).sort((a,b) => b.date.slice(0,10).localeCompare(a.date.slice(0,10)));
-  const rows = articles.slice(0,8).map(item =>
+  const rows = articles.slice(0,15).map(item =>
     '<a class="headline" href="reader.html#' + encodeURIComponent(item.url) + '"><span class="edition-pill ' +
     esc(item.product) + '">' + realms[item.product] + '</span><strong>' + esc(item.translation?.title || item.title) + '</strong><small>' +
     esc(item.source) + ' · ' + esc(item.date.slice(5,10)) + '</small></a>').join('');

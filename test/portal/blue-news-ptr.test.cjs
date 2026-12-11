@@ -58,6 +58,22 @@ test('PTR 可独立及与版本、来源组合筛选，分页链接保留已选�
   assert.equal(JSON.parse(overnight.body).items[0].displayDate,'2026-12-04');
 });
 
+test('首页按发布时间展示最近 15 条公开蓝帖，数量不足时全部展示',async()=>{
+  for (const available of [0, 8, 15, 16]) {
+    const feed = Array.from({length: available}, (_, index) => ({
+      ...article, slug: index.toString(16).padStart(32, '0')
+    }));
+    const response = await visit('/api/blue-news/latest', url => {
+      assert.equal(url.pathname, '/rest/v1/blue_news_feed');
+      assert.equal(url.searchParams.get('order'), 'published_at.desc,slug.asc');
+      return feed.slice(0, Number(url.searchParams.get('limit')));
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(JSON.parse(response.body).items.map(item => item.href),
+      feed.slice(0, 15).map(item => '/blue-news/post/' + item.slug + '/'));
+  }
+});
+
 test('详情只从已公开文章中联查已确认的同产品、同主题报道，显示各自日期',async()=>{
   const related=['preview','release'].map((coverage_kind,i)=>({...article,slug:String(i).repeat(32),
     title:i?'实装说明':'版本预览',stage:'standard',source:'国服公告',coverage_kind,
