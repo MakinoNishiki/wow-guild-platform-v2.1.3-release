@@ -5,6 +5,7 @@ import os
 import re
 import time
 from urllib import request
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
 from richtext import sanitize_article
@@ -81,25 +82,45 @@ class TranslationQueue:
         configured = os.environ.get('BLUE_NEWS_TRANSLATION_URL') and os.environ.get('BLUE_NEWS_TRANSLATION_MODEL')
         self.ask = ask or (model_request if configured else None)
         self.remaining = 3
+        self.pending = {}
         db.execute("""CREATE TABLE IF NOT EXISTS blue_news_zh (
             url TEXT, product TEXT, digest TEXT, result TEXT, retry_at INTEGER DEFAULT 0,
+            PRIMARY KEY(url, product, digest))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS blue_news_zh_errors (
+            url TEXT, product TEXT, digest TEXT, last_error TEXT NOT NULL,
             PRIMARY KEY(url, product, digest))""")
 
     def resolve(self, item):
         key = (item['url'], item['product'], item['digest'])
-        row = self.db.execute('SELECT result,retry_at FROM blue_news_zh WHERE url=? AND product=? AND digest=?', key).fetchone()
+        row = self.db.execute('''SELECT result,retry_at,last_error FROM blue_news_zh
+            LEFT JOIN blue_news_zh_errors USING(url,product,digest)
+            WHERE url=? AND product=? AND digest=?''', key).fetchone()
         if row and row[0]:
             return json.loads(row[0])
-        if not self.ask or self.remaining <= 0 or (row and row[1] > time.time()):
+        if not self.ask:
+            self.pending[key] = 'provider_unconfigured'
+            return None
+        if row and row[1] > time.time():
+            self.pending[key] = row[2] or 'retry_wait'
+            return None
+        if self.remaining <= 0:
+            self.pending[key] = 'next_round'
             return None
         self.remaining -= 1
+        reason = None
         try:
             result = translate(item, self.ask)
         except (ValueError, KeyError, IndexError, TypeError, OSError) as exc:
-            print('Translation pending:', item['url'], type(exc).__name__, flush=True)
+            reason = 'http_' + str(exc.code) if isinstance(exc, HTTPError) else type(exc).__name__
+            self.pending[key] = reason
+            print('Translation pending:', item['url'], reason, flush=True)
             result = None
         with self.db:
             self.db.execute('INSERT OR REPLACE INTO blue_news_zh VALUES (?,?,?,?,?)',
                             (*key, json.dumps(result, ensure_ascii=False) if result else None,
                              0 if result else int(time.time()) + 1800))
+            if reason:
+                self.db.execute('INSERT OR REPLACE INTO blue_news_zh_errors VALUES (?,?,?,?)', (*key, reason))
+            else:
+                self.db.execute('DELETE FROM blue_news_zh_errors WHERE url=? AND product=? AND digest=?', key)
         return result

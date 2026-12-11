@@ -10,7 +10,7 @@ import sqlite3
 from urllib import parse, request
 from urllib.parse import urlsplit
 
-from pilot import coverage_fields, run, snapshot_data
+from pilot import atomic, coverage_fields, run, snapshot_data
 from richtext import sanitize_article
 from translation import TranslationQueue, complete
 
@@ -19,7 +19,7 @@ SOURCES = {'美服蓝帖': ('us.forums.blizzard.com', r'/en/wow/t/\d+/\d+'),
            '国服公告': ('wow.blizzard.cn', r'/news/[\w/.-]+\.html')}
 
 
-def publication_rows(items, queue=None):
+def publication_rows(items, queue=None, held=None):
     seen = set()
     catalog = json.loads(Path(__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
     for item in items:
@@ -52,6 +52,10 @@ def publication_rows(items, queue=None):
                 translated['bodyHtml'] = sanitize_article(translated['bodyHtml'], url)
             if not complete(translated):
                 print('Held for Chinese edition:', url, flush=True)
+                if held is not None:
+                    key = (url, item['product'], item.get('digest'))
+                    held.append(dict(url=url, digest=key[2], reason=queue.pending.get(key, 'no_matching_edition')
+                                     if queue is not None else 'no_matching_edition'))
                 continue
             payload['translation'] = translated
         seen.add(key)
@@ -77,11 +81,13 @@ def article_store(query, method='GET', value=None, prefer=''):
 
 
 def publish(items, seed, queue=None):
-    rows = list(publication_rows(items, queue))
+    held = []
+    rows = list(publication_rows(items, queue, held))
     prefer = 'resolution=' + ('ignore-duplicates' if seed else 'merge-duplicates') + ',return=minimal'
     for start in range(0, len(rows), 50):
         article_store({'on_conflict':'slug'}, 'POST', rows[start:start+50], prefer)
-    print(f'{len(rows)} official articles synchronized', flush=True)
+    print(f'{len(rows)} official articles synchronized; {len(held)} awaiting Chinese editions', flush=True)
+    return dict(synchronized=len(rows), held=held)
 
 
 def backfill():
@@ -142,4 +148,8 @@ if __name__ == '__main__':
         run(args.out, Path(os.environ.get('WOW_GAME_DIR','/nonexistent')), False)
         with sqlite3.connect(args.out/'pilot.sqlite3') as db:
             data = snapshot_data(db, json.loads((args.out/'npc-zhCN.json').read_text(encoding='utf8')))
-            publish(data['items'], False, TranslationQueue(db))
+            report = publish(data['items'], False, TranslationQueue(db))
+            report['finished'] = datetime.now(timezone.utc).isoformat()
+            atomic(args.out/'publication-status.json', json.dumps(report, ensure_ascii=False, indent=2))
+            if report['held']:
+                raise SystemExit(2)

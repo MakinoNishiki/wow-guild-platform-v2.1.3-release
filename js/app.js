@@ -9189,6 +9189,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug146-ptr-editions',...releaseNewsCoverage,date:'2026-12-12',type:'fix',typeLabel:'修复BUG',title:'补齐 PTR 开发说明、测试排期与官方回复',summary:'临界蚀刻的开发说明和后续修订、团本与地下城测试安排、装备反馈征集均按原楼层提供中文全文。',details:[]},
   {id:'req175-two-stage',...releaseBannerMetrics,date:'2026-12-11',type:'improve',typeLabel:'功能优化',title:'职业测试新增结局后的玩法偏好探索',summary:'走完六幕护送故事，可以按实际选择查看职业推荐，或再回答五道偏好题。同页展开相近专精，自选手记制作邀请卡。',details:[]},
   {id:'req213-halls',...releaseBannerMetrics,date:'2026-12-08',type:'feature',typeLabel:'新增功能',title:'排行榜可查看全球与国服名人堂',summary:'查看烈毒之渊的史诗公会名次、服务器与完成时间。',details:[]},
   {id:'req216-registration-counts',...releaseBannerMetrics,date:'2026-12-08',type:'improve',typeLabel:'功能优化',title:'访问统计增加近3天、注册人数与职业手记邀请流量',summary:'按所选时段核对新增注册、邀请浏览与访客，明细卡内可滚动查看全部条目。',details:[]},

@@ -84,6 +84,22 @@ def text_hash(markup):
     return sha256(pilot.plain(markup).encode()).hexdigest()
 
 
+def has_chinese_edition(markup):
+    title = re.search(r'<h1>(.*?)</h1>', markup, re.S)
+    body = re.search(r'<div class="bn-text">(.*?)<details class="bn-original">', markup, re.S)
+    return all(part and re.search(r'[\u3400-\u9fff]', pilot.plain(part[1])) for part in (title, body))
+
+
+def finish_report(result):
+    counts = Counter(p['status'] for t in result['topics'] for p in t['staff'])
+    result['unreadFloors'] = sum(len(t['unreadIds']) for t in result['topics'])
+    result['sourceComplete'] = bool(result['topics']) and result['unreadFloors'] == 0
+    result['statuses'] = dict(counts)
+    result['complete'] = (result['sourceComplete'] and not result['publicDuplicates']
+                          and bool(counts) and set(counts) == {'published'})
+    return result
+
+
 def public_rows():
     rows = {}
     occurrences = Counter()
@@ -134,6 +150,8 @@ def audit(collected_db=None):
                 post['status'] = 'classification_mismatch'
             elif not english or text_hash(english[1]) != post['textHash']:
                 post['status'] = 'original_needs_review'
+            elif not has_chinese_edition(markup):
+                post['status'] = 'chinese_edition_missing'
             else:
                 post['status'] = 'published'
     return dict(started=start, finished=datetime.now(timezone.utc).isoformat(), topics=topics,
@@ -154,8 +172,7 @@ if __name__ == '__main__':
         failure = dict(finished=datetime.now(timezone.utc).isoformat(), complete=False, error=str(exc))
         pilot.atomic(path, json.dumps(failure, ensure_ascii=False, indent=2))
         raise
-    unread = sum(len(t['unreadIds']) for t in result['topics'])
-    result['complete'] = unread == 0
+    finish_report(result)
     pilot.atomic(path, json.dumps(result, indent=2, ensure_ascii=False))
-    counts = Counter(p['status'] for t in result['topics'] for p in t['staff'])
-    print(path, 'topics', len(result['topics']), 'statuses', dict(counts), 'unread', unread, flush=True)
+    print(path, 'topics', len(result['topics']), 'statuses', result['statuses'], 'unread', result['unreadFloors'], flush=True)
+    raise SystemExit(0 if result['complete'] else 2)

@@ -6,7 +6,8 @@ from threading import Thread
 import unittest
 from unittest.mock import Mock, patch
 
-from publish import backfill, publication_rows, ROOT
+from audit_ptr import finish_report, has_chinese_edition
+from publish import backfill, publication_rows, publish, ROOT
 from translation import TranslationQueue
 
 
@@ -34,6 +35,44 @@ class PublicationTests(unittest.TestCase):
 
     def test_source_merge_does_not_reset_visibility(self):
         self.assertNotIn('published', next(publication_rows(self.items)))
+
+    def test_report_keeps_successful_writes_and_names_every_unpublished_revision(self):
+        old = next(x for x in self.items if x['source'] == '美服蓝帖')
+        missing = dict(old, digest='new-revision')
+        chinese = next(x for x in self.items if x['source'] == '国服公告')
+        with patch.dict('os.environ', {'BLUE_NEWS_TRANSLATION_URL':''}), sqlite3.connect(':memory:') as db:
+            with patch('publish.article_store') as store:
+                result = publish([missing, chinese], False, TranslationQueue(db))
+        self.assertEqual(result, dict(synchronized=1, held=[dict(url=old['url'], digest='new-revision',
+                                                                  reason='provider_unconfigured')]))
+        self.assertEqual([r['url'] for r in store.call_args.args[2]], [chinese['url']])
+
+    def test_unread_missing_duplicate_or_untranslated_floors_cannot_pass_public_acceptance(self):
+        for status, unread, duplicates, passed in (
+                ('not_public', [], [], False), ('chinese_edition_missing', [], [], False),
+                ('published', [123], [], False), ('published', [], ['repeated'], False),
+                ('published', [], [], True)):
+            result = finish_report(dict(topics=[dict(unreadIds=unread, staff=[dict(status=status)])],
+                                        publicDuplicates=duplicates))
+            self.assertEqual(passed, result['complete'])
+            self.assertEqual(not unread, result['sourceComplete'])
+        prefix = '<h1>职业调整</h1><div class="bn-text">'
+        suffix = '<details class="bn-original"><summary>对照英文原文</summary>'
+        self.assertFalse(has_chinese_edition(prefix + '<p>English only.</p>' + suffix))
+        self.assertTrue(has_chinese_edition(prefix + '<p>更新说明。</p>' + suffix))
+
+    def test_worker_restarts_preserve_the_failure_reason_during_backoff(self):
+        item = dict(next(x for x in self.items if x['source'] == '美服蓝帖'), digest='new')
+        with sqlite3.connect(':memory:') as db:
+            db.execute('CREATE TABLE blue_news_zh(url,product,digest,result,retry_at,PRIMARY KEY(url,product,digest))')
+            with patch('publish.article_store') as store:
+                failed = publish([item], False, TranslationQueue(db, Mock(side_effect=TimeoutError())))
+                ask = Mock()
+                retried = publish([item], False, TranslationQueue(db, ask))
+                self.assertEqual('TimeoutError', retried['held'][0]['reason'])
+                self.assertEqual(failed, retried)
+                ask.assert_not_called()
+                store.assert_not_called()
 
     def test_staff_replies_share_topic_title_but_keep_distinct_floor_links(self):
         item = dict(next(x for x in self.items if x['source'] == '美服蓝帖'), stage='ptr')
