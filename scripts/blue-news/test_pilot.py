@@ -15,6 +15,23 @@ from terms import local_name
 
 
 class PilotChecks(unittest.TestCase):
+    def test_reviewed_floor_rechecked_without_topic_activity_and_preserves_newer_official_raw(self):
+        url = pilot.FORUM + '/t/42/8'
+        post = dict(topic_id=42, post_number=8, staff=True, post_type=1, primary_group_name='blizzard',
+                    cooked='<p>Newer official notes</p>', created_at='2026-12-08', username='Linxy')
+        topic = dict(id=42, category_id=ptr.CATEGORY, title='Development Notes', post_stream={'posts':[post]})
+        catalog = {url:dict(product='retail', digest='unseen-reviewed-revision')}
+        with sqlite3.connect(':memory:') as db, patch.object(pilot, 'fetch', side_effect=[TimeoutError(),json.dumps(topic)]) as get:
+            db.execute('CREATE TABLE revisions(url,digest,payload)')
+            db.execute('INSERT INTO revisions VALUES (?,?,?)',(url, 'old', '{"stage":"ptr"}'))
+            with self.assertRaises(TimeoutError):
+                list(pilot.refresh_reviewed_ptr(db,catalog))
+            row, = pilot.refresh_reviewed_ptr(db,catalog)
+            self.assertEqual((url,'ptr',post['cooked']), (row['url'],row['stage'],row['bodyHtml']))
+            self.assertNotEqual(catalog[url]['digest'],row['digest'])
+            self.assertEqual([],list(pilot.refresh_reviewed_ptr(db,catalog)))
+            self.assertEqual([url+'.json',url+'.json'], [call.args[0] for call in get.call_args_list])
+
     def test_penalty_notices_require_a_product(self):
         cases = [
             ('12月4日“至暗之夜”第二赛季PvE处罚公告', '', 'retail'),

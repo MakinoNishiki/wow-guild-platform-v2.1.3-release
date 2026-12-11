@@ -178,6 +178,49 @@ def ptr_forum(db):
     return ptr.collect(db, fetch, FORUM, forum_item)
 
 
+def refresh_reviewed_ptr(db, catalog):
+    """Re-read a known PTR floor when a reviewed edition references an unseen revision."""
+    db.execute('''CREATE TABLE IF NOT EXISTS ptr_review_checks (
+        url TEXT, digest TEXT, PRIMARY KEY(url,digest))''')
+    known_topics = {url.rsplit('/', 1)[0] for (url,) in db.execute(
+        """SELECT DISTINCT url FROM revisions WHERE json_extract(payload,'$.stage')='ptr'""")}
+    checked = 0
+    for url, edition in catalog.items():
+        topic_url = url.rsplit('/', 1)[0]
+        match = re.fullmatch(re.escape(FORUM) + r'/t/(\d+)/(\d+)', url)
+        if topic_url not in known_topics or not match or edition['product'] != 'retail':
+            continue
+        key = (url, edition['digest'])
+        if db.execute('SELECT 1 FROM revisions WHERE url=? AND digest=? LIMIT 1', key).fetchone():
+            continue
+        if db.execute('SELECT 1 FROM ptr_review_checks WHERE url=? AND digest=?', key).fetchone():
+            continue
+        try:
+            topic = json.loads(fetch(url + '.json'))
+        except error.HTTPError as exc:
+            if exc.code not in (404, 410):
+                raise
+            topic = {}
+        if topic.get('id') == int(match[1]) and topic.get('category_id') == ptr.CATEGORY:
+            post = next((p for p in topic['post_stream']['posts']
+                         if p.get('topic_id') == topic['id'] and p.get('post_number') == int(match[2])), None)
+            if post:
+                item = forum_item('retail', topic, post)
+                if item:
+                    item['stage'] = 'ptr'
+                    yield item
+        db.execute('INSERT OR IGNORE INTO ptr_review_checks VALUES (?,?)', key)
+        checked += 1
+        if checked == 3:
+            break
+
+
+def collect_ptr(db):
+    yield from ptr_forum(db)
+    catalog = json.loads(Path(__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
+    yield from refresh_reviewed_ptr(db, catalog)
+
+
 def with_content(item, markup):
     item['bodyHtml'] = markup
     item['preview'] = plain(markup)[:80]
@@ -281,7 +324,7 @@ def run(out, game, watch):
     while True:
         rules.clear()
         for label, collect in [('国服官网', china), ('无限服论坛', lambda: forum('forever')),
-                               ('正式服论坛', lambda: forum('retail')), ('正式服 PTR 论坛', lambda: ptr_forum(db))]:
+                               ('正式服论坛', lambda: forum('retail')), ('正式服 PTR 论坛', lambda: collect_ptr(db))]:
             now = int(time.time())
             retry = db.execute('SELECT max(retry_at) FROM checks WHERE source=?', (label,)).fetchone()[0]
             if retry and retry > now:
