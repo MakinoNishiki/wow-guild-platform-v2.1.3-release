@@ -1,0 +1,13 @@
+{
+  "name": "wow-butler-req175-preview-tests",
+  "private": true,
+  "scripts": {
+    "test": "node model.cjs",
+    "test:browser": "node browser.cjs"
+  },
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "playwright": "1.62.1",
+    "pngjs": "7.0.0"
+  }
+}

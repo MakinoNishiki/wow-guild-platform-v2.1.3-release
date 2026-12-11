@@ -9189,6 +9189,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req175-two-stage',...releaseBannerMetrics,date:'2026-12-11',type:'improve',typeLabel:'功能优化',title:'职业测试新增结局后的玩法偏好探索',summary:'走完六幕护送故事，可以按实际选择查看职业推荐，或再回答五道偏好题。同页展开相近专精，自选手记制作邀请卡。',details:[]},
   {id:'req213-halls',...releaseBannerMetrics,date:'2026-12-08',type:'feature',typeLabel:'新增功能',title:'排行榜可查看全球与国服名人堂',summary:'查看烈毒之渊的史诗公会名次、服务器与完成时间。',details:[]},
   {id:'req216-registration-counts',...releaseBannerMetrics,date:'2026-12-08',type:'improve',typeLabel:'功能优化',title:'访问统计增加近3天、注册人数与职业手记邀请流量',summary:'按所选时段核对新增注册、邀请浏览与访客，明细卡内可滚动查看全部条目。',details:[]},
   {id:'req227-auth-compat',...releaseNov28,date:'2026-12-06',type:'fix',typeLabel:'修复BUG',title:'补齐跨标签会话及只读通知身份边界',summary:'避免注册确认覆盖另一标签页的账号。缺少安全会话协调能力时保留现有登录，邮箱验证、改密和找回提示使用新版浏览器。',details:['本人通知RPC保留已验真的调用者身份，表写代理授权保持原边界；新增最终隔离集成合同及上线前操作单，真实SMTP与生产门禁仍待验收。']},

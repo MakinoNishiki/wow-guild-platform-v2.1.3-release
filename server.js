@@ -2208,8 +2208,8 @@ const server = http.createServer(async (req, res) => {
   const trialPath = searchPages.trial.path;
   if (urlPath.startsWith(trialPath)) {
     const asset = urlPath.slice(trialPath.length) || 'index.html';
-    if (['index.html','story.css','story.js','chapter-turn.css','chapter-turn.js','ink-mask.png','ink-edge.png','cards.js','encounter.js','qrcode.js','qrcode-LICENSE.txt','road.png','mist-road.mp3',...require('./lib/trialSceneFiles.cjs')].includes(asset) || /^scene-[1-6]\.webp$/.test(asset)) {
-      serveFile(res, path.join(ROOT, 'design-plans', 'req175-trial', asset), req);
+    if (['index.html','story.css','story.js','chapter-turn.css','chapter-turn.js','ink-mask.png','ink-edge.png','cards.js','encounter.js','qrcode.js','qrcode-LICENSE.txt','journey-v2.css','journey-v2-scenes.js','journey-v2-profiles.js','journey-v2-model.js','journey-v2-ui.js','road.png','mist-road.mp3',...require('./lib/trialSceneFiles.cjs')].includes(asset) || /^scene-[1-6]\.webp$/.test(asset)) {
+      serveFile(res, path.join(ROOT, 'design-plans', 'req175-trial', asset === 'index.html' ? 'journey.html' : asset), req);
     } else {
       res.writeHead(404);
       res.end('Not Found');

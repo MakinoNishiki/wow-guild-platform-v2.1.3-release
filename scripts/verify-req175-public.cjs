@@ -28,27 +28,31 @@ async function verify() {
     const name = '阿岚$&';
     await traveler.fill('  ' + name + '  ');
     await traveler.press('Enter');
-    await page.getByText('“' + name + '，咱俩坐这辆。”',{exact:false}).waitFor();
+    await page.getByRole('heading',{name:'出门前的两盏灯'}).waitFor();
     await page.getByRole('button',{name:'回到序幕'}).click();
     assert.equal(await traveler.inputValue(),name);
     await page.getByRole('button',{name:'跟上车队'}).click();
-    const {steps} = require('./verify-req175-decisions.cjs').checkRoutes().examples.find(c => c.id === 'warrior_arms');
+    const {steps} = require('../test/req175-v2/v1-fixed.json').paladin_protection;
     let bridgeGreeting = false;
-    for (const [index,choice] of steps.entries()) {
+    while (await page.locator('#paper').getAttribute('data-view') === 'act') {
+      const question = Number(await page.locator('#paper').getAttribute('data-question'));
       const options = page.locator('.answers button');
-      if (await page.locator('#paper h2').textContent() === '药回来了，人呢') {
-        await page.getByText('“' + name + '，拿到了！”',{exact:false}).waitFor();
+      if (question === 9) {
+        await page.getByText(name + '，药拿回来了！',{exact:false}).waitFor();
         bridgeGreeting = true;
       }
       assert.equal(await options.count(),4);
-      await options.nth(choice).click();
-      if (index === 3) {
+      await options.nth(question <= 12 ? steps[question-1].index-1 : 0).click();
+      if (question === 4) {
         await page.getByRole('heading',{name:'被扯断的哨绳'}).waitFor();
-        await page.getByRole('button',{name:'跟着守桥人去岔路'}).click();
+        await page.getByRole('button',{name:'跟着车辙往木桥走'}).click();
       }
     }
     assert.ok(bridgeGreeting);
-    await page.getByRole('heading',{name:'战士 · 武器'}).waitFor();
+    await page.getByRole('button',{name:'只看故事推荐'}).click();
+    const guard = page.getByText('圣骑士 · 防护',{exact:true}).and(page.locator('.v2-candidate > summary'));
+    await guard.click();
+    await guard.locator('..').getByRole('button',{name:'分享这本手记'}).click();
     assert.equal(await page.locator('#identity').isVisible(),false);
     assert.equal(await page.getByRole('button',{name:'存入我的档案'}).count(),0);
     const signature = page.getByLabel('昵称（选填）');
@@ -56,12 +60,12 @@ async function verify() {
     await signature.fill('');
     const invitation = page.getByRole('textbox',{name:'群聊邀请文案和链接'});
     const inviteUrl = async () => (await invitation.inputValue()).split('\n').at(-1);
-    assert.equal(new URL(await inviteUrl()).hash,'#s=warrior_arms');
+    assert.equal(new URL(await inviteUrl()).hash,'#s=paladin_protection');
     await signature.fill('雾路来客');
     const url = await inviteUrl();
     const shared = new URL(url);
     assert.equal(shared.origin + shared.pathname,'https://wow.ddctl.com/trial/');
-    assert.deepEqual([...new URLSearchParams(shared.hash.slice(1))],[['s','warrior_arms'],['n','雾路来客']]);
+    assert.deepEqual([...new URLSearchParams(shared.hash.slice(1))],[['s','paladin_protection'],['n','雾路来客']]);
     const download = page.waitForEvent('download');
     await page.getByRole('button',{name:'保存 PNG'}).click();
     const file = await download;
@@ -89,17 +93,16 @@ async function verify() {
     await mobile.waitForFunction(()=>window.reviewVisits.length>0);
     const visits = await mobile.evaluate(()=>Promise.all(window.reviewVisits));
     assert.deepEqual(visits.map(v=>[v.event,v.page,v.props]),[['page_view','index:trial',{entry:'trial_invite'}]]);
-    await mobile.getByRole('button',{name:/^回复，/}).click();
     await mobile.getByRole('button',{name:'开始我的故事'}).click();
     assert.equal(await mobile.getByRole('textbox',{name:'你的称呼（选填）'}).inputValue(),'');
     await mobile.getByRole('button',{name:'跟上车队'}).click();
     await mobile.getByRole('heading',{name:'出门前的两盏灯'}).waitFor();
-    await mobile.getByText('“咱俩坐这辆。”',{exact:false}).waitFor();
     assert.equal(await mobile.evaluate(()=>window.reviewVisits.length),1);
     await mobile.goto(shared.origin+'/trial/?utm_source=qq#s=unknown');
     await mobile.waitForFunction(()=>window.reviewVisits.length===1);
     assert.deepEqual((await mobile.evaluate(()=>Promise.all(window.reviewVisits)))[0].props,{utm_source:'qq'});
     await mobile.evaluate(()=>{location.hash='s=warrior_arms';});
+    await mobile.getByText('战士 · 武器',{exact:true}).first().waitFor();
     await mobile.waitForFunction(()=>window.reviewVisits.length===2);
     assert.deepEqual((await mobile.evaluate(()=>Promise.all(window.reviewVisits)))[1].props,{entry:'trial_invite',utm_source:'qq'});
     console.log('PASS 首页首卡、米拉问名与桥上称呼、返回序幕、署名继承与清空、重玩、署名 PNG、手机收件人匿名开局',url);

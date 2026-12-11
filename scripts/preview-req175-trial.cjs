@@ -20,6 +20,7 @@ if (lan) {
 }
 const storyFiles = ['index.html','story.css','story.js','chapter-turn.css','chapter-turn.js','ink-mask.png','ink-edge.png','encounter.js','cards.js','qrcode.js','road.png','mist-road.mp3',
   ...Array.from({length:6},(_,i) => 'scene-' + (i+1) + '.webp')];
+storyFiles.push('v2-preview.html','v2-review.html','journey-v2-scenes.js','journey-v2-profiles.js','journey-v2-model.js','journey-v2-ui.js','journey-v2.css');
 storyFiles.push(...require('../lib/trialSceneFiles.cjs'));
 const files = new Set([...storyFiles.map(name => folder + name), '/js/iconMap.js','/js/wbRaidSpecs.js','/assets/brand/logo_B_64.png']);
 const mime = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'};
@@ -31,7 +32,9 @@ async function serve(req, res) {
   if (location === folder) location += 'index.html';
   if (!files.has(location) && !/^\/assets\/icons\/specs\/[a-z]+_[a-z]+\.png$/.test(location)) { res.writeHead(404).end(); return; }
   try {
-    const body = await fs.readFile(path.join(root, location));
+    const preview = location === folder + 'v2-preview.html';
+    const body = await fs.readFile(path.join(root, preview ? folder + 'journey.html' : location));
+    if (preview) res.setHeader('X-Robots-Tag','noindex, nofollow');
     res.writeHead(200, {'Content-Type':mime[path.extname(location)], 'Content-Length':body.length,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
     res.end(req.method === 'HEAD' ? undefined : body);
   } catch { res.writeHead(404).end(); }

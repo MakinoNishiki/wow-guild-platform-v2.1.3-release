@@ -1,0 +1,53 @@
+[data-two-stage] #paper { min-width: 0; }
+[data-two-stage] .v2-group { border-block-start: 1px solid var(--rim); padding-block: 12px 4px; }
+[data-two-stage] .v2-group > summary { padding-block: 6px; font-weight: 650; }
+[data-two-stage] .answers button[aria-pressed="true"] { border-color: var(--gold); }
+[data-two-stage] [data-view="portrait"] > h3 { margin-top: 28px; }
+[data-two-stage] [data-view="shelf"] > .row { margin-top: 24px; }
+
+[data-two-stage] .answers button { min-height: 44px; }
+[data-two-stage] .v2-recommendations {
+  border-block: 1px solid var(--rim);
+  padding: 16px 0;
+  margin-block: 16px;
+}
+[data-two-stage] .v2-recommendations h3 { margin: 0; }
+[data-two-stage] .v2-result-meta { justify-content: space-between; margin: 4px 0 12px; font-size: 14px; }
+[data-two-stage] .v2-spec-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,12em),1fr));
+  gap: 8px;
+  align-items: start;
+}
+[data-two-stage] .v2-candidate {
+  margin: 0;
+  border: 1px solid var(--rim);
+  border-radius: 4px;
+}
+[data-two-stage] .v2-candidate[open] { grid-column: 1 / -1; }
+[data-two-stage] .v2-candidate > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--text);
+}
+[data-two-stage] .v2-candidate > summary::-webkit-details-marker { display: none; }
+[data-two-stage] .v2-candidate > summary::after {
+  content: '';
+  margin-inline-start: auto;
+  width: 7px;
+  height: 7px;
+  border: solid var(--gold);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+[data-two-stage] .v2-candidate[open] > summary::after { transform: rotate(225deg); }
+[data-two-stage] .v2-candidate > summary:focus-visible { outline: 2px solid var(--gold); }
+[data-two-stage] .v2-candidate-body { border-top: 1px solid var(--rim); padding: 8px 14px; overflow-wrap: anywhere; }
+[data-two-stage] .v2-spec-list summary img { width: 24px; height: 24px; border-radius: 3px; }
+[data-two-stage] .v2-sharing { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--rim); scroll-margin-top: 16px; }
+[data-two-stage] .v2-sharing > h3 { margin: 0 0 12px; }
+[data-two-stage] .v2-sharing > label { display: block; margin-bottom: 6px; }
+[data-two-stage] .v2-sharing > select { max-width: 100%; min-height: 44px; }

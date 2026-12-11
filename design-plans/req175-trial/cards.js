@@ -58,7 +58,8 @@ function cardPanel(ending, nickname) {
   return panel;
 }
 function shareLink(ending, nickname) {
-  const url = new URL(document.querySelector('link[rel="canonical"]').href);
+  const preview = location.pathname === '/design-plans/req175-trial/v2-preview.html';
+  const url = preview ? new URL(location.pathname,location.origin) : new URL(document.querySelector('link[rel="canonical"]').href);
   const params = new URLSearchParams({s: ending.id});
   if (nickname) params.set('n', nickname);
   url.hash = params.toString();
@@ -90,7 +91,7 @@ async function loadArt(url) {
   await img.decode();
   return img;
 }
-async function cardImage(ending, nickname, url) {
+async function cardImage(ending, nickname, url, invitation = '换你护送这车药，会测出什么专精？') {
   const [art, icon] = await Promise.all([loadArt('road.png'), loadArt(iconUrl(ending))]);
   const canvas = document.createElement('canvas');
   canvas.width = 960;
@@ -118,7 +119,7 @@ async function cardImage(ending, nickname, url) {
   line(ending.title, 34, 58, 382, '#fff2d6');
   if (nickname) line('署名　' + nickname, 23, 58, 439, '#f4dfb5', false, 580);
   line('东瘟疫之地　／　雾中的车辙', 21, 58, 515, '#e7c784');
-  line('换你护送这车药，会测出什么专精？', 30, 56, 562, '#fff2d6', true);
+  line(invitation, 30, 56, 562, '#fff2d6', true);
   const qr = qrStamp(url, 244);
   const qrCenter = 797;
   ctx.drawImage(qr, Math.round(qrCenter - qr.width / 2), 532 - qr.height);

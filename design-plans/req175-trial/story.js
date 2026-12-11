@@ -342,9 +342,9 @@ function btn(label, click, cls = '') {
   b.onclick = click;
   return b;
 }
-function zone(cls = 'row') {
+function zone(cls = 'row', parent = paper) {
   const node = el('div', '', cls);
-  paper.append(node);
+  parent.append(node);
   return node;
 }
 function note(text, style = 'record') { paper.append(el('p', text, style)); }
@@ -371,6 +371,7 @@ function showPlate(ending) {
   plate.replaceChildren(seal, el('div', '冒险手记　／　' + ending.title, 'region'), el('h1', ending.job + ' · ' + ending.spec));
 }
 function illustration(view) {
+  if (twoStage) return twoStage.illustration(view);
   if (view === 'interlude') return {act:3, src:whistleInterlude.art, order:answers.length + 0.5};
   if (view === 'act') {
     const step = nextScene(answers);
@@ -391,9 +392,12 @@ function go(next) {
   paper.focus({preventScroll:true});
   if (next !== 'prologue' && matchMedia('(max-width:760px), (pointer:coarse) and (max-height:540px)').matches) {
     (newArt || next === 'result' ? scene : paper).scrollIntoView({block:'start'});
+  } else if (twoStage && ['portrait','shelf','library','result'].includes(next) && paper.getBoundingClientRect().top < 0) {
+    paper.scrollIntoView({block:'start'});
   }
 }
 function start() {
+  twoStage?.reset();
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   answers.length = 0;
   pick = runnerUp = shared = null;
@@ -470,8 +474,9 @@ function render() {
   scene.dataset.act = String(actNumber);
   scene.setAttribute('aria-label','东瘟疫之地行旅插画');
   sceneCamera.setSource(src);
-  identity.closest('label').hidden = !reviewMode || !['result','archive','visitor','login'].includes(screen);
+  identity.closest('label').hidden = Boolean(twoStage) || !reviewMode || !['result','archive','visitor','login'].includes(screen);
   paper.classList.toggle('cover-page',screen === 'prologue');
+  if (twoStage && twoStage.render(screen)) return;
   switch (screen) {
     case 'prologue':
       travelerName.value = nickname;
@@ -487,7 +492,7 @@ function render() {
         paper.append(specializationGuide(shared.ending));
         linkControls(shared.ending, shared.nickname);
       }
-      if (pick) zone().append(btn('返回本次结果', () => go('result'), 'link'));
+      if (shared?.returnView) zone().append(btn('返回本次结果', () => go(shared.returnView), 'link'));
       break;
     case 'login':
       heading('保存到个人档案','把这次手记带在身上','登录后可以私下保存，也可以选择把它展示给来访者。此处使用模拟账号。');
@@ -545,8 +550,8 @@ function linkControls(ending, signature, parent = paper) {
   field.readOnly = true;
   field.rows = 4;
   const resultName = ending.job + ' · ' + ending.spec;
-  field.value = (signature || '我') + '分享了一个《魔兽世界》职业测试，我的测试结果是「' +
-    resultName + '」！来魔兽管家测测你的命途吧~\n' + url;
+  field.value = (signature || '我') + (twoStage ? '分享了一个《魔兽世界》职业测试，我选了一本「' : '分享了一个《魔兽世界》职业测试，我的测试结果是「') +
+    resultName + (twoStage ? '」手记' : '」') + '！来魔兽管家测测你的命途吧~\n' + url;
   field.setAttribute('aria-label','群聊邀请文案和链接');
   row.append(field, btn('复制邀请文案和链接', async () => {
     const ok = await copyLink(field.value, field);
@@ -755,6 +760,9 @@ function resultView() {
     '」这一笔更偏向' + runnerUp.spec + runnerUp.job + '。'));
   companion.append(specializationGuide(runnerUp));
   paper.append(companion);
+  resultSharing(byline, previousAct);
+}
+function resultSharing(byline, back, parent = paper, ending = pick) {
   const label = el('label','昵称（选填）');
   label.htmlFor = 'trial-nickname';
   const field = el('input');
@@ -765,9 +773,9 @@ function resultView() {
   const help = el('small','最多 12 个字。填写后，分享图和分享链接都会带上署名。');
   help.id = 'signature-hint';
   field.setAttribute('aria-describedby',help.id);
-  zone('signature').append(label, field, help);
+  zone('signature',parent).append(label, field, help);
 
-  const shareBox = zone('share-panel');
+  const shareBox = zone('share-panel',parent);
   const preview = el('img','','png-preview');
   preview.alt = '职业手记邀请卡，扫码可查看手记并开始自己的故事';
   preview.hidden = true;
@@ -786,12 +794,12 @@ function resultView() {
     if (!blob) return;
     const a = el('a');
     a.href = preview.src;
-    a.download = '职业手记-' + pick.job + pick.spec + '.png';
+    a.download = '职业手记-' + ending.job + ending.spec + '.png';
     a.click();
     status('已生成 PNG。');
   });
   const actions = el('div','','row');
-  actions.append(download,copy,btn('预览收件人页面',() => {shared={ending:pick,nickname}; go('invite');}));
+  actions.append(download,copy,btn('预览收件人页面',() => {shared={ending,nickname,returnView:screen}; go('invite');}));
   const shareLabel = el('small');
   const links = el('div');
   const frame = el('div', '', 'preview-frame');
@@ -799,8 +807,10 @@ function resultView() {
   shareBox.append(frame,shareLabel,links,actions);
   const draw = async (editing = false) => {
     const current = ++generation;
-    byline.hidden = !nickname;
-    byline.textContent = nickname ? '署名　' + nickname : '';
+    if (byline) {
+      byline.hidden = !nickname;
+      byline.textContent = nickname ? '署名　' + nickname : '';
+    }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = '';
     preview.hidden = true;
@@ -809,13 +819,13 @@ function resultView() {
     blob = null;
     shareLabel.textContent = '正在绘制手记…';
     links.replaceChildren();
-    const url = linkControls(pick, nickname, links);
+    const url = linkControls(ending, nickname, links);
     try {
       if (editing) {
         await new Promise(resolve => setTimeout(resolve, 140));
         if (!shareBox.isConnected || current !== generation) return;
       }
-      const rendered = await cardImage(pick,nickname,url);
+      const rendered = await cardImage(ending,nickname,url,twoStage ? '换你走这一路，会翻开哪本手记？' : undefined);
       if (!shareBox.isConnected || current !== generation) return;
       blob = rendered;
       previewUrl = URL.createObjectURL(blob);
@@ -837,9 +847,11 @@ function resultView() {
   field.oncompositionend = updateSignature;
   field.onblur = () => { updateSignature(); field.value = nickname; };
   draw();
-  const actionsRow = zone('row secondary');
-  if (reviewMode) actionsRow.append(btn('存入我的档案',() => go(logged ? 'archive' : 'login')));
-  actionsRow.append(btn('返回上一步',previousAct,'link'),btn('重走故事',start,'link'));
+  const actionsRow = zone('row secondary',parent);
+  if (twoStage) twoStage.saveControls(actionsRow,ending);
+  else if (reviewMode) actionsRow.append(btn('存入我的档案',() => go(logged ? 'archive' : 'login')));
+  if (back) actionsRow.append(btn('返回上一步',back,'link'));
+  actionsRow.append(btn('重走故事',start,'link'));
 }
 function openAddress() {
   const params = new URLSearchParams(location.hash.slice(1));
@@ -849,23 +861,25 @@ function openAddress() {
     go('invite');
   } else start();
 }
+const twoStage = document.body.hasAttribute('data-two-stage') ? createTravelExperience() : null;
 const sceneCamera = setupSceneCamera();
 const chapterTurn = createChapterTurn();
 window.addEventListener('hashchange', openAddress);
 openAddress();
+if (twoStage && reviewMode && !location.hash) twoStage.replay(new URLSearchParams(location.search).get('replay'));
 // Review links replay actual choices. The public entry always starts at the prologue.
 const reviewSamples = new Map([
   ['bridge',{label:'桥头', choices:[0,3,0,0,0,0,1,2]}],
   ['dawn',{label:'尾声', choices:[2,1,2,2,2,2,0,1,1,1,2,2,2]}]
 ]);
-const sample = reviewMode && !location.hash && reviewSamples.get(new URLSearchParams(location.search).get('sample'));
+const sample = !twoStage && reviewMode && !location.hash && reviewSamples.get(new URLSearchParams(location.search).get('sample'));
 if (sample) {
   for (const choice of sample.choices) answers.push(nextScene(answers).options[choice]);
   const fullStory = el('a',sample.label + '试读 · 从序幕重玩','motion-entry');
   fullStory.href = location.pathname;
   document.querySelector('.controls').prepend(fullStory);
   go('act');
-} else if (reviewMode) {
+} else if (!twoStage && reviewMode) {
   chapterTurn.review({
     reset() {
       answers.splice(0, answers.length, yardLamp.options[0], JOURNEY[0].options[0], JOURNEY[1].options[0]);
