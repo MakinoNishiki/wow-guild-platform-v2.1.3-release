@@ -18,7 +18,7 @@ window.HousingCommunity = (() => {
     let url = '/api/housing-community/' + action;
     const options = { headers: {} };
     if (uid) {
-      const token = await CloudSync.getAccessToken();
+      const token = await CloudSync.getAccessToken(uid);
       if (!token || uid !== owner()) throw new Error('登录状态已改变，请重新打开');
       options.headers.Authorization = 'Bearer ' + token;
     }
@@ -226,19 +226,8 @@ window.HousingCommunity = (() => {
   function reset() {
     document.querySelectorAll('[data-hc-admin]').forEach(node => node.remove());
   }
-  let badgeBusy = false;
-  async function refreshBadge() {
-    const uid = owner();
-    if (!uid || document.hidden || badgeBusy) return;
-    badgeBusy = true;
-    try {
-      const count = await CloudSync.getUnreadNotificationCount();
-      if (uid !== owner()) return;
-      const dot = document.getElementById('navNotifDot');
-      if (dot) { dot.classList.toggle('show', count > 0); dot.title = count ? '有 ' + count + ' 条未读通知' : ''; }
-      const badge = document.getElementById('notifBadge');
-      if (badge) { badge.textContent = String(count); badge.style.display = count ? 'inline-block' : 'none'; }
-    } finally { badgeBusy = false; }
+  function refreshBadge() {
+    if (!document.hidden && owner()) window.refreshNotificationBadge?.();
   }
   // Account inbox is refreshed while the tab is visible; this is not an OS/browser push subscription.
   window.addEventListener('housing-community-change', refreshBadge);

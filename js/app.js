@@ -26,7 +26,8 @@ const releaseHomeLanding = { version: 'v3.8.3', date: '2026-12-06' };
 const releaseNewsCoverage = { version: 'v3.8.4', date: '2026-12-06' };
 const releaseBannerMetrics = { version: 'v3.8.5', date: '2026-12-06' };
 const releaseHousingReview = { version: 'v3.8.6', date: '2026-12-13' };
-const APP_VERSION = releaseHousingReview.version;
+const releaseNotificationFix = { version: 'v3.8.7', date: '2026-12-13' };
+const APP_VERSION = releaseNotificationFix.version;
 
 let appData = {
   members: [],
@@ -1267,37 +1268,65 @@ async function deleteCharacter(characterId) {
   } finally { personalCharacterDeleting.delete(key); }
 }
 
+// BUG-149：列表和未读数各自只采纳最近一次请求。换号时立即清掉上个账号的内容。
+let notificationListVersion = 0;
+let notificationBadgeVersion = 0;
+function renderNotificationBadge(count) {
+  const dot = document.getElementById('navNotifDot');
+  if (dot) {
+    dot.classList.toggle('show', count > 0);
+    dot.title = count ? '有 ' + count + ' 条未读通知' : '';
+  }
+  const badge = document.getElementById('notifBadge');
+  if (badge) {
+    badge.textContent = String(count);
+    badge.style.display = count ? 'inline-block' : 'none';
+  }
+}
+
+function resetNotificationInbox() {
+  notificationListVersion++;
+  notificationBadgeVersion++;
+  if (document.querySelector('#userCenterModal.show .uc-tab.active[data-tab="notifications"]')) {
+    closeModal('userCenterModal');
+  }
+  document.getElementById('notificationList')?.replaceChildren();
+  renderNotificationBadge(0);
+}
+
+async function refreshNotificationBadge() {
+  const version = ++notificationBadgeVersion;
+  const ownerId = window.CloudSync?.getCachedUser()?.id;
+  if (!ownerId) return renderNotificationBadge(0);
+  try {
+    const count = await CloudSync.getUnreadNotificationCount();
+    if (version === notificationBadgeVersion && ownerId === CloudSync.getCachedUser()?.id) {
+      renderNotificationBadge(count);
+    }
+  } catch (e) {
+    console.warn('未能更新通知数量', e);
+  }
+}
+
 // 加载通知列表
 async function loadNotifications() {
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const container = document.getElementById('notificationList');
-  const badge = document.getElementById('notifBadge');
   if (!container) return;
+  const ownerId = window.CloudSync?.getCachedUser()?.id;
+  if (!ownerId) return resetNotificationInbox();
+  const version = ++notificationListVersion;
+  const badgeVersion = ++notificationBadgeVersion;
+  const current = () => version === notificationListVersion && ownerId === CloudSync.getCachedUser()?.id;
   try {
-    const notifications = await window.CloudSync.getNotifications();
-    
-    // 更新徽章
-    const unreadCount = notifications.filter(n => !n.is_read).length;
-    if (badge) {
-      if (unreadCount > 0) {
-        badge.textContent = unreadCount;
-        badge.style.display = 'inline-block';
-      } else {
-        badge.style.display = 'none';
-      }
+    const limit = 50;
+    const notifications = await window.CloudSync.getNotifications(limit);
+    if (!current()) return;
+    // 公会最多返回 50 条、家宅最多 100 条。可能截断时才另查总数。
+    if (badgeVersion === notificationBadgeVersion) {
+      if (notifications.length >= limit) refreshNotificationBadge();
+      else renderNotificationBadge(notifications.filter(n => !n.is_read).length);
     }
-    
-    // 更新侧边栏通知点（REQ-103，任务书 #36 WP4 附加：宿主由侧栏公会行 👤 按钮迁至 nav「用户中心」项，
-    // 显隐条件与数据源零变化，只换宿主）
-    const notifDot = document.getElementById('navNotifDot');
-    if (notifDot) {
-      if (unreadCount > 0) {
-        notifDot.classList.add('show');
-      } else {
-        notifDot.classList.remove('show');
-      }
-    }
-    
     if (notifications.length === 0) {
       container.innerHTML = '<p class="uc-empty">暂无通知</p>';
       return;
@@ -1337,29 +1366,33 @@ async function loadNotifications() {
       `;
     }).join('');
   } catch (e) {
+    if (!current()) return;
     console.error('加载通知失败:', e);
-    container.innerHTML = '<p class="uc-empty">加载失败</p>';
+    container.innerHTML = '<div class="uc-empty"><p role="status">通知暂时无法加载</p>' +
+      '<button class="uc-btn uc-btn-secondary" type="button" onclick="loadNotifications()">重新加载</button></div>';
   }
 }
 
-// 标记通知为已读
-async function markNotificationRead(notificationId) {
+// 公会邀请仍由接受/拒绝流程处理，全部已读不包含待处理邀请。
+async function updateNotificationRead(write) {
+  const ownerId = CloudSync.getCachedUser()?.id;
+  if (!ownerId) return;
   try {
-    await window.CloudSync.markNotificationRead(notificationId);
-    await loadNotifications();
+    if (!await write()) throw new Error('已读状态未确认');
   } catch (e) {
+    if (ownerId !== CloudSync.getCachedUser()?.id) return;
     console.error('标记已读失败:', e);
+    showToast('未能确认已读状态，请重试', 'error');
   }
+  if (ownerId === CloudSync.getCachedUser()?.id) await loadNotifications();
 }
 
-// 全部标记已读
-async function markAllNotificationsRead() {
-  try {
-    await window.CloudSync.markAllNotificationsRead();
-    await loadNotifications();
-  } catch (e) {
-    console.error('全部标记已读失败:', e);
-  }
+function markNotificationRead(notificationId) {
+  return updateNotificationRead(() => CloudSync.markNotificationRead(notificationId));
+}
+
+function markAllNotificationsRead() {
+  return updateNotificationRead(() => CloudSync.markAllNotificationsRead());
 }
 
 // 接受公会邀请
@@ -2710,12 +2743,8 @@ function iaSyncTopRight() {
     document.getElementById('userAvatar').textContent = name.slice(0,1);
   }
   if (userMenu) userMenu.style.display = loggedIn ? '' : 'none';
-  const identity = loggedIn && CloudSync.getCachedUser().id;
-  const dot = document.getElementById('navNotifDot');
-  dot.classList.remove('show');
-  if (identity) CloudSync.getUnreadNotificationCount().then(count => {
-    if (CloudSync.getCachedUser()?.id === identity) dot.classList.toggle('show', count > 0);
-  }).catch(() => {});
+  if (loggedIn) refreshNotificationBadge();
+  else resetNotificationInbox();
 }
 
 // team-guide 引导卡按登录态控制（任务书 #59 WP2 正式版）：
@@ -9190,6 +9219,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug149-housing-inbox',...releaseNotificationFix,type:'fix',typeLabel:'修复BUG',title:'刷新后仍能查看家宅举报回执',summary:'即使没有加入公会，刷新后也能从头像菜单的「通知」查看举报回执和处理结果。',details:[]},
+  {id:'bug149-inbox-retry',...releaseNotificationFix,type:'feature',typeLabel:'新增功能',title:'通知加载失败时可直接重试',summary:'家宅回执暂时无法读取时，点击「重新加载」即可重试。',details:[]},
+  {id:'bug149-inbox-read',...releaseNotificationFix,type:'improve',typeLabel:'功能优化',title:'已读操作有了失败提示',summary:'单条或全部已读未能确认时，页面会提示重试并重新核对未读状态。',details:[]},
+  {id:'bug149-inbox-owner',...releaseNotificationFix,type:'refactor',typeLabel:'模块调整',title:'通知列表和红点跟随当前账号',summary:'换号或退出时清空上个账号的通知和未读提示。',details:[]},
   {id:'req203-visitor-preview',...releaseHousingReview,type:'feature',typeLabel:'新增功能',title:'家宅作品发布前可预览',summary:'上传截图后，先用访客视角核对署名、图片顺序、家具用量和蓝图权限，再决定是否发布。',details:[]},
   {id:'req203-first-work',...releaseHousingReview,type:'improve',typeLabel:'功能优化',title:'家宅分享更方便了',summary:'还没有作品时可直接开始创作或去图鉴找灵感。作品列表标明蓝图能否复制，作者可直接查看公开页或撤回为草稿。',details:[]},
   {id:'req216-applied',...releaseHousingReview,type:'fix',typeLabel:'修复BUG',title:'访问统计标明图表实际对应的查询条件',summary:'切换条件后提示待查询。临时查询失败时保留上次结果，避免误读统计时段。',details:[]},

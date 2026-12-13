@@ -81,11 +81,32 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
     await page.locator('#userMenuDropdown').getByRole('button', { name: '通知', exact: true }).click();
     assert.equal(await page.locator('#userCenterModal [data-hc-admin]').count(), 0);
   }
+  async function checkInbox(page, unread, total) {
+    await page.waitForFunction(({ unread, total }) => {
+      const badge = document.getElementById('notifBadge');
+      const dot = document.getElementById('navNotifDot');
+      return document.querySelectorAll('#notificationList .uc-notification-item').length === total &&
+        document.querySelectorAll('#notificationList .unread').length === unread &&
+        badge.textContent === String(unread) && (badge.style.display !== 'none') === !!unread &&
+        dot.classList.contains('show') === !!unread && dot.title === (unread ? '有 ' + unread + ' 条未读通知' : '');
+    }, { unread, total });
+    assert.equal(await page.evaluate(() => CloudSync.getUnreadNotificationCount()), unread);
+  }
+  await author.reload();
+  await author.locator('#userMenuTrigger').waitFor();
+  assert.equal(await author.evaluate(() => CloudSync.getCurrentGuild()), null);
+  assert.equal(await author.evaluate(() => CloudSync.getUnreadNotificationCount()), 1);
+  await author.locator('#navNotifDot.show').waitFor();
   await openInbox(author);
   try { await author.locator('#notificationList').getByText(/举报已收到/).waitFor(); }
   catch (error) { throw new Error('通知UI: ' + await author.locator('#notificationList').innerText() + '; 回读: ' + JSON.stringify(await author.evaluate(() => CloudSync.getNotifications()))); }
+  await checkInbox(author, 1, 1);
   await author.locator('#userCenterModal .modal-close').click();
-  pass('举报按钮提交原因与说明、重复待处理举报去重，回执在举报人用户中心可见');
+  await openInbox(other);
+  await other.locator('#notificationList').getByText('暂无通知').waitFor();
+  await checkInbox(other, 0, 0);
+  await other.locator('#userCenterModal .modal-close').click();
+  pass('无公会账号刷新后显示举报回执和未读数，重复待处理举报去重，其他账号无回执');
 
   await admin.locator('#page-community [data-hc-admin]').click();
   let report = admin.locator('[data-report-id="' + reportId + '"]');
@@ -106,9 +127,38 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
   assert.equal((await db.query('select is_read from housing_community_notifications where id=$1', [receiptId])).rows[0].is_read, false);
   await openInbox(author);
   await author.locator('#notificationList').getByText(/举报处理结果/).waitFor();
+  await checkInbox(author, 2, 2);
+  await author.screenshot({ path: path.join(output, 'inbox-unread.png') });
+  const inboxPath = '**/api/housing-community/notifications*';
+  const offline = route => route.fulfill({ status: 503, json: { message: '模拟服务暂时不可用' } });
+  await author.route(inboxPath, offline);
+  await author.locator('#userCenterModal [data-tab="notifications"]').click();
+  await author.locator('#notificationList').getByText('通知暂时无法加载').waitFor();
+  assert.equal(await author.locator('#notificationList').getByText('暂无通知').count(), 0);
+  await author.unroute(inboxPath, offline);
+  await author.locator('#notificationList').getByRole('button', { name: '重新加载' }).click();
+  await checkInbox(author, 2, 2);
+  await author.route('**/api/housing-community/read', offline, { times: 1 });
+  await author.locator('#notificationList .unread').filter({hasText: '举报已收到'}).click();
+  await author.locator('#toastContainer').getByText('未能确认已读状态，请重试').waitFor();
+  await checkInbox(author, 2, 2);
+  assert.equal((await call('notifications', sessions[0])).data.unread, 2);
+  pass('回执读取失败可在原弹窗重试，标记失败有提示，未读状态未被误改');
+  await author.locator('#notificationList .unread').filter({hasText: '举报已收到'}).click();
+  await checkInbox(author, 1, 2);
+  assert.equal((await call('notifications', sessions[0])).data.unread, 1);
+  await author.screenshot({ path: path.join(output, 'inbox-single-read.png') });
+  await author.reload();
+  await openInbox(author);
+  await checkInbox(author, 1, 2);
   await author.getByRole('button', { name: '全部已读', exact: true }).click();
-  await author.waitForFunction(() => !document.querySelector('#notificationList .unread'));
+  await checkInbox(author, 0, 2);
   assert.equal((await call('notifications', sessions[0])).data.unread, 0);
+  assert.equal((await call('notifications', sessions[1])).data.unread, 1);
+  await author.reload();
+  await openInbox(author);
+  await checkInbox(author, 0, 2);
+  pass('单条和全部已读后刷新，列表、角标、红点与账号回读一致，未改变他人未读状态');
   await author.screenshot({ path: path.join(output, 'community-receipt-1920.png') });
   await author.locator('#userCenterModal .modal-close').click();
   pass('平台管理员实际隐藏留言，聚合计数即时减少，双方收到回执；他人不能标记回执已读');
@@ -179,5 +229,80 @@ module.exports = async ({ author, guest, other, admin, db, sessions, api, base, 
   await assert.rejects(db.query("select housing_community_action($1,'moderate',$2)", [sessions[0].user.id, { id: workReport, decision: 'restore_work', note: '越权尝试' }]), /仅平台管理员/);
   pass('社区表与RPC拒绝游客/普通账号直连；数据库再次核验管理员身份');
   await admin.goBack();
+
+  // BUG-149：家宅回执用隔离库，公会通知沿用网关模拟，检查两类通知合并及邀请例外。
+  await other.reload();
+  const before = (await call('notifications', sessions[1])).data;
+  assert.ok(before.unread > 0);
+  const invite = { id: randomUUID(), guild_id: randomUUID(), type: 'guild_invite',
+    title: '测试公会邀请', message: '等待接受或拒绝', is_read: false, created_at: new Date().toISOString() };
+  const guildPath = '**/rest/v1/notifications?*';
+  const countPath = '**/rest/v1/rpc/get_unread_notification_count';
+  let patch;
+  await other.route(guildPath, route => {
+    const req = route.request();
+    if (req.method() === 'PATCH') {
+      patch = new URL(req.url()).searchParams;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: [invite] });
+  });
+  await other.route(countPath, route => route.fulfill({ json: 1 }));
+  await openInbox(other);
+  await checkInbox(other, before.unread + 1, before.rows.length + 1);
+  await other.getByRole('button', { name: '全部已读', exact: true }).click();
+  await checkInbox(other, 1, before.rows.length + 1);
+  assert.equal(patch.get('user_id'), 'eq.' + sessions[1].user.id);
+  assert.equal(patch.get('or'), '(type.is.null,type.neq.guild_invite)');
+  assert.equal(patch.get('is_read'), 'eq.false');
+  await other.locator('#notificationList .unread').getByRole('button', { name: '接受邀请' }).waitFor();
+  await other.unroute(guildPath);
+  await other.unroute(countPath);
+  pass('混合收件箱合计未读数，全部已读限定本人且保留待办邀请');
+
+  // 将乙的旧请求留在途中，用真实 SDK 切换到甲，再放行乙的响应。
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await other.route(inboxPath, async route => {
+    const response = await route.fetch();
+    if (route.request().headers().authorization === 'Bearer ' + sessions[1].access_token) await gate;
+    await route.fulfill({ response });
+  });
+  const started = other.waitForRequest(inboxPath);
+  await other.evaluate(() => { window.pendingInbox = Promise.all([loadNotifications(), refreshNotificationBadge()]); });
+  await started;
+  try {
+    await other.evaluate(async tokens => {
+      const client = await CloudSync.init();
+      const { error } = await client.auth.setSession(tokens);
+      if (error) throw error;
+    }, { access_token: sessions[0].access_token, refresh_token: sessions[0].refresh_token });
+    assert.equal(await other.evaluate(() => CloudSync.getCachedUser().id), sessions[0].user.id);
+    assert.equal(await other.locator('#notificationList').textContent(), '');
+    assert.equal(await other.locator('#userCenterModal').isVisible(), false);
+    await openInbox(other);
+    const mine = (await call('notifications', sessions[0])).data;
+    await checkInbox(other, mine.unread, mine.rows.length);
+    release();
+    await other.evaluate(() => window.pendingInbox);
+    await checkInbox(other, mine.unread, mine.rows.length);
+    await other.locator('#notificationList').getByText(/举报已收到/).first().waitFor();
+  } finally {
+    release();
+    await other.unroute(inboxPath);
+  }
+  await other.route('**/auth/v1/logout*', route => route.fulfill({ status: 204 }));
+  await other.locator('#userCenterModal .modal-close').click();
+  await other.locator('#userMenuTrigger').click();
+  await other.locator('#userMenuDropdown').getByRole('button', { name: '退出登录', exact: true }).click();
+  await other.locator('#userMenuTrigger').waitFor({state:'hidden'});
+  await checkInbox(other, 0, 0);
+  assert.equal(await other.locator('#notificationList').textContent(), '');
+  assert.equal(await other.locator('#userCenterModal').isVisible(), false);
+  assert.deepEqual(await other.evaluate(async () => [await CloudSync.getNotifications(),
+    await CloudSync.markNotificationRead('hc-1'), await CloudSync.markAllNotificationsRead()]), [[], false, false]);
+  await other.unroute('**/auth/v1/logout*');
+  await other.reload();
+  pass('同一标签换号时清空旧列表，迟到响应不能覆盖新账号，退出后清空角标并拒绝读写');
   await db.query('delete from housing_builds where id=$1', [id]);
 };

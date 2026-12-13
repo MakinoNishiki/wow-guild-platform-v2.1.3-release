@@ -146,9 +146,10 @@
   }
 
   // ---- 获取当前 access_token ----
-  async function getAccessToken() {
+  async function getAccessToken(expectedUserId) {
     if (!supabaseClient) return null;
     const { data } = await supabaseClient.auth.getSession();
+    if (expectedUserId && data?.session?.user?.id !== expectedUserId) return null;
     return data?.session?.access_token || null;
   }
 
@@ -272,6 +273,7 @@
           window.Workspaces?.clearProfile();
           window.HousingBuilds?.reset();
           window.HousingCommunity?.reset();
+          window.resetNotificationInbox?.();
         }
         currentUser = session.user;
         window.ResourceAdmin?.syncAccess();
@@ -287,6 +289,7 @@
         signedInBusiness = signedInBusinessUser = null;
         onUserSignedOut();
       } else if (event === 'TOKEN_REFRESHED') {
+        if (currentUser?.id !== session?.user?.id) window.resetNotificationInbox?.();
         currentUser = session ? session.user : null;
         window.ResourceAdmin?.syncAccess();
       }
@@ -543,6 +546,7 @@
 
   // ---- 用户登出后 ----
   function onUserSignedOut() {
+    window.resetNotificationInbox?.();
     window.Workspaces?.clearProfile();
     window.HousingBuilds?.reset();
     window.HousingCommunity?.reset();
@@ -2164,16 +2168,19 @@
     }
   }
 
+  // BUG-149：恢复登录后可能没有公会。收件箱依赖账号，不依赖团队数据的加载模式。
+  const notificationOwner = () => supabaseClient && currentUser?.id;
+
   // 获取通知列表
   async function getNotifications(limit = 50) {
-    if (!isCloudMode || !currentUser) return [];
-    const ownerId = currentUser.id;
+    const ownerId = notificationOwner();
+    if (!ownerId) return [];
     let guildRows = [];
     try {
       const { data, error } = await supabaseClient
         .from('notifications')
         .select('*')
-        .eq('user_id', currentUser.id)
+        .eq('user_id', ownerId)
         .order('created_at', { ascending: false })
         .limit(limit);
       if (error) throw error;
@@ -2181,6 +2188,7 @@
     } catch (e) {
       console.error('获取通知失败:', e);
     }
+    if (currentUser?.id !== ownerId) return [];
     const community = window.HousingCommunity ? await HousingCommunity.notifications() : { rows: [] };
     if (currentUser?.id !== ownerId) return [];
     return [...guildRows, ...community.rows].sort((a,b) => new Date(b.created_at)-new Date(a.created_at));
@@ -2188,32 +2196,43 @@
 
   // 获取未读通知数量
   async function getUnreadNotificationCount() {
-    if (!isCloudMode || !currentUser) return 0;
+    const ownerId = notificationOwner();
+    if (!ownerId) return 0;
     let guildCount = 0;
     try {
       const { data, error } = await supabaseClient
-        .rpc('get_unread_notification_count', { p_user_id: currentUser.id });
+        .rpc('get_unread_notification_count', { p_user_id: ownerId });
       if (error) throw error;
-      guildCount = data || 0;
+      guildCount = Number.isSafeInteger(data) ? data : 0;
     } catch (e) {
       console.error('获取未读通知数量失败:', e);
     }
-    try { return guildCount + (window.HousingCommunity ? (await HousingCommunity.notifications()).unread : 0); }
-    catch (e) { console.error('获取社区未读通知失败:', e); return guildCount; }
+    if (currentUser?.id !== ownerId) return 0;
+    let communityCount = 0;
+    try {
+      if (window.HousingCommunity) communityCount = (await HousingCommunity.notifications()).unread;
+    } catch (e) {
+      console.error('获取社区未读通知失败:', e);
+    }
+    return currentUser?.id === ownerId ? guildCount + communityCount : 0;
   }
 
   // 标记通知为已读
   async function markNotificationRead(notificationId) {
-    if (!isCloudMode || !currentUser) return false;
-    if (notificationId.startsWith('hc-')) { await HousingCommunity.mutate('read', { id: notificationId.slice(3) }); return true; }
+    const ownerId = notificationOwner();
+    if (!ownerId) return false;
+    if (notificationId.startsWith('hc-')) {
+      await HousingCommunity.mutate('read', { id: notificationId.slice(3) });
+      return currentUser?.id === ownerId;
+    }
     try {
       const { error } = await supabaseClient
         .from('notifications')
         .update({ is_read: true })
         .eq('id', notificationId)
-        .eq('user_id', currentUser.id);
+        .eq('user_id', ownerId);
       if (error) throw error;
-      return true;
+      return currentUser?.id === ownerId;
     } catch (e) {
       console.error('标记通知已读失败:', e);
       return false;
@@ -2222,17 +2241,19 @@
 
   // 标记所有通知为已读
   async function markAllNotificationsRead() {
-    if (!isCloudMode || !currentUser) return false;
+    const ownerId = notificationOwner();
+    if (!ownerId) return false;
     if (window.HousingCommunity) await HousingCommunity.mutate('read', {});
+    if (currentUser?.id !== ownerId) return false;
     try {
       const { error } = await supabaseClient
         .from('notifications')
         .update({ is_read: true })
-        .eq('user_id', currentUser.id)
+        .eq('user_id', ownerId)
         .or('type.is.null,type.neq.guild_invite')
         .eq('is_read', false);
       if (error) throw error;
-      return true;
+      return currentUser?.id === ownerId;
     } catch (e) {
       console.error('标记所有通知已读失败:', e);
       return false;
