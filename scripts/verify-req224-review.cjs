@@ -1,7 +1,7 @@
 'use strict';
 // Uses only synthetic data, no network or real accounts.
 const assert = require('node:assert/strict');
-const {createReview} = require('../lib/raidReview.cjs');
+const {createReview,inferPause} = require('../lib/raidReview.cjs');
 const code = 'Demo222222222222';
 const head = { startTime:10, endTime:60000, fights:[
   {id:8,name:'演示',kill:false,encounterID:3492,difficulty:5,startTime:1000,endTime:9600,friendlyPlayers:[1,2,3,4,5,6],phaseTransitions:[{id:2,startTime:1200}]},
@@ -24,6 +24,8 @@ async function query(q) {
   } else if (q.includes('playerDetails')) {
     data.f8={data:{playerDetails:{dps:actors}}};
     data.f9={data:{playerDetails:{healers:[actors[0]]}}};
+  } else if (q.includes('graph(dataType:Casts')) {
+    data.f9={data:{series:[]}};
   } else if (q.includes('d:table')) {
     data.d={data:{entries:[{id:4,fight:8,timestamp:death,killingBlow:{guid:1,name:'近战'}}]}};
   } else {
@@ -43,6 +45,13 @@ async function run(handle,token='valid',value=code) {
   return result;
 }
 (async()=>{
+  const collapse = [7,8,9,10].map(id=>({id,t:11000}));
+  const casts = actors.map(p=>[p.id,[6200,7900,9950]]);
+  assert.equal(inferPause(21000,collapse,casts).t,10000);
+  assert.equal(inferPause(21000,[],casts),null);
+  assert.equal(inferPause(21000,collapse,null),null);
+  assert.equal(inferPause(21000,[...collapse,{id:1,t:10020}],casts),null);
+  assert.equal(inferPause(21000,collapse,casts.map(([id,t])=>[id,[...t,15000]])),null);
   const handle=service();
   assert.equal((await run(handle,'')).status,401);
   assert.equal((await run(handle,'invalid')).status,401);

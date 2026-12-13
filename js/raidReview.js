@@ -145,7 +145,9 @@ const RaidReview = (() => {
     const text = image + title + (info?' · '+esc(info[1]):'');
     return info ? `<button type="button" class="rr-skill" data-help="${k}" aria-label="${title}，查看机制">${text}</button>` : `<span class="rr-skill">${text}</span>`;
   }
-  const cut = f => cuts.get(f.id) ?? f.called ?? f.duration;
+  const cut = f => cuts.get(f.id) ?? f.pause?.t ?? f.duration;
+  const cutLabel = f => cuts.has(f.id) ? (cut(f)===f.duration?'保留全程':'手动校正 '+clock(cut(f))) :
+    f.pause ? '疑似停手 '+clock(f.pause.t,true) : '保留全程';
   const active = (f,e) => includeLate || e.t <= cut(f);
   const matches = (f,e) => active(f,e) && (!member || member===e.id);
   const keyOf = f => f.boss+' · '+f.difficulty;
@@ -183,7 +185,7 @@ const RaidReview = (() => {
       ${choose('首领与难度','rrBoss',[['','全部首领'],...bosses],boss)}
       ${choose('角色','rrMember',[[0,'全团'],...roster.map(p=>[p.id,p.label])],member)}
       ${choose('查看内容','rrFocus',[['','全部记录'],['deaths','阵亡'],['1307612','搬蛋'],['1307635','喷溅'],['1311611','断链'],['1292403','吃波'],['1310763','溃烂爆发']],focus)}
-      <label class="rr-check"><input id="rrLate" type="checkbox" ${includeLate?'checked':''}>含喊灭后</label>
+      <label class="rr-check"><input id="rrLate" type="checkbox" ${includeLate?'checked':''}>查看全程</label>
       <button class="btn btn-secondary" id="rrClear">重置筛选</button></div>
       <div id="rrResults"></div><div class="rr-tooltip" role="tooltip" hidden></div><div role="status" class="rr-toast"></div>`;
     get('.rr-controls').onchange = () => {
@@ -223,14 +225,16 @@ const RaidReview = (() => {
       <div class="rr-metrics">${metric(list.length+' / '+all.length,'匹配把数 / 全部灭团')}${metric(deaths,'阵亡次数')}
       ${specials.length ? metric(count(1292403),'吃波直接命中')+metric(count(1307635),'喷溅直接命中')+metric(comparable.length,'可对照断链轮次') : ''}</div>
       <p class="rr-note">${supported?'专属机制统计仅含史诗乌拉特克，直接命中按伤害事件计，含完全吸收。':'当前首领与难度仅提供阵亡及伤害记录，暂无专属机制分析。'}首死只看全团第一位。命中和首死都不能单独证明灭团原因。</p>
-      <p class="rr-note">优先使用 WCL 喊灭标记。没有标记时保留全程，可在单把里手动标注，仅本次查看生效。</p>
+      <p class="rr-note">日志不记录语音口令。整晚有 ${all.filter(f=>f.pause).length} 把疑似停手。
+        ${includeLate?'当前显示全程。':'默认排除疑似停手或手动标记之后的记录，可展开核对和校正。'}
+        ${!includeLate && !member && !boss && !focus?'全程共 '+all.reduce((n,f)=>n+f.deaths.length,0)+' 次阵亡。':''}</p>
       ${groupSummary(list)}
       <div class="rr-list">${list.map(f => {
         const first = f.deaths[0];
         return `<details class="rr-fight" data-fight="${f.id}">
           <summary><span class="rr-id">第 ${f.id} 把</span><span>${esc(titleOf(f))}<small>${clock(f.duration)}　${f.pct==null?'':'剩余 '+f.pct+'%'}　${f.phases.length?'P'+f.phases.at(-1).id:''}</small></span>
           <span>${first && active(f,first) ? player(f,first.id)+'<small>'+clock(first.t)+' 首死 · '+esc(report.skills[first.skill]?.name || '未知')+'</small>' : '无首死记录'}</span>
-          <span class="rr-end">${rows(f).length} 次阵亡<small>${cuts.has(f.id)?'手动喊灭 '+clock(cut(f)):f.called==null?'无喊灭标记':'喊灭 '+clock(f.called)}</small></span>
+          <span class="rr-end">${rows(f).length} 次阵亡<small>${cutLabel(f)}</small></span>
           <span aria-hidden="true" class="rr-chev">⌄</span></summary><div class="rr-detail"></div></details>`;
       }).join('') || '<p class="rr-note">没有符合筛选的场次。请重置筛选或查看全部记录。</p>'}</div>`;
     for (const el of root.querySelectorAll('.rr-fight')) {
@@ -261,8 +265,8 @@ const RaidReview = (() => {
     const rows = skill => visible.filter(e=>e.skill===skill).map(e=>`<span class="rr-event">${clock(e.t,true)} ${player(f,e.id)}</span>`).join('');
     const links = rounds(f).map(({group,spread})=>{
       const comparable = spread!=null && (includeLate || group.at(-1).end<=cut(f));
-      return `<p>${comparable?'按一人先断、五人一起断对照，后五人跨度 <b>'+(spread/1000).toFixed(3)+' 秒</b>':'记录不全、与死亡相邻或跨过喊灭时刻，本轮不作同步对照。'}</p>
-        ${group.map(e=>`<span class="rr-event">${player(f,e.id)} ${e.end==null?'移除未知':!includeLate && e.end>cut(f)?'喊灭后':clock(e.end,true)}</span>`).join('')}`;
+      return `<p>${comparable?'按一人先断、五人一起断对照，后五人跨度 <b>'+(spread/1000).toFixed(3)+' 秒</b>':'记录不全、与死亡相邻或跨过统计截止时间，本轮不作同步对照。'}</p>
+        ${group.map(e=>`<span class="rr-event">${player(f,e.id)} ${e.end==null?'移除未知':!includeLate && e.end>cut(f)?'截止后':clock(e.end,true)}</span>`).join('')}`;
     }).join('');
     return section(1307612,'拿到蛋的时间',rows(1307612))+
       section(1307635,'受到喷溅，无法仅据此推断碰撞双方',rows(1307635))+
@@ -275,14 +279,20 @@ const RaidReview = (() => {
     node.innerHTML = `<div class="rr-bar"><span>${esc(phases) || '未提供阶段'}</span>
       <button class="btn btn-secondary" data-copy="${f.id}">复制这把链接</button>
       <a href="${wcl(f.id)}" target="_blank" rel="noopener noreferrer">WCL 原场次 ↗</a></div>
-      <form class="rr-cut"><label>喊灭时刻 <input aria-label="喊灭时刻" placeholder="分:秒" value="${cuts.has(f.id)||f.called!=null?clock(cut(f)):''}" inputmode="text"></label>
-        <button class="btn btn-secondary">应用</button><button class="btn btn-secondary" type="reset">恢复原记录</button><span role="status"></span></form>
+      <p class="rr-note">${f.pause ?
+        `<strong>疑似停手 · ${clock(f.pause.t,true)}</strong>　前 4 秒施法且前后 4 秒内没阵亡的 ${f.pause.before} 人中，后 4 秒仅 ${f.pause.after} 人继续施法。前 4 秒至后 12 秒内共 ${f.pause.fallen} 人阵亡。转阶段或被迫移动也可能导致停手。` :
+        '没有足够证据推断集体停手，默认保留全程。'}</p>
+      <form class="rr-cut"><label>实际喊灭时间 <input aria-label="实际喊灭时间" placeholder="分:秒" value="${cuts.has(f.id)&&cut(f)<f.duration?clock(cut(f)):''}" inputmode="text"></label>
+        <button class="btn btn-secondary">应用</button><button class="btn btn-secondary" type="button" data-keep>这把保留全程</button>
+        <button class="btn btn-secondary" type="reset">恢复自动判断</button><span role="status"></span></form>
+      <p class="rr-note">校正仅本次查看生效，不随链接分享。</p>
       ${mechanism(f)}
       <h4>阵亡记录 · ${rows(f).length}</h4>
       ${rows(f).map(d=>`<div class="rr-death"><time>${clock(d.t,true)}</time>${player(f,d.id)}
         ${spell(f,d.skill)}
         ${d.prior.length?`<details><summary>死前伤害</summary>${d.prior.map(e=>`<div class="rr-hit">${clock(e.t,true)} ${spell(f,e.skill)} ${Number(e.amount).toLocaleString('zh-CN')}</div>`).join('')}</details>`:'未记录明细'}</div>`).join('') || '<p class="rr-note">该范围内没有阵亡记录。</p>'}`;
     const form = node.querySelector('form');
+    form.querySelector('[data-keep]').onclick = () => { cuts.set(f.id,f.duration); results(f.id,true); };
     form.onsubmit = e => {
       e.preventDefault();
       const input = /^(\d{1,3})[:：]([0-5]\d)$/.exec(form.querySelector('input').value.trim());
