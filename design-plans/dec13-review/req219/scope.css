@@ -1,0 +1,32 @@
+.save-scope {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 16px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  background: var(--field);
+  border-left: 2px solid var(--edge);
+  border-radius: 0 4px 4px 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+.save-scope strong { color: var(--dim); }
+.save-scope.has-time { border-color: var(--gold); }
+.save-scope.has-time strong { color: var(--gold); }
+.save-scope .scope-time { grid-column: 2; color: var(--gold); }
+.save-actions { align-items: center; gap: 10px 16px; }
+.scope-when-disabled { display: none; color: var(--dim); font-size: 13px; }
+.save-actions:not(:has(+ #brief-status:not(:empty))) #brief-save:disabled ~ .scope-when-disabled { display: inline; }
+/* 成功回执已列出存档内容，保留具体时点，避免重复说明。 */
+#brief-scope:has(+ .save-actions + #brief-status:not(:empty,.scope-error)):not(.has-time),
+#brief-scope:has(+ .save-actions + #brief-status:not(:empty,.scope-error)) > :not(.scope-time) { display: none; }
+#brief-scope:has(+ .save-actions + #brief-status:not(:empty,.scope-error)) .scope-time { grid-column: 1 / -1; }
+#brief .save-actions + #brief-status:not(:empty),
+#fm-scope + #fm-status:not(:empty) { margin: 8px 0 12px; line-height: 1.6; }
+#brief #brief-status.scope-error:not(:empty) { color: var(--gold); }
+@media (max-width: 720px) {
+  .save-scope { grid-template-columns: 1fr; gap: 4px; }
+  .save-scope .scope-time { grid-column: 1; }
+}
