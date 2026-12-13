@@ -833,6 +833,7 @@
       const result = await readHousingBuilds('mine', { id: payload.id });
       const row = result.rows[0];
       if (!row || row.revision !== payload.savedRevision) throw new Error('作品已更新，请重新打开核对');
+      if (row.published !== payload.published) throw new Error('作品状态未同步，请重新打开核对');
       if (payload.furniture_items && (row.furniture_items?.length !== payload.furniture_items.length || payload.furniture_items.some(item=>!row.furniture_items.some(saved=>saved.record_id===item.record_id && saved.quantity===item.quantity)))) throw new Error('家具清单尚未完整保存，请保留表单后重试');
       if (payload.preset_tags && (JSON.stringify(payload.preset_tags) !== JSON.stringify(row.preset_tags) ||
           JSON.stringify(payload.custom_tags) !== JSON.stringify(row.custom_tags))) throw new Error('作品标签尚未保存，请保留表单后重试');

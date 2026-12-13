@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>访问统计 · 魔兽管家本机评审</title>
+  <link rel="icon" href="../../assets/brand/favicon-32.png">
+  <link rel="stylesheet" href="../../css/main.css?v=20261213.215">
+  <link rel="stylesheet" href="review.css?v=20261213.1">
+</head>
+<body>
+<header><div class="wrap bar">
+  <strong><img src="../../assets/brand/wb-shield.svg" width="27" height="27" alt="">魔兽管家</strong>
+  <nav><a href="plan.html">执行排期</a><a href="index.html">家宅分享</a><a href="analytics.html" aria-current="page">访问统计</a></nav>
+  <span>本机评审 · 演示数据</span>
+</div></header>
+<main class="wrap">
+  <div class="title"><div><small>网站管理　/　数据统计</small><h1>访问统计</h1></div>
+    <span class="sub">模拟一周访问 · 截至 12 月 12 日</span>
+  </div>
+  <form class="card" id="filters">
+    <div class="anx-controls">
+      <div class="anx-range-group">
+        <button type="button" class="filter-btn anx-range-btn" data-days="1">当日</button>
+        <button type="button" class="filter-btn anx-range-btn" data-days="3">近3天</button>
+        <button type="button" class="filter-btn anx-range-btn" data-days="7">近7天</button>
+      </div>
+      <select class="form-select anx-select" aria-label="统计页面" id="pick">
+        <option value="all">全部页面</option>
+        <option value="index:blue-news">主站·官方蓝帖</option>
+        <option value="index:home">主站·首页</option>
+        <option value="index:community">主站·家宅分享</option>
+      </select>
+      <label><input type="checkbox" checked id="exclude"> 排除我的访问</label>
+      <button id="query" type="submit" class="btn btn-primary anx-query-btn">查询</button>
+    </div>
+    <p id="hint" role="status"></p>
+  </form>
+  <section id="output" aria-live="polite"></section>
+  <footer><span>统一按北京时间统计。全站注册不受页面或排除本人影响。蓝帖列表和正文共用一个页面标识。</span>
+    <button class="link" id="fail">模拟下次查询失败</button>
+  </footer>
+</main>
+<script src="../../js/analyticsBreakdown.js?v=20261213.215"></script>
+<script src="traffic.js?v=20261213.1"></script>
+</body>
+</html>

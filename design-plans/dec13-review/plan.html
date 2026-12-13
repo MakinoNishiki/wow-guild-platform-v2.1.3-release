@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>执行排期 · 魔兽管家本机评审</title>
+  <link rel="icon" href="../../assets/brand/favicon-32.png">
+  <link rel="stylesheet" href="../../css/main.css?v=20261213.215">
+  <link rel="stylesheet" href="review.css?v=20261213.1">
+</head>
+<body>
+<header><div class="wrap bar">
+  <strong><img src="../../assets/brand/wb-shield.svg" width="27" height="27" alt="">魔兽管家</strong>
+  <nav><a href="plan.html" aria-current="page">执行排期</a><a href="index.html">家宅分享</a><a href="analytics.html">访问统计</a></nav>
+  <span>本机排期 · 未发布</span>
+</div></header>
+<main class="wrap">
+  <div class="title"><div><small>产品评审　/　2026 年 12 月下半月</small><h1>本轮排期</h1></div>
+    <span class="sub">12 月 13 日启动 · 交互稿待点验</span>
+  </div>
+  <section class="card milestones">
+    <div><time>12.13 — 14</time><div><h3>先看清蓝帖的访问来源</h3><p>切换到近 3 天和官方蓝帖，核对查询前后显示的日期。</p></div><a class="btn btn-primary" href="analytics.html">点验统计</a></div>
+    <div><time>12.13 — 16</time><div><h3>让第一件家宅作品走完发布流程</h3><p>填入示例，预览后模拟发布。撤回后，以访客身份重开原链接。</p></div><a class="btn btn-primary" href="index.html">点验家宅</a></div>
+    <div><time>12.15 — 17</time><div><h3>战术规划器保存范围</h3><p>核对改时间、调换队员和锁位在刷新、导出、导入后各保留了什么。</p></div><span>已复现 · 待复核</span></div>
+    <div><time>12.20 / 27</time><div><h3>按完整周复核流量</h3><p>分别检查 12 月 13—19 日、20—26 日，单列周六。12 月 30 日讨论下期。</p></div><span>等完整周</span></div>
+  </section>
+  <section id="pilot" class="card">
+    <div class="line"><h2>家宅公开试发 · 14 天</h2><strong id="phase">等待首件授权作品</strong></div>
+    <p class="sub">仅在真实作品获授权、游客可见、撤回后旧链接失效且作者草稿可重开后，记录首件通过日。演示发布不计入。</p>
+    <form id="start"><label>首件通过日 <input type="date" id="first" min="2026-12-13" required class="form-input"></label>
+      <button class="btn btn-secondary">记录通过日期</button></form>
+    <div id="record" hidden>
+      <p id="dates"></p>
+      <form id="counts">
+        <label>记录节点<select class="form-select" id="checkpoint"></select></label>
+        <label>授权作者<input class="form-input" type="number" min="0" id="authors"></label>
+        <label>可见作品<input class="form-input" type="number" min="0" id="works"></label>
+        <label>详情访客<input class="form-input" type="number" min="0" id="uv"></label>
+        <label>收藏或复用<input class="form-input" type="number" min="0" id="reuse"></label>
+        <label>主动再发作者<input class="form-input" type="number" min="0" id="repeat"></label>
+        <button class="btn btn-primary">保存本机记录</button>
+      </form>
+      <p class="sub">累计去重，排除作者自看与验收。收藏、复用同一人只算一次。未采到的数字留空。</p>
+      <p id="decision"></p>
+      <div class="actions"><button class="link" id="export">导出匿名记录</button><button class="link" id="correct">更正起点</button></div>
+    </div>
+    <p role="status" id="feedback"></p>
+    <details><summary>样本够不够，下一步怎么判断？</summary>
+      <p>先看 3 位作者、6 件作品能否持续公开。未满 20 位非作者详情访客，优先核实入口。达到 20 位后，若收藏或复用少于 5 人，检查查找和保存步骤。主动再发少于 2 位，先回访作者。</p>
+      <p>达到目标后再讨论作者作品集。这里只记录汇总，不会自动发布或发出招募。</p>
+    </details>
+  </section>
+  <div class="split" id="later">
+    <section class="card"><h3>持续进行 · 蓝帖与搜索</h3><p>沿用官方采集、中文校验、发布和回读流程。区分搜索访客和蓝帖读者，按页面核实两者交集。</p></section>
+    <section class="card"><h3>按条件启动 · 公会与个人档案</h3><p>有真实空缺时，双方自愿复用资料约一次试打。复盘沿用独立样例，和战术规划分别验收。</p></section>
+  </div>
+  <footer>本机记录只保存在当前浏览器和地址下。演示区与试发记录相互独立。日期为计划窗口，正式发布仍须另行确认。</footer>
+</main>
+
+<script src="plan.js?v=20261213.1"></script>
+</body>
+</html>

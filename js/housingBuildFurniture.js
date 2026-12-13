@@ -298,5 +298,8 @@ window.HousingBuildFurniture = (() => {
     draw(); load();
   }
   function reset() { clearEditor(); if(activeDetail) {activeDetail.alive=false;activeDetail.section.replaceChildren();activeDetail=null;} }
-  return {mountEditor,editorValue,changed,clearEditor,setBusy,mountDetail,reset,request};
+  function editorName(id) {
+    return editing?.rows.find(item => item.record_id === id)?.name || '家具 #' + id;
+  }
+  return {mountEditor,editorValue,editorName,changed,clearEditor,setBusy,mountDetail,reset,request};
 })();

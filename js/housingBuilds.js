@@ -11,6 +11,12 @@ window.HousingBuilds = (() => {
   let request = 0;
   let editor = null;
   let saving = false;
+  // 只广播已公开过的作品 ID。其他标签页重新读取服务端权限，编辑中的表单保持原样。
+  const changes = typeof BroadcastChannel === 'function' ? new BroadcastChannel('wb-housing-visibility') : null;
+  if (changes) changes.onmessage = ({ data }) => {
+    if (typeof data !== 'string' || activeRoute !== location.hash || editor) return;
+    if (activeRoute === base || activeRoute === base + '/mine' || activeRoute === base + '/' + data) show(activeRoute);
+  };
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -164,7 +170,7 @@ window.HousingBuilds = (() => {
   }
   function setEditorControls() {
     const busy = saving || !!editor?.preparing;
-    byId('hbPhotos').disabled = byId('hbDraft').disabled = byId('hbPublish').disabled = busy;
+    byId('hbPhotos').disabled = byId('hbDraft').disabled = byId('hbPublish').disabled = byId('hbPreviewAction').disabled = busy;
     byId('hbPreview').inert = busy;
     const visible = byId('hbCodePublic').checked;
     if (!visible) byId('hbAllowCopy').checked = false;
@@ -172,6 +178,7 @@ window.HousingBuilds = (() => {
     byId('hbCode').required = visible;
   }
   function clearEditor() {
+    closePreview();
     HousingBuildFurniture.clearEditor();
     editor = null;
     byId('hbForm').reset();
@@ -228,7 +235,7 @@ window.HousingBuilds = (() => {
     openModal(modal);
     byId('hbTitle').focus();
   }
-  async function save(published) {
+  function readEditor(published) {
     if (!editor || editor.preparing || saving || !byId('hbForm').reportValidity()) return;
     const context = editor;
     if (context.owner !== userId()) { closeModal(modal); return; }
@@ -239,14 +246,57 @@ window.HousingBuilds = (() => {
       error.textContent = !title ? '请填写作品名称。' : '蓝图码格式有误，请粘贴游戏复制的完整原码，或留空只展示作品。';
       return;
     }
-    if (!published && context.published && !confirm('撤回后，访客将无法打开此作品。确定撤回？')) return;
     const tags = HousingBuildTags.read();
     if (!tags) return;
     let furniture;
     try { furniture = HousingBuildFurniture.editorValue(); } catch(e) { error.textContent = e.message; return; }
-    const payload = { id: context.id, revision: context.revision, title, description: byId('hbDescription').value.trim(),
+    return { id: context.id, revision: context.revision, title, description: byId('hbDescription').value.trim(),
       blueprint_code: code || null, code_public: byId('hbCodePublic').checked, allow_copy: byId('hbAllowCopy').checked,
       screenshots: context.photos, published, ...tags, furniture_items: furniture };
+  }
+  function permission(row) {
+    const copy = row.code_public && row.allow_copy;
+    return element('span', copy ? '蓝图可复制' : row.code_public ? '蓝图未开放复制' : '仅展示作品',
+      copy ? 'hb-access hb-copyable' : 'hb-access');
+  }
+  function closePreview() {
+    byId('hbPublicContent').replaceChildren();
+    byId('hbVisitorPreview').hidden = true;
+    byId('hbForm').hidden = false;
+    byId('hbEditorTitle').textContent = editor?.revision ? '编辑作品' : '创建作品';
+  }
+  function preview() {
+    const row = readEditor(true);
+    if (!row) return;
+    const card = element('article', null, 'hb-work');
+    const name = CloudSync.getCachedUser()?.user_metadata?.display_name;
+    card.append(element('h2', row.title), element('p', String(name || '').trim() || '魔兽玩家', 'hb-byline'));
+    HousingBuildTags.append(card, row);
+    if (row.screenshots.length) card.append(album(row, row.screenshots, true));
+    if (row.description) card.append(element('p', row.description, 'hb-description'));
+    card.append(permission(row));
+    if (row.furniture_items.length) {
+      const items = element('ul', null, 'hb-work-tags');
+      items.setAttribute('aria-label', '家具用量');
+      for (const item of row.furniture_items) {
+        items.append(element('li', HousingBuildFurniture.editorName(item.record_id) + ' × ' + item.quantity));
+      }
+      card.append(items);
+    }
+    byId('hbPublicContent').replaceChildren(card);
+    byId('hbForm').hidden = true;
+    byId('hbVisitorPreview').hidden = false;
+    byId('hbEditorTitle').textContent = '访客预览 · 仅你可见';
+    byId('hbConfirmPublish').textContent = editor.published ? '确认保存修改' : '确认发布';
+    byId('hbBackToEdit').focus();
+    byId('hbPublicContent').scrollTop = 0;
+  }
+  const confirmWithdrawal = () => confirm('撤回后将保留私有草稿，访客无法再打开原链接。确定撤回？');
+  async function save(published) {
+    const payload = readEditor(published);
+    if (!payload || (!published && editor.published && !confirmWithdrawal())) return;
+    const context = editor;
+    const error = byId('hbFormError');
     saving = true;
     error.textContent = '';
     const fields = byId('hbForm').querySelectorAll('button, input, textarea');
@@ -255,6 +305,7 @@ window.HousingBuilds = (() => {
     try {
       await cloudCrud('housingBuild', 'save', payload, { silentError: true });
       if (context !== editor || context.owner !== userId()) return;
+      if (context.published !== published) changes?.postMessage(context.id);
       closeModal(modal);
       showToast(published ? (context.published ? '作品修改已保存' : '作品已发布') : '已保存到我的草稿', 'success');
       page = 0;
@@ -269,20 +320,20 @@ window.HousingBuilds = (() => {
       if (editor) setEditorControls();
     }
   }
-  function album(row, ids) {
+  function album(row, photos, previewing = false) {
     const figure = element('figure', null, 'hb-album');
     const stage = element('div', null, 'hb-stage');
     const caption = element('figcaption');
     const choices = element('div', null, 'hb-filmstrip');
     function select(index) {
-      stage.replaceChildren(photoImage({ id: ids[index] }, row.title + '，装修截图 ' + (index + 1), false));
-      caption.textContent = '装修截图 ' + (index + 1) + ' / ' + ids.length;
+      stage.replaceChildren(photoImage(previewing ? photos[index] : { id: photos[index] }, row.title + '，装修截图 ' + (index + 1), previewing));
+      caption.textContent = '装修截图 ' + (index + 1) + ' / ' + photos.length;
       Array.from(choices.children).forEach((item, i) => item.setAttribute('aria-pressed', String(i === index)));
     }
-    if (ids.length > 1) ids.forEach((id, index) => {
+    if (photos.length > 1) photos.forEach((photo, index) => {
       const choice = button('', () => select(index));
       choice.setAttribute('aria-label', '查看第 ' + (index + 1) + ' 张截图');
-      choice.append(photoImage({ id }, '', false));
+      choice.append(photoImage(previewing ? photo : { id: photo }, '', previewing));
       choices.append(choice);
     });
     select(0);
@@ -369,6 +420,27 @@ window.HousingBuilds = (() => {
     }, true);
     return cover;
   }
+  async function withdraw(row, control, owner) {
+    if (!owner || owner !== userId() || control.disabled || !confirmWithdrawal()) return;
+    control.disabled = true;
+    control.textContent = '撤回中…';
+    try {
+      const { id, revision, title, description, blueprint_code, code_public, allow_copy, preset_tags, custom_tags, furniture_items } = row;
+      await cloudCrud('housingBuild', 'save', {
+        id, revision, title, description: description || '', blueprint_code, code_public, allow_copy,
+        preset_tags, custom_tags, furniture_items, published: false, screenshots: (row.image_ids || []).map(id => ({ id }))
+      }, { silentError: true });
+      if (owner !== userId()) return;
+      changes?.postMessage(id);
+      showToast('已撤回，草稿已保留。', 'success');
+      if (location.hash === base + '/mine') await show(location.hash);
+    } catch (e) {
+      if (owner === userId()) showToast(e.message || '撤回失败，请刷新后重试。', 'error');
+    } finally {
+      control.disabled = false;
+      control.textContent = '撤回';
+    }
+  }
   function work(row, mine, detail) {
     const card = element('article', null, 'hb-work');
     const photos = row.image_ids || [];
@@ -388,9 +460,14 @@ window.HousingBuilds = (() => {
     HousingBuildTags.append(card, row);
     if (detail && photos.length) card.append(album(row, photos));
     if (row.description) card.append(element('p', row.description, 'hb-description'));
+    if (!detail) card.append(permission(row));
     if (mine) {
-      card.append(button('编辑作品', () => edit(row)));
-      if (row.published) card.append(link('查看公开作品', base + '/' + row.id));
+      const owner = userId();
+      const actions = element('div', null, 'hb-actions');
+      actions.append(button('编辑作品', () => edit(row)));
+      if (row.published) actions.append(link('访客查看', base + '/' + row.id),
+        button('撤回', event => withdraw(row, event.currentTarget, owner)));
+      card.append(actions);
     } else if (detail) {
       if (row.allow_copy === true) {
         const copy = button('复制蓝图码', async () => {
@@ -413,7 +490,26 @@ window.HousingBuilds = (() => {
     if (detail && !mine) window.HousingCommunity.mount(card,row);
     return card;
   }
+  function welcome(mine) {
+    const panel = element('section', null, 'hb-welcome');
+    const intro = element('div');
+    const actions = element('div', null, 'hb-start');
+    actions.append(byId('hbCreate'), link('去家宅图鉴找灵感 →', '#/house/decor'));
+    intro.append(element('small', mine ? '还没有自己的作品。' : '暂无公开作品。'),
+      element('h2', '来晒晒你的第一间屋子'),
+      element('p', '一张截图就能分享你的布置，蓝图和家具清单可以以后再补。'), actions);
+    const image = element('img');
+    image.alt = '壁炉旁的家宅藏书室';
+    image.src = '/assets/brand/housing-study.webp';
+    panel.append(intro, image);
+    return panel;
+  }
+  function restoreCreate() {
+    const create = byId('hbCreate');
+    if (create.closest('.hb-welcome')) document.querySelector('#page-community .hb-toolbar .uc-tabs').after(create);
+  }
   async function show(route) {
+    restoreCreate();
     if (activeRoute !== route) page = 0;
     activeRoute = route;
     const ticket = ++request;
@@ -450,7 +546,11 @@ window.HousingBuilds = (() => {
     byId('hbGallery').classList.toggle('active', !mine);
     byId('hbMine').setAttribute('aria-current', mine ? 'page' : 'false');
     byId('hbGallery').setAttribute('aria-current', !mine && !detail ? 'page' : 'false');
+    byId('hbCreate').textContent = owner ? '创建作品' : '登录后创建作品';
     byId('hbCreate').onclick = () => edit(null);
+    byId('hbPreviewAction').onclick = preview;
+    byId('hbBackToEdit').onclick = () => { closePreview(); byId('hbPreviewAction').focus(); };
+    byId('hbConfirmPublish').onclick = () => { closePreview(); save(true); };
     byId('hbDraft').onclick = () => save(false);
     byId('hbForm').onsubmit = event => { event.preventDefault(); save(true); };
     if (mine && !owner) {
@@ -474,7 +574,12 @@ window.HousingBuilds = (() => {
       });
       target.replaceChildren(grid);
       if (!detail) {
-        if (!result.rows.length) target.append(element('p', mine ? '还没有自己的作品。' : tag ? '没有符合该标签的作品。' : mode === 'hot' ? '近七日暂无互动作品。' : mode === 'favorites' ? '还没有收藏的公开作品。' : '暂无公开作品。'));
+        if (!result.rows.length && !filtered && page === 0) {
+          discover.hidden = true;
+          target.replaceChildren(welcome(mine));
+        } else if (!result.rows.length) {
+          target.append(element('p', page ? '本页暂无作品。' : tag ? '没有符合该标签的作品。' : mode === 'hot' ? '近七日暂无互动作品。' : '还没有收藏的公开作品。'));
+        }
         function move(step) { page += step; show(route); }
         if (page > 0) target.append(button('上一页', () => move(-1)));
         if (result.hasMore) target.append(button('下一页', () => move(1)));
@@ -484,6 +589,7 @@ window.HousingBuilds = (() => {
     }
   }
   function reset() {
+    restoreCreate();
     HousingBuildFurniture.reset();
     ++request;
     if (editor) closeModal(modal);

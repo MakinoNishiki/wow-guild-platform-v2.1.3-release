@@ -25,7 +25,8 @@ const releasePtrAndLibrary = { version: 'v3.8.2', date: '2026-12-06' };
 const releaseHomeLanding = { version: 'v3.8.3', date: '2026-12-06' };
 const releaseNewsCoverage = { version: 'v3.8.4', date: '2026-12-06' };
 const releaseBannerMetrics = { version: 'v3.8.5', date: '2026-12-06' };
-const APP_VERSION = releaseBannerMetrics.version;
+const releaseHousingReview = { version: 'v3.8.6', date: '2026-12-13' };
+const APP_VERSION = releaseHousingReview.version;
 
 let appData = {
   members: [],
@@ -9189,6 +9190,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req203-visitor-preview',...releaseHousingReview,type:'feature',typeLabel:'新增功能',title:'家宅作品发布前可预览',summary:'上传截图后，先用访客视角核对署名、图片顺序、家具用量和蓝图权限，再决定是否发布。',details:[]},
+  {id:'req203-first-work',...releaseHousingReview,type:'improve',typeLabel:'功能优化',title:'家宅分享更方便了',summary:'还没有作品时可直接开始创作或去图鉴找灵感。作品列表标明蓝图能否复制，作者可直接查看公开页或撤回为草稿。',details:[]},
+  {id:'req216-applied',...releaseHousingReview,type:'fix',typeLabel:'修复BUG',title:'访问统计标明图表实际对应的查询条件',summary:'切换条件后提示待查询。临时查询失败时保留上次结果，避免误读统计时段。',details:[]},
+  {id:'req216-blue-news',...releaseHousingReview,type:'refactor',typeLabel:'模块调整',title:'访问统计可单独筛选官方蓝帖',summary:'网站管理员可查看蓝帖的访问趋势和流量来源，注册人数仍按全站统计。',details:[]},
   {id:'req226-home-news-15',...releaseNewsCoverage,date:'2026-12-12',type:'improve',typeLabel:'功能优化',title:'首页可直接阅读最近 15 条官方蓝帖',summary:'首页按发布时间列出两服的最新公告和蓝帖，点标题可查看全文。',details:[]},
   {id:'bug146-ptr-editions',...releaseNewsCoverage,date:'2026-12-12',type:'fix',typeLabel:'修复BUG',title:'补齐 PTR 开发说明、测试排期与官方回复',summary:'临界蚀刻的开发说明和后续修订、团本与地下城测试安排、装备反馈征集均按原楼层提供中文全文。',details:[]},
   {id:'req175-two-stage',...releaseBannerMetrics,date:'2026-12-11',type:'improve',typeLabel:'功能优化',title:'职业测试新增结局后的玩法偏好探索',summary:'走完六幕护送故事，可以按实际选择查看职业推荐，或再回答五道偏好题。同页展开相近专精，自选手记制作邀请卡。',details:[]},
@@ -16336,7 +16341,7 @@ function newAnalyticsState(owner) {
     owner, inited: false, loading: false, error: '', forbidden: false, excludeSelf: true,
     range: '30d', appliedRange: '30d', grain: 'day', appliedGrain: 'day',
     sourceName: '', sourceOpen: false, sourcePage: 0,
-    page: 'all', start: '', end: '', data: null
+    page: 'all', start: '', end: '', data: null, applied: null
   };
 }
 let anxState = newAnalyticsState(null);
@@ -16383,9 +16388,9 @@ function renderAnalytics(panel) {
     .map(([k, label]) => `<button class="filter-btn anx-range-btn${anxState.range === k ? ' active' : ''}" data-range="${k}" aria-pressed="${anxState.range === k}" onclick="anxSetRange('${k}')">${label}</button>`).join('');
   const grainOpts = [['hour', '小时'], ['day', '天'], ['week', '周'], ['month', '月']]
     .map(([v, l]) => `<option value="${v}"${anxState.grain === v ? ' selected' : ''}>${l}</option>`).join('');
-  // 任务书 #60 WP1：4 项旧筛（保留不动）+ 14 个单页签选项（label「主站·××」）
+  // 保留旧页面键，单页签选项使用统计服务的 index: 前缀。
   const pageOpts = [['all', '全部'], ['index', '主站'], ['decor', '家宅公示'], ['data', '掉落公示'],
-    ['index:home', '主站·首页'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
+    ['index:home', '主站·首页'], ['index:blue-news', '主站·官方蓝帖'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
     ['index:attendance', '主站·考勤记录'], ['index:loot', '主站·装备分配'], ['index:wishlist', '主站·心愿单'],
     ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·更新日志'],
     ['index:datacenter', '主站·数据中心'], ['index:lootdrop', '主站·副本掉落'], ['index:decor', '主站·家宅图鉴'],
@@ -16403,12 +16408,14 @@ function renderAnalytics(panel) {
       </span>
       <select id="anxGrain" class="form-select anx-select" aria-label="统计时间粒度" onchange="anxState.grain=this.value">${grainOpts}</select>
       <select id="anxPage" class="form-select anx-select" aria-label="统计页面" onchange="anxState.page=this.value">${pageOpts}</select>
-      <label><input type="checkbox" id="anxExcludeSelf" ${anxState.excludeSelf ? 'checked' : ''} ${anxState.loading ? 'disabled' : ''} onchange="anxState.excludeSelf=this.checked; anxState.data=null; anxQuery()"> 排除我的访问</label>
+      <label><input type="checkbox" id="anxExcludeSelf" ${anxState.excludeSelf ? 'checked' : ''} ${anxState.loading ? 'disabled' : ''} onchange="anxState.excludeSelf=this.checked; anxQuery()"> 排除我的访问</label>
       <button id="anxQueryBtn" class="btn btn-primary anx-query-btn" ${anxState.loading ? 'disabled' : ''} onclick="anxQuery()">${anxState.loading ? '查询中…' : '查询'}</button>
       <span id="anxInlineErr" class="anx-inline-err"></span>
     </div>
     <p class="anx-count-note">勾选后，访问数据排除当前账号，以及能唯一关联到该账号或当前浏览器的匿名访问。共用浏览器上的匿名访问保留。换测试浏览器时，先用运营账号登录首页一次。UV 按账号或访客标识去重。</p>
+    <div class="anx-caption" role="status"><span id="anxApplied"></span><strong id="anxPending"></strong></div>
     <div id="anxBody"></div>`;
+  panel.querySelector('.anx-controls').addEventListener('change', anxSyncCaption);
   // REQ-052：动态日期输入同步包裹中文遮罩（数据中心先例 mdOpenEditor）
   zhWrapDateInput(document.getElementById('anxStart'));
   zhWrapDateInput(document.getElementById('anxEnd'));
@@ -16423,6 +16430,7 @@ function renderAnalytics(panel) {
   if (!anxState.loading && !anxState.forbidden) {
     // 重新进入时向服务端核验当前权限，再呈现新结果。
     anxState.data = null;
+    anxState.applied = null;
     anxQuery();
   } else {
     anxRenderBody();
@@ -16445,6 +16453,26 @@ function anxSetRange(k) {
     sEl.value = anxState.start; eEl.value = anxState.end;
   }
   document.getElementById('anxInlineErr').textContent = '';
+  anxSyncCaption();
+}
+
+function anxSyncCaption() {
+  const applied = document.getElementById('anxApplied');
+  const pending = document.getElementById('anxPending');
+  if (!applied || !pending) return;
+  const q = anxState.data && anxState.applied;
+  applied.textContent = '';
+  pending.textContent = '';
+  if (!q) return;
+  const page = q.page === 'all' ? '全部页面' : q.page === 'index' ? '主站' : anxPageLabel(q.page);
+  const dates = q.start === q.end ? q.start : q.start + ' 至 ' + q.end;
+  const grain = {hour:'小时',day:'天',week:'周',month:'月'}[q.grain];
+  applied.textContent = '当前结果 · ' + dates + (q.time ? ' ' + q.time : '') + '（北京时间） · ' +
+    page + ' · 按' + grain + ' · ' + (q.excludeSelf ? '已排除本人' : '含本人');
+  const dirty = ['range','start','end','grain','page','excludeSelf'].some(key => q[key] !== anxState[key]);
+  if (anxState.loading) pending.textContent = '查询中，仍显示上次结果';
+  else if (anxState.error) pending.textContent = '查询失败，保留上次结果';
+  else if (dirty) pending.textContent = '待查询 · 新条件尚未生效';
 }
 
 // 就地校验：起 > 止 或区间 > 92 天 → 控制条旁红字，不发请求
@@ -16467,8 +16495,17 @@ async function anxQuery() {
   const btn = document.getElementById('anxQueryBtn');
   const selfFilter = document.getElementById('anxExcludeSelf');
   if (selfFilter) selfFilter.disabled = true;
-  const { grain, page, range } = anxState;
+  const { grain, page, range, excludeSelf } = state;
+  // 区间右端不含次日零点。请求途中允许改筛选，结果只认发起时的条件。
+  const requested = { grain, page, range, excludeSelf, start: anxFmtDate(r.s),
+    end: anxFmtDate(range === 'custom' ? new Date(r.e.getTime() - 1) : r.e),
+    time: range === 'custom' ? '' : new Date(r.e.getTime() + 8 * 3600000).toISOString().slice(11,16) };
+  if (range !== 'custom') {
+    document.getElementById('anxStart').value = state.start = requested.start;
+    document.getElementById('anxEnd').value = state.end = requested.end;
+  }
   anxState.loading = true;
+  anxState.error = '';
   if (btn) { btn.disabled = true; btn.textContent = '查询中…'; }
   anxRenderBody();
   try {
@@ -16476,17 +16513,17 @@ async function anxQuery() {
     if (state !== anxState || !anxCanView()) return;
     if (!token) { anxState.error = '未登录或登录已过期，请重新登录'; anxState.data = null; return; }
     let currentVid = null;
-    if (state.excludeSelf) {
+    if (excludeSelf) {
       try { currentVid = localStorage.getItem('wb_vid'); } catch { /* 隐私模式仍按账号排除 */ }
     }
     const resp = await fetch('/api/analytics/summary', {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ start: r.s.toISOString(), end: r.e.toISOString(), grain, page, excludeSelf:state.excludeSelf, currentVid })
+      body: JSON.stringify({ start: r.s.toISOString(), end: r.e.toISOString(), grain, page, excludeSelf, currentVid })
     });
     if (state !== anxState || !anxCanView()) return;
     if (resp.status === 401 || resp.status === 403) {
-      anxState.forbidden = true; anxState.data = null; anxState.error = '';
+      anxState.forbidden = true; anxState.data = null; anxState.applied = null; anxState.error = '';
       document.getElementById('analyticsPanel').replaceChildren();
       anxSyncAccess();
       return;
@@ -16495,17 +16532,18 @@ async function anxQuery() {
       const d = await resp.json().catch(() => null);
       if (state !== anxState) return;
       anxState.error = (d && d.error) || `查询失败（${resp.status}）`;
-      anxState.data = null;
       return;
     }
     const data = await resp.json();
     if (state !== anxState || !anxCanView()) return;
-    if (state.excludeSelf && data.exclude_self !== true) {
+    if (!data?.cards) throw new Error('统计结果不完整');
+    if (excludeSelf && data.exclude_self !== true) {
       state.data = null;
       state.error = '当前服务尚未支持排除本人访问。取消勾选可查看原始统计。';
       return;
     }
     anxState.data = data;
+    anxState.applied = requested;
     anxState.appliedGrain = grain;
     anxState.appliedRange = range;
     anxState.sourcePage = 0;
@@ -16514,7 +16552,6 @@ async function anxQuery() {
   } catch (e) {
     if (state !== anxState) return;
     anxState.error = '网络异常或服务暂不可用，请重试';
-    anxState.data = null;
   } finally {
     state.loading = false;
     if (state === anxState && anxCanView()) {
@@ -16531,6 +16568,7 @@ async function anxQuery() {
 function anxRenderBody() {
   const body = document.getElementById('anxBody');
   if (!body) return;
+  anxSyncCaption();
   if (anxState.loading && !anxState.data) {
     body.innerHTML = '<div class="anx-state">访问统计数据加载中…</div>';
     return;
@@ -16539,15 +16577,12 @@ function anxRenderBody() {
     body.innerHTML = '<div class="anx-state anx-forbidden">🔒 访问统计仅管理员可见</div>';
     return;
   }
-  if (anxState.error) {
-    body.innerHTML = `<div class="anx-error-bar">⚠ ${anxEsc(anxState.error)} <button class="btn btn-secondary" onclick="anxQuery()">重试</button></div>`;
-    return;
-  }
+  const warning = anxState.error ? `<div class="anx-error-bar">⚠ ${anxEsc(anxState.error)} <button class="btn btn-secondary" onclick="anxQuery()">重试</button></div>` : '';
   const d = anxState.data;
-  if (!d || !d.cards) { body.innerHTML = ''; return; }
-  const basis = d.exclude_self
+  if (!d || !d.cards) { body.innerHTML = warning; return; }
+  const basis = warning + (d.exclude_self
     ? `<p class="anx-count-note">原始 ${d.cards.pv + d.excluded_pv} 次浏览，已排除本人 ${d.excluded_pv} 次，保留 ${d.cards.pv} 次。</p>`
-    : '<p class="anx-count-note">原始统计，包含运营自测。</p>';
+    : '<p class="anx-count-note">原始统计，包含运营自测。</p>');
   const cards = `
     <div class="anx-cards">
       ${anxOverviewCardsHtml(d,anxState.appliedRange)}

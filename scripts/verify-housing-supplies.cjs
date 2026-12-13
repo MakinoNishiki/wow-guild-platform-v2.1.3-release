@@ -39,7 +39,11 @@ module.exports = async ({author,guest,other,db,sessions,api,base,pass,output}) =
   await author.locator('#hbFurnitureSearch').fill('银月城大型平台');
   await author.locator('[data-add-furniture="2105"]').click();
   await author.locator('#hbFurniture tr[data-record-id="2105"] input').fill('2');
-  await author.locator('#hbPublish').click();
+  await author.locator('#hbPreviewAction').click();
+  await author.locator('#hbPublicContent').getByText('卷起来的卷轴 × 3',{exact:true}).waitFor();
+  await author.locator('#hbPublicContent').getByText('银月城大型平台 × 2',{exact:true}).waitFor();
+  assert.deepEqual((await mine(initial.id)).furniture_items,[]);
+  await author.locator('#hbConfirmPublish').click();
   await author.locator('#housingBuildEditor').waitFor({state:'hidden'});
   let row=await mine(initial.id);
   assert.deepEqual(row.furniture_items,[{record_id:126,quantity:3},{record_id:2105,quantity:2}]);

@@ -162,6 +162,19 @@ async function run() {
     assert.equal((await summary(first,last,'day','index:home')).trial_invites,null);
     browser = await chromium.launch({channel:'chrome',headless:true});
     await checkBrowser(browser, summary);
+    await db.query('BEGIN');
+    try {
+      await db.query(`insert into analytics_events(ts,event,page,vid,ref_dom) values
+        ('2026-11-25 10:00+08','page_view','index:blue-news','reader','www.baidu.com'),
+        ('2026-11-26 20:00+08','page_view','index:blue-news','reader','www.google.com')`);
+      const news = await summary(first,last,'day','index:blue-news',operator);
+      assert.equal(news.cards.pv,2);
+      assert.equal(news.cards.uv,1);
+      assert.equal(news.channels.find(row=>row.channel==='search').pv,2);
+      const overall = await summary(first,last,'day','all',operator);
+      assert.equal(overall.pages.find(row=>row.page==='index:blue-news').pv,news.cards.pv);
+      console.log('PASS 所选时段蓝帖 2 PV / 1 UV 与分页面、搜索流量一致');
+    } finally { await db.query('ROLLBACK'); }
     // Simulate two opens by one friend, one by the reviewer and one ordinary trial visit.
     await db.query(`insert into analytics_events(ts,event,page,vid,props)
       select '2026-11-26 09:00+08','page_view','index:trial',vid,
@@ -263,6 +276,7 @@ async function checkBrowser(browser, summary) {
   }
   await page.waitForFunction(()=>!anxState.loading && anxState.inited);
   await page.getByRole('button',{name:'近3天',exact:true}).click();
+  assert.match(await page.locator('#anxPending').innerText(),/待查询/);
   await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/analytics/summary')),page.locator('#anxQueryBtn').click()]);
   await page.waitForFunction(()=>!anxState.loading);
   assert.equal(await page.getByText('近3天新增注册',{exact:true}).count(),1);
@@ -286,6 +300,32 @@ async function checkBrowser(browser, summary) {
   assert.equal(requests.at(-1).start,'2026-11-16T16:00:00.000Z');
   assert.equal(requests.at(-1).end,'2026-11-27T16:00:00.000Z');
   assert.equal(requests.at(-1).excludeSelf,true);
+  const applied = page.locator('#anxApplied'), pendingLabel = page.locator('#anxPending');
+  const caption = await applied.innerText();
+  assert.match(caption,/2026-11-17 至 2026-11-27.*全部页面.*按天.*已排除本人/);
+  await page.locator('#anxPage').selectOption('index:blue-news');
+  assert.match(await pendingLabel.innerText(),/待查询/);
+  assert.equal(await applied.innerText(),caption);
+  const metrics = await page.locator('.anx-card-num').allTextContents();
+  await page.route('**/api/analytics/summary', route=>route.fulfill({status:503,json:{error:'暂时不可用'}}),{times:1});
+  await query();
+  assert.match(await pendingLabel.innerText(),/保留上次结果/);
+  assert.equal(await applied.innerText(),caption);
+  assert.deepEqual(await page.locator('.anx-card-num').allTextContents(),metrics);
+  let complete;
+  const gate = new Promise(resolve=>{complete=resolve;});
+  await page.route('**/api/analytics/summary',async route=>{await gate; await route.fallback();},{times:1});
+  await Promise.all([page.waitForRequest(r=>r.url().endsWith('/api/analytics/summary')),page.getByRole('button',{name:'重试',exact:true}).click()]);
+  await page.locator('#anxGrain').selectOption('hour');
+  complete();
+  await page.waitForFunction(()=>!anxState.loading);
+  assert.equal(requests.at(-1).page,'index:blue-news');
+  assert.match(await applied.innerText(),/主站·官方蓝帖.*按天/);
+  assert.match(await pendingLabel.innerText(),/待查询/);
+  await page.locator('#anxGrain').selectOption('day');
+  assert.equal(await pendingLabel.textContent(),'');
+  if (process.env.WB_VERIFY_OUTPUT) await page.screenshot({path:path.join(process.env.WB_VERIFY_OUTPUT,'analytics-blue-news.png')});
+  console.log('PASS 蓝帖筛选、北京时间、临时失败保留上次结果、重试期间改条件不串用');
   assert.equal(await page.locator('.anx-card').filter({hasText:'总注册用户'}).locator('.anx-card-num').innerText(),'4');
   assert.equal(await page.locator('.anx-card').filter({hasText:'所选时段新增注册'}).locator('.anx-card-num').innerText(),'2');
   await page.locator('#anxPage').selectOption('index:rankings');
