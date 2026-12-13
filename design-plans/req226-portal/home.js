@@ -8,17 +8,18 @@ const homeModules = [
   {id:'trial', name:'职业与专精测试', href:'/trial/', icon:'wishlist', text:'走一趟《雾中的车辙》，看看哪一个专精会写进你的冒险手记。'},
   {id:'fonts', name:'字体管理器', href:'/font-manager/', icon:'font-manager', text:'试读简繁字体，检查角色名缺字，将选好的字体应用到游戏。'},
   {id:'planner', name:'战术规划器', href:'/raid-planner/', icon:'decor-plan', text:'导入出战阵容，调整团队站位和技能分配。'},
+  {id:'review', name:'团本复盘', href:'/#/raid-review', icon:'raid-review', text:'登录后用公开 WCL 查阵亡。专属机制仅支持史诗乌拉特克。'},
   {id:'drops', name:'副本掉落', href:'/#/lootdrop', icon:'lootdrop', text:'按团本、首领和装备部位查掉落。'},
   {id:'token', name:'时光徽章', href:'https://wowdata.top/wowtoken_retail', icon:'wow-token'},
   {id:'news', name:'官方蓝帖', href:'reader.html', icon:'notifications', text:'分开看正式服与无限服的公告、热修和开发者更新。'},
   {id:'wishlist', name:'装备心愿单', href:'/#/team/wishlist', icon:'loot', text:'进入公会，查看团员的装备需求与竞争情况。'},
   {id:'ranks', name:'排行榜', href:'/rankings', icon:'reports', text:'查看国服大秘境和 PvP 排名。'}
 ];
-const defaultModules = homeModules.slice(0, 6).map(item => item.id);
+const defaultModules = homeModules.filter(item => item.id !== 'review').slice(0, 6);
 function chosenModules() {
-  const saved = Array.isArray(db.modules) ? db.modules : defaultModules;
-  const chosen = homeModules.filter(item => item.id === 'trial' || saved.includes(item.id));
-  return chosen.length >= 2 ? chosen : homeModules.slice(0, 6);
+  if (!Array.isArray(db.modules)) return defaultModules;
+  const chosen = [...new Set(db.modules)].map(key => homeModules.find(item => item.id === key)).filter(Boolean);
+  return chosen.length >= 2 && chosen.length <= 8 ? chosen : defaultModules;
 }
 let viewedPlacement = null;
 
@@ -90,7 +91,7 @@ function drawModules() {
   const signature = items.map(item => item.id).join(',');
   if (grid.dataset.selection === signature) return;
   grid.dataset.selection = signature;
-  grid.style.setProperty('--entry-columns', Math.max(2, Math.ceil(items.length / 2)));
+  grid.style.setProperty('--entry-columns', Math.ceil(items.length / 2));
   grid.innerHTML = items.map(item => {
     const href = item.href.startsWith('/') ? base + item.href : item.href;
     const icon = '<img alt="" width="24" height="24" src="../../assets/icons/nav/' + item.icon + '.svg">';
@@ -111,28 +112,17 @@ function drawHouse() {
 }
 
 function drawModuleSettings() {
-  const selected = new Set(chosenModules().map(item => item.id));
-  const fields = homeModules.map(item => '<label><input type="checkbox" name="module" value="' + item.id + '"' +
-    (selected.has(item.id) ? ' checked' : '') + (item.id === 'trial' ? ' disabled' : '') + '><span>' + item.name + '</span>' +
-    (item.id === 'trial' ? '<small>固定首卡</small>' : '') + '</label>').join('');
-  $('#content').innerHTML = '<div class="heading"><h1>首页功能卡</h1>' + a('查看首页 →','index.html') + '</div>' +
-    
-    '<form class="panel" id="moduleSettings"><h2>选择展示的功能</h2><p class="muted">可展示 2 至 8 张，按下列顺序排列。</p>' +
-    '<div class="module-picker">' + fields + '</div><div class="actions"><button type="submit" class="primary">保存功能卡</button>' +
+  $('#content').innerHTML = '<div class="heading"><h1>首页功能卡</h1></div>' +
+    '<form class="panel" id="moduleSettings"><h2>选择展示的功能</h2><p class="muted">勾选 2 至 8 张。数字表示首页顺序，新勾选的卡片排在最后。</p>' +
+    '<div class="module-picker" data-picker></div><div class="actions"><label>首张卡片<select class="uc-select"></select></label><button type="submit" class="primary">保存功能卡</button>' +
     '<output aria-live="polite"></output></div></form>';
   const form = $('#moduleSettings');
-  function updateCount() {
-    const count = form.querySelectorAll(':checked').length;
-    form.querySelector('button').disabled = count < 2;
-    form.querySelector('output').textContent = count < 2 ? '至少再选择一张功能卡。' : '已选择 ' + count + ' 张';
-  }
-  form.onchange = updateCount;
+  const selected = PortalModulePicker(form, Object.fromEntries(homeModules.map(item => [item.id,item.name])), chosenModules().map(item => item.id));
   form.onsubmit = event => {
     event.preventDefault();
-    const modules = [...form.querySelectorAll('input:checked')].map(input => input.value);
+    const modules = selected();
     if (modules.length >= 2 && modules.length <= 8 && change(next => { next.modules = modules; })) notice('首页功能卡已保存');
   };
-  updateCount();
 }
 
 const homeNewsActivity=createBluePostActivity(new URL('reader.html',location.href).pathname);

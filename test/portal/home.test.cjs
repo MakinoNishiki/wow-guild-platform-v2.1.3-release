@@ -49,15 +49,18 @@ test('首页路由在读取草稿前验证当前账号，校验跳转、位置�
   for(const fields of [{slot:4},{end:draft.start},{img:'/api/resources/admin/state'},{name:'  '}]) {
     assert.equal((await post({...base,draft:{...draft,...fields}})).status,400);
   }
-  for(const cards of [['fonts','trial'],['trial'],['trial','fonts','fonts'],['trial','unknown']]) {
+  for(const cards of [[],['review'],['fonts','fonts'],['trial','unknown'],['trial','fonts','planner','review','drops','token','news','wishlist','ranks']]) {
     assert.equal((await post({...base,action:'modules',modules:cards})).status,400);
   }
   assert.equal(calls,0);
+  for(const cards of [['review','fonts'],['fonts','trial'],['trial','review']]) {
+    assert.equal((await post({...base,action:'modules',modules:cards})).status,200);
+  }
   assert.equal((await post({...base,draft})).status,200);
 });
 
 // The full database run uses a temporary PostgreSQL (PGlite) without touching a configured Supabase project.
-test('SQL 64：两次迁移、草稿隔离、真实发布、时窗与覆盖回退、幂等、审计和角色检查',
+test('SQL 64、71、72：迁移、首页卡片顺序、草稿隔离、发布、时窗回退、幂等、审计和角色检查',
   {skip: !process.env.WB_PGLITE_PATH && '设置 WB_PGLITE_PATH 运行隔离数据库验证'}, async()=>{
   const {PGlite}=require(process.env.WB_PGLITE_PATH);
   const db=new PGlite();
@@ -117,6 +120,29 @@ test('SQL 64：两次迁移、草稿隔离、真实发布、时窗与覆盖回�
     assert.deepEqual((await pub()).banners.map(x=>x.id),[trial]);
     state=await call('state');
     await db.exec(sql);assert.deepEqual(await pub(),{banners:state.banners,modules:state.modules,nextChange:state.nextChange});
+    await db.exec(readFileSync(join(__dirname,'../../sql/71_req224_raid_review.sql'),'utf8'));
+    const unlock=readFileSync(join(__dirname,'../../sql/72_req226_home_module_order.sql'),'utf8');
+    await assert.rejects(change('modules',{modules:['review','fonts']}),/PORTAL_INVALID/);
+    await db.exec(unlock);
+    assert.deepEqual(await call('state'),state);
+    const all=['review','fonts','planner','drops','token','news','wishlist','ranks','trial'];
+    for(const modules of [all.slice(0,8),['news','trial','review'],['review','fonts']]){
+      await change('modules',{modules});
+      assert.deepEqual((await pub()).modules,modules);
+      assert.deepEqual((await call('state')).modules,modules);
+      assert.deepEqual((await pub()).banners,state.banners);
+    }
+    await db.exec(unlock);
+    for(const modules of [[],['review'],all,['news','news'],['trial',null],['fonts','unknown']]){
+      await assert.rejects(change('modules',{modules}),/PORTAL_INVALID/);
+    }
+    const input={requestId:randomUUID(),expectedRevision:state.revision-1,modules:['news','review']};
+    await assert.rejects(call('modules',input),/PORTAL_CONFLICT/);
+    await assert.rejects(call('modules',input,randomUUID()),/PORTAL_FORBIDDEN/);
+    assert.deepEqual(await call('state'),state);
+    for (const role of ['anon','authenticated','service_role']) {
+      assert.equal(await run("SELECT has_function_privilege($1,'public.portal_command(uuid,text,jsonb)','EXECUTE') AS value",[role]),role==='service_role');
+    }
     assert.equal(await run('SELECT count(*)::int AS value FROM public.portal_home_audit'),state.revision);
   } finally {await db.close();}
 });

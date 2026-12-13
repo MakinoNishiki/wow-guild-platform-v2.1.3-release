@@ -44,6 +44,7 @@ async function verify() {
       }
     }
     const page = await browser.newPage();
+    await page.route('**/api/portal/home', route => route.fulfill({json:{modules:['fonts','planner','drops','news','trial'],banners:[]}}));
     // Chrome 不向自动化工具暴露 Blob beacon 的消息体，在浏览器中读取隔离测试事件。
     await page.addInitScript(() => {
       window.testVisits = [];
@@ -65,6 +66,7 @@ async function verify() {
     assert.ok(await page.locator('#authEmail').isVisible());
     await page.reload();
     await verifyHeading(page, headings.home);
+    await page.locator('#homeModules').waitFor();
     for (const key of ['trial','fonts','planner','drops','news']) {
       assert.ok(await page.locator('#homeModules a[data-home-module="'+key+'"]').isVisible(), key);
     }

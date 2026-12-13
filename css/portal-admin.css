@@ -34,7 +34,13 @@
 #portalAdminBody .pa-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(196px,100%),1fr));gap:8px;margin:16px 0}
 #portalAdminBody .pa-picker label{display:flex;align-items:center;gap:7px;min-height:42px;padding:8px;border:1px solid var(--border-color);border-radius:4px;white-space:nowrap}
 #portalAdminBody .pa-picker label input{width:auto;margin:0;flex:none}
-#portalAdminBody .pa-picker label small,#portalAdminBody .pa-actions output{color:var(--text-secondary);font-size:12px}
+#portalAdminBody .pa-picker label{cursor:pointer}
+#portalAdminBody .pa-picker label:has(:disabled){cursor:default;opacity:.55}
+#portalAdminBody .pa-picker label:has(:focus-visible){outline:2px solid var(--gold);outline-offset:1px}
+#portalAdminBody .pa-picker label small{margin-inline-start:auto;color:var(--gold);font-size:13px;font-variant-numeric:tabular-nums}
+#portalAdminBody .pa-modules .pa-actions label{display:flex;gap:10px;align-items:center;font-size:14px}
+#portalAdminBody .pa-modules select{width:auto;min-width:160px;background-color:var(--bg-primary)}
+#portalAdminBody .pa-actions output{color:var(--text-secondary);font-size:12px}
 #portalAdminBody .pa-actions{align-items:center;gap:12px}
 #portalCampaignModal .modal{max-width:min(580px,96vw)}
 #portalCampaignModal form{display:flex;min-height:0;flex-direction:column}

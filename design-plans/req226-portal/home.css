@@ -64,7 +64,9 @@ footer #managePlacements{color:var(--gold)}.home-preview footer select{color:inh
 .settings-nav strong{color:var(--gold);border-bottom:2px solid var(--gold)}
 .module-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:8px;margin:16px 0}
 .module-picker label{display:flex;align-items:center;gap:7px;padding:10px;border:1px solid var(--border-color);border-radius:5px;white-space:nowrap}
-.module-picker input{flex:none}.module-picker small{margin-inline-start:auto}
+.module-picker input{flex:none}.module-picker small{margin-inline-start:auto;color:var(--gold)}
+#moduleSettings .actions label{display:flex;gap:10px;align-items:center;font-size:14px}
+#moduleSettings select{width:auto;min-width:160px}
 #moduleSettings button:disabled{opacity:.5;cursor:default}
 @media(max-width:820px){#homeModules{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){#homeModules{grid-template-columns:minmax(0,1fr)}#mast .ia-top-right{gap:7px}#mast .service-link{font-size:12px}}

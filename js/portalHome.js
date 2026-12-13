@@ -2,6 +2,12 @@
   'use strict';
   const campaigns = document.getElementById('homeCampaigns');
   const modules = document.getElementById('homeModules');
+  // The HTML catalog is not the operator's selection. Wait for the first snapshot.
+  modules.hidden = true;
+  const retryModules = document.createElement('button');
+  retryModules.className = 'btn btn-sm';
+  retryModules.textContent = '重新读取首页功能卡';
+  retryModules.onclick = refresh;
   const headlines = document.getElementById('homeHeadlines');
   const visible = () => document.getElementById('page-home').classList.contains('active') && !document.hidden;
   const node = (tag, text, cls) => {
@@ -82,11 +88,17 @@
     campaigns.append(tabs);
   }
   function drawModules(keys) {
-    for (const card of modules.children) {
-      const order = keys.indexOf(card.dataset.homeModule);
-      card.hidden = order < 0; card.style.order = order;
-    }
-    modules.style.setProperty('--entry-columns', Math.ceil(keys.length / 2));
+    const cards = Array.from(modules.children);
+    const visibleCards = keys.map(key => cards.find(card => card.dataset.homeModule === key)).filter(Boolean);
+    if (!visibleCards.length) throw Error('首页功能卡配置无效');
+    for (const card of cards) card.hidden = !visibleCards.includes(card);
+    // Match keyboard navigation to the displayed order without recreating cards or their listeners.
+    visibleCards.forEach((card, i) => {
+      if (modules.children[i] !== card) modules.insertBefore(card, modules.children[i]);
+    });
+    modules.style.setProperty('--entry-columns', Math.ceil(visibleCards.length / 2));
+    retryModules.remove();
+    modules.hidden = false;
     window.WowToken?.pageChanged();
   }
   async function json(path) {
@@ -105,6 +117,7 @@
     } catch {
       // A refresh failure must not extend the lifetime of a published placement.
       banners = []; next = 15000;
+      if (modules.hidden && !retryModules.isConnected) modules.before(retryModules);
     }
     drawBanners();
     clearTimeout(timer);

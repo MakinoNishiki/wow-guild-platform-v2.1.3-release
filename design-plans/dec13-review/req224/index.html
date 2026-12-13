@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>乌拉特克 · 断链复盘 | 魔兽管家</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/main.css">
+  <link rel="stylesheet" href="/review.css">
+  <script src="/review.js" defer></script>
+</head>
+<body>
+<header><div class="wrap spread">
+  <div class="brand"><img src="/mark.svg" width="26" height="28" alt=""><b>魔兽管家</b><span>灭团复盘</span></div>
+  <span class="muted">本机样例 · 队员已匿名</span>
+</div></header>
+<main class="wrap">
+  <div class="hero">
+    <div class="eyebrow">乌拉特克　 /　 史诗　 /　 P2</div>
+    <h1>攫取毒牙 · 断链复盘</h1>
+    <div id="stats" aria-live="polite"></div>
+  </div>
+  <div class="review-bar spread">
+    <div class="dates" role="group" aria-label="选择战斗日期">
+      <button data-date="nov">11 月 28 日</button><button data-date="dec">12 月 4 日</button><button data-date="tonight">12 月 13 日</button>
+    </div>
+    <div class="tools">
+      <button id="compare" aria-haspopup="dialog" disabled>对照可比轮次</button>
+      <button id="locate" aria-expanded="false" aria-controls="finder">用 WCL 链接定位</button>
+      <button id="help" aria-haspopup="dialog">怎么看这份复盘？</button>
+    </div>
+  </div>
+  <form id="finder" hidden>
+    <label for="address">仅定位已收录的三份报告，不会联网取数。12 月 4 日仅支持整晚链接。</label>
+    <div class="pair"><input id="address" type="text" placeholder="粘贴 WCL 报告链接" autocomplete="off" required><button type="submit">定位</button></div>
+    <p id="match" role="status"></p>
+  </form>
+  <div id="load" role="status">正在核对本机档案…</div>
+  <div id="work" hidden>
+    <aside>
+      <div class="sidehead">
+        <h2>场次与轮次</h2>
+        <label class="sr" for="who">按队员筛选</label>
+        <select id="who"></select>
+        <label class="sr" for="range">筛选范围</label>
+        <select id="range"></select>
+      </div>
+      <nav id="pulls" aria-label="选择场次和轮次"></nav>
+      <p id="legend" class="muted"></p>
+    </aside>
+    <div class="right">
+      <article id="round"></article>
+      <section id="proof" aria-label="事件证据"></section>
+    </div>
+  </div>
+</main>
+<dialog id="comparison">
+  <form method="dialog" class="spread"><h2>比较同一晚的断链时间</h2><button>关闭</button></form>
+  <p id="basis" class="note"></p>
+  <div id="matrix"></div>
+  <p class="legend">按场次排列。点一行回到全队记录，同时清除队员筛选。未取得口令和完整分工，时间差仅供回看。</p>
+</dialog>
+<dialog id="rules">
+  <form method="dialog" class="spread"><h2>断链的比较条件</h2><button>关闭</button></form>
+  <p>按同一轮攫取毒牙光环（1311611）消失的战斗时间比较。两侧可能先后挂链，持链时长不能直接说明谁先断。</p>
+  <p>同轮六人记录完整、消失前后 0.1 秒内没有中链者本人死亡，才进入时间比较。前两晚标记「允许提前断」后，本轮不再参与六人同步比较。设置仅本页有效。</p>
+  <p>12 月 13 日已确认一人先断。后五人跨度从第二条消失算到最后一条，第一人只作参照。凋萎静脉（1311609）分别查首人断到第二人断前的移除、第二人断前 0.1 秒至末人断后 1 秒的五层记录。人数按目标去重，不据此推算存活人数。</p>
+  <p>首尾差取最后一人与第一人的时间差。另五人跨度取最后一人与第二人的时间差。两人同时消失按同刻计，不排先后。</p>
+  <p>11 月 28 日有守卫方位和断链明细。12 月 4 日可查事件和首死，缺少守卫方位，场次按本地开怪顺序编号。匿名编号只在当晚有效。</p>
+  <p>三晚都没有团长口令时间。时间差不判责任，死亡相邻也不能证明由谁造成灭团。</p>
+</dialog>
+</body>
+</html>

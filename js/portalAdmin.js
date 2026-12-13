@@ -151,22 +151,17 @@
     refresh();
   }
   function drawModules(pane){
-    const inputs=Object.entries(moduleNames).map(([key,label])=>'<label><input type="checkbox" value="'+key+'" '+(state.modules.includes(key)?'checked ':'')+(key==='trial'?'disabled':'')+'><span>'+label+'</span>'+(key==='trial'?'<small>固定首卡</small>':'')+'</label>').join('');
-    pane.innerHTML='<form class="pa-panel pa-modules"><h3>选择展示的功能</h3><p>可展示 2 至 8 张，按下列顺序排列。</p><div class="pa-picker">'+inputs+'</div><div class="pa-actions"><button class="btn btn-primary">保存功能卡</button><output></output></div></form>';
-    const form=pane.querySelector('form'),selected=()=>Array.from(form.querySelectorAll(':checked'),n=>n.value);
-    function count(){
-      const keys=selected();
-      for(const input of form.querySelectorAll('input:not(:checked)')) input.disabled=keys.length>=8;
-      form.querySelector('button').disabled=pending||keys.length<2||keys.length>8;
-      form.querySelector('output').textContent=keys.length<2?'至少再选择一张功能卡':'已选 '+keys.length+' 张'+(keys.length===8?'，请先取消一张再更换':'');
-    }
-    count();form.onchange=()=>{modulesDirty=true;count();};
+    pane.innerHTML='<form class="pa-panel pa-modules"><h3>选择展示的功能</h3><p>勾选 2 至 8 张。数字表示首页顺序，新勾选的卡片排在最后。</p>'+
+      '<div class="pa-picker" data-picker></div><div class="pa-actions"><label>首张卡片<select class="uc-select"></select></label>'+
+      '<button type="submit" class="btn btn-primary">保存功能卡</button><output></output></div></form>';
+    const form=pane.querySelector('form');
+    const selected=PortalModulePicker(form,moduleNames,state.modules,()=>{modulesDirty=true;message('');});
     form.onsubmit=async event=>{
       event.preventDefault();if(pending||!modulesDirty)return;
       const stamp=version;pending=true;const keys=selected();form.inert=true;
       try{await command('modules',{modules:keys});modulesDirty=false;draw();message('首页功能卡已保存');}
       catch(err){if(current(stamp))retryMessage(err);}
-      finally{if(current(stamp)){pending=false;form.inert=false;const activeForm=pane.querySelector('.pa-modules');if(activeForm)activeForm.querySelector('button').disabled=activeForm.querySelectorAll(':checked').length<2;}}
+      finally{if(current(stamp)){pending=false;form.inert=false;}}
     };
   }
   function retryMessage(err){

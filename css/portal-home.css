@@ -3,7 +3,7 @@
 #homeCampaigns,#homeNews {max-width:960px;margin-inline:auto}
 .ia-top-right .portal-service {color:var(--text-secondary);font-size:13px;text-decoration:none;padding:5px 7px;white-space:nowrap}
 .ia-top-right .portal-service:is(:hover,:focus-visible,[aria-current]) {color:var(--gold)}
-#portalAdminEntry[hidden],#homeModules>[hidden]{display:none}
+#portalAdminEntry[hidden],#homeModules[hidden],#homeModules>[hidden]{display:none}
 .portal-admin-back{display:inline-block;margin-bottom:14px;color:var(--gold)}
 #page-home #homeCampaigns:not([hidden]){margin-bottom:16px}
 #page-home #homeHeadlines>p{margin:12px 0;color:var(--text-secondary)}

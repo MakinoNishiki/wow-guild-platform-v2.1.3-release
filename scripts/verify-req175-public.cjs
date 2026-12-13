@@ -12,6 +12,7 @@ async function verify() {
   try {
     const context = await browser.newContext({viewport:{width:1366,height:915}});
     await context.route('**/api/track', route => route.fulfill({status:204}));
+    await context.route('**/api/portal/home', route => route.fulfill({json:{modules:['fonts','trial'],banners:[]}}));
     const page = await context.newPage();
     let resumeScript;
     const scriptGate = new Promise(resolve => { resumeScript = resolve; });
@@ -27,9 +28,10 @@ async function verify() {
     await page.waitForFunction(()=>!document.querySelector('#begin-story').disabled);
     await page.unroute('**/trial/story.js*');
     await page.goto(origin, {waitUntil:'domcontentloaded'});
-    const first = page.locator('#homeModules > :first-child');
-    assert.equal(await first.getAttribute('data-home-module'),'trial');
-    await first.click();
+    const trial = page.locator('#homeModules > [data-home-module="trial"]');
+    await trial.waitFor();
+    assert.equal(await page.locator('#homeModules > :first-child').getAttribute('data-home-module'),'fonts');
+    await trial.click();
     await page.getByRole('heading',{name:'来，火边还有个座。'}).waitFor();
     assert.equal(new URL(page.url()).pathname,'/trial/');
     await page.getByRole('link',{name:'返回魔兽管家首页'}).click();
@@ -118,7 +120,7 @@ async function verify() {
     await mobile.getByText('战士 · 武器',{exact:true}).first().waitFor();
     await mobile.waitForFunction(()=>window.reviewVisits.length===2);
     assert.deepEqual((await mobile.evaluate(()=>Promise.all(window.reviewVisits)))[1].props,{entry:'trial_invite',utm_source:'qq'});
-    console.log('PASS 首页首卡、米拉问名与桥上称呼、返回序幕、署名继承与清空、重玩、署名 PNG、手机收件人匿名开局',url);
+    console.log('PASS 职业测试排在第二张、米拉问名与桥上称呼、返回序幕、署名继承与清空、重玩、署名 PNG、手机收件人匿名开局',url);
   } finally { await browser.close(); }
 }
 verify().catch(error => { console.error(error); process.exitCode = 1; });

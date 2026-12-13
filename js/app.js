@@ -29,7 +29,8 @@ const releaseHousingReview = { version: 'v3.8.6', date: '2026-12-13' };
 const releaseNotificationFix = { version: 'v3.8.7', date: '2026-12-13' };
 const releaseRaidReview = { version: 'v3.9.0', date: '2026-12-14' };
 const releaseRaidPause = { version: 'v3.9.1', date: '2026-12-14' };
-const APP_VERSION = releaseRaidPause.version;
+const releaseCardOrder = { version: 'v3.9.2', date: '2026-12-14' };
+const APP_VERSION = releaseCardOrder.version;
 
 let appData = {
   members: [],
@@ -9228,6 +9229,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req226-first',...releaseCardOrder,type:'feature',typeLabel:'新增功能',title:'自选首页首张卡片',summary:'网站超管可从已选功能中指定第一张，也可以取消展示职业与专精测试。',details:[]},
+  {id:'req226-order',...releaseCardOrder,type:'improve',typeLabel:'功能优化',title:'保存前查看排列顺序',summary:'数字对应首页位置。新勾选的卡片排在最后，取消首张后，下一张自动补位。',details:[]},
+  {id:'req226-focus',...releaseCardOrder,type:'fix',typeLabel:'修复BUG',title:'首页按展示顺序切换焦点',summary:'用键盘浏览首页时，按卡片实际排列顺序移动。',details:[]},
+  {id:'req226-independent',...releaseCardOrder,type:'refactor',typeLabel:'模块调整',title:'功能卡与横幅独立设置',summary:'调整功能卡不改变活动排期，职业测试原有链接仍可使用。',details:[]},
   {id:'req224-pause',...releaseRaidPause,type:'feature',typeLabel:'新增功能',title:'团本复盘标出疑似停手',summary:'结合多人集中阵亡和其他队员的施法变化，提示可能的收尾时段。',details:[]},
   {id:'req224-evidence',...releaseRaidPause,type:'improve',typeLabel:'功能优化',title:'展开单把核对停手依据',summary:'可查看前后施法人数，手动校正喊灭时间，或选择这把保留全程。',details:[]},
   {id:'req224-voice',...releaseRaidPause,type:'fix',typeLabel:'修复BUG',title:'区分语音口令与战斗记录',summary:'修正原来的喊灭标记提示。日志无法确认语音内容，证据不足时保留全程。',details:[]},
