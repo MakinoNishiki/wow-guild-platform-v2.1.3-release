@@ -27,7 +27,8 @@ const releaseNewsCoverage = { version: 'v3.8.4', date: '2026-12-06' };
 const releaseBannerMetrics = { version: 'v3.8.5', date: '2026-12-06' };
 const releaseHousingReview = { version: 'v3.8.6', date: '2026-12-13' };
 const releaseNotificationFix = { version: 'v3.8.7', date: '2026-12-13' };
-const APP_VERSION = releaseNotificationFix.version;
+const releaseRaidReview = { version: 'v3.9.0', date: '2026-12-14' };
+const APP_VERSION = releaseRaidReview.version;
 
 let appData = {
   members: [],
@@ -1780,7 +1781,7 @@ async function handleRegister() {
     updatePermissionUI();
     loadData();
     iaSyncTopRight();
-    iaSetHash('#/home');
+    if (!RaidReview.matches(location.hash)) iaSetHash('#/home');
     iaApplyRoute();
     authSetBusy('register', false);
     updatePwGate('reg'); // REQ-094：复位后按强度规则重估提交门
@@ -2343,6 +2344,7 @@ const pageTitles = {
   data: '数据管理',
   changelog: '更新日志',
   rankings: '排行榜',
+  'raid-review': '团本复盘',
   datacenter: '数据中心',
   analytics: '访问统计',
   resources: '资源管理',
@@ -2520,6 +2522,8 @@ function switchPage(pageName, routeHash) {
   activePage.classList.add('active');
   window.WowToken?.pageChanged();
   window.PortalHome?.pageChanged();
+  if (pageName === 'raid-review') RaidReview.show(routeHash, window.CloudSync?.getCachedUser?.()?.id);
+  else RaidReview.leave();
   if (pageName === 'site-admin') {
     document.getElementById('page-site-admin').dataset.route = routeHash || '#/admin';
     window.PortalAdmin.mount((routeHash || '').split('/')[2] || 'banners');
@@ -2590,7 +2594,7 @@ function switchPage(pageName, routeHash) {
   // team-guide 不写 hash——路由守卫落引导卡时保留用户目标 hash 不改写（如 '#/team/members'）；
   // 与 iaApplyRoute 间经 iaLastHash 防环（hash 相同则不触发二次路由）。
   if (typeof iaSetHash === 'function' && pageName !== 'team-guide') {
-    iaSetHash(['community','decor','personal','rankings','site-admin'].includes(pageName) && routeHash ? routeHash : iaKeyToHash(pageName));
+    iaSetHash(['community','decor','personal','rankings','site-admin','raid-review'].includes(pageName) && routeHash ? routeHash : iaKeyToHash(pageName));
     iaPaintRoute(pageName, iaTabOfPage(pageName));
   }
 }
@@ -2693,6 +2697,7 @@ function iaSetHash(h) {
 }
 
 function iaKeyToHash(key) {
+  if (key === 'raid-review') return '#/raid-review';
   if (key === 'site-admin') return '#/admin';
   if (key === 'resources') return '#/resources';
   if (key === 'analytics') return '#/analytics';
@@ -2707,6 +2712,7 @@ function iaKeyToHash(key) {
 }
 
 function iaTabOfPage(page) {
+  if (page === 'raid-review') return null;
   if (['personal','characters','claims','privacy','assets'].includes(page)) return 'personal';
   if (page === 'decor' || page === 'decor-plan' || page === 'community') return 'house';
   if (page === 'home') return null;
@@ -2767,7 +2773,7 @@ function iaRenderTeamGuide() {
 function iaPaintRoute(page, tab, activeKey) {
   userMenuClose();
   const searchPage = PublicSearchPages[page] || PublicSearchPages.home;
-  document.title = searchPage.title;
+  document.title = page === 'raid-review' ? '团本复盘 · 魔兽管家' : searchPage.title;
   document.querySelector('meta[name="description"]').content = searchPage.description;
   document.querySelector('link[rel="canonical"]').href = 'https://wow.ddctl.com' + searchPage.path;
   // 任务书 #62 §1（BUG-109）：# 首页门户态（tab=null）高亮「首页」tab；无公会态 tab=null 其余逻辑不变
@@ -2836,6 +2842,8 @@ function iaApplyRoute() {
   let page = null, tab = null, activeKey = null;
   if (h === '#/home') {
     page = 'home'; tab = null;
+  } else if (RaidReview.matches(h)) {
+    page = 'raid-review';
   } else if (['#/personal','#/personal/characters','#/personal/claims','#/personal/privacy','#/personal/assets'].includes(h)) {
     page = iaIsLoggedIn() ? h.split('/').at(-1) : 'personal'; tab = 'personal';
   } else if (['#/rankings', '#/rankings/hall-cn', '#/rankings/keystone'].includes(h) || /^#\/rankings\/pvp\/(2v2|3v3|battlegrounds|shuffle|blitz)$/.test(h)) {
@@ -9219,6 +9227,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req224-review',...releaseRaidReview,type:'feature',typeLabel:'新增功能',title:'团本复盘',summary:'登录后粘贴公开 WCL 报告，逐把查看首死、阵亡技能和关键机制，无需加入公会。',details:[]},
+  {id:'req224-link',...releaseRaidReview,type:'improve',typeLabel:'功能优化',title:'直接发给队友看某一把',summary:'复制整晚或单把复盘链接，队友登录后就能查看同一份报告。',details:[]},
+  {id:'req224-return',...releaseRaidReview,type:'fix',typeLabel:'修复BUG',title:'注册后保留复盘位置',summary:'从队友分享的复盘进入并完成注册后，回到原报告。',details:[]},
+  {id:'req224-entry',...releaseRaidReview,type:'refactor',typeLabel:'模块调整',title:'首页功能卡可单独配置团本复盘',summary:'团本复盘与战术规划器可分别勾选，管理员也可单独查询复盘访问量。',details:[]},
   {id:'bug149-housing-inbox',...releaseNotificationFix,type:'fix',typeLabel:'修复BUG',title:'刷新后仍能查看家宅举报回执',summary:'即使没有加入公会，刷新后也能从头像菜单的「通知」查看举报回执和处理结果。',details:[]},
   {id:'bug149-inbox-retry',...releaseNotificationFix,type:'feature',typeLabel:'新增功能',title:'通知加载失败时可直接重试',summary:'家宅回执暂时无法读取时，点击「重新加载」即可重试。',details:[]},
   {id:'bug149-inbox-read',...releaseNotificationFix,type:'improve',typeLabel:'功能优化',title:'已读操作有了失败提示',summary:'单条或全部已读未能确认时，页面会提示重试并重新核对未读状态。',details:[]},
@@ -16428,7 +16440,7 @@ function renderAnalytics(panel) {
     ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·更新日志'],
     ['index:datacenter', '主站·数据中心'], ['index:lootdrop', '主站·副本掉落'], ['index:decor', '主站·家宅图鉴'],
     ['index:decor-plan', '主站·方案单'], ['index:community', '主站·家宅分享'], ['index:rankings', '主站·排行榜'],
-    ['index:font-manager', '主站·字体管理器'], ['index:raid-planner', '主站·战术规划器'], ['index:trial', '主站·职业与专精测试']]
+    ['index:font-manager', '主站·字体管理器'], ['index:raid-planner', '主站·战术规划器'], ['index:raid-review', '主站·团本复盘'], ['index:trial', '主站·职业与专精测试']]
     .map(([v, l]) => `<option value="${v}"${anxState.page === v ? ' selected' : ''}>${l}</option>`).join('');
   const custom = anxState.range === 'custom';
   panel.innerHTML = `

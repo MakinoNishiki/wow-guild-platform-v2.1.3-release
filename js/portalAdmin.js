@@ -3,7 +3,7 @@
   'use strict';
   const names = {banners:'广告与排期',modules:'首页功能卡',reports:'家宅举报',analytics:'访问统计',library:'素材与版本',data:'游戏数据中心'};
   const groups = [['首页运营',['banners','modules']],['数据统计',['analytics']],['内容管理',['reports']],['站点资料',['library','data']]];
-  const moduleNames = {trial:'职业与专精测试',fonts:'字体管理器',planner:'战术规划器',drops:'副本掉落',token:'时光徽章',news:'官方蓝帖',wishlist:'装备心愿单',ranks:'排行榜'};
+  const moduleNames = {trial:'职业与专精测试',fonts:'字体管理器',planner:'战术规划器',review:'团本复盘',drops:'副本掉落',token:'时光徽章',news:'官方蓝帖',wishlist:'装备心愿单',ranks:'排行榜'};
   let restorePanel;
   const modalId = 'portalCampaignModal';
   const uid = () => window.CloudSync?.getCachedUser()?.id;
@@ -154,7 +154,12 @@
     const inputs=Object.entries(moduleNames).map(([key,label])=>'<label><input type="checkbox" value="'+key+'" '+(state.modules.includes(key)?'checked ':'')+(key==='trial'?'disabled':'')+'><span>'+label+'</span>'+(key==='trial'?'<small>固定首卡</small>':'')+'</label>').join('');
     pane.innerHTML='<form class="pa-panel pa-modules"><h3>选择展示的功能</h3><p>可展示 2 至 8 张，按下列顺序排列。</p><div class="pa-picker">'+inputs+'</div><div class="pa-actions"><button class="btn btn-primary">保存功能卡</button><output></output></div></form>';
     const form=pane.querySelector('form'),selected=()=>Array.from(form.querySelectorAll(':checked'),n=>n.value);
-    function count(){const keys=selected();form.querySelector('button').disabled=pending||keys.length<2;form.querySelector('output').textContent=keys.length<2?'至少再选择一张功能卡':'已选 '+keys.length+' 张';}
+    function count(){
+      const keys=selected();
+      for(const input of form.querySelectorAll('input:not(:checked)')) input.disabled=keys.length>=8;
+      form.querySelector('button').disabled=pending||keys.length<2||keys.length>8;
+      form.querySelector('output').textContent=keys.length<2?'至少再选择一张功能卡':'已选 '+keys.length+' 张'+(keys.length===8?'，请先取消一张再更换':'');
+    }
     count();form.onchange=()=>{modulesDirty=true;count();};
     form.onsubmit=async event=>{
       event.preventDefault();if(pending||!modulesDirty)return;

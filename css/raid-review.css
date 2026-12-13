@@ -1,0 +1,68 @@
+/* REQ-224 · 团本复盘 */
+#page-raid-review { max-width:1080px; margin-inline:auto; font-size:14px; line-height:1.6; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+#page-raid-review :is(h2,h4,p) { margin:0 }
+#page-raid-review h2 { font-size:20px; line-height:1.4 }
+#page-raid-review h4 { font-size:15px; margin:16px 0 8px }
+#page-raid-review a { color:var(--gold) }
+#page-raid-review :is(select,input:not([type=checkbox])) { background:var(--bg-primary); border:1px solid var(--border-color); border-radius:5px; color:var(--text-primary); min-height:40px; padding:6px 10px; width:auto; min-width:0; max-width:100%; font:inherit }
+#page-raid-review :is(input,button,summary,select,a):focus-visible { outline:2px solid var(--gold); outline-offset:3px }
+#page-raid-review :is(.rr-bar,.rr-controls,.rr-heading,form,.rr-first,.rr-metrics) { display:flex; align-items:center; flex-wrap:wrap; gap:10px 14px }
+#page-raid-review .rr-heading { gap:10px }
+.rr-start,.rr-fight,.rr-metrics { background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:8px }
+.rr-start { padding:24px; background:linear-gradient(110deg,rgba(240,192,96,.06),transparent 60%),var(--bg-secondary) }
+.rr-heading img { flex:none }
+#page-raid-review .rr-start p { margin:10px 0 18px; color:#c1cbd6 }
+#page-raid-review .rr-start input { flex:1 1 260px }
+.rr-start .btn { min-height:40px }
+.rr-caption { margin-left:12px; color:#b7c1cd }
+#rrNotice:not(:empty) { margin-top:12px; color:var(--gold) }
+.rr-bar { margin:24px 0 14px }
+.rr-bar>:first-child { margin-right:auto }
+#page-raid-review .rr-controls { align-items:end; margin:18px 0 }
+.rr-controls label:not(.rr-check) { flex:1 1 160px; display:grid; min-width:0; gap:5px; color:#b7c1cd }
+.rr-controls .btn,.rr-check { min-height:40px }
+.rr-check { display:flex; gap:6px; align-items:center; cursor:pointer }
+.rr-check input { accent-color:var(--gold) }
+.rr-metrics { padding:18px; margin-bottom:12px }
+.rr-metrics div { flex:1 1 120px; color:#b7c1cd; font-size:13px }
+.rr-metrics b { display:block; color:var(--gold); font-size:22px }
+.rr-note,.rr-fight small,.rr-cut { color:#a8b5c4; font-size:13px }
+.rr-first { margin:18px 0 8px; padding:14px 0; border-block:1px solid var(--border-color) }
+.rr-first>span { display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap }
+.rr-first b { color:var(--gold) }
+.rr-list { margin:18px 0 }
+.rr-fight { margin:8px 0; scroll-margin-top:84px }
+.rr-fight[open] { border-color:#796644 }
+.rr-fight summary { cursor:pointer; color:var(--gold); list-style:none }
+.rr-fight>summary { display:grid; grid-template-columns:100px 1fr 1fr 140px 24px; gap:10px; align-items:center; padding:14px 18px; color:var(--text-primary) }
+.rr-fight>summary:hover { background:#ffffff05 }
+.rr-fight summary::-webkit-details-marker { display:none }
+.rr-fight small { display:block; margin-top:2px }
+.rr-id,.rr-chev { color:var(--gold); font-weight:bold; font-size:16px }
+.rr-chev,.rr-end { text-align:right }
+.rr-fight[open] .rr-chev { transform:scaleY(-1) }
+.rr-detail { border-top:1px solid var(--border-color); padding:4px 18px 16px }
+.rr-detail .rr-bar { margin:14px 0 }
+#page-raid-review .rr-cut input { width:94px }
+.rr-mechanic { border-bottom:1px solid var(--border-color); padding-bottom:12px }
+.rr-event,.rr-skill,.rr-player { display:inline-flex; align-items:center; gap:5px; vertical-align:middle }
+.rr-event { margin:4px 6px 0 0; padding:4px 8px; background:var(--bg-card); border-radius:4px; flex-wrap:wrap }
+.rr-player { color:var(--rr-class); color:color-mix(in srgb,var(--rr-class) 78%,white) }
+.rr-skill img { border-radius:3px }
+button.rr-skill { background:none; border:0; padding:3px 0; color:#b9d5ef; cursor:help; font:inherit; text-align:left }
+button.rr-skill:hover { color:var(--gold) }
+.rr-death { display:grid; grid-template-columns:95px minmax(110px,1fr) 1.4fr 1.6fr; gap:8px; border-top:1px solid var(--border-color); padding:9px 0; align-items:start }
+.rr-hit { margin:5px 0; font-size:13px }
+.rr-toast:not(:empty),.rr-tooltip { position:fixed; z-index:200; padding:12px 16px; border:1px solid #796644; background:#111820; border-radius:6px; box-shadow:0 5px 16px #0007; color:#f4e5c5; max-width:calc(100vw - 24px) }
+.rr-tooltip { pointer-events:none; width:320px }
+.rr-toast { bottom:32px; left:50%; transform:translateX(-50%); width:max-content }
+@media (max-width:760px) {
+  .rr-start { padding:16px }
+  .rr-caption { display:block; margin:8px 0 0 }
+  .rr-fight>summary { grid-template-columns:1fr 1fr; padding:12px }
+  .rr-chev { display:none }
+  .rr-detail { padding-inline:12px }
+  .rr-death { grid-template-columns:1fr 1fr }
+  .rr-metrics { padding:12px }
+  .rr-metrics div { flex-basis:100px }
+}

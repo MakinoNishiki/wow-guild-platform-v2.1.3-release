@@ -1,5 +1,7 @@
 // 全站访问统计与本地交互稿共用的只读排行和来源明细。
 const ANX_EVENT_LABEL = {
+  raid_review_entry:'点击首页团本复盘', raid_review_loaded:'成功读取团本复盘',
+  raid_review_fight:'查看单把复盘', raid_review_copy:'复制团本复盘链接',
   page_view: '浏览页面', tab_click: '点击导航页签', user_register: '注册账号',
   guild_create: '创建公会', guild_join: '加入公会', attendance_save: '保存考勤',
   loot_assign: '保存装备分配', wishlist_add: '添加心愿装备', smart_import: '完成智能导入',
@@ -14,6 +16,7 @@ function anxEsc(s) {
 }
 
 const ANX_TAB_LABEL = {
+  'raid-review':'团本复盘',
   personal:'个人生涯', characters:'我的角色', guild:'公会战报', 'guild-settings':'公会资料', 'guild-permissions':'成员权限', 'blue-news':'官方蓝帖',
   dashboard: '仪表盘', members: '成员管理', attendance: '考勤记录', loot: '装备分配',
   wishlist: '心愿单', reports: '统计报表', data: '数据管理', changelog: '更新日志',

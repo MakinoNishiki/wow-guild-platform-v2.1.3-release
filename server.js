@@ -403,7 +403,8 @@ function isJsonRequest(req) {
 const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join", "attendance_save", "loot_assign", "wishlist_add", "smart_import",
   "decor_plan_add", "decor_plan_save", "decor_plan_export_text",
   "decor_plan_create", "decor_plan_switch", "decor_plan_export_image",
-  "tab_click", "font_apply_success", "raid_roster_apply", "home_banner_click", "home_banner_visible", "blue_news_interaction"];
+  "tab_click", "font_apply_success", "raid_roster_apply", "home_banner_click", "home_banner_visible", "blue_news_interaction",
+  "raid_review_entry", "raid_review_loaded", "raid_review_fight", "raid_review_copy"];
 const TRACK_PAGE_RE = /^(decor|data|index:[a-z-]+)$/; // 任务书 #58-WP2-3：index 页签 key 放行连字符（修复 index:decor-plan PV 被吞）
 const TRACK_MAX_BODY_BYTES = 8 * 1024;   // body >8KB → 204 吞掉
 const TRACK_MAX_PROPS_BYTES = 2 * 1024;  // props 序列化 >2KB → 204 吞掉
@@ -1669,6 +1670,9 @@ const handleTankEvidence = require('./lib/wclTankRoute.cjs')({
   verifyTokenCached, isGuildUuid, hasGuildPermission, supabaseRestGet, wclClientQuery,
 });
 const handlePlannerRoster = require('./lib/wclPlannerRoster.cjs')(wclClientQuery);
+const handleRaidReview = require('./lib/raidReview.cjs').createReview({
+  auth:verifyTokenAsync, body:readBody, query:wclClientQuery
+});
 const handleWclUser = require('./lib/wclUserRoutes.cjs')({
   siteOrigin: origin => ALLOWED_CORS_ORIGINS.has(origin),
   auth: verifyTokenCached, role: getGuildRole, can:hasGuildPermission, get: supabaseRestGet,
@@ -1789,6 +1793,9 @@ const server = http.createServer(async (req, res) => {
 
   // API: WCL - /api/wcl/report-summary、/api/wcl/attendance-snapshot（任务书 #11）
   // JWT + 公会角色鉴权（owner/editor 可用，viewer/非成员 403），鉴权通过后才调 WCL API
+  if (urlPath === "/api/wcl/raid-review" && req.method === "POST") {
+    return handleRaidReview(req, res, corsHeaders);
+  }
   if (urlPath === "/api/wcl/report-summary" && req.method === "POST") {
     handleWclRequest(req, res, corsHeaders, false);
     return;
@@ -1856,6 +1863,10 @@ const server = http.createServer(async (req, res) => {
             ? body.props
             : {};
         if (JSON.stringify(props).length > TRACK_MAX_PROPS_BYTES) return;
+        if (body.event.startsWith('raid_review_')) {
+          if (body.page !== (body.event === 'raid_review_entry' ? 'index:home' : 'index:raid-review')) return;
+          props = {};
+        }
         if (['home_banner_visible','home_banner_click'].includes(body.event)) {
           const {slot,position,campaign,revision,destination} = props;
           if (body.page !== 'index:home' || ![0,1,2].includes(slot) || !isGuildUuid(campaign) || !Number.isSafeInteger(revision) || revision < 1 ||

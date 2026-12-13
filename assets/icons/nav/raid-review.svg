@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <title>团本复盘</title>
+  <path stroke="#e3ac43" stroke-width="1.7" d="M3.5 9a9 9 0 1 1 .1 6.2M3 4v5h5"/>
+  <path stroke="#ffdb91" stroke-width="1.6" d="M12 6.8v5.3l3.5 2"/>
+  <circle cx="12" cy="12" r="1.45" fill="#ffca65"/>
+</svg>

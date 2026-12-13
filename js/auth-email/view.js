@@ -159,7 +159,7 @@
       window.WBTrack?.event('user_register');
       window.showAppView();
       window.iaSyncTopRight();
-      window.iaSetHash('#/home');
+      if (typeof RaidReview === 'undefined' || !RaidReview.matches(location.hash)) window.iaSetHash('#/home');
       window.iaApplyRoute();
     });
   }
