@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- REQ-231 · 本机商栈体验稿 · 20261215.2 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>商栈 · 魔兽管家</title>
+  <link rel="icon" href="/assets/brand/favicon-32.png">
+  <link rel="stylesheet" href="/css/main.css?v=20261215.1">
+  <link rel="stylesheet" href="/css/portal-home.css?v=20261215.1">
+  <link rel="stylesheet" href="shop.css?v=20261215.2">
+  <script defer src="shop.js?v=20261215.2"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 24 24"><path d="M12 1l9.5 5.5v11L12 23l-9.5-5.5v-11Z" fill="#573b1d" stroke="#e7ad47" stroke-width="1.6"/><path d="m12 4 6.5 4v8L12 20l-6.5-4V8z" stroke="#ba842e" fill="none"/><path d="m12 6 1.6 4.3L17 12l-3.4 1.7L12 18l-1.6-4.3L7 12l3.4-1.7z" fill="#ffda80"/></symbol>
+    <symbol id="glass" viewBox="0 0 24 24"><g stroke="currentColor" fill="none" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></g></symbol>
+    <symbol id="gift" viewBox="0 0 24 24"><g stroke="currentColor" fill="none" stroke-width="1.6" stroke-linejoin="round"><path d="M2 8h20v5H2zM4 13v8h16v-8M12 8v13M12 8C11 1 5 1 5 5c0 2 3 3 7 3s7-1 7-3c0-4-6-4-7 3Z"/></g></symbol>
+  </svg>
+  <header class="mast">
+    <div class="wrap">
+      <a href="#home" class="brand"><img width="27" height="27" src="/assets/brand/wb-shield.svg" alt="">魔兽管家</a>
+      <nav aria-label="页面"><a id="homeLink" href="#home">首页</a></nav>
+      <span class="review">国服正式服<span>　·　</span>本机预览</span>
+    </div>
+  </header>
+  <main id="main" class="wrap" tabindex="-1">
+    <div id="load" role="status">正在读取商栈清单…</div>
+    <section id="page-home" hidden></section>
+    <section id="catalog" hidden>
+      <div class="head">
+        <div><h1 id="heading"></h1></div>
+        <label class="months"><span>查看月份</span><select id="month" aria-label="查看收录月份"></select></label>
+      </div>
+      <div id="reward"></div>
+      <div class="bar">
+        <h2>商品清单</h2>
+        <small id="dates"></small>
+        <span class="money"><svg width="16" height="16" aria-hidden="true"><use href="#mark"/></svg>商贩标币</span>
+      </div>
+      <div id="tools">
+        <div class="filters">
+          <div class="find"><svg width="18" height="18" aria-hidden="true"><use href="#glass"/></svg>
+            <input type="search" id="search" aria-label="搜索商品或部位" maxlength="66" placeholder="搜索商品、部位或物品编号">
+          </div>
+          <select id="category" aria-label="商品分类"></select>
+          <select id="sort" aria-label="商品排序"><option value="default">默认排序</option><option value="asc">价格从低到高</option><option value="desc">价格从高到低</option></select>
+          <button type="button" class="link" id="reset">重置筛选</button>
+        </div>
+        <div class="scope"><div id="status" role="group" aria-label="上架情况"></div>
+          <label><input type="checkbox" id="photos"> 只看有外观图</label>
+          <span id="matches" role="status"></span>
+        </div>
+      </div>
+      <div id="items"></div>
+      <div id="notes"></div>
+    </section>
+    <section id="detail" hidden></section>
+    <noscript>请启用 JavaScript 后查看商栈预览。</noscript>
+  </main>
+  <dialog id="photoViewer" aria-labelledby="photoTitle">
+    <div class="viewer-head"><h2 id="photoTitle"></h2><button class="btn btn-secondary" autofocus id="closePhoto">关闭</button></div>
+    <img id="largePhoto" alt="">
+    <p id="largeCaption"></p>
+  </dialog>
+  <footer class="wrap">魔兽管家　·　商栈资料仅供查阅，实际供应和价格以国服游戏内为准。</footer>
+</body>
+</html>

@@ -68,6 +68,10 @@ async function readGeometry(source, asset, isStructure) {
 
 async function exportModel(source, asset, isStructure, cache) {
   const groups = await readGeometry(source, asset, isStructure);
+  return packStaticGroups(source, groups, cache);
+}
+
+async function packStaticGroups(source, groups, cache) {
   const doc = { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
     meshes: [{ primitives: [] }], materials: [], textures: [], images: [], accessors: [], bufferViews: [], buffers: [],
     extensionsUsed: ['EXT_texture_webp'], extensionsRequired: ['EXT_texture_webp'] };
@@ -154,4 +158,5 @@ async function main() {
   fs.writeFileSync(path.join(scratch, process.argv.includes('--structures') ? 'structure-errors.json' : 'errors.json'), JSON.stringify(errors, null, 2));
   if (errors.length) process.exitCode = 1;
 }
+module.exports = { packStaticGroups };
 if (require.main === module) main().catch(e => { console.error(e); process.exitCode = 1; });

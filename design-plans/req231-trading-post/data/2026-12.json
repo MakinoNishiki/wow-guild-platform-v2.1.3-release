@@ -1,0 +1,542 @@
+{
+  "month": "2026-12",
+  "source": "https://news.17173.com/content/11302026/201247185.shtml",
+  "published": "2026-11-30",
+  "availableFrom": "12 月 2 日上架",
+  "rewards": [
+    {
+      "id": 249745,
+      "name": "套装：航海家的冬日收藏",
+      "type": "套装",
+      "icon": "inv_helm_armor_winter_d_01",
+      "image": "https://i.17173cdn.com/2fhnvk/YWxqaGBf/cms3/TDPNQwbuiwfElDz.jpg",
+      "parts": [
+        "头部",
+        "肩部",
+        "胸部",
+        "腰部",
+        "腿部",
+        "脚部",
+        "手部",
+        "背部"
+      ],
+      "pieces": [
+        {
+          "slot": "头部",
+          "name": "航海家的冬日兜帽",
+          "itemId": 249737
+        },
+        {
+          "slot": "肩部",
+          "name": "航海家的冬日护肩",
+          "itemId": 249738
+        },
+        {
+          "slot": "胸部",
+          "name": "航海家的冬日外衣",
+          "itemId": 249739
+        },
+        {
+          "slot": "腰部",
+          "name": "航海家的冬日腰带",
+          "itemId": 249740
+        },
+        {
+          "slot": "腿部",
+          "name": "航海家的冬日护腿",
+          "itemId": 249741
+        },
+        {
+          "slot": "脚部",
+          "name": "航海家的冬日长靴",
+          "itemId": 249742
+        },
+        {
+          "slot": "手部",
+          "name": "航海家的冬日手套",
+          "itemId": 249743
+        },
+        {
+          "slot": "背部",
+          "name": "航海家的冬日披风",
+          "itemId": 249744
+        },
+        {
+          "slot": "肩部",
+          "name": "航海家的冬日肩甲",
+          "itemId": 249862
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": 284016,
+      "name": "套装：寒冰行者的鬼灵伪装",
+      "type": "套装",
+      "icon": "8263314",
+      "image": "https://i.17173cdn.com/2fhnvk/YWxqaGBf/cms3/vWEdJybuiwfElEi.jpg",
+      "price": 700,
+      "status": "首售",
+      "parts": [
+        "头部",
+        "肩部",
+        "胸部",
+        "腰部",
+        "腿部",
+        "脚部",
+        "手部",
+        "背部"
+      ],
+      "pieces": [
+        {
+          "slot": "头部",
+          "name": "寒冰行者的头盔",
+          "itemId": 284009
+        },
+        {
+          "slot": "肩部",
+          "name": "寒冰行者的护肩",
+          "itemId": 284010
+        },
+        {
+          "slot": "胸部",
+          "name": "寒冰行者的护胸",
+          "itemId": 284011
+        },
+        {
+          "slot": "腰部",
+          "name": "寒冰行者的腰带",
+          "itemId": 284008
+        },
+        {
+          "slot": "腿部",
+          "name": "寒冰行者的护腿",
+          "itemId": 284012
+        },
+        {
+          "slot": "脚部",
+          "name": "寒冰行者的靴子",
+          "itemId": 284013
+        },
+        {
+          "slot": "手部",
+          "name": "寒冰行者的手套",
+          "itemId": 284014
+        },
+        {
+          "slot": "背部",
+          "name": "寒冰行者的披风",
+          "itemId": 284015
+        },
+        {
+          "slot": "肩部",
+          "name": "寒冰行者的反向护肩",
+          "itemId": 285335
+        }
+      ]
+    },
+    {
+      "id": 249736,
+      "name": "套装：贵族的冬日收藏",
+      "type": "套装",
+      "icon": "inv_helm_armor_winter_d_01",
+      "image": "https://wow.res.netease.com/images/20251126/1764123257925_088f367f8a.png",
+      "pictureSource": "https://wow.blizzard.cn/news/24243210/index.html",
+      "caption": "合影中为贵族的冬日收藏与宠物严实的鲍勃",
+      "price": 600,
+      "status": "返场",
+      "parts": [
+        "头部",
+        "肩部",
+        "胸部",
+        "腰部",
+        "腿部",
+        "脚部",
+        "手部",
+        "背部"
+      ],
+      "pieces": [
+        {
+          "slot": "头部",
+          "name": "贵族的冬日兜帽",
+          "itemId": 249727
+        },
+        {
+          "slot": "肩部",
+          "name": "贵族的冬日护肩",
+          "itemId": 249728
+        },
+        {
+          "slot": "胸部",
+          "name": "贵族的冬日外衣",
+          "itemId": 249729
+        },
+        {
+          "slot": "腰部",
+          "name": "贵族的冬日腰带",
+          "itemId": 249730
+        },
+        {
+          "slot": "腿部",
+          "name": "贵族的冬日护腿",
+          "itemId": 249731
+        },
+        {
+          "slot": "脚部",
+          "name": "贵族的冬日长靴",
+          "itemId": 249733
+        },
+        {
+          "slot": "手部",
+          "name": "贵族的冬日手套",
+          "itemId": 249734
+        },
+        {
+          "slot": "背部",
+          "name": "贵族的冬日披风",
+          "itemId": 249735
+        },
+        {
+          "slot": "肩部",
+          "name": "贵族的冬日肩甲",
+          "itemId": 249861
+        }
+      ]
+    },
+    {
+      "id": 250105,
+      "name": "御鲸冠角鹿",
+      "type": "坐骑",
+      "icon": "inv_tuskarrmoosemount_green",
+      "alias": "御鲨冠角鹿",
+      "price": 500,
+      "status": "首售"
+    },
+    {
+      "id": 248994,
+      "name": "卡鲁亚克冠角鹿",
+      "type": "坐骑",
+      "icon": "inv_tuskarrmoosemount_blue",
+      "image": "https://wow.res.netease.com/images/20251126/1764123257299_f25e1899a8.png",
+      "pictureSource": "https://wow.blizzard.cn/news/24243210/index.html",
+      "price": 500,
+      "status": "返场"
+    },
+    {
+      "id": 248830,
+      "name": "霜狼的不祥之刃",
+      "type": "斧",
+      "icon": "inv_axe_2h_frostwolf_d_01",
+      "alias": "闪光霜狼大斧",
+      "price": 260,
+      "status": "首售"
+    },
+    {
+      "id": 248827,
+      "name": "寒冰霜狼大斧",
+      "type": "斧",
+      "icon": "inv_axe_2h_frostwolf_d_01",
+      "image": "https://wow.res.netease.com/images/20251126/1764123260770_08e5b0193e.png",
+      "pictureSource": "https://wow.blizzard.cn/news/24243210/index.html",
+      "price": 260,
+      "status": "返场"
+    },
+    {
+      "id": 252199,
+      "name": "节庆的伊芙",
+      "type": "宠物",
+      "icon": "inv_sealpet_body_winter",
+      "image": "https://i.17173cdn.com/2fhnvk/YWxqaGBf/cms3/rKHdHqbuiwfElDz.jpg",
+      "price": 250,
+      "status": "首售"
+    },
+    {
+      "id": 229366,
+      "name": "波勒格勒",
+      "type": "宠物",
+      "icon": "inv_babymurlo3frost",
+      "image": "https://i.17173cdn.com/2fhnvk/YWxqaGBf/cms3/NKqIVmbuiwfElEo.jpg",
+      "price": 250,
+      "status": "首售"
+    },
+    {
+      "id": 252200,
+      "name": "严实的鲍勃",
+      "type": "宠物",
+      "icon": "inv_sealpet_body_winter",
+      "image": "https://wow.res.netease.com/images/20251126/1764123257925_088f367f8a.png",
+      "pictureSource": "https://wow.blizzard.cn/news/24243210/index.html",
+      "caption": "合影中为贵族的冬日收藏与宠物严实的鲍勃",
+      "price": 250,
+      "status": "返场"
+    },
+    {
+      "id": 248912,
+      "name": "寒冰北地战刃",
+      "type": "战刃",
+      "icon": "inv_glaive_1h_frost_d_01",
+      "image": "https://wow.res.netease.com/images/20251126/1764123261514_8e0af9d030.png",
+      "pictureSource": "https://wow.blizzard.cn/news/24243210/index.html",
+      "price": 175,
+      "status": "返场"
+    },
+    {
+      "id": 248915,
+      "name": "北地不祥冰寒战刃",
+      "type": "战刃",
+      "icon": "inv_glaive_1h_frost_d_01",
+      "alias": "闪光北地战刃",
+      "price": 175,
+      "status": "首售"
+    },
+    {
+      "id": 248812,
+      "name": "冰霜女王的寒冰魔杖",
+      "type": "魔杖",
+      "icon": "inv_wand_1h_frost_d_01",
+      "image": "https://wow.res.netease.com/images/20251126/1764123259184_4fb5a7868d.png",
+      "pictureSource": "https://wow.blizzard.cn/news/24243210/index.html",
+      "caption": "配图同时展示碧蓝运动服",
+      "price": 170,
+      "status": "返场"
+    },
+    {
+      "id": 248733,
+      "name": "冰霜女王的寒冰短刀",
+      "type": "匕首",
+      "icon": "inv_knife_1h_jaina_d_01",
+      "image": "https://wow.res.netease.com/images/20251126/1764123260122_9244fae73a.png",
+      "pictureSource": "https://wow.blizzard.cn/news/24243210/index.html",
+      "price": 170,
+      "status": "返场"
+    },
+    {
+      "id": 248818,
+      "name": "冰霜女王的不祥魔杖",
+      "type": "魔杖",
+      "icon": "inv_wand_1h_frost_d_01",
+      "alias": "冰霜女王的闪光魔杖",
+      "price": 170,
+      "status": "首售"
+    },
+    {
+      "id": 248736,
+      "name": "冰霜女王的不祥短刀",
+      "type": "匕首",
+      "icon": "inv_knife_1h_jaina_d_01",
+      "alias": "冰霜女王的闪光短刀",
+      "price": 170,
+      "status": "首售"
+    },
+    {
+      "id": 282641,
+      "name": "寒冰行者的穿皮弓",
+      "type": "弓",
+      "icon": "8246169",
+      "price": 165,
+      "status": "首售"
+    },
+    {
+      "id": 282563,
+      "name": "寒冰行者的鸣铃战镰",
+      "type": "长柄武器",
+      "icon": "8261021",
+      "price": 165,
+      "status": "首售"
+    },
+    {
+      "id": 285956,
+      "name": "寒冰行者的鸣铃曲杖",
+      "type": "法杖",
+      "icon": "8261021",
+      "price": 165,
+      "status": "首售"
+    },
+    {
+      "id": 282273,
+      "name": "寒冰行者的冰霜神像",
+      "type": "副手物品",
+      "icon": "8246091",
+      "price": 165,
+      "status": "首售"
+    },
+    {
+      "id": 282571,
+      "name": "寒冰行者的冰霜节杖",
+      "type": "锤",
+      "icon": "8246091",
+      "price": 165,
+      "status": "首售"
+    },
+    {
+      "id": 257978,
+      "name": "套装：巫师的伪装装束",
+      "type": "套装",
+      "icon": "inv_helm_cloth_witchhat_b_02",
+      "price": 100,
+      "status": "首售",
+      "parts": [
+        "头部",
+        "背部"
+      ],
+      "pieces": [
+        {
+          "slot": "头部",
+          "name": "巫师的伪装风帽",
+          "itemId": 257765
+        },
+        {
+          "slot": "背部",
+          "name": "巫师的伪装斗篷",
+          "itemId": 257785
+        }
+      ]
+    },
+    {
+      "id": 257971,
+      "name": "套装：巫师的碧蓝装束",
+      "type": "套装",
+      "icon": "inv_helm_cloth_witchhat_b_02",
+      "price": 100,
+      "status": "首售",
+      "parts": [
+        "头部",
+        "背部"
+      ],
+      "pieces": [
+        {
+          "slot": "头部",
+          "name": "巫师的碧蓝风帽",
+          "itemId": 257760
+        },
+        {
+          "slot": "背部",
+          "name": "巫师的碧蓝斗篷",
+          "itemId": 257780
+        }
+      ]
+    },
+    {
+      "id": 279434,
+      "name": "迷彩荧光帽",
+      "type": "头部",
+      "icon": "8124994",
+      "price": 50,
+      "status": "首售"
+    },
+    {
+      "id": 270280,
+      "name": "碧蓝春花之冠",
+      "type": "头部",
+      "icon": "inv_helm_armor_daisycrown_a_01",
+      "price": 50,
+      "status": "待核"
+    },
+    {
+      "id": 270286,
+      "name": "迷彩春花之冠",
+      "type": "头部",
+      "icon": "inv_helm_armor_daisycrown_a_01",
+      "price": 50,
+      "status": "待核"
+    },
+    {
+      "id": 274626,
+      "name": "神枪手的迷彩软帽",
+      "type": "头部",
+      "icon": "inv_helm_armor_cowboy_c_01",
+      "price": 50,
+      "status": "首售"
+    },
+    {
+      "id": 274621,
+      "name": "神枪手的蔚蓝软帽",
+      "type": "头部",
+      "icon": "inv_helm_armor_cowboy_c_01",
+      "price": 50,
+      "status": "首售"
+    },
+    {
+      "id": 252741,
+      "name": "伪装冬日绒帽",
+      "type": "头部",
+      "icon": "inv_helm_armor_winterhat_b_01",
+      "price": 50,
+      "status": "首售"
+    },
+    {
+      "id": 279429,
+      "name": "蔚蓝荧光帽",
+      "type": "头部",
+      "icon": "8124994",
+      "price": 50,
+      "status": "首售"
+    },
+    {
+      "id": 274051,
+      "name": "强盗的蔚蓝高筒靴",
+      "type": "脚部",
+      "icon": "inv_armor_highboots_a_01",
+      "price": 40,
+      "status": "首售"
+    },
+    {
+      "id": 274056,
+      "name": "强盗的迷彩高筒靴",
+      "type": "脚部",
+      "icon": "inv_armor_highboots_a_01",
+      "price": 40,
+      "status": "首售"
+    },
+    {
+      "id": 262825,
+      "name": "迷彩沙丘布短裙",
+      "type": "腿部",
+      "icon": "inv_pant_armor_desertcloth_a_01",
+      "price": 35,
+      "status": "首售"
+    },
+    {
+      "id": 262861,
+      "name": "迷彩沙丘布背心",
+      "type": "胸部",
+      "icon": "inv_chest_armor_desertcloth_a_01",
+      "price": 35,
+      "status": "首售"
+    },
+    {
+      "id": 262820,
+      "name": "碧蓝沙丘布短裙",
+      "type": "腿部",
+      "icon": "inv_pant_armor_desertcloth_a_01",
+      "price": 35,
+      "status": "首售"
+    },
+    {
+      "id": 262856,
+      "name": "碧蓝沙丘布背心",
+      "type": "胸部",
+      "icon": "inv_chest_armor_desertcloth_a_01",
+      "price": 35,
+      "status": "首售"
+    },
+    {
+      "id": 262838,
+      "name": "碧蓝沙丘布腰带",
+      "type": "腰部",
+      "icon": "inv_belt_armor_desertcloth_a_01",
+      "price": 30,
+      "status": "首售"
+    },
+    {
+      "id": 262843,
+      "name": "迷彩沙丘布腰带",
+      "type": "腰部",
+      "icon": "inv_belt_armor_desertcloth_a_01",
+      "price": 30,
+      "status": "首售"
+    }
+  ],
+  "build": "12.1.7.71423"
+}
