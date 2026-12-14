@@ -34,7 +34,7 @@
 .rr-fight { margin:8px 0; scroll-margin-top:84px }
 .rr-fight[open] { border-color:#796644 }
 .rr-fight summary { cursor:pointer; color:var(--gold); list-style:none }
-.rr-fight>summary { display:grid; grid-template-columns:100px 1fr 1fr 140px 24px; gap:10px; align-items:center; padding:14px 18px; color:var(--text-primary) }
+.rr-fight>summary { display:grid; grid-template-columns:86px minmax(150px,1fr) minmax(246px,1.6fr) 126px 20px; gap:12px; align-items:center; padding:14px 18px; color:var(--text-primary) }
 .rr-fight>summary:hover { background:#ffffff05 }
 .rr-fight summary::-webkit-details-marker { display:none }
 .rr-fight small { display:block; margin-top:2px }
@@ -56,6 +56,63 @@ button.rr-skill:hover { color:var(--gold) }
 .rr-toast:not(:empty),.rr-tooltip { position:fixed; z-index:200; padding:12px 16px; border:1px solid #796644; background:#111820; border-radius:6px; box-shadow:0 5px 16px #0007; color:#f4e5c5; max-width:calc(100vw - 24px) }
 .rr-tooltip { pointer-events:none; width:320px }
 .rr-toast { bottom:32px; left:50%; transform:translateX(-50%); width:max-content }
+.rr-modes { display:flex; gap:16px; margin:4px 0 16px; border-bottom:1px solid var(--border-color) }
+.rr-modes button { padding:8px 4px; min-height:40px; color:var(--text-secondary); border:none; border-bottom:2px solid transparent; font:inherit; background:none; cursor:pointer }
+.rr-modes button:hover,.rr-modes button[aria-pressed=true] { color:var(--gold) }
+.rr-modes button[aria-pressed=true] { border-color:var(--gold); font-weight:bold }
+.rr-panel,.rr-excluded { background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:8px; margin:16px 0; padding:16px 18px; scroll-margin-top:80px }
+.rr-excluded { color:var(--gold) }
+.rr-panel h3 { font-size:17px; margin:0 }
+.rr-overview { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:12px; margin:12px 0 }
+.rr-overview button { position:relative; text-align:left; padding:14px 32px 14px 16px; color:var(--text-primary); background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:8px; cursor:pointer; font:inherit }
+.rr-overview button:hover { border-color:var(--gold) }
+.rr-overview button::after { content:'›'; position:absolute; right:14px; top:50%; transform:translateY(-50%); color:var(--gold); font-size:22px }
+.rr-overview b { margin-right:14px; color:var(--gold) }
+.rr-overview small { display:block; color:#b7c1cd; font-size:13px; margin-top:4px }
+.rr-insight { color:#c8d6e3; background:#64c6c70a; border-left:3px solid #64c6c7; margin:12px 0; padding:10px 14px; font-size:13px }
+.rr-insight strong { color:#8bdad8; font-size:14px }
+.rr-insight summary,.rr-schedule summary { color:var(--gold); cursor:pointer; padding:5px 0 }
+.rr-insight .rr-leaders { margin:6px 0 0 }
+.rr-teams { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(365px,100%),1fr)); gap:18px; margin:12px 0 }
+.rr-teams fieldset { min-width:0; margin:0; padding:0; border:none }
+.rr-teams legend { font-weight:600; color:var(--text-primary); padding:0 }
+.rr-teams .rr-roster { margin:6px 0 0 }
+.rr-schedule>div { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
+.rr-schedule button { color:var(--text-primary); border-radius:4px; border:1px solid var(--border-color); background:var(--bg-primary); padding:7px 12px; cursor:pointer; font:inherit }
+.rr-schedule button:hover,.rr-schedule button[aria-pressed=true] { color:var(--gold); border-color:var(--gold) }
+.rr-panel .rr-bar { margin:0 0 10px }
+.rr-plan { margin-top:12px; border-top:1px solid var(--border-color) }
+.rr-plan summary { color:var(--gold); cursor:pointer; padding:10px 0 0 }
+.rr-plan[open] summary { padding-bottom:8px }
+.rr-panel .rr-assignment .rr-bar { margin:12px 0 0 }
+.rr-panel .rr-assignment .rr-bar>:first-child { margin:0 }
+#page-raid-review .rr-plan:not([open])+.rr-when-open { display:none }
+.rr-roster { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:6px; margin:12px 0 }
+.rr-roster label { cursor:pointer; display:grid; grid-template-columns:16px 1fr auto; gap:6px; align-items:center; padding:7px 9px; min-height:40px; background:var(--bg-primary); border:1px solid var(--border-color); border-radius:5px; font-size:13px }
+.rr-roster label:has(:checked) { background:#f1bc5510; border-color:#957342 }
+.rr-roster label:hover { border-color:var(--gold) }
+.rr-roster input { accent-color:var(--gold); margin:0 }
+.rr-roster label>span:last-child,#rrSelection { color:#b7c1cd }
+#page-raid-review .rr-score { margin-bottom:6px }
+.rr-score b,.rr-spread b,.rr-round b { color:var(--gold) }
+.rr-leaders { display:flex; flex-wrap:wrap; gap:6px 16px; color:#c3cfdb; margin:8px 0 }
+.rr-leaders button,.rr-switch { border:0; background:none; color:var(--gold); font:inherit; padding:0; cursor:pointer }
+.rr-leaders button:hover,.rr-switch:hover { text-decoration:underline }
+.rr-assignment+.rr-note { padding-top:10px }
+.rr-round b,.rr-spread b { white-space:nowrap }
+.rr-wave { display:inline-block; margin-right:12px; font-size:13px }
+.rr-change { color:var(--gold); font-weight:bold }
+.rr-spread { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.rr-line { flex:1; min-width:60px; height:5px; background:#334352; border-radius:3px; overflow:hidden }
+.rr-line i { display:block; height:100%; background:#64c6c7; border-radius:3px }
+.rr-round { padding:10px 0 }
+.rr-round+.rr-round { border-top:1px solid var(--border-color) }
+#page-raid-review .rr-round p { margin:4px 0 }
+.rr-table { margin-top:8px; overflow-x:auto }
+.rr-table table { width:100%; border-collapse:collapse; text-align:left; font-size:13px }
+.rr-table :is(th,td) { padding:7px 10px; border-bottom:1px solid var(--border-color); text-align:left }
+.rr-table th { color:#b7c1cd; background:var(--bg-primary); font-weight:500 }
+.rr-table .rr-selected,.rr-event.rr-selected { background:#f1bc551a; box-shadow:inset 2px 0 var(--gold) }
 @media (max-width:760px) {
   .rr-start { padding:16px }
   .rr-caption { display:block; margin:8px 0 0 }
@@ -65,4 +122,15 @@ button.rr-skill:hover { color:var(--gold) }
   .rr-death { grid-template-columns:1fr 1fr }
   .rr-metrics { padding:12px }
   .rr-metrics div { flex-basis:100px }
+  .rr-modes { gap:10px; flex-wrap:wrap }
+  .rr-panel { padding:12px }
+  .rr-roster { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .rr-roster label { padding:6px; gap:3px }
+  .rr-fight>summary { grid-template-columns:auto 1fr }
+  .rr-fight>summary>:nth-child(2) { text-align:right }
+  .rr-fight>summary>:nth-child(3) { grid-column:1/-1 }
+  .rr-end { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px }
+  .rr-table :is(th,td) { padding:6px 3px; font-size:12px }
+  .rr-table td:not(:first-child) { white-space:nowrap }
+  .rr-table td:last-child { white-space:normal }
 }

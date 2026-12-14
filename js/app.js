@@ -30,7 +30,8 @@ const releaseNotificationFix = { version: 'v3.8.7', date: '2026-12-13' };
 const releaseRaidReview = { version: 'v3.9.0', date: '2026-12-14' };
 const releaseRaidPause = { version: 'v3.9.1', date: '2026-12-14' };
 const releaseCardOrder = { version: 'v3.9.2', date: '2026-12-14' };
-const APP_VERSION = releaseCardOrder.version;
+const releaseReviewRounds = { version: 'v3.9.3', date: '2026-12-15' };
+const APP_VERSION = releaseReviewRounds.version;
 
 let appData = {
   members: [],
@@ -9229,6 +9230,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req224-roster',...releaseReviewRounds,type:'feature',typeLabel:'新增功能',title:'按团队打法核对搬蛋分工',summary:'史诗乌拉特克复盘可从整晚记录推测固定组、两轮分组和隔把轮换。确认或调整名单后，逐轮查看分工差异。',details:[]},
+  {id:'req224-chain',...releaseReviewRounds,type:'improve',typeLabel:'功能优化',title:'整晚对照断链时间',summary:'根据六人移除时刻推测常见打法，可手动切换一人先断或六人一起。记录不足时只显示时间差。',details:[]},
+  {id:'req224-cut',...releaseReviewRounds,type:'fix',typeLabel:'修复BUG',title:'校正截止时间后刷新统计',summary:'不再符合条件的场次会移出统计，支持撤销校正。同一时刻首死的角色全部保留。',details:[]},
+  {id:'req224-stage',...releaseReviewRounds,type:'refactor',typeLabel:'模块调整',title:'按战斗阶段查看复盘',summary:'按实际进入的阶段查看事件。只筛选一位成员也能看到同轮队友，切换报告会清空本次分工。',details:[]},
   {id:'req226-first',...releaseCardOrder,type:'feature',typeLabel:'新增功能',title:'自选首页首张卡片',summary:'网站超管可从已选功能中指定第一张，也可以取消展示职业与专精测试。',details:[]},
   {id:'req226-order',...releaseCardOrder,type:'improve',typeLabel:'功能优化',title:'保存前查看排列顺序',summary:'数字对应首页位置。新勾选的卡片排在最后，取消首张后，下一张自动补位。',details:[]},
   {id:'req226-focus',...releaseCardOrder,type:'fix',typeLabel:'修复BUG',title:'首页按展示顺序切换焦点',summary:'用键盘浏览首页时，按卡片实际排列顺序移动。',details:[]},
