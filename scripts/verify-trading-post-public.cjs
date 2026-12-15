@@ -49,12 +49,24 @@ function validateCatalog() {
 }
 
 async function read(name, range=false) {
+  try {
+    return await download(name,range);
+  } catch(error) {
+    throw Error(name+' · '+error.message,{cause:error});
+  }
+}
+async function download(name,range) {
   const headers = {'Cache-Control':'no-cache'};
   if (range) headers.Range='bytes=0-15';
-  const res=await fetch(base+name,{headers,redirect:'error',signal:AbortSignal.timeout(15000)});
+  const large = !range && (name==='wardrobe/index.json' || name.endsWith('.glb'));
+  const res=await fetch(base+name,{headers,redirect:'error',signal:AbortSignal.timeout(large?45000:15000)});
   if(res.status!==(range?206:200)) {
     await res.body?.cancel();
-    throw Error(name+' HTTP '+res.status);
+    throw Error('HTTP '+res.status);
+  }
+  // A local preview has no edge proxy. The public 9.7 MB index must be compressed.
+  if (values.expanded && !values.port && name==='wardrobe/index.json') {
+    assert.match(res.headers.get('content-encoding')||'',/^(gzip|br|zstd|deflate)$/i,'试衣间索引未压缩');
   }
   if(name.startsWith('calendar/'))assert.match(res.headers.get('content-type')||'',/^image\/webp\b/,name);
   if(name.startsWith('data/'))assert.match(res.headers.get('content-type')||'',/^application\/json\b/,name);
@@ -98,7 +110,11 @@ async function media() {
     'wardrobe/effects/index.json':'3a742314e267122a5087d58c64f07803b0531e357b4cd43271a082d4c03078ac',
     'wardrobe/index.json':'5302bdb0b43586fa17b0d7f908f2fa9c4e9491b53d34323480b8d4036116ba5a'
   });
-  await Promise.all(Object.entries(samples).map(async ([path,digest])=>assert.equal(sha(await read(path)),digest,path)));
+  // Limit concurrent cold-cache downloads. Verify every decoded byte as before.
+  const files=Object.entries(samples);
+  for(let i=0;i<files.length;i+=3) {
+    await Promise.all(files.slice(i,i+3).map(async ([path,digest])=>assert.equal(sha(await read(path)),digest,path)));
+  }
   const clip=await read('models/248733.mp4',true);
   assert(clip.length===16 && clip.toString('ascii',4,8)==='ftyp','动态卡片分段不可播放');
   console.log('外观清单、部件、试衣间、封面和视频分段通过',counts);

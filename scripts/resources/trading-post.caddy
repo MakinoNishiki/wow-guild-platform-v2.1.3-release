@@ -1,4 +1,14 @@
 # WB_TRADING_POST_12.1.7.71423_47d177ff23f6
+@wb_shop_transfer {
+    method GET
+    path_regexp wb_shop_transfer ^/trading-post/(.*[.](json|js|css|glb|bin|html))?$
+    not header Range *
+}
+encode @wb_shop_transfer gzip {
+    match {
+        status 200
+    }
+}
 @wb_shop_assets {
     method GET HEAD
     path_regexp wb_shop_assets ^/trading-post/(models[.]json|models/[0-9]+([.](glb|jpg|mp4)|-lit[.]jpg)|icons/(history-)?[0-9]+[.]webp|calendar/[0-9]+[.]webp|wardrobe/((effects/)?index[.]json|motion/[0-9]+-[01][.]bin|assets/([0-9]+-[01](-[0-9]+)?[.]glb|(custom/|effects/)?t-[0-9]+[.]webp|custom/[0-9]+-[01][.](json|glb)|effects/[0-9]+-[0-9]+[.]json)))$

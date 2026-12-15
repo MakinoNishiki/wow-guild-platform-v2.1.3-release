@@ -121,6 +121,13 @@ async function release(dir) {
   assert.equal(proxy.split(/\r?\n/)[0],'# WB_TRADING_POST_'+BUILD+'_'+current);
   assert.equal(proxy.match(/root \* (\S+)/)[1],'/srv/wowbutler-resources/trading-post-'+BUILD+'-'+current);
   assert.match(proxy,/^\s*method GET HEAD\s*$/m);
+  const transfer = new RegExp(proxy.match(/path_regexp wb_shop_transfer (\S+)/)[1]);
+  assert.match(proxy,/encode @wb_shop_transfer gzip/);
+  assert.match(proxy,/not header Range \*/);
+  for (const file of ['models.json','wardrobe/index.json','wardrobe/assets/1-0.glb','data/monthly.json','shop.js'])
+    assert(transfer.test(prefix+file),file);
+  for (const url of ['/api/track','/index.html',prefix+'models/248733.mp4',prefix+'calendar/235485.webp'])
+    assert(!transfer.test(url),url);
   const pattern = new RegExp(proxy.match(/path_regexp wb_shop_assets (\S+)/)[1]);
   for (const file of ['models.json',...calendar,...files.keys()]) assert(pattern.test(prefix+file),file);
   for (const file of [...excluded,'data/monthly.json','data/2027-01.json','release-inventory.json','wardrobe/room.js','shop.js','data/2026-12.json','models/../release-inventory.json'])
