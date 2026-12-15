@@ -17,7 +17,7 @@ body:has(.wardrobe[open]) { overflow:hidden }
   font:inherit; border-radius:4px
 }
 .wr-head button { margin-left:auto; font-size:24px; line-height:1; color:var(--soft) }
-.wardrobe button:not(.link,.btn):hover { background:#ffffff0d; color:var(--gold-light) }
+.wardrobe button:not(.link,.btn,:disabled):hover { background:#ffffff0d; color:var(--gold-light) }
 .wardrobe button[aria-pressed=true] { color:var(--gold); background:#f1b9441a; box-shadow:inset 0 0 0 1px #cea15580 }
 .wr-frame { display:grid; grid-template-columns:minmax(0,1fr) 380px; height:min(680px,calc(96dvh - 61px)); min-height:0 }
 .wr-stage {
@@ -38,8 +38,11 @@ body:has(.wardrobe[open]) { overflow:hidden }
 .wr-panel { padding:0 22px 16px; overflow-y:auto; scrollbar-width:thin; min-height:0; overscroll-behavior:contain }
 .wr-person select,.wr-panel select { width:100%; min-width:0; padding:4px 8px; height:36px; font-size:14px; background:var(--bg-primary); text-overflow:ellipsis }
 .wr-panel label,.wr-panel span,.wr-person span,.wr-panel small { color:var(--soft); font-size:13px }
-.wr-person { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px; padding:16px 22px 12px }
+.wr-person { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 14px; padding:16px 22px 12px }
 .wr-person span { display:block; margin-bottom:4px }
+#wr-fit-note { grid-column:1/-1; margin:0; color:var(--soft); font-size:13px; overflow-wrap:anywhere }
+#wr-fit-note:empty { display:none }
+#wr-race option:disabled,.wr-side .wr-types button:disabled { color:var(--text-muted); opacity:1; cursor:not-allowed }
 .wr-types { border-radius:5px; padding:2px; border:1px solid var(--edge); background:var(--bg-primary) }
 .wr-types button { height:30px; min-width:64px; padding:0 10px; font-size:13px }
 .wr-bar { margin:10px 0; gap:6px }

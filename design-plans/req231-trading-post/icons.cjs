@@ -64,4 +64,5 @@ async function prepare() {
   }
   console.log(rows.length,'items',icons.size,'distinct icon IDs',total,'bytes');
 }
-prepare().catch(error=>{ console.error(error); process.exitCode=1; });
+module.exports={encode};
+if (require.main===module) prepare().catch(error=>{ console.error(error); process.exitCode=1; });

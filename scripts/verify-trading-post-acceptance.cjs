@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const port = process.argv[2] ?? '55751';
+const port = process.argv[2] ?? '55756';
 assert(/^\d{1,5}$/.test(port) && +port > 0 && +port <= 65535, '仅可指定本机端口');
 const origin = new URL('http://127.0.0.1:' + port).origin;
 const url = origin + '/trading-post/#shop/2026-12';
@@ -17,7 +17,22 @@ for (const key of ['2026-12','2026-09','2026-02','2025-12','archive-2024','archi
   }
 }
 const months = Array.from({length:29}, (_, i) => new Date(Date.UTC(2026,11-i,1)).toISOString().slice(0,7));
-const label = i => i.name.replace(/^(套装|军械)：/, '');
+// Use the checked article corrections independently of the browser's response.
+const names = new Map();
+for (const [m,i,,original,client] of require('./req231-matches.cjs').resolve(catalog)) {
+  if (original !== client) names.set(m+'/'+i,client);
+}
+for (const [m,i,id,client] of [
+  ['2024-09',37,212227,'裘谊之狐的缰绳'],
+  ['2024-10',31,190710,'观察者的笼中之眼'],
+  ['2024-10',34,212630,'威严碧蓝孔雀的缰绳'],
+  ['2026-01',1,212631,'夺目日冕孔雀的缰绳']
+]) {
+  assert.equal(catalog.get(m).items[i].id,id);
+  names.set(m+'/'+i,client);
+}
+assert.equal(names.size,22);
+const label = (month,row,index) => (names.get(month+'/'+index)||row.name).replace(/^(套装|军械)：/, '');
 const dagger = '#items a[href="#shop/2026-12/248733"]';
 const reward = '#reward a[href="#shop/2026-12/249745"]';
 const notice = '#shopNotice';
@@ -29,12 +44,12 @@ async function month(page, key) {
   await page.waitForFunction(t => document.querySelector('#heading').innerText === t, title);
   assert.equal(await page.title(), title + ' · 魔兽管家');
   assert.equal(await page.innerText('#matches'), '共 ' + data.items.length + ' 件', key);
-  assert.deepEqual(await page.locator('#reward .cover h2').allInnerTexts(), data.rewards.map(label), key);
+  assert.deepEqual(await page.locator('#reward .cover h2').allInnerTexts(), data.rewards.map((r,i)=>label(key,r,-1-i)), key);
   for (let n = 48; n < data.items.length; n += 48) await page.click('#more');
   assert.equal(await page.locator('#more').count(), 0);
   const shown = await page.locator('#items .good').evaluateAll(rows => rows.map(el =>
     el.querySelector('.name strong').innerText + '=' + el.querySelector('.price').innerText));
-  assert.deepEqual(shown.sort(), data.items.map(i => label(i) + '=' + i.price).sort(), key);
+  assert.deepEqual(shown.sort(), data.items.map((r,i) => label(key,r,i) + '=' + r.price).sort(), key);
   const hrefs = await page.locator('#reward a,#items .good').evaluateAll(rows=>rows.map(el=>el.hash));
   assert.equal(new Set(hrefs).size,data.items.length+data.rewards.length,key+' 有重复商品链接');
   if(key==='2025-07') {

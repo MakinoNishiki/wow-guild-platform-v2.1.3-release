@@ -2,12 +2,7 @@
 'use strict';
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const {folder}=require('./models.cjs');
-const base='http://127.0.0.1:'+(+process.argv[2]||55741)+'/';
-const {files,rows}=require('./archive.cjs')({strict:true});
-const hands=new Set(require(path.resolve(folder,'../../req229',path.basename(folder),'public/effects/index.json')).hands.map(i=>i.id));
-const only=new Set(process.argv.slice(3).map(Number).filter(Boolean));
-async function run(){
+async function run({base,folder,files,rows,hands=new Set(),only=new Set()}){
   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
   try{
     const page=await browser.newPage();
@@ -73,4 +68,12 @@ async function run(){
     console.log('生成封面',count);
   }finally{await browser.close()}
 }
-run().catch(e=>{console.error(e);process.exitCode=1})
+module.exports={run};
+if(require.main===module) {
+  const {folder}=require('./models.cjs');
+  const base='http://127.0.0.1:'+(+process.argv[2]||55741)+'/';
+  const {files,rows}=require('./archive.cjs')({strict:true});
+  const hands=new Set(require(path.resolve(folder,'../../req229',path.basename(folder),'public/effects/index.json')).hands.map(i=>i.id));
+  const only=new Set(process.argv.slice(3).map(Number).filter(Boolean));
+  run({base,folder,files,rows,hands,only}).catch(e=>{console.error(e);process.exitCode=1});
+}

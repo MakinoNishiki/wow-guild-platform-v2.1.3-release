@@ -1,0 +1,20 @@
+[Unit]
+Description=Update WoW Butler trading post using the pinned Node image
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/default/wow-butler-trading-post
+ExecStart=/usr/bin/docker run --rm --pull=never --name wow-trading-post-monthly \
+    --user ${MONTHLY_IDENT} --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+    --memory=256m --pids-limit=64 --workdir /app \
+    --mount type=bind,src=/opt/wow-guild-platform/scripts/trading-post-monthly.cjs,dst=/app/scripts/trading-post-monthly.cjs,readonly \
+    --mount type=bind,src=/opt/wow-guild-platform/lib/trading-post,dst=/app/lib/trading-post,readonly \
+    --mount type=bind,src=/opt/wow-guild-platform/design-plans/req231-trading-post/data,dst=/app/design-plans/req231-trading-post/data,readonly \
+    --mount type=bind,src=/var/lib/wow-butler-trading-post,dst=/state \
+    --env WB_TRADING_POST_PRIVATE_DIR=/state --env WB_TRADING_POST_MONTHLY_DIR=/state/public \
+    ${MONTHLY_IMAGE} node scripts/trading-post-monthly.cjs --write
+TimeoutStartSec=3min
+UMask=0027

@@ -1,0 +1,13 @@
+[Unit]
+Description=Check WoW Butler trading post daily, more often on days 25 through 3
+
+[Timer]
+OnCalendar=*-*-* 09:15:00 Asia/Shanghai
+OnCalendar=*-*-01..03 01,17:15:00 Asia/Shanghai
+OnCalendar=*-*-25..31 01,17:15:00 Asia/Shanghai
+Persistent=yes
+AccuracySec=1min
+Unit=wow-butler-trading-post.service
+
+[Install]
+WantedBy=timers.target

@@ -38,6 +38,27 @@ return http.createServer(async(req,res)=>{
   }
   if(key==='/api/auth-email-config') return res.writeHead(200,{'Content-Type':'application/json'}).end('{}');
   if(!['GET','HEAD'].includes(req.method)) return res.writeHead(405).end();
+  // Keep comparison controls and alternate designs on loopback only.
+  const requested=new URL(req.url,'http://127.0.0.1');
+  if(key==='/index.html' && requested.searchParams.has('festivals')){
+    const html=require('node:fs').readFileSync(require.resolve('../index.html'),'utf8')
+      .replace('</head>','<link rel="stylesheet" href="/festivals/review.css"></head>')
+      .replace('</body>','<script src="/festivals/review.js"></script></body>');
+    return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(html);
+  }
+  if(['/festivals/review.js','/festivals/review.css'].includes(key)){
+    const file=require('node:path').join(__dirname,'../design-plans/req233-calendar',key.slice(11));
+    const mime=key.endsWith('css')?'text/css':'text/javascript';
+    return require('node:fs').readFile(file,(err,data)=>err?res.writeHead(404).end():
+      res.writeHead(200,{'Content-Type':mime+'; charset=utf-8','Cache-Control':'no-store'}).end(data));
+  }
+  if(['/season/','/season/season.css','/season/season.js'].includes(key)){
+    const file=key==='/season/'?'index.html':key.slice(8);
+    const mime={'index.html':'text/html','season.css':'text/css','season.js':'text/javascript'}[file];
+    const source=require('node:path').join(__dirname,'../design-plans/req231-trading-post/season',file);
+    return require('node:fs').readFile(source,(err,data)=>err?res.writeHead(404).end():
+      res.writeHead(200,{'Content-Type':mime+'; charset=utf-8','Cache-Control':'no-store'}).end(data));
+  }
   if(pages.has(key)) {
     try {
       const bytes=await snapshot(key);

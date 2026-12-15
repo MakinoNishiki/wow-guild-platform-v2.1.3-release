@@ -20,22 +20,36 @@ const sources = [
 ];
 // Two additional head sources resolve to exactly the same visual in this build.
 const sameLook = new Map([[292482,257765],[305026,270280]]);
-const positions = ['头部','肩部','另一侧肩部','背部','胸部','衬衣','战袍','手腕',
+const positions = ['头部','肩部','另一侧肩部','背部','胸部','衬衣','战袍','腕部',
   '手部','腰部','腿部','脚部','主手','主手附加外观','主手幻象','副手','副手幻象'];
 const types = new Map([
-  ['头部',[1]],['肩部',[3]],['背部',[16]],['胸部',[5]],['手部',[10]],['腰部',[6]],
+  ['头部',[1]],['肩部',[3]],['背部',[16]],['胸部',[5,20]],['手部',[10]],['腰部',[6]],
+  ['腕部',[9]],['战袍',[19]],['衬衣',[4]],
   ['腿部',[7]],['脚部',[8]],['主手',[13,15,17,26]],['副手',[13,14,23]]
 ]);
 export const handFits = (slot,inv) => (slot==='主手'||slot==='副手')&&types.get(slot).includes(inv);
 // Inventory type 26 covers wands, firearms and crossbows in this catalog.
 export const twoHanded = item => [15,17].includes(item?.inv)||(item?.inv===26&&['枪械','弩'].includes(item.type));
 let byItem,bySource,both;
-export function setHandSources(hands) {
+export function setHandSources(hands,clothes={}) {
   // Replace, rather than accumulate, the optional sources on every room open.
   const items=new Map(sources.map(row=>[row[0],row]));
   const origins=new Map(sources.map(row=>[row[1],row]));
   const paired=new Set(sources.filter(([, ,inv])=>twoHanded({inv})).map(([id])=>id));
   const valid=id=>Number.isSafeInteger(id)&&id>0&&id<=2147483647;
+  for(const [key,piece] of Object.entries(clothes)) {
+    const {id,source,inventory,slot}=piece;
+    if(piece.base||source==null) continue;
+    const original=items.get(id);
+    if(!valid(id)||String(id)!==key||!valid(source)||handFits(slot,inventory)||!types.get(slot)?.includes(inventory)||
+        (original&&(original[1]!==source||original[2]!==inventory))||
+        (origins.has(source)&&origins.get(source)[0]!==id)||sameLook.has(source)) {
+      throw Error('服饰外观与游戏来源不匹配。');
+    }
+    const row=[id,source,inventory];
+    items.set(id,row);
+    origins.set(source,row);
+  }
   for(const hand of hands) {
     const {id,source,inv}=hand;
     const original=items.get(id);
@@ -93,7 +107,7 @@ export function importGame(text) {
     const row = bySource.get(source) || byItem.get(sameLook.get(source));
     if (!row || !types.get(slot)?.includes(row[2]) ||
         (slot === '副手' && both.has(slots['主手']))) {
-      skipped.push(slot);
+      skipped.push(slot==='腕部'?'手腕':slot);
       continue;
     }
     slots[slot] = row[0];

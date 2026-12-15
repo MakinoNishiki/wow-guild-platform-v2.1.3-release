@@ -104,6 +104,9 @@ select:hover,#search:hover { border-color:var(--gold-dark) }
 .icon,.thumb { display:block; position:relative; flex-shrink:0; width:42px; height:42px; object-fit:cover; border:1px solid #50627b; border-radius:5px; margin-left:13px; overflow:hidden }
 .compact .name strong { font-size:14px }
 .no-photo { display:block; color:var(--soft); font-size:12px; padding:12px }
+.no-photo .icon { margin:0 auto 6px }
+.thumb .no-photo { padding:0; font-size:0 }
+.thumb .no-photo .icon { width:100%; height:100%; border:0 }
 #more { display:block; margin:22px auto }
 #notes { margin:24px 0 0; font-size:13px; color:var(--soft) }
 #notes p { margin:8px 0 }
@@ -145,6 +148,9 @@ body:has(#photoViewer[open]) { overflow:hidden }
 .gallery a+a { margin-left:12px }
 .facts { padding:4px 0 }
 .facts h1 { font-size:26px }
+.facts .toy-use { margin:16px 0; color:#00ff00; font-size:15px; line-height:1.65; white-space:pre-line }
+.toy-demo summary { color:var(--gold); padding:5px 0 }
+.toy-demo video { display:block; width:100%; border-radius:8px; aspect-ratio:16/9; margin:6px 0 }
 .facts h3 { border-top:1px solid var(--border-color); margin-top:22px; padding-top:18px; font-size:15px }
 .value { gap:8px; margin:18px 0 10px; color:var(--soft); flex-wrap:wrap }
 .value .price,.bonus { font-size:19px; color:var(--gold); font-weight:600 }

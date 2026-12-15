@@ -112,6 +112,28 @@ async function run(browser) {
     assert.equal(await hint.count(),label ? 1 : 0);
     if (label) assert.equal(await hint.textContent(),label);
   }
+  for(let m=1;m<=12;m++){
+    const key='2026-'+String(m).padStart(2,'0');
+    await page.route(origin+'/trading-post/data/'+key+'.json',r=>r.fulfill({json:{...current,month:key}}));
+    await page.clock.setFixedTime(new Date(key+'-15T12:00:00+08:00'));
+    await page.reload();
+    const time=shelf.locator('time[datetime="'+key+'"]');
+    await time.waitFor();
+    const season=m<3||m===12?'winter':m<6?'spring':m<9?'summer':'autumn';
+    assert((await time.getAttribute('class')).includes('tp-script '+season));
+    for(const width of [1366,390,320]){
+      await page.setViewportSize({width,height:768});
+      const values=await time.evaluate(date=>{
+        const title=date.parentElement.querySelector('h2');
+        const cy=x=>x.getBoundingClientRect().top+x.offsetHeight/2;
+        return [getComputedStyle(date).fontSize,getComputedStyle(title).fontSize,
+          Math.abs(cy(title)-cy(date)),date.getBoundingClientRect().right<=innerWidth];
+      });
+      assert.equal(values[0],values[1]);
+      assert(values[2]<1 && values[3],key+' '+width+' '+values);
+    }
+    await page.setViewportSize({width:1366,height:768});
+  }
   modelError=true;
   await page.reload();
   await shelf.locator('.tp-missing').first().waitFor();
@@ -125,7 +147,7 @@ async function run(browser) {
   assert.equal(await shelf.locator('.tp-pick').count(),0);
   assert.equal(await headlines.count(),15);
   assert.deepEqual(errors,[]);
-  console.log('PASS: 4 modules, 15 headlines, 3 entry targets, non-clickable capability hint, foreground timing and re-entry, 320/390/660/1366px, tracker failure, missing images/models and Beijing month rollover');
+  console.log('PASS: 12 seasonal headings, 4 modules, 15 headlines, 3 entry targets, non-clickable capability hint, foreground timing and re-entry, 320/390/660/1366px, tracker failure, missing images/models and Beijing month rollover');
 }
 
 (async()=>{

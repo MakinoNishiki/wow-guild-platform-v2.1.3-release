@@ -1,0 +1,58 @@
+/* Local review controls are absent from index.html. */
+#feastReview { max-width:960px; margin:0 auto 16px; display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; font-size:13px }
+#feastReview label { color:var(--text-secondary); display:flex; align-items:center; gap:10px }
+#feastReview select,#feastReview button { font:inherit; padding:7px 12px; border:1px solid var(--border-color); background:#171e26; border-radius:5px; color:var(--text-primary); cursor:pointer }
+#feastReview button[aria-pressed=true] { background:var(--gold); border-color:var(--gold); color:#19170e; font-weight:600 }
+#feastReview button:hover,#feastReview select:hover { border-color:var(--gold) }
+#feastReview div { display:flex; gap:5px }
+#feastReview a { color:var(--text-secondary); margin-left:auto }
+#feastReview a:hover { color:var(--gold) }
+#feastReview small { width:100%; color:var(--text-secondary); font-size:12px }
+#page-home .hc-simulated .hc-theme-label { display:none }
+#page-home .hc-review:not(.hc-long) { top:0; right:calc(100% - 2px); width:clamp(64px,calc(50vw - 508px),128px); height:auto; filter:drop-shadow(0 5px 6px #0006) }
+#page-home .hc-review.hc-brand:not(.hc-long) { width:clamp(84px,calc(50vw - 500px),122px); right:100%; top:-6px }
+@media(max-width:1160px) {
+  #page-home .hc-review:not(.hc-long),#page-home .hc-review.hc-brand:not(.hc-long) { right:auto; left:4px; width:82px }
+  #page-home .hc-review.hc-brand:not(.hc-long) { top:-4px }
+}
+@media(min-width:769px) and (max-width:1160px) {
+  #page-home .home-hero:has(.hc-review:not(.hc-long)) { padding-inline-start:96px }
+}
+#feastSet:not([hidden]) { max-width:960px; margin:0 auto 18px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px }
+#feastSet button { color:var(--text-primary); background:linear-gradient(125deg,#18232e,#131923 70%); border:1px solid #36404c; border-radius:6px; cursor:pointer; display:grid; align-items:center; justify-items:center; grid-template-columns:1fr 1fr; gap:8px 0; padding:12px 5px; font:inherit }
+#feastSet button:hover,#feastSet button:focus-visible { border-color:var(--gold) }
+#feastSet strong { grid-column:span 2; font:600 17px/1.5 var(--ws-book) }
+#feastSet span { font-size:12px; color:var(--text-secondary) }
+#feastSet img { display:block; width:min(100%,94px); align-self:start; filter:drop-shadow(0 3px 5px #0007) }
+#feastSet img:first-of-type { width:min(87%,82px) }
+#feastSet span:last-child { color:var(--gold) }
+#feastSet img:last-of-type {
+  filter:drop-shadow(0 2px 1px #060409d9) drop-shadow(-2px 6px 4px #03050bbd);
+}
+@media(max-width:768px) {
+  #page-home .hc-review:not(.hc-long) { left:0; width:45px }
+  #page-home .hc-review.hc-brand:not(.hc-long) { left:0; width:46px; top:-2px }
+  #feastSet:not([hidden]) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #feastSet button { font-size:12px; padding:9px 4px }
+  #feastSet strong { font-size:14px }
+}
+@media(max-width:480px) {
+  #feastReview a { order:-1 }
+  #feastReview label { order:-2; width:auto; flex:1 }
+  #feastReview button { font-size:12px; padding-inline:5px }
+  #feastReview #feastCompare { margin-left:auto }
+}
+@media(max-width:768px) {
+ #feastReview { gap:8px }
+ #feastReview a { font-size:12px }
+ #feastReview label { width:100%; justify-content:space-between }
+ #feastReview button { padding:6px 8px }
+}
+
+@media(max-width:360px) {
+  #feastReview { gap:6px }
+  #feastReview label { gap:4px; white-space:nowrap }
+  #feastReview select { padding:6px 4px; font-size:12px }
+  #feastReview button { font-size:11px; padding-inline:4px }
+  #feastReview div { gap:3px }
+}

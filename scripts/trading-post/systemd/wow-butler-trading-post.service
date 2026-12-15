@@ -1,0 +1,22 @@
+[Unit]
+Description=Update WoW Butler trading post using the private zhCN item index
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=wow-monthly
+Group=wow-monthly
+WorkingDirectory=/opt/wow-guild-platform
+StateDirectory=wow-butler-trading-post
+StateDirectoryMode=0750
+Environment=WB_TRADING_POST_MONTHLY_DIR=/var/lib/wow-butler-trading-post/public
+Environment=WB_TRADING_POST_PRIVATE_DIR=/var/lib/wow-butler-trading-post
+ExecStart=/usr/bin/node scripts/trading-post-monthly.cjs --write
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/opt/wow-guild-platform/.env -/opt/wow-guild-platform/.git
+TimeoutStartSec=3min

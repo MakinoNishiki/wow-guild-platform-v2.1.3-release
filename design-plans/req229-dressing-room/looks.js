@@ -1,10 +1,14 @@
 // Only the current selection is shared. No saved names, other looks or account data.
-import {exportGame,importGame} from './game.js';
-export const slots=['头部','肩部','背部','胸部','手部','腰部','腿部','脚部','主手','副手'];
+import {exportGame,importGame} from './game.js?v=20261216.240';
+// The first ten positions are in existing WB1 shares and local saves.
+const originalSlots=10;
+export const slots=['头部','肩部','背部','胸部','手部','腰部','腿部','脚部','主手','副手','腕部','战袍','衬衣'];
 const storageKey='wb.trial.wardrobe.v1';
 const modes=['stand','walk','run','wave','cheer','dance'];
 export function packLook({body,gear,style,action,play,fx,time,light,stow}) {
-  const parts=[body,slots.map(s=>gear[s]||0),Object.entries(style).map(([k,v])=>[+k,v]),action,play,fx,
+  const ids=slots.map(s=>gear[s]||0);
+  if(!ids.slice(originalSlots).some(Boolean)) ids.length=originalSlots;
+  const parts=[body,ids,Object.entries(style).map(([k,v])=>[+k,v]),action,play,fx,
     play?0:Math.max(0,Math.round(time*1000)),light,stow];
   return 'WB1.'+btoa(JSON.stringify(parts)).replaceAll('/','_').replaceAll('+','-').replace(/=+$/,'');
 }
@@ -15,7 +19,7 @@ export function unpackLook(code,characters,allowed) {
   try {rows=JSON.parse(atob(code.slice(4).replaceAll('_','/').replaceAll('-','+')))} catch {invalid()}
   if(!Array.isArray(rows)||rows.length!==9) invalid();
   const [body,ids,pairs,action,play,fx,ms,light,stow]=rows;
-  if(!characters.some(c=>c.id===body)||!Array.isArray(ids)||ids.length!==slots.length||
+  if(!characters.some(c=>c.id===body)||!Array.isArray(ids)||![originalSlots,slots.length].includes(ids.length)||
     !Array.isArray(pairs)||pairs.length>80||!modes.includes(action)||![fx,play,stow].every(b=>typeof b==='boolean')||
     !Number.isSafeInteger(ms)||ms<0||ms>180000||!['night','dusk','sun'].includes(light)) invalid();
   const gear={},style={};
@@ -30,7 +34,7 @@ export function unpackLook(code,characters,allowed) {
   return {body,gear,style,action,play,fx,time:ms/1000,light,stow};
 }
 
-export function setupLooks(panel,{snapshot,inspect,apply,title,notify,track=()=>{}}) {
+export function setupLooks(panel,{snapshot,inspect,apply,checkGame,title,notify,track=()=>{}}) {
   panel.innerHTML=`
     <h3>我的搭配</h3>
     <form class="wr-save"><input aria-label="搭配名称" placeholder="给搭配取个名字" maxlength="24" required>
@@ -151,6 +155,7 @@ export function setupLooks(panel,{snapshot,inspect,apply,title,notify,track=()=>
         summary=title(pending)+'，将替换角色和穿搭。';
       } else {
         const result=importGame(value);
+        checkGame(result.slots);
         warnings=result.warnings;pending={gear:result.slots};
         summary=title(pending)+'，将替换当前穿搭，保留角色外貌。';
       }

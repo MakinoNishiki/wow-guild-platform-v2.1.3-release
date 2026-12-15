@@ -61,7 +61,17 @@ function variantFor(ids, variants, raceId, sex, side, fallback) {
   return null; // Never silently borrow the first race's geometry.
 }
 
-function meshParts(model, skin, allowed, textureId, embedded=false) {
+// These inspected model families use the second replaceable texture for the
+// base draw. Scope the replacement to the verified region of the model. In
+// particular 85098 also contains a face covering with a different material.
+function usesSecondaryTexture(modelResourceId, geoset) {
+  return (modelResourceId === 77967 && geoset === 2701) ||
+    (modelResourceId === 81894 && geoset === 0) ||
+    (modelResourceId === 85098 && [1101, 501, 2001].includes(geoset));
+}
+
+function meshParts(model, skin, allowed, component, embedded=false) {
+  const textureId = component.textureIds[0];
   const parts = [], geosets = new Set();
   for (const [i, sub] of skin.subMeshes.entries()) {
     if (!sub.triangleCount || !allowed.has(sub.submeshID)) continue;
@@ -69,7 +79,8 @@ function meshParts(model, skin, allowed, textureId, embedded=false) {
       if (draw.skinSectionIndex !== i) continue;
       const slot = model.textureCombos[draw.textureComboIndex];
       const type = model.textureTypes[slot];
-      const id = type === 2 ? textureId : type === 0 ? model.textures[slot].fileDataID : null;
+      const secondary = type === 3 && usesSecondaryTexture(component.modelResourceId, sub.submeshID);
+      const id = type === 2 || secondary ? textureId : type === 0 ? model.textures[slot].fileDataID : null;
       const blend = model.materials[draw.materialIndex].blendingMode;
       if (!id || blend > 1) continue; // static preview, no particle or glow layers
       const indices = skin.triangles.slice(sub.triangleStart, sub.triangleStart + sub.triangleCount)
@@ -143,7 +154,11 @@ async function createAttacher(source, options = {}) {
       const model = new M2(await source.getFile(modelId, false, true, false));
       await model.load();
       const skin = await model.getSkin(0);
-      const standard = type === 0 ? [0] : display.attachmentGeosets;
+      // Both colours of this buckle have only an additive effect at 0. The
+      // declared belt section is the rigid base, still attached at point 53.
+      const belt = type === 0 && row.part === '腰部' && c.modelResourceId === 77751 &&
+        display.attachmentGeosets.includes(1801);
+      const standard = type === 0 ? [belt ? 1801 : 0] : display.attachmentGeosets;
       const allowed = sections ? sections({row,display,skin,type,standard}) : standard;
       if (allowed===null) continue; // Explicitly covered by other pieces of a verified set.
       if (embedded) {
@@ -161,7 +176,7 @@ async function createAttacher(source, options = {}) {
         modelId, itemId, attachmentId,
         vertices: delta ? model.vertices.map((v, i) => v + delta[i % 3]) : model.vertices,
         normals: model.normals, uv: model.uv,
-        ...meshParts(model, skin, new Set(allowed), c.textureIds[0], embedded)
+        ...meshParts(model, skin, new Set(allowed), c, embedded)
       });
     }
     return groups;

@@ -3,13 +3,14 @@
 import * as T from '/js/vendor/three-r180/three.module.js';
 import {GLTFLoader} from '/js/vendor/three-r180/GLTFLoader.js';
 import {OrbitControls} from '/js/vendor/three-r180/OrbitControls.js';
-import {makeEffects} from './wardrobe/effects.js';
+import {makeEffects} from './wardrobe/effects.js?v=20261216.240';
+import {fetchPreview} from './wardrobe/custom.js?v=20261216.240';
 
 async function resources(itemId,signal) {
   const cache=new Map();
   let model,effect;
   function read(url) {
-    if(!cache.has(url)) cache.set(url,fetch(url,{signal}).then(async res=>{
+    if(!cache.has(url)) cache.set(url,fetchPreview(url,signal).then(async res=>{
       if(!res.ok) throw Error('外观载入失败');
       if(url.endsWith('.json')) return res.json();
       if(url.endsWith('.webp')) return createImageBitmap(await res.blob());

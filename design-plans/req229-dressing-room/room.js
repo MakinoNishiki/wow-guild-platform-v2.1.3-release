@@ -1,7 +1,7 @@
-import {slots,unpackLook,setupLooks} from './looks.js';
-import {handFits,twoHanded,setHandSources} from './game.js';
-import {readCustom,resolveCustom} from './custom.js';
-import {createFittingView} from './viewer.js?v=20261215.4';
+import {slots,unpackLook,setupLooks} from './looks.js?v=20261216.240';
+import {handFits,twoHanded,setHandSources} from './game.js?v=20261216.240';
+import {fetchPreview,readCustom,resolveCustom} from './custom.js?v=20261216.240';
+import {createFittingView} from './viewer.js?v=20261216.240';
 
 let previousCharacter;
 const option=(v,t)=>new Option(t,String(v));
@@ -14,6 +14,38 @@ function handPoint(item,slot,stow) {
   return item.sheath===3?(left?33:32):(left?31:30);
 }
 const tabs=['搭配','外貌','拍照','保存与分享'];
+const listed=(row,body)=>row.bodies===undefined||(Array.isArray(row.bodies)&&row.bodies.includes(body.id));
+// A mechanical limb can retain a glove/boot in a saved outfit, but offers no
+// visible preview when the glove/boot is the only piece being tried on.
+function hiddenSingle(body,outfit) {
+  const slots=Object.keys(outfit);
+  return slots.length===1&&body.hiddenSlots?.includes(slots[0]);
+}
+function offerGear(index,o) {
+  const outfit={};
+  for(const id of o.items) outfit[index.items[id].slot]??=id;
+  return outfit;
+}
+// WB1 saves the selected pieces, not the offer ID. Reconstruct any restricted
+// default set. Alternatives in the same slot have their own item-level rules.
+function fittingRules(data) {
+  const sets=data.offers.filter(o=>o.bodies!==undefined).map(o=>({
+    offer:o,pieces:Object.entries(offerGear(data,o))
+  }));
+  return (body,outfit)=>{
+    const missing=[];
+    for(const [slot,id] of Object.entries(outfit)) {
+      const piece=data.items[id];
+      if(!piece||!allowedSlot(piece,slot)||!listed(piece,body)||
+         (!isHand(slot)&&!body.equipment[id]&&!body.hiddenSlots?.includes(slot))) missing.push(slot);
+    }
+    if(!missing.length&&sets.some(s=>!listed(s.offer,body)&&s.pieces.every(([k,id])=>outfit[k]===id))) missing.push('整套');
+    return missing.join('、');
+  };
+}
+const bodyName=c=>c.name+'（体型 '+(c.sex+1)+'）';
+const blockedText=(who,slot)=>who+'暂不支持这'+(slot==='整套'?'套搭配':'款'+slot+'外观');
+const unavailable='当前搭配暂无可试穿的体型。';
 
 export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
   let tried=false;
@@ -44,10 +76,11 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
       </div>
       <div class="wr-side">
         <div class="wr-person">
-          <label><span>种族</span><select id="wr-race"></select></label>
-          <div><span>体型</span><div class="wr-types" role="group" aria-label="体型">
+          <label><span>种族</span><select id="wr-race" aria-describedby="wr-fit-note"></select></label>
+          <div><span>体型</span><div class="wr-types" role="group" aria-label="体型" aria-describedby="wr-fit-note">
             <button data-sex="0">体型 1</button><button data-sex="1">体型 2</button>
           </div></div>
+          <p id="wr-fit-note" role="status"></p>
         </div>
         <nav class="wr-tabs" aria-label="试衣工具">${tabs.map((t,i)=>'<button type="button" data-pane="'+i+'" aria-pressed="'+!i+'">'+t+'</button>').join('')}</nav>
         <div class="wr-message" role="status"></div>
@@ -97,6 +130,7 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
   const styles=new Map();
   let data, offer, character, view, attempt, revision=0,pane=0,operations=[],opening=true;
   let extension,custom=null,selected=null,seq=0;
+  let blocked,manualBody,renderedBody;
   document.body.append(node);
   node.showModal();
   function stop() {revision++;seq++;attempt?.abort();view=null}
@@ -105,11 +139,11 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
   node.addEventListener('click',e=>{if(e.target===node) node.close()});
   one('[data-retry-view]').onclick=start;
   function notify(message='') { notice.textContent=message }
-  function fail() {
-    stop();defs.clear();
+  function fail(reason) {
+    stop();defs.clear();manualBody=null;
     node.dataset.state='error';
     side.inert=true;busy.hidden=true;tools.hidden=true;one('.wr-play').hidden=true;
-    one('.wr-error p').textContent='暂时无法显示角色，请重试或返回商品详情。';
+    one('.wr-error p').textContent=reason===unavailable?unavailable+'请返回商品详情查看外观。':'暂时无法显示角色，请重试或返回商品详情。';
     error.hidden=false;
   }
   async function start() {
@@ -119,7 +153,7 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
     error.hidden=true;busy.hidden=false;side.inert=true;
     try {
       const read=async path=>{
-        const res=await fetch('wardrobe/'+path,{signal});
+        const res=await fetchPreview('wardrobe/'+path,signal);
         if(!res.ok) throw Error('暂时无法读取资源。');
         return res.json();
       };
@@ -138,18 +172,30 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
       }
       opening=false;
       await refresh();
-    }catch(e){if(!signal.aborted){console.warn('试衣间',e);fail()}}
+    }catch(e){if(!signal.aborted){console.warn('试衣间',e);fail(e.message)}}
   }
   function gear() {
     return Object.fromEntries([...fields].filter(([,f])=>f.value).map(([s,f])=>[s,Number(f.value)]));
   }
   function snapshot() {
-    return {...state,body:character.id,gear:gear(),style:custom?.choices||{}};
+    if(node.dataset.state!=='ready') throw Error('请等待角色加载完成。');
+    const outfit=gear();
+    checkFit(character,outfit);
+    return {...state,body:character.id,gear:outfit,style:custom?.choices||{}};
+  }
+  function checkFit(c,outfit) {
+    const reason=blocked(c,outfit);
+    if(reason) throw Error(blockedText(bodyName(c),reason)+'。请更换体型或调整搭配。');
+  }
+  function checkGame(outfit) {
+    checkFit(character,outfit);
+    if(hiddenSingle(character,outfit)) throw Error('机械四肢无法单独展示手套或鞋靴，请先切换种族。');
   }
   const permitted=(slot,id)=>!!data.items[id]&&!data.items[id].base&&allowedSlot(data.items[id],slot);
   function inspect(code) {
     const look=unpackLook(code,data.characters,permitted);
     if(twoHanded(data.items[look.gear.主手])&&look.gear.副手) throw Error('双手外观不能同时使用副手。');
+    checkFit(data.characters.find(c=>c.id===look.body),look.gear);
     return look;
   }
   async function customize(c,choices) {
@@ -158,9 +204,11 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
     return d?resolveCustom(d,choices):null;
   }
   async function apply(look) {
+    const c=look.body?data.characters.find(x=>x.id===look.body):character;
+    if(look.body) checkFit(c,look.gear);
+    else checkGame(look.gear);
     const n=++seq;
     if(look.body) {
-      const c=data.characters.find(x=>x.id===look.body);
       node.dataset.state='loading';
       side.inert=true;busy.hidden=false;
       try {
@@ -198,26 +246,30 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
     }
   }
   function init(index) {
-    setHandSources(extension.hands);
+    setHandSources(extension.hands,index.items);
     for(const item of extension.hands){
       index.items[item.id]={...item,slot:handFits('主手',item.inv)?'主手':'副手'};
       index.offers.push({id:item.id,items:[item.id],name:item.name});
     }
     offer=index.offers.find(o=>o.id===itemId)||(index.items[itemId]?{id:itemId,items:[itemId]}:null);
     if(!offer) throw Error('No fitting');
+    blocked=fittingRules(index);
+    const outfit=offerGear(index,offer);
+    if(!index.characters.some(c=>!blocked(c,outfit)&&!hiddenSingle(c,outfit))) throw Error(unavailable);
     data=index;
     character=data.characters.find(c=>c.id===previousCharacter)||data.characters[0];
     for(const c of data.characters) for(const [id,part] of Object.entries(c.equipment)) part.slot=data.items[id].slot;
     const races=new Map(data.characters.map(c=>[c.raceId,c.name]));
     for(const [id,name] of races) race.add(option(id,name));
     race.value=character.raceId;
-    race.onchange=()=>switchCharacter(+race.value,character.sex);
+    race.onchange=()=>switchCharacter(+race.value);
     all('[data-sex]').forEach(b=>b.onclick=()=>switchCharacter(character.raceId,+b.dataset.sex));
     all('[data-pane]').forEach(b=>b.onclick=()=>switchPane(+b.dataset.pane));
     preset.add(option('','自选搭配'));
     for(const o of data.offers.filter(o=>o.items.length>1)) preset.add(option(o.id,o.name));
     const itemIds=new Set(data.offers.flatMap(o=>o.items));
     for(const slot of slots) {
+      if(![...itemIds].some(id=>permitted(slot,id))) continue;
       const label=document.createElement('label'), name=document.createElement('span'), select=document.createElement('select');
       name.textContent=slot;
       select.dataset.slot=slot;
@@ -236,6 +288,12 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
         groups.get(item.type).append(option(id,item.name));
       }
       select.onchange=()=>{
+        const outfit=gear();
+        if(blocked(character,outfit)||(select.value&&hiddenSingle(character,outfit))) {
+          select.value=select.dataset.worn||'';
+          notify(bodyName(character)+'暂不支持该外观，请先切换体型。');
+          return;
+        }
         preset.value='';notify();
         if(slot==='主手'&&twoHanded(data.items[select.value])&&fields.get('副手').value) {
           fields.get('副手').value='';notify('选择了双手外观，已卸下副手。');
@@ -270,21 +328,71 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
     scrub.oninput=()=>{state.time=+scrub.value;state.play=false;controls();view.update()};
     setupLooks(all('.wr-panel>section')[3],{
       snapshot,apply,inspect,notify,track,
+      checkGame,
       title:look=>(look.body?data.characters.find(c=>c.id===look.body)?.name+' · ':'')+
         (Object.values(look.gear).map(id=>data.items[id].name).join('、')||'基础衣物')
     });
     wear(offer,false);
   }
   function switchCharacter(id,sex) {
+    const outfit=gear();
+    const valid=data.characters.filter(c=>c.raceId===id&&!blocked(c,outfit)&&!hiddenSingle(c,outfit));
+    const next=valid.find(c=>c.sex===(sex??character.sex))||(sex===undefined&&valid[0]);
+    if(!next||next===character) {race.value=character.raceId;return}
     ++seq;notify();
-    character=data.characters.find(c=>c.raceId===id&&c.sex===sex)||data.characters.find(c=>c.raceId===id);
+    character=next;manualBody=next.id;
     refresh();
   }
   function wear(o,redraw=true) {
+    const outfit=offerGear(data,o);
+    if(redraw) notify();
+    if(blocked(character,outfit)||hiddenSingle(character,outfit)) {
+      const valid=data.characters.filter(c=>!blocked(c,outfit)&&!hiddenSingle(c,outfit));
+      if(!valid.length) {preset.value='';notify(unavailable);return}
+      const old=character;
+      character=valid.find(c=>c.raceId===old.raceId)||valid.find(c=>c.sex===old.sex)||valid[0];
+      manualBody=null;
+      if(redraw||previousCharacter) notify(bodyName(old)+'暂不可用，已切换到'+bodyName(character)+'。');
+    }
     preset.value=o.items.length>1?o.id:'';
-    for(const [slot,select] of fields) select.value=o.items.find(id=>data.items[id].slot===slot)||'';
+    for(const [slot,select] of fields) select.value=outfit[slot]||'';
     state.stow=false;
-    if(redraw) {notify();refresh()}
+    if(redraw) refresh();
+  }
+  function bodyControls(body,outfit) {
+    const reasons=new Map();
+    for(const c of data.characters) {
+      const reason=blocked(c,outfit)||(hiddenSingle(c,outfit)&&c!==body?Object.keys(outfit)[0]:'');
+      if(reason) reasons.set(c,reason);
+    }
+    race.value=body.raceId;
+    for(const option of race.options) {
+      const group=data.characters.filter(c=>c.raceId===+option.value);
+      const available=group.filter(c=>!reasons.has(c));
+      option.disabled=!available.length;
+      const suffix=option.disabled?' · 暂不可试穿':available.length===1&&!option.selected?' · 仅体型 '+(available[0].sex+1):'';
+      option.text=group[0].name+suffix;
+      option.title=group.filter(c=>reasons.has(c)).map(c=>blockedText(bodyName(c),reasons.get(c))).join('，');
+    }
+    let message='';
+    for(const b of all('[data-sex]')) {
+      const c=data.characters.find(c=>c.raceId===body.raceId&&c.sex===+b.dataset.sex);
+      b.setAttribute('aria-pressed',String(c===body));
+      b.disabled=!c||reasons.has(c);
+      b.title=b.disabled?blockedText('体型 '+(+b.dataset.sex+1)+' ',reasons.get(c)||'整套')+'。':'';
+      if(b.disabled) message=b.title;
+    }
+    if(hiddenSingle(body,outfit)) message='机械四肢保留原貌。请切换种族查看这件外观。';
+    if(!message&&reasons.size) {
+      const [first]=reasons.keys();
+      const same=new Set(reasons.values()).size===1;
+      const races=new Set([...reasons.keys()].map(c=>c.raceId));
+      if(same&&races.size===1) message=blockedText(reasons.size===1?bodyName(first):first.name,reasons.get(first))+'。';
+      else if(same&&races.size*2===reasons.size) message=blockedText(races.size+' 个种族',reasons.get(first))+'，已标灰。';
+      else message='当前搭配有 '+reasons.size+' 种体型暂不可试穿，已标灰。';
+    }
+    const note=one('#wr-fit-note');
+    if(note.textContent!==message) note.textContent=message;
   }
   function controls() {
     const anim=operations.find(x=>x.id===state.action);
@@ -386,16 +494,15 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
   }
   async function refresh() {
     const current=++revision, body=character;
-    const choice=[], missing=[], hands=[];
-    for(const b of all('[data-sex]')) {
-      b.setAttribute('aria-pressed',String(body.sex===+b.dataset.sex));
-      b.disabled=!data.characters.some(c=>c.raceId===body.raceId&&c.sex===+b.dataset.sex);
-    }
+    const choice=[],hands=[];
     const selectedGear=gear();
+    if(blocked(body,selectedGear)) {fail(unavailable);return}
+    bodyControls(body,selectedGear);
     one('[data-clear-look]').disabled=!Object.keys(selectedGear).length;
     fields.get('副手').disabled=twoHanded(data.items[selectedGear.主手]);
     for(const [slot,select] of fields) {
       const id=Number(select.value);
+      select.dataset.worn=select.value;
       select.classList.toggle('wr-equipped',!!id);
       if(pane===1&&nohat.checked&&(isHand(slot)||slot==='头部')) continue;
       if(isHand(slot)) {
@@ -405,8 +512,7 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
       }
       if(id&&body.equipment[id]) choice.push(id);
       else {
-        if(id&&!body.hiddenSlots?.includes(slot)) missing.push(data.items[id].name);
-        if(slot==='胸部') choice.push(data.defaults.shirt);
+        if(slot==='胸部'&&!body.equipment[selectedGear.衬衣]) choice.push(data.defaults.shirt);
         if(slot==='腿部') choice.push(data.defaults.pants);
       }
     }
@@ -414,8 +520,9 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
     const notes=[];
     one('.wr-rule').textContent=body.hiddenSlots?.length?
       '机械四肢保留原貌，手套和鞋靴只保留选择，裤装仅显示腰胯及外层装饰。':'';
-    if(missing.length) notes.push(missing.join('、')+'暂未适配此体型，已保留选择。');
-    if(data.offers.find(o=>o.id===+preset.value)?.items.length>8) notes.push('套装含两款肩饰，可在肩部切换。');
+    const presetSlots=data.offers.find(o=>o.id===+preset.value)?.items.map(id=>data.items[id].slot)||[];
+    const alternatives=[...new Set(presetSlots.filter((s,i)=>presetSlots.indexOf(s)!==i))];
+    if(alternatives.length) notes.push('这套外观有多种款式，可在'+alternatives.join('、')+'切换。');
     if(fields.get('副手').disabled) notes.push('双手外观会占用副手。');
     one('.wr-note').textContent=notes.join('');
     busy.hidden=false;node.dataset.state='loading';
@@ -432,10 +539,13 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
       const details=await view.dress(body,choice.sort((a,b)=>data.items[a].layer-data.items[b].layer),next,hands,extension.refs);
       if(current!==revision)return;
       animation(details);previousCharacter=body.id;
+      if(!tried&&selectedGear.背部&&Object.keys(selectedGear).length===1) view.view('back');
       busy.hidden=true;node.dataset.state='ready';
       all('.wr-panel>section')[3].inert=false;
       one('[data-photo]').disabled=false;
       if(!tried) {tried=true;track('shop_try')}
+      if(manualBody===body.id&&renderedBody&&renderedBody!==body.id) track('shop_body');
+      renderedBody=body.id;manualBody=null;
       return true;
     } catch(e) { if(current===revision) {console.warn('试穿失败',e);fail()} }
   }

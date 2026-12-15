@@ -405,8 +405,9 @@ const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join"
   "decor_plan_create", "decor_plan_switch", "decor_plan_export_image",
   "tab_click", "font_apply_success", "raid_roster_apply", "home_banner_click", "home_banner_visible", "blue_news_interaction",
   "raid_review_entry", "raid_review_loaded", "raid_review_fight", "raid_review_copy",
-  "shop_visible", "shop_entry", "shop_month", "shop_detail", "shop_model",
-  "shop_try", "shop_save", "shop_share", "shop_receive", "shop_import"];
+  "shop_visible", "shop_entry", "shop_month", "shop_detail", "shop_model", "shop_demo",
+  "shop_try", "shop_body", "shop_save", "shop_share", "shop_receive", "shop_import",
+  "calendar_open", "calendar_month"];
 const TRACK_PAGE_RE = /^(decor|data|index:[a-z-]+)$/; // 任务书 #58-WP2-3：index 页签 key 放行连字符（修复 index:decor-plan PV 被吞）
 const TRACK_MAX_BODY_BYTES = 8 * 1024;   // body >8KB → 204 吞掉
 const TRACK_MAX_PROPS_BYTES = 2 * 1024;  // props 序列化 >2KB → 204 吞掉
@@ -1869,6 +1870,10 @@ const server = http.createServer(async (req, res) => {
         if (JSON.stringify(props).length > TRACK_MAX_PROPS_BYTES) return;
         if (body.event.startsWith('raid_review_')) {
           if (body.page !== (body.event === 'raid_review_entry' ? 'index:home' : 'index:raid-review')) return;
+          props = {};
+        }
+        if (body.event.startsWith('calendar_')) {
+          if (body.page !== 'index:home') return;
           props = {};
         }
         if (body.event.startsWith('shop_')) {

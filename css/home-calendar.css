@@ -1,0 +1,94 @@
+/* REQ-233 · One festival banner on the left. Keep the WB signature on the right. */
+#page-home .home-hero { position:relative }
+#page-home .home-hero:has(#calendarPanel:not([hidden])) { z-index:65 }
+#page-home [data-feast=winter] { --hc-tint:#1c474a; --hc-edge:#d9bd79 }
+#page-home [data-feast=hallow] { --hc-tint:#523354; --hc-edge:#fc9a3a }
+#page-home [data-feast=lunar] { --hc-tint:#732f32; --hc-edge:#f3c055 }
+#page-home [data-feast=love] { --hc-tint:#683449; --hc-edge:#ffafc7 }
+#page-home [data-feast=children] { --hc-tint:#29476c; --hc-edge:#ffca7a }
+#page-home [data-feast=spring] { --hc-tint:#355640; --hc-edge:#e8bfff }
+#page-home [data-feast=fire] { --hc-tint:#6b341e; --hc-edge:#ffab51 }
+#page-home [data-feast=brew] { --hc-tint:#523616; --hc-edge:#ffc156 }
+#page-home .home-hero[data-feast]::before {
+  border-color:color-mix(in srgb,var(--hc-edge) 56%,#13202a);
+  background:linear-gradient(108deg,var(--hc-tint),#1a232b 60%,color-mix(in srgb,var(--hc-tint) 50%,#131b24));
+}
+#page-home .home-hero[data-feast]::after { border-color:color-mix(in srgb,var(--hc-edge) 22%,transparent) }
+#page-home .hc-curtain { position:absolute; pointer-events:none; user-select:none }
+#homeCalendar { position:absolute; top:16px; right:25px; z-index:5; font-size:14px; text-align:left; line-height:1.5; color:var(--text-primary) }
+#homeCalendar [hidden],#homeCalendar[hidden] { display:none }
+#homeCalendar :is(button,select) {
+  border:1px solid transparent; background:none; color:var(--text-secondary); cursor:pointer;
+  padding:4px 8px; border-radius:5px; font:inherit; white-space:nowrap;
+}
+#homeCalendar #calendarToggle { display:flex; align-items:center; gap:6px; color:var(--gold); font-size:13px; padding:5px 8px }
+#homeCalendar .hc-link { display:inline-flex; align-items:center; gap:6px }
+#homeCalendar #calendarFeast { color:var(--text-secondary); padding-right:12px; margin-right:6px; border-right:1px solid #ffffff38 }
+#calendarFeast b { color:var(--hc-edge); font-weight:600 }
+#homeCalendar :is(button,select):is(:hover,:focus-visible,[aria-expanded=true]) { color:var(--gold); border-color:#8e7345; background:#262b30 }
+#homeCalendar :is(button,select):focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+#homeCalendar button:active { background:#4a3924 }
+#calendarPanel {
+  position:fixed; width:min(404px,calc(100vw - 20px)); padding:16px; border:1px solid #4d5359; border-radius:8px;
+  box-shadow:0 12px 36px #0009; background:var(--bg-card); display:flex; flex-direction:column; overflow:auto;
+  overscroll-behavior:contain;
+}
+#calendarPanel .hc-head { display:flex; gap:5px; align-items:center; margin-bottom:12px }
+#calendarPanel .hc-head strong { flex:1; white-space:nowrap; font:600 19px/1.35 var(--ws-book); color:var(--gold) }
+#calendarPanel .hc-head select { width:auto; padding:5px; font-size:13px; color:var(--text-primary); background:var(--bg-secondary); border-color:var(--border-color) }
+#calendarPanel [data-hide] { font-size:21px; line-height:1; padding:4px 5px }
+#calendarPanel .hc-months { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin-bottom:12px }
+#calendarPanel .hc-months button { background:#161c23; font-size:13px; padding:5px 0 }
+#calendarPanel .hc-months .hc-current { color:var(--gold) }
+#calendarPanel .hc-months button[aria-pressed=true] { color:#19170e; font-weight:700; background:var(--gold) }
+#calendarPanel .hc-events { padding:0; margin:0; min-height:80px; overflow-y:auto; max-height:330px; scrollbar-width:thin; overscroll-behavior:contain }
+#calendarPanel li {
+  display:flex; gap:10px; align-items:center; min-height:66px; padding:8px 2px;
+  border-top:1px solid #39434e; font-size:14px;
+}
+#calendarPanel li img,#calendarPanel .hc-mark { width:42px; height:42px; display:grid; place-items:center; color:var(--gold); object-fit:cover; flex:none }
+#calendarPanel li strong { font-size:14px; font-weight:600; display:block }
+#calendarPanel li div span,#calendarPanel small { color:var(--text-secondary); font-size:12px; font-variant-numeric:tabular-nums }
+#calendarPanel li strong .hc-theme-label { margin-left:8px; color:var(--gold); font-weight:400; white-space:nowrap }
+#calendarPanel li small { margin-left:auto; white-space:nowrap }
+#calendarPanel .hc-live small { color:#82dfad }
+#calendarPanel .hc-next small { color:#f4ca77 }
+#calendarPanel>small { border-top:1px solid #39434e; padding-top:10px }
+@media(min-width:769px) {
+  #page-home .home-hero:has(.hc-long:not([hidden])) { padding-inline-start:96px }
+  #page-home .home-hero:has(.hc-long:not([hidden])) .home-hero-sub p { max-width:40em }
+  #page-home .home-hero:has(.hc-long:not([hidden])) .home-hero-sub p:first-child { max-width:37em }
+  /* The last line ends ~41px above the box bottom. Offset the rod and the inset tip by 7px. */
+  #page-home .hc-curtain.hc-long {
+    left:-2px; top:-4px; width:94px; height:calc(100% - 34px);
+    filter:drop-shadow(0 2px 1px #060409d9) drop-shadow(-2px 6px 4px #03050bbd);
+    /* Keep the shadow inside the 96px flag gutter, clear of the first glyph. */
+    clip-path:inset(-10px -3px -18px -16px);
+  }
+  /* The inner frame is inset 6px on the right and 20px at the bottom. */
+  #page-home .home-hero[data-feast] .home-signature {
+    inset:auto 20px 34px auto;
+    transform:none;
+    filter:drop-shadow(0 2px 0 #060b10d9) drop-shadow(1px 4px 3px #02060ab3);
+  }
+}
+@media(max-width:768px) {
+  #page-home .home-hero[data-feast] { padding-top:76px; background:linear-gradient(180deg,color-mix(in srgb,var(--hc-tint) 55%,transparent),transparent) }
+  #page-home .hc-curtain.hc-long {
+    left:0; top:-2px; width:46px; height:74.75px; clip-path:inset(-6px -2px -4px -12px);
+    filter:drop-shadow(0 1px 1px #000b) drop-shadow(-1px 3px 2px #02040a99);
+  }
+  #page-home .home-hero[data-feast] .home-signature {
+    display:block; position:absolute; top:19px; right:6px; width:clamp(34px,10vw,46px);
+    height:auto; opacity:.45; pointer-events:none;
+  }
+  #page-home #homeCalendar { top:10px; inset-inline:0; width:fit-content; margin:auto }
+  #homeCalendar #calendarToggle { flex-direction:column; gap:2px }
+  #homeCalendar #calendarFeast { padding:0; margin:0; border:0; font-size:12px }
+}
+@media(max-width:400px) {
+  #calendarPanel { padding:12px }
+  #calendarPanel li { gap:6px }
+  #calendarPanel li img,#calendarPanel .hc-mark { width:30px;height:30px }
+  #calendarPanel .hc-head strong { font-size:16px }
+}

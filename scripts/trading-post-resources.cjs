@@ -15,7 +15,7 @@ const base = path.join(process.env.LOCALAPPDATA || os.homedir(),'WoWButler');
 const defaultRoot = path.join(base,'releases','trading-post-'+BUILD+'-'+SHA256.slice(0,12));
 
 function check(directory) {
-  const {dir,files,index} = readRelease(repo,directory);
+  const {dir,files,index,inventorySha256} = readRelease(repo,directory);
   const expected = new Set([INVENTORY,'models.json',...files.keys()]);
   let bytes = 0;
   function walk(sub) {
@@ -34,7 +34,7 @@ function check(directory) {
   }
   walk('');
   assert.equal(expected.size,0,'缺少文件 '+[...expected].slice(0,5).join(', '));
-  return {build:BUILD,files:files.size,bytes,inventorySha256:SHA256,modelsSha256:sha(index)};
+  return {build:BUILD,files:files.size,bytes,inventorySha256,modelsSha256:sha(index)};
 }
 
 function prepare(directory, link) {

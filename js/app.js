@@ -34,7 +34,8 @@ const releaseReviewRounds = { version: 'v3.9.3', date: '2026-12-15' };
 const releaseTradingPost = { version: 'v3.10.0', date: '2026-12-15' };
 const releaseTradingFix = { version: 'v3.10.1', date: '2026-12-15' };
 const releaseShopHeading = { version: 'v3.10.2', date: '2026-12-15' };
-const APP_VERSION = releaseShopHeading.version;
+const releaseShopArchive = { version: 'v3.10.3', date: '2026-12-16' };
+const APP_VERSION = releaseShopArchive.version;
 
 let appData = {
   members: [],
@@ -9233,6 +9234,16 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req233-signature',...releaseShopArchive,type:'improve',typeLabel:'功能优化',title:'调整首页节日横幅',summary:'八款手绘节日旗帜挂在横幅左侧。电脑端的旗尖与介绍末行对齐，投影留在旗帜下方，右下角保留 WB 水印。手机上显示短旗。',details:[]},
+  {id:'req233-calendar',...releaseShopArchive,type:'feature',typeLabel:'新增功能',title:'在首页查看国服活动日历',summary:'首页左侧织旗随游戏内节日更换。悬停或点开右上角的节日名称，就能看到「首页主题」对应的活动和起止时间，也能按月查暗月马戏团和时空漫游。',details:[]},
+  {id:'req231-fit-body',...releaseShopArchive,type:'improve',typeLabel:'功能优化',title:'商栈试穿按种族和体型开放',summary:'更多往期服饰可以试穿。当前搭配缺少可用外观的体型会显示为灰色，并说明原因。商栈月份也换上了四季手书。',details:[]},
+  {id:'bug151-feedback',...releaseShopArchive,type:'fix',typeLabel:'修复BUG',title:'统一顶栏问题反馈的字号',summary:'「问题反馈」与相邻的「更新日志」「网站管理」字号和行高一致。',details:[]},
+  {id:'req231-client-month',...releaseShopArchive,type:'refactor',typeLabel:'模块调整',title:'商栈按游戏内名称查找商品',summary:'优先显示国服客户端的物品名称，也可以按原资料名称搜索。尚未开售的月单会注明预告。',details:[]},
+  {id:'req231-toy-use',...releaseShopArchive,type:'feature',typeLabel:'新增功能',title:'商栈玩具增加使用说明',summary:'查看玩具的大图和绿色使用说明，四款阳伞按实际配色展示。虚灵幻化师可播放待机动作。',details:[]},
+  {id:'req231-archive-fits',...releaseShopArchive,type:'feature',typeLabel:'新增功能',title:'往期商栈开放更多角色试穿',summary:'两套薰衣草服饰和血红帝王蝶之翼等外观可以切换种族和体型，单独试穿背饰时先看背面。',details:[]},
+  {id:'req231-archive-clips',...releaseShopArchive,type:'improve',typeLabel:'功能优化',title:'往期商品清单补充动态预览',summary:'可直接在清单里看更多手持外观，查看详情时仍可手动旋转。',details:[]},
+  {id:'req231-archive-models',...releaseShopArchive,type:'fix',typeLabel:'修复BUG',title:'补齐一批往期商品的外观图和模型',summary:'紫罗兰暗月军马、珠光彩蝶和闪雾自由奔行者等坐骑可以查看 3D，原图载入失败时优先展示已核对的模型图或图标。',details:[]},
+  {id:'req229-archive-slots',...releaseShopArchive,type:'refactor',typeLabel:'模块调整',title:'试衣间增加腕部、战袍和衬衣',summary:'原有搭配和分享链接继续可用，新增部位也可随搭配一起保存。',details:[]},
   {id:'req231-preview-hint',...releaseShopHeading,type:'feature',typeLabel:'新增功能',title:'本月商栈增加外观提示',summary:'在首页就能看到当月是否有商品支持 3D 预览和多种族试穿。',details:[]},
   {id:'req231-home-action',...releaseShopHeading,type:'improve',typeLabel:'功能优化',title:'商栈标题栏只留「查看全部」',summary:'点击奖励或精选商品图片，仍能直接查看对应外观。',details:[]},
   {id:'req231-home-width',...releaseShopHeading,type:'fix',typeLabel:'修复BUG',title:'收起窄屏上另占一行的筛选入口',summary:'窄屏下隐藏外观提示，给商品卡片留出空间。',details:[]},

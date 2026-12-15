@@ -97,7 +97,9 @@ async function setLookup(source,audit) {
   const links = await read('TransmogSetItem');
   const items = await read('Item');
   const sparse = await read('ItemSparse');
-  const mods = await read('ItemModifiedAppearance');
+  // Inline IDs require scanning the table for every getRow. Index once before
+  // resolving hundreds of set pieces across multiple years.
+  const mods = (await read('ItemModifiedAppearance')).getAllRows();
   const byName = new Map(), bySet = new Map();
   const wanted = new Set(audit.filter(r=>r.status==='set-needs-components').map(r=>setName(r.name)));
   const setIds = new Set([...unlocked.values()].map(v=>v.setId));
@@ -110,7 +112,7 @@ async function setLookup(source,audit) {
     const id = link.TransmogSetID;
     if (!setIds.has(id)) continue;
     if (!bySet.has(id)) bySet.set(id,[]);
-    const mod = mods.getRow(link.ItemModifiedAppearanceID);
+    const mod = mods.get(link.ItemModifiedAppearanceID);
     const item = mod && items.getRow(mod.ItemID);
     bySet.get(id).push({itemId:mod?.ItemID, appearanceId:mod?.ItemAppearanceID,
       name:mod && sparse.getRow(mod.ItemID)?.Display_lang, part:slots[item?.InventoryType]});
@@ -192,7 +194,7 @@ function publish(file,json) {
   fs.writeFileSync(tmp,JSON.stringify(json),{flag:'wx'});
   fs.renameSync(tmp,dest);
 }
-module.exports = {prepare,publish,root};
+module.exports = {prepare,publish,root,setLookup,slots};
 if (require.main===module) openLocal().then(prepare).then(data=>{
   console.log(data.entries.length,'entries',data.offers.length,'offers',data.rows.length,'pieces');
   if (process.argv.includes('--write')) publish('inputs.json',data);

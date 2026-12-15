@@ -1,7 +1,7 @@
 // On-demand retail preview. A single clock drives the avatar and optional light layers.
-import {createMotion} from './motion.js';
-import {paintCustom,switchTexture} from './custom.js';
-import {makeEffects} from './effects.js';
+import {createMotion} from './motion.js?v=20261216.240';
+import {fetchPreview,paintCustom,switchTexture} from './custom.js?v=20261216.240';
+import {makeEffects} from './effects.js?v=20261216.240';
 import * as T from '/js/vendor/three-r180/three.module.js';
 import { GLTFLoader } from '/js/vendor/three-r180/GLTFLoader.js';
 import { OrbitControls } from '/js/vendor/three-r180/OrbitControls.js';
@@ -29,7 +29,7 @@ function wardrobeAssets(signal) {
     const key=name+copy;
     if(!cache.has(key)) {
       const task=(async()=>{
-        const response=await fetch(asset(name),{signal});
+        const response=await fetchPreview(asset(name),signal);
         if(!response.ok) throw Error('Missing preview '+name);
         if(name.endsWith('.json')) return response.json();
         if(name.endsWith('.glb')) {
@@ -240,7 +240,10 @@ export function createFittingView(host,signal,onLost,state) {
     if(rig&&!actions.some(a=>a.id===state.action)) state.action='stand';
     extras=mounts.map((root,i)=>({...info[i],root}));
     const overrides=new Map(), hide=new Set(outfit.flatMap(x=>x.hide||[]));
-    for(const item of outfit) for(const geo of item.shapes) overrides.set(Math.floor(geo/100),geo);
+    for(const item of outfit) for(const geo of item.shapes) {
+      if(!sections.some(section=>section.geo===geo)) throw Error('角色与服装预览版本不匹配');
+      overrides.set(Math.floor(geo/100),geo);
+    }
     const meshes=[];
     body.traverse(o=>{if(o.isMesh) meshes.push(o)});
     const source=maps[1]||meshes.find(o=>{

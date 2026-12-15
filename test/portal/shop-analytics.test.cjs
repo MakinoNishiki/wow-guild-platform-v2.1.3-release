@@ -10,7 +10,8 @@ const root = path.resolve(__dirname, '../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const admin = crypto.randomUUID();
 const home = 'index:home', shop = 'index:trading-post';
-const actions = ['shop_month','shop_detail','shop_model','shop_try','shop_save','shop_share','shop_receive','shop_import'];
+const actions = ['shop_month','shop_detail','shop_model','shop_demo','shop_try','shop_body','shop_save','shop_share','shop_receive','shop_import'];
+const calendar = ['calendar_open','calendar_month'];
 const targets = ['all','reward','pick','return','3d','try'];
 
 function routes(proxyToSupabase) {
@@ -43,7 +44,8 @@ async function sample() {
   };
   await track('shop_visible',home);
   for (const target of targets) await track('shop_entry',home,{target});
-  for (const event of actions) await track(event);
+  for (const event of actions) await track(event,shop,{race:31,body:'31-1'});
+  for (const event of calendar) await track(event,home,{month:'2026-10',holiday:'test'});
   await track('shop_model');
   await track('page_view',home);
   await track('page_view');
@@ -54,16 +56,22 @@ async function sample() {
   await track('shop_entry',shop,{target:'all'});
   for (const target of ['url',null,{},['all']]) await track('shop_entry',home,{target});
   for (const event of actions) await track(event,home);
+  for (const event of calendar) await track(event,shop);
+  for (const event of [...calendar,'shop_body']) await track(event,event==='shop_body'?shop:home,{extra:'x'.repeat(2048)});
+  await track('calendar_unknown',home);
   await track('shop_unknown');
   // /api/track 先返回 204，等待稍后的转发操作。
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(rows.length,21);
+  assert.equal(rows.length,25);
+  for (const event of [...calendar,'shop_body']) {
+    assert.deepEqual(rows.filter(r=>r.event===event).map(r=>r.page),[event==='shop_body'?shop:home]);
+  }
   assert.deepEqual(rows.filter(r=>r.event==='shop_entry').map(r=>r.props),targets.map(target=>({target})));
   assert.ok(rows.every(r=>r.event==='shop_entry' || !Object.keys(r.props).length));
   return rows;
 }
 
-test('商栈采集只接收约定页面和入口，重复查看计次，不存角色与搭配内容', sample);
+test('商栈和日历只接收约定页面和入口，拒绝超限参数，不存角色、搭配和日历选择', sample);
 
 test('商栈采集经 SQL 33、70、69 到网站管理，页面、日期及本人筛选生效',
   {skip:!process.env.WB_PGLITE_PATH && '设置 WB_PGLITE_PATH 运行内存数据库和浏览器验证'},async t=>{
@@ -121,24 +129,40 @@ test('商栈采集经 SQL 33、70、69 到网站管理，页面、日期及本�
   const panel = page.getByRole('region',{name:'商栈统计'});
   const rows = () => panel.locator('dl > div').count();
   const count = name => panel.locator('dl > div').filter({hasText:name}).locator('dd').innerText();
+  const top = page.getByRole('region',{name:'事件 TOP'});
+  const checkActions = async (profile,bodyCount) => {
+    for (const [event,label,n] of [
+      ['calendar_open','打开活动日历',profile===shop?0:1],
+      ['calendar_month','切换日历月份',profile===shop?0:1],
+      ['shop_body','切换试穿种族或体型',profile===home?0:bodyCount]
+    ]) {
+      const row=top.locator('tr:has(span[title="'+event+'"])');
+      assert.deepEqual(await row.locator('td').allTextContents(),n?[label,String(n)]:[],event);
+    }
+  };
   const query = async filter=>{
     await page.locator('#anxPage').selectOption(filter);
     await Promise.all([page.waitForResponse(r=>r.url().endsWith(summary)),page.locator('#anxQueryBtn').click()]);
     await page.waitForFunction(()=>!anxState.loading);
   };
   await panel.waitFor();
-  assert.equal(await rows(),10);
+  assert.equal(await rows(),12);
+  await checkActions('index',1);
+  assert.equal(await count('切换种族或体型'),'1');
   assert.match(await panel.innerText(),/2 PV.*1 UV/);
   assert.equal(await count('入口'),'6');
   assert.equal(await count('3D'),'2');
+  assert.equal(await count('播放展示视频'),'1');
   assert.equal(await count('保存'),'2');
   await page.getByRole('button',{name:'近3天',exact:true}).click();
   await query('index');
   assert.equal(await count('保存'),'1');
   await query(home);
   assert.equal(await rows(),2);
+  await checkActions(home,1);
   await query(shop);
-  assert.equal(await rows(),8);
+  assert.equal(await rows(),10);
+  await checkActions(shop,1);
   assert.equal(await count('详情'),'1');
   await page.locator('#anxExcludeSelf').uncheck();
   await query(shop);
@@ -158,13 +182,17 @@ test('商栈采集经 SQL 33、70、69 到网站管理，页面、日期及本�
     for(const row of live) await ingest('/api/track',row);
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(captured.length,live.length);
+    assert.ok(captured.filter(r=>calendar.includes(r.event)||r.event==='shop_body').every(r=>!Object.keys(r.props).length));
     for (const row of captured) {
       await db.query('INSERT INTO analytics_events(event,page,vid,props) VALUES($1,$2,$3,$4)',
         [row.event,row.page,row.vid,JSON.stringify(row.props)]);
     }
     await query('index');
-    assert.match(await panel.innerText(),/6 PV.*1 UV/);
-    for(const [name,n] of [['曝光',1],['入口',1],['月单',3],['详情',3],['3D',1],['试衣间',3],['保存',2],['复制',1],['应用搭配',1],['手动',1]]) {
+    await checkActions('index',2);
+    assert.equal(await count('切换种族或体型'),'2');
+    const demos=Number(live.some(row=>row.event==='shop_demo'));
+    assert.match(await panel.innerText(),demos?/7 PV.*1 UV/:/6 PV.*1 UV/);
+    for(const [name,n] of [['曝光',1],['入口',1],['月单',3],['详情',3+demos],['3D',1],['播放展示视频',demos],['试衣间',3],['保存',2],['复制',1],['应用搭配',1],['手动',1]]) {
       assert.equal(await count(name),String(n),name);
     }
     assert.ok(await panel.evaluate(el=>el.scrollHeight<=el.clientHeight));

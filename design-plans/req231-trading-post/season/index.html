@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商栈月历 · 四季字样评审</title>
+<link rel="stylesheet" href="/css/main.css">
+<link rel="stylesheet" href="/css/trading-post-home.css">
+<link rel="stylesheet" href="./season.css?v=2">
+<script defer src="/js/tradingPostPicks.js"></script>
+<script defer src="/js/tradingPostHome.js"></script>
+<script defer src="./season.js?v=2"></script>
+</head>
+<body>
+<main>
+  <header><img src="/assets/brand/favicon-32.png" width="30" height="30" alt=""><strong>魔兽管家</strong><span>商栈设计预览</span><a href="/trading-post/#shop/2026-09/212524">查看玩具详情 ›</a></header>
+  <div class="lead"><h1>商栈四季字样</h1><p>选一个日期，在下方查看首页效果。</p></div>
+  <div id="sheet" aria-label="四款日期样式"></div>
+  <div class="chooser">
+    <strong>首页原位预览</strong>
+    <div id="styles" role="group" aria-label="对比同一个月的四款字样"></div>
+    <span id="selection" aria-live="polite"></span>
+    <label class="guide"><input id="guides" type="checkbox"> 对齐参考线</label>
+    <label>切换月份 <select id="choose" aria-label="切换月份"></select></label>
+  </div>
+  <div id="page-home" class="active">
+    <section id="homeTradingPost" aria-labelledby="homeTradingPostTitle">
+      <div class="tp-heading"><h2 id="homeTradingPostTitle">本月商栈</h2></div>
+    </section>
+  </div>
+  <footer>仅预览标题样式，商品沿用本月清单。<a href="/#/home">对照当前首页 ›</a></footer>
+</main>
+</body>
+</html>

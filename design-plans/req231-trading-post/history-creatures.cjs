@@ -13,7 +13,7 @@ const cache = path.join(out,'texture');
 const write = process.argv.includes('--write');
 // Reviewed M2s where an additive pass draws real body geometry, not a flare
 // billboard. Retain those parts with their own alpha in the static preview.
-const additiveBody = new Set([3747331,4777667,4631092,7851766,326934,1367053]);
+const additiveBody = new Set([3747331,4777667,4631092,7851766,326934,1367053,796750]);
 
 // [WDC5 layout, ID column (-1 for external), count, named columns, array sizes,
 //  relationship]. Only these columns enter the join. Check against all five
@@ -62,7 +62,7 @@ function unique(values, reason) {
   return [...ids][0];
 }
 
-function resolve(db,id,type) {
+function resolve(db,id,type,variant) {
   const spells = new Set();
   for (const link of db.ItemXItemEffect.values()) {
     if (link.item===id) spells.add(db.ItemEffect.get(link.effect)?.spell);
@@ -73,10 +73,13 @@ function resolve(db,id,type) {
   const entry = unique([...list.values()].filter(x=>spells.has(x.spell)),'unresolved-summon');
   const links = isMount ? [...db.MountXDisplay.values()].filter(x=>x.mount===entry.ID)
     : [...db.CreatureXDisplayInfo.values()].filter(x=>x.creature===entry.creature);
-  if (isMount && links.length && links.every(x=>x.condition)) {
+  if (variant) {
+    assert(isMount && links.some(x=>x.display===variant.display && x.condition===variant.condition),
+      'unknown conditional appearance');
+  } else if (isMount && links.length && links.every(x=>x.condition)) {
     throw Error('conditional-mount: '+links.map(x=>x.display+'@'+x.condition).join(','));
   }
-  const display = unique(links.map(x=>x.display),'unresolved-display');
+  const display = variant ? variant.display : unique(links.map(x=>x.display),'unresolved-display');
   if (!isMount) {
     const ids = db.Creature.get(entry.creature)?.displays || [];
     assert.equal(unique(ids.filter(Boolean),'pet-variants'),display,'pet-display-mismatch');
@@ -88,7 +91,12 @@ function resolve(db,id,type) {
   // Same geoset selection as the local wow.export DBCreatures and tab_creatures.
   const sections = model.geo ? [...db.CreatureDisplayInfoGeosetData.values()]
     .filter(x=>x.display===display).map(x=>(x.index+1)*100+x.value) : null;
-  return {id,spell:entry.spell,entry:entry.ID,display,modelId:model.file,colors:appearance.colors,sections};
+  const look = {id,spell:entry.spell,entry:entry.ID,display,modelId:model.file,colors:appearance.colors,sections};
+  if (variant) {
+    look.approximation = 'conditional-appearance';
+    look.variants = links.map(x=>[x.display,x.condition]);
+  }
+  return look;
 }
 
 async function geometry(source, look) {
@@ -106,6 +114,13 @@ async function geometry(source, look) {
   for (const [i,section] of skin.subMeshes.entries()) {
     const {submeshID:geo,triangleStart:start,triangleCount:count} = section;
     if (!count) continue;
+    // CN 12.1.7.71423. The first 13 sections are spawn effects around
+    // the pet. In the bind pose they dwarf the actual body (sections 13–17).
+    if (look.modelId===5770793 && i<13) {
+      assert.equal(skin.subMeshes.length,18);
+      look.approximation='skip-spawn-effects';
+      continue;
+    }
     if (sections ? geo>0 && geo<900 && !sections.includes(geo) : geo%10!==0 && geo%100!==1) continue;
     let base = false;
     for (const unit of skin.textureUnits.filter(u=>u.skinSectionIndex===i)) {
@@ -118,6 +133,12 @@ async function geometry(source, look) {
       // The crab applies its colour as an alpha overlay over layer 0.
       if (base && !(unit.materialLayer===1 && blend===2 && kind>=11 && kind<=14)) continue;
       const id = kind===0 ? model.textures[slot].fileDataID : colors[kind-11];
+      // Only the two translucent effect passes of this mount have an
+      // unbound texture slot. A missing body texture remains a hard failure.
+      if (look.modelId===985565 && (i===2||i===4) && !id && kind===11 && blend===2) {
+        look.approximation='skip-empty-vfx';
+        continue;
+      }
       assert(id,'missing-texture');
       const indices = skin.triangles.slice(start,start+count).map(n=>skin.indices[n]);
       assert(indices.length===count && count%3===0,'invalid-skin');
@@ -234,4 +255,5 @@ async function main() {
   }
   console.log(rows.length,'historical listings,',seen.size,'distinct products,',audit.length,'total checks');
 }
+module.exports={tables,resolve,geometry,staticGlow};
 if(require.main===module) main().catch(e=>{console.error(e);process.exitCode=1});

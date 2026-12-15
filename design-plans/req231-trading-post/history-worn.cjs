@@ -50,7 +50,8 @@ function coveredBySet({row,display,skin,type,standard},fit,items,clothes) {
   return regions.every(id=>drawn.has(id));
 }
 
-async function fitter(source,data) {
+async function fitter(source,data,outputDir=root,body=0) {
+  const cache = path.join(outputDir,'texture');
   const base = read(path.join(path.dirname(target),'base.json'));
   const start = read(target);
   const {clothes,rows} = data;
@@ -59,7 +60,7 @@ async function fitter(source,data) {
     assert(start.items[id].base);
     clothes.items[id] = start.items[id];
   }
-  const ch = base.characters.find(c=>c.raceId===1 && c.sex===0);
+  const ch = base.characters.find(c=>c.raceId===1 && c.sex===body);
   const {raceId,sex} = ch;
   const layout = clothes.layouts[ch.layoutId];
   assert.deepEqual({width:layout.width,height:layout.height},ch.materials[1]);
@@ -128,7 +129,7 @@ async function fitter(source,data) {
     sections.forEach((s,i)=>{ if (s.type===2) group.parts[i].id=cape; });
     const bytes = await packStaticGroups(source,[group,...groups],cache);
     assert(bytes.toString('ascii',0,4)==='glTF' && bytes.readUInt32LE(8)===bytes.length);
-    const dest = path.join(root,offer.id+'.glb'), tmp = dest+'.'+process.pid+'.tmp';
+    const dest = path.join(outputDir,offer.id+'.glb'), tmp = dest+'.'+process.pid+'.tmp';
     if (!fs.existsSync(dest) || !fs.readFileSync(dest).equals(bytes)) {
       fs.writeFileSync(tmp,bytes,{flag:'wx'});
       fs.renameSync(tmp,dest);
@@ -196,4 +197,5 @@ async function main() {
   assert(n>0);
   snapshot(data);
 }
+module.exports={fitter,allowedSections,coveredBySet};
 if (require.main===module) main().catch(err=>{console.error(err);process.exitCode=1});

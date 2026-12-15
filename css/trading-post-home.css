@@ -12,10 +12,22 @@
   container:trading-home / inline-size;
 }
 #homeTradingPost .tp-heading { display:contents }
-#homeTradingPost h2 { display:flex; align-items:center; gap:10px; font:600 19px/1.36 var(--ws-book); color:var(--text-primary) }
+#homeTradingPost h2 { white-space:nowrap; display:flex; align-items:center; gap:10px; font:600 19px/1.36 var(--ws-book); color:var(--text-primary) }
 #homeTradingPost h2::before { content:""; width:3px; height:17px; border-radius:2px; background:var(--gold) }
 #homeTradingPost a { text-decoration:none; color:var(--gold) }
+#homeTradingPost .tp-all { white-space:nowrap }
 #homeTradingPost .tp-month { color:var(--tp-soft); font-size:13px }
+#homeTradingPost .tp-script {
+  position:relative; isolation:isolate; display:inline-flex; align-items:center; height:1.36em; white-space:nowrap;
+  font:italic 700 19px/1.36 Georgia,KaiTi,"Kaiti SC",serif; text-shadow:0 1px var(--tp-deep); letter-spacing:.015em;
+}
+#homeTradingPost .tp-script.spring { color:#ffafcd; --tp-deep:#671f49 }
+#homeTradingPost .tp-script.summer { color:#8aefad; --tp-deep:#105345 }
+#homeTradingPost .tp-script.autumn { color:#ffad59; --tp-deep:#773017 }
+#homeTradingPost .tp-script.winter { color:#f6fbff; --tp-deep:#37577f }
+#homeTradingPost .tp-script > span { position:relative; top:-.06em; margin-right:.18em; word-spacing:-.025em }
+#homeTradingPost .tp-paint { flex:none; width:1.46em; max-height:100%; margin-right:.27em }
+#homeTradingPost .tp-swash { position:absolute; z-index:-1; width:46%; height:.23em; left:1.73em; bottom:0; opacity:.68 }
 #homeTradingPost a[data-shop-entry=all] { grid-area:1/4; padding-block:7px; font-size:13px; font-weight:600 }
 #homeTradingPost a[data-shop-entry=all]::after { content:"›"; margin-left:6px; font-size:17px; line-height:1; vertical-align:-1px }
 #homeTradingPost .tp-hint { grid-area:1/3; display:flex; align-items:center; justify-content:flex-end; gap:14px; font-size:13px; color:var(--tp-soft) }
@@ -52,9 +64,13 @@
   #homeTradingPost .tp-shelf { grid-template-columns:minmax(0,1fr); gap:10px }
   #homeTradingPost .tp-reward { min-height:170px }
 }
+@container trading-home (min-width:566px) and (max-width:610px) {
+  #homeTradingPost .tp-hint { font-size:12px; gap:8px }
+}
 @container trading-home (max-width:565px) {
   #homeTradingPost h2 { font-size:16px; gap:6px }
   #homeTradingPost .tp-month,#homeTradingPost a[data-shop-entry=all] { font-size:12px }
+  #homeTradingPost .tp-script { font-size:16px }
   #homeTradingPost .tp-reward { padding:16px; min-height:160px }
   #homeTradingPost .tp-copy h3 { font-size:18px }
   #homeTradingPost .tp-copy small,#homeTradingPost .tp-copy p { font-size:12px }
@@ -69,6 +85,12 @@
   #homeTradingPost .tp-first,#homeTradingPost .tp-returned { padding:1px 4px }
   #homeTradingPost .tp-hint { display:none }
 }
+@container trading-home (max-width:310px) {
+  #homeTradingPost h2,#homeTradingPost .tp-script { font-size:15px }
+  #homeTradingPost .tp-script > span { word-spacing:-.21em; margin-right:0 }
+  #homeTradingPost .tp-paint { width:1.24em; margin-right:.15em }
+  #homeTradingPost a[data-shop-entry=all]::after { display:none }
+}
 @container trading-home (max-width:303px) {
   #homeTradingPost .tp-picks { gap:6px; --tp-pad:5px }
   #homeTradingPost .tp-pick small { gap:2px }
@@ -78,4 +100,7 @@
 }
 @media(max-width:620px) {
   #homeTradingPost { gap:6px 10px; margin-block:16px }
+}
+@media(max-width:372px) {
+  #homeTradingPost { column-gap:4px }
 }

@@ -71,6 +71,34 @@
     } catch { /* Use a local poster when possible. */ }
     return '';
   }
+  // Four seasons, with lightweight original line art from the approved B proof.
+  const palette=['spring','summer','autumn','winter'];
+  const season=m=>Math.floor((m%12)/3+3)%4;
+  const six=(step,n,shape)=>Array.from({length:n},(_,i)=>'<g transform="rotate('+i*step+' 16 16)">'+shape+'</g>').join('');
+  const bloom=six(72,5,'<path d="M16 17C10 13 7 6 13 3L16 5 18 2Q27 6 16 17" fill="#ffb3cd"/><path d="M16 16Q11 8 14 7L16 9 18 6Q21 11 16 16" fill="#f26f97"/><path d="M16 14V9" stroke="#ffe6bc" stroke-width=".9"/>')+
+    '<circle cx="16" cy="16" r="3.2" fill="#ffcc66"/><circle cx="15" cy="15" r="1.7" fill="#fff5c8"/>';
+  const maple='<path d="M15 25L3 26 5 23 0 16 6 17 5 11 12 16 9 5 14 7 16 0 19 7 23 4 21 16 27 10 26 17 32 15 27 23 29 26 17 25Z" fill="#ff9f32"/><path d="M16 25V2L19 10 22 6 19 19 29 16 25 21 27 24Z" fill="#ed5530"/><path d="M16 31V10M16 23L7 18M16 23L24 18" stroke="#ffe490" fill="none" stroke-width="1.5"/>';
+  const ring='<circle cx="16" cy="16" r="11" fill="none" stroke="#b34339" stroke-width="9"/><circle cx="16" cy="15" r="11" fill="none" stroke="#f5f4e5" stroke-width="8"/><circle cx="16" cy="15" r="11" fill="none" stroke="#ff6c45" stroke-width="8" stroke-dasharray="8.64 8.64"/><path d="M12 4Q5 6 4 13M20 4Q24 5 26 10" fill="none" stroke="white" stroke-linecap="round" stroke-width="2"/>';
+  const crystal=six(60,6,'<path d="M16 16V1M12 5L16 9 20 5M13 12L16 14 19 12" fill="none" stroke="#b3e1ff" stroke-width="1.8" stroke-linecap="round"/>')+'<circle cx="16" cy="16" r="3" fill="#fff"/>';
+  const symbols=[bloom,ring,maple,crystal];
+  const group=(i,x,y,scale,angle=0)=>'<g transform="translate('+x+' '+y+') rotate('+angle+') scale('+scale+') translate(-16 -16)">'+symbols[i]+'</g>';
+  const paintings=[
+    '<path d="M2 31Q16 24 33 6M16 23L14 11M20 20L33 17" stroke="#c18762" stroke-width="2" fill="none"/><path d="M13 25Q6 12 0 18Q4 25 13 25M23 19Q35 21 36 11Q29 10 23 19" fill="#81c878"/>'+group(0,27,9,.54,27)+group(0,11,14,.42,-8)+group(0,21,21,.76,14),
+    '<g transform="rotate(-16 16 18)"><ellipse cx="15" cy="20" rx="15" ry="6" fill="#be6923"/><ellipse cx="15" cy="18.5" rx="15" ry="6" fill="#ffdf84"/><path d="M6 18Q5 5 13 5Q23 4 24 17Q17 22 6 18" fill="#ffb637"/><path d="M7 13Q15 16 23 11L24 16Q16 21 6 16Z" fill="#1fbc99"/><path d="M9 10Q12 5 17 7" fill="none" stroke="#fff2a9" stroke-width="2"/></g>'+group(1,27,22,.62,23),
+    '<path d="M4 11Q15 21 28 11L29 17 15 23 12 31 5 29 9 20 3 18Z" fill="#bd3826"/><path d="M10 18L8 27 13 29 15 19 24 28 29 24 20 16" fill="#ff6741"/><path d="M10 22L14 24M8 25L13 27M21 24L26 20M23 26L28 22" stroke="#ffe091" stroke-width="1.8"/>'+group(2,19,11,.76,19)+group(2,5,16,.34,-45),
+    '<path d="M13 21L4 16M27 21L33 16" stroke="#c4814d" stroke-width="2"/><ellipse cx="18" cy="24" rx="10" ry="8" fill="#b5d9ef"/><circle cx="17" cy="23" r="8" fill="#fbffff"/><path d="M10 17Q17 20 24 16M21 18L25 26" stroke="#ed4b39" stroke-width="3.6"/><circle cx="17" cy="12" r="7" fill="#fafbff"/><path d="M14 13L5 15 14 16" fill="#ff8b32"/><path d="M9 10Q15 -3 24 4L26 10Z" fill="#e9534b"/><path d="M10 9Q18 6 25 10" stroke="#c5edff" stroke-width="3" fill="none"/><g fill="#1c2a42"><circle cx="14" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="17" cy="23" r="1.2"/><circle cx="17" cy="27" r="1.2"/></g><circle cx="25" cy="3" r="2.6" fill="white"/>'+group(3,31,13,.34,25)
+  ];
+  function seasonDate(key) {
+    const m=Number(key.slice(5)),i=season(m);
+    const stamp=node('time','tp-month tp-script '+palette[i]);
+    stamp.dateTime=key;
+    stamp.innerHTML='<svg aria-hidden="true" class="tp-paint" viewBox="0 0 38 34">'+paintings[i]+'</svg>'+
+      '<span></span><svg aria-hidden="true" class="tp-swash" viewBox="0 0 118 10" fill="currentColor"><path d="M0 7Q53 -2 118 4Q51 2 9 10L19 6Z"/><path d="M85 6L98 8 114 5Z"/></svg>';
+    stamp.querySelector('span').textContent=key.slice(0,4)+' 年 '+m+' 月';
+    return stamp;
+  }
+  const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
+  let shownBeforeStart=false;
   function render(key, data, assets) {
     const ids = field => new Set(Array.isArray(assets?.[field]) ? assets[field].filter(Number.isSafeInteger) : []);
     const models = ids('ids'), posters = ids('posters'), clips = ids('clips'), fitting = ids('tryOn');
@@ -111,7 +139,9 @@
     const copy = node('div','tp-copy'), gift = node('small');
     gift.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M2 8h20v5H2zM4 13v8h16v-8M12 8v13M12 8C11 1 5 1 5 5c0 2 3 3 7 3s7-1 7-3c0-4-6-4-7 3Z"/></svg>';
     gift.append('旅行者日志奖励');
-    copy.append(gift,node('h3','',label(reward)),node('p','','填满本月进度条即可领取'),node('span','','查看外观 →'));
+    shownBeforeStart=data.startsOn>today()?data.startsOn:null;
+    const note=data.provisional?'国服供应待核，以游戏内为准':shownBeforeStart?data.availableFrom:'填满本月进度条即可领取';
+    copy.append(gift,node('h3','',label(reward)),node('p','',note),node('span','',hasArtwork(reward)||reward.image?'查看外观 →':'查看详情 →'));
     hero.append(artwork(reward),copy);
     row.append(hero);
     const picks = node('div','tp-picks');
@@ -131,7 +161,8 @@
     if (shortcuts.some(([key]) => key === '3d')) previews.push(' 3D 预览');
     if (shortcuts.some(([key]) => key === 'try')) previews.push('多种族试穿');
     const heading = root.querySelector('h2');
-    const date = node('small','tp-month',key.slice(0,4)+' 年 '+Number(key.slice(5))+' 月');
+    heading.textContent=shownBeforeStart?'商栈预告':'本月商栈';
+    const date=seasonDate(key);
     root.replaceChildren(heading,date);
     if (previews.length) root.append(node('span','tp-hint','部分商品支持'+previews.join('和')));
     root.append(link('all',path,'查看全部'),row);
@@ -143,6 +174,7 @@
     return response.json();
   }
   function fallback() {
+    root.querySelector('h2').textContent='本月商栈';
     root.replaceChildren(root.querySelector('h2'),node('small','tp-month','本月清单待更新'),link('all','','查看往期'));
   }
   async function load(key) {
@@ -169,7 +201,7 @@
     if (!page.classList.contains('active')) seen = false;
     if (!active()) { pause(); return; }
     const key = current();
-    if (displayed && displayed !== key) {
+    if (displayed && (displayed !== key || shownBeforeStart && today()>=shownBeforeStart)) {
       stopWatching();
       displayed = null;
       fallback();

@@ -22,7 +22,7 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
   }
   // Scan literal names in the public clients. Dynamic names still need scenario tests.
   const clients = ['js/app.js','js/auth-email/view.js','js/blueNews.js','js/decorData.js',
-    'js/personAttendance.js','js/portalHome.js','js/tradingPostHome.js','js/raidReview.js',
+    'js/personAttendance.js','js/portalHome.js','js/tradingPostHome.js','js/raidReview.js','js/homeCalendar.js',
     'js/track.js','font-manager/font-install-panel.js','design-plans/req219-tactics/roster-import.js',
     'design-plans/req231-trading-post/shop.js','design-plans/req229-dressing-room/room.js',
     'design-plans/req229-dressing-room/looks.js'];

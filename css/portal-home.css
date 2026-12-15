@@ -1,7 +1,8 @@
 /* Homepage and navigation for the main application. */
 #mainContent[data-page="home"] > .topbar {display:none}
 #homeCampaigns,#homeNews {max-width:960px;margin-inline:auto}
-.ia-top-right .portal-service {color:var(--text-secondary);font-size:13px;text-decoration:none;padding:5px 7px;white-space:nowrap}
+.ia-top-right .portal-service,.ia-top-right .fb-btn {font:inherit;font-size:13px;line-height:1.5;white-space:nowrap}
+.ia-top-right .portal-service {color:var(--text-secondary);text-decoration:none;padding:5px 7px}
 .ia-top-right .portal-service:is(:hover,:focus-visible,[aria-current]) {color:var(--gold)}
 #portalAdminEntry[hidden],#homeModules[hidden],#homeModules>[hidden]{display:none}
 .portal-admin-back{display:inline-block;margin-bottom:14px;color:var(--gold)}

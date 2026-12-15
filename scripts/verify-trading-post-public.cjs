@@ -1,12 +1,13 @@
 // BUG-150. No authentication or tracking. GET public files only.
 // node scripts/verify-trading-post-public.cjs [--media-only] [--port 55751]
 // node scripts/verify-trading-post-public.cjs --offline
+// node scripts/verify-trading-post-public.cjs --expanded --port 55756
 'use strict';
 const assert = require('node:assert/strict');
 const {createHash} = require('node:crypto');
 const {parseArgs} = require('node:util');
 const {values} = parseArgs({ options:{
-  port:{type:'string'}, 'media-only':{type:'boolean'}, offline:{type:'boolean'}
+  port:{type:'string'}, 'media-only':{type:'boolean'}, offline:{type:'boolean'}, expanded:{type:'boolean'}
 }});
 if (values.port !== undefined) assert(/^\d{1,5}$/.test(values.port) && +values.port>0 && +values.port<=65535);
 const base = (values.port ? 'http://127.0.0.1:'+values.port : 'https://wow.ddctl.com')+'/trading-post/';
@@ -55,6 +56,8 @@ async function read(name, range=false) {
     await res.body?.cancel();
     throw Error(name+' HTTP '+res.status);
   }
+  if(name.startsWith('calendar/'))assert.match(res.headers.get('content-type')||'',/^image\/webp\b/,name);
+  if(name.startsWith('data/'))assert.match(res.headers.get('content-type')||'',/^application\/json\b/,name);
   if(range) {
     assert.match(res.headers.get('content-range')||'',/^bytes 0-15\/307648$/);
     assert.match(res.headers.get('content-type')||'',/^video\/mp4/);
@@ -67,7 +70,14 @@ async function media() {
   const counts=['ids','posters','icons','tryOn','clips','pastIcons','archive'].map(k=>index[k]?.length);
   assert(counts.every(n=>n>0),'外观清单缺失或为空 '+JSON.stringify(counts));
   // Pin the approved release, including the exact association of appearance and item IDs.
-  assert.equal(sha(bytes),'922cd932c8abdcd0bbcf1c143063dd575103cf5ac61e88ccfcdf09a67b4d7369','外观清单与核准版本不同');
+  assert.equal(sha(bytes),values.expanded?'6512d5ad680ac62a5f261aca036e1d1c026f2f239d899f82de6c57b1a7e28e4c':
+    '922cd932c8abdcd0bbcf1c143063dd575103cf5ac61e88ccfcdf09a67b4d7369','外观清单与核准版本不同');
+  if(values.expanded) {
+    counts.push(...['matches','toys','restricted','clientRows'].map(k=>index[k]?.length));
+    assert.deepEqual(counts,[1172,1176,954,1029,438,622,1170,36,10,76,24]);
+    assert(index.restricted.every(id=>index.tryOn.includes(id)),'部分体型商品缺少试穿入口');
+    for(const id of [190095,241644,221832])assert(index.restricted.includes(id),'缺少部分体型标记 '+id);
+  }
   assert(index.tryOn.includes(249745)&&index.ids.includes(249737)&&index.clips.includes(248733));
   const samples={
     'models/249737.glb':'d497f3e8d75270e6dee53f51dda73a44f9c058941aa6779646f74883c51578cb',
@@ -76,10 +86,31 @@ async function media() {
     'wardrobe/assets/1-0.glb':'01129c6041084707eaad42166d7a318ddb549c63193cf98c71901a2eaf176fe7',
     'wardrobe/effects/index.json':'4704ca4f66242d9e2edf022e2d847a782cd86e52d77094415160dec4b7573b4a'
   };
+  if(values.expanded) Object.assign(samples,{
+    'calendar/235485.webp':'6f1038343543dc23fd6cc932d4f45eb99318b9915484c2ecf2ed06477bdf40b0',
+    'calendar/235482.webp':'55443a2846ac950bbdf7b120dc9e025bac89519a772fcbb0dc66dee8b0124ed5',
+    'models/234602.jpg':'4a7088a5f6bfe79b8261c6e9dcb08af621112f7099c427f73ad2314251c46e89',
+    'models/235401.mp4':'abc6d4c65928f0244054ac7bea83a4f22ffe1c5921b1c45825d5c7dadd00f2de',
+    'models/235556.glb':'46983058a574a9252d566afa350f0dd8000e9519444697e0429c482fad502297',
+    'wardrobe/assets/1-0.glb':'0874ef12556d77b1d08f7687a7c0b81de2eff712c5cfb0ee474b4c4af54ee36d',
+    'wardrobe/assets/custom/10-1.glb':'3adb7d52fb6875e16d0e6b93d5af591446435b01c90617fbf8834d331b756743',
+    'wardrobe/assets/custom/10-1.json':'15a51f9f95136f72013c60564dcd6e09eb61ff246ebd0d646134147b48a0c089',
+    'wardrobe/effects/index.json':'3a742314e267122a5087d58c64f07803b0531e357b4cd43271a082d4c03078ac',
+    'wardrobe/index.json':'5302bdb0b43586fa17b0d7f908f2fa9c4e9491b53d34323480b8d4036116ba5a'
+  });
   await Promise.all(Object.entries(samples).map(async ([path,digest])=>assert.equal(sha(await read(path)),digest,path)));
   const clip=await read('models/248733.mp4',true);
   assert(clip.length===16 && clip.toString('ascii',4,8)==='ftyp','动态卡片分段不可播放');
   console.log('外观清单、部件、试衣间、封面和视频分段通过',counts);
+}
+async function monthly() {
+  const {validated}=require('../lib/trading-post/monthly.cjs');
+  const editions=validated(JSON.parse(await read('data/monthly.json')));
+  for(const d of editions) {
+    assert(d.month>'2026-12','自动收录覆盖已核准月单 '+d.month);
+    assert.deepEqual(JSON.parse(await read('data/'+d.month+'.json')),d,'月单索引与单月详情不一致 '+d.month);
+  }
+  console.log('自动月单读取通过，新增',editions.length,'期');
 }
 async function check(){
   if(!values['media-only']) validateCatalog();
@@ -87,6 +118,7 @@ async function check(){
   console.log('GET',base);
   const tests=[media()];
   if(!values['media-only']) {
+    if(values.expanded)tests.push(monthly());
     for (const [key,digest] of expected) tests.push((async()=>{
       const bytes=await read('data/'+key+'.json');
       assert.equal(sha(JSON.stringify(JSON.parse(bytes))),digest,key+' 与核准月单不一致');
@@ -94,6 +126,7 @@ async function check(){
     tests.push((async()=>{
       const js=(await read('shop.js')).toString('utf8');
       assert(js.includes('shopNotice') && js.includes('archive-'),'商栈脚本仍为旧版');
+      if(values.expanded)assert(js.includes('clientRows') && js.includes('部分体型可试穿'),'商栈脚本不支持客户端名称或部分体型');
     })());
   }
   const issues=(await Promise.allSettled(tests)).filter(r=>r.status==='rejected');

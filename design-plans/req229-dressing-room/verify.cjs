@@ -69,7 +69,7 @@ async function main() {
   await p.route('**/*',r=>{
     const url=r.request().url();
     if(r.request().method()!=='GET') errors.push(r.request().method());
-    if(url.endsWith('.glb')) loads++;
+    if(new URL(url).pathname.endsWith('.glb')) loads++;
     if(url.startsWith('https:')) return r.abort();
     return r.continue();
   });
@@ -90,7 +90,8 @@ async function main() {
     assert.equal(loads,0);
     let release;
     const gate=new Promise(resolve=>{release=resolve});
-    await p.route('**/wardrobe/index.json',async r=>{await gate;await r.continue()},{times:1});
+    const isIndex=url=>url.pathname==='/wardrobe/index.json';
+    await p.route(isIndex,async r=>{await gate;await r.continue()},{times:1});
     await p.click('#tryOn');await p.waitForSelector('.wr-busy:visible');release();
     assert((await equipped()).includes(262856));
     await noOverflow();
@@ -168,15 +169,16 @@ async function main() {
     await ready();await noOverflow();
     await p.click('[data-sex="0"]');await change('脚部',274051);
     await p.click('[data-exit]');await p.waitForSelector('#wardrobe',{state:'detached'});
-    await p.route('**/wardrobe/index.json',r=>r.fulfill({json:{characters:[]}}),{times:1});
+    await p.route(isIndex,r=>r.fulfill({json:{characters:[]}}),{times:1});
     await p.click('#tryOn');await p.waitForSelector('.wr-error:visible');
     await p.click('[data-retry-view]');await ready();
     await p.selectOption('#wr-race','75');await ready();
     await p.locator('.wr-head span').evaluate(el=>{el.textContent='超长商品名'.repeat(35)});
     await noOverflow();await exit();
-    await p.route('**/wardrobe/assets/**/*.glb',r=>r.abort());
+    const isMesh=url=>url.pathname.startsWith('/wardrobe/assets/')&&url.pathname.endsWith('.glb');
+    await p.route(isMesh,r=>r.abort());
     await p.click('#tryOn');await p.waitForSelector('.wr-error:visible');
-    await p.unroute('**/wardrobe/assets/**/*.glb');await p.click('[data-retry-view]');
+    await p.unroute(isMesh);await p.click('[data-retry-view]');
     await ready();await noOverflow();
     await p.goto(base+'#home');await p.waitForSelector('#wardrobe',{state:'detached'});
     assert.equal(await p.locator('canvas').count(),0);

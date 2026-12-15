@@ -28,6 +28,8 @@ jobs:
           sparse-checkout: |
             /scripts/verify-analytics-contract.cjs
             /scripts/verify-trading-post-public.cjs
+            /lib/trading-post/monthly.cjs
+            /lib/trading-post/release.cjs
             /design-plans/req231-trading-post/data/*.json
             /server.js
             /docs/开发规范.md
@@ -75,7 +77,7 @@ jobs:
       - name: Verify public Trading Post lists and media after deployment
         run: |
           for attempt in 1 2 3; do
-            if node scripts/verify-trading-post-public.cjs; then exit 0; fi
+            if node scripts/verify-trading-post-public.cjs --expanded; then exit 0; fi
             if [ "$attempt" != "3" ]; then sleep 10; fi
           done
           echo "::error::Code rollout finished but public Trading Post verification failed. Check the read-only Caddy media mount, media routes and monthly data before acceptance."
