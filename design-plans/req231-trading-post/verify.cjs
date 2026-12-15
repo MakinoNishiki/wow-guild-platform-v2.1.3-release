@@ -39,6 +39,52 @@ async function test(){
   }
   const size=async p=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),p.url()+' 有横向溢出');
   const count=async(p,n)=>{await p.waitForFunction(x=>document.querySelectorAll('#items .good').length===x,n)};
+  async function checkHistoryIcons(entries=[]) {
+    const keys=new Set();
+    const fox='翔天之狐的缰绳';
+    const index=last.items.findIndex(item=>item.name===fox);
+    assert(index>=0);
+    for(const [month,i,iconId] of entries) {
+      assert(months.includes(month)&&month!==dec.month);
+      assert(Number.isInteger(i)&&i>=0&&i<counts[month]);
+      const item=require('./data/'+month+'.json').items[i];
+      assert(!item.id&&!item.image,'历史图标不应覆盖已核实的商品或外观图');
+      assert(Number.isSafeInteger(iconId)&&iconId>0);
+      assert(!keys.has(month+':'+i),'历史商品图标重复');
+      keys.add(month+':'+i);
+    }
+    const entry=entries.find(([month,i])=>month===last.month&&i===index);
+    if(entry) assert.equal(entry[2],5482799);
+    const q=await page(390,844);
+    try {
+      await q.goto(base+'#shop/'+last.month);
+      await count(q,31);
+      await q.selectOption('#category','坐骑');await count(q,2);
+      const row=q.locator('#items .good').filter({hasText:fox});
+      const checkIcon=async container=>{
+        const icon=container.locator('img.icon');
+        assert.equal(await icon.count(),entry?1:0);
+        if(!entry) return;
+        await icon.scrollIntoViewIfNeeded();
+        await icon.evaluate(img=>img.decode());
+        assert(await icon.isVisible()&&await icon.evaluate(img=>img.naturalWidth>0));
+        assert.equal(await icon.evaluate(img=>img.currentSrc),base+'icons/history-5482799.webp');
+      };
+      await checkIcon(row);
+      assert.equal(await row.locator('.price').innerText(),'750');
+      assert.equal(await row.locator('.photo,.tag3d').count(),0);
+      await q.check('#photos');await count(q,1);
+      assert.equal(await row.count(),0,'只有图标的商品不能计为已有外观图');
+      assert.match(await q.innerText('#items'),/卡鲁亚克冠角鹿/);
+      await q.uncheck('#photos');await count(q,2);
+      await row.click();
+      await q.waitForSelector('#detail:not([hidden]) .unavailable');
+      await checkIcon(q.locator('#flat'));
+      assert.equal(await q.locator('#flat .full,#openModel,#tryOn').count(),0);
+      await size(q);
+      console.log('往期图标映射',keys.size,'条，翔天之狐列表与详情'+(entry?'图标加载':'无图标降级')+'、仅看外观图筛选通过');
+    } finally { await q.close() }
+  }
   try{
     for(const [w,h] of [[1366,768],[1920,1080],[390,844]]){
       const p=await page(w,h);
@@ -131,6 +177,7 @@ async function test(){
     await p.goto(base);
     await count(p,37);
     const assets=await (await p.request.get(base+'models.json')).json();
+    await checkHistoryIcons(assets.pastIcons);
     const available=models.filter(([item])=>assets.ids.includes(item));
     assert.equal(available.length,assets.ids.length);
     const offers=(ids,i)=>ids.includes(i.id)||i.pieces?.some(piece=>ids.includes(piece.itemId));

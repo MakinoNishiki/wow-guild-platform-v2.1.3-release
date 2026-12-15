@@ -65,13 +65,16 @@ select:hover,#search:hover { border-color:var(--gold-dark) }
 #status button:hover { border-color:var(--gold) }
 #status button span { font-variant-numeric:tabular-nums; margin-left:2px }
 .scope label,#matches { font-size:13px; color:var(--soft) }
-#photos { width:15px; height:15px; vertical-align:-2px; accent-color:var(--gold); margin-right:3px }
+.scope input[type=checkbox] { width:15px; height:15px; vertical-align:-2px; accent-color:var(--gold); margin-right:3px }
 #matches { margin-left:auto }
 .goods { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px }
 .good,.picks a { display:block; background:var(--bg-card); border:1px solid var(--border-color); border-radius:7px; overflow:hidden; color:var(--text-primary) }
 .art { position:relative; display:grid; place-items:center; width:100%; aspect-ratio:16/9; background:#101720 }
 .art .photo,.thumb .photo { position:absolute; inset:0 }
 .art.portrait .photo { object-fit:contain }
+.art video { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; pointer-events:none; opacity:0 }
+.art video.playing { opacity:1 }
+.thumb .lit { object-fit:contain; background:#182330 }
 .art .flag { position:absolute; top:9px; left:9px; border:1px solid #5e7484; background:#142639f2; color:#d1eaff }
 .art .flag.unknown { color:#fff; border-color:#9b8eb9; background:#393249 }
 .flag { font-size:12px; font-weight:500; padding:2px 6px; color:#93d5ff; border-radius:4px; background:#223a4c; margin-right:6px; white-space:nowrap }

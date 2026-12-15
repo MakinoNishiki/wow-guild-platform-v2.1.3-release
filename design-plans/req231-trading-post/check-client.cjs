@@ -59,7 +59,10 @@ async function openLocal() {
   source.cache = new Cache();
   source.initializeRemoteCASC = async () => { throw new Error('remote_fallback_disabled'); };
   assert.equal(source.build.Version, BUILD, 'Client build changed. Recheck layouts, month and item IDs.');
-  await source.loadConfigs();
+  // Local indexing needs the build config only. Battle.net may have pruned
+  // the CDN routing file, and this reader never resolves remote archives.
+  source.buildConfig = await source.getConfigFileWithRemoteFallback(source.build.BuildKey);
+  source.cdnConfig = {};
   await source.loadIndexes();
   await source.loadEncoding();
   await source.loadRoot();

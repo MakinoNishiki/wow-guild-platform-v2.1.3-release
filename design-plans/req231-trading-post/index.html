@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- REQ-231 · 本机商栈体验稿 · 20261215.2 -->
+<!-- REQ-231 + REQ-229 · 本机商栈体验稿 · 20261215.6 -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -10,8 +10,9 @@
   <link rel="icon" href="/assets/brand/favicon-32.png">
   <link rel="stylesheet" href="/css/main.css?v=20261215.1">
   <link rel="stylesheet" href="/css/portal-home.css?v=20261215.1">
-  <link rel="stylesheet" href="shop.css?v=20261215.2">
-  <script defer src="shop.js?v=20261215.2"></script>
+  <link rel="stylesheet" href="shop.css?v=20261215.6">
+  <link rel="stylesheet" href="/wardrobe/room.css?v=20261215.4">
+  <script defer src="shop.js?v=20261215.6"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -32,7 +33,7 @@
     <section id="catalog" hidden>
       <div class="head">
         <div><h1 id="heading"></h1></div>
-        <label class="months"><span>查看月份</span><select id="month" aria-label="查看收录月份"></select></label>
+        <label class="months"><span id="monthCount">已收录月份</span><select id="month" aria-label="查看收录月份"></select></label>
       </div>
       <div id="reward"></div>
       <div class="bar">
@@ -51,6 +52,7 @@
         </div>
         <div class="scope"><div id="status" role="group" aria-label="上架情况"></div>
           <label><input type="checkbox" id="photos"> 只看有外观图</label>
+          <label id="motionOption" hidden><input type="checkbox" id="motion"> 动态预览</label>
           <span id="matches" role="status"></span>
         </div>
       </div>

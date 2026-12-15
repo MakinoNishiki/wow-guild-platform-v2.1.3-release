@@ -1,0 +1,141 @@
+.try-tag { color:var(--gold); white-space:nowrap }
+#tryOn { margin-bottom:12px }
+#tryHint:not(:empty) { margin-bottom:10px }
+body:has(.wardrobe[open]) { overflow:hidden }
+.wardrobe {
+  margin:auto; padding:0; width:min(1080px,96vw); max-height:96dvh; max-width:96vw;
+  border-radius:10px; color:var(--text-primary); background:var(--bg-secondary);
+  border:1px solid #465362; box-shadow:0 25px 80px #0009; overflow:hidden;
+}
+.wardrobe::backdrop { background:#030710cf }
+.wr-head,.wr-tools,.wr-bar,.wr-types,.wr-slots label { display:flex; align-items:center }
+.wr-head { padding:10px 18px 10px 24px; gap:16px; border-bottom:1px solid var(--edge) }
+.wr-head h2 { flex:none; color:var(--gold); font-size:19px }
+.wr-head span { padding-left:16px; border-left:1px solid var(--edge); color:var(--soft); overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.wr-head button,.wr-tools button,.wr-types button {
+  color:var(--text-primary); background:none; border:0; padding:0 12px; height:36px;
+  font:inherit; border-radius:4px
+}
+.wr-head button { margin-left:auto; font-size:24px; line-height:1; color:var(--soft) }
+.wardrobe button:not(.link,.btn):hover { background:#ffffff0d; color:var(--gold-light) }
+.wardrobe button[aria-pressed=true] { color:var(--gold); background:#f1b9441a; box-shadow:inset 0 0 0 1px #cea15580 }
+.wr-frame { display:grid; grid-template-columns:minmax(0,1fr) 380px; height:min(680px,calc(96dvh - 61px)); min-height:0 }
+.wr-stage {
+  position:relative; isolation:isolate; min-height:0;
+  background:radial-gradient(ellipse 42% 5% at 50% 84%,#070b12b3,transparent),
+    radial-gradient(ellipse 64% 70% at 50% 49%,#435872,#253549 59%,#131d2a 100%);
+}
+.wr-model { position:absolute; inset:0 0 55px }
+.wr-stage:has([data-view=closeup][aria-pressed=true]) .wr-model { bottom:0 }
+.wr-model canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:none; outline-offset:-3px }
+.wr-model canvas:active { cursor:grabbing }
+.wr-tools { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); background:#0d151feb; border:1px solid #435266; padding:3px; border-radius:7px; white-space:nowrap }
+.wr-tools button { font-size:13px; min-width:40px }
+.wr-tools [data-view=in],.wr-tools [data-view=out] { font-size:18px }
+.wr-tools [data-view=in] { margin-left:6px; border-left:1px solid var(--edge); border-radius:0 }
+.wr-busy,.wr-error { position:absolute; inset:0; display:grid; align-content:center; justify-items:center; padding:18px; gap:12px; background:#101927c9; text-align:center }
+.wr-busy { pointer-events:none }
+.wr-panel { padding:0 22px 16px; overflow-y:auto; scrollbar-width:thin; min-height:0; overscroll-behavior:contain }
+.wr-person select,.wr-panel select { width:100%; min-width:0; padding:4px 8px; height:36px; font-size:14px; background:var(--bg-primary); text-overflow:ellipsis }
+.wr-panel label,.wr-panel span,.wr-person span,.wr-panel small { color:var(--soft); font-size:13px }
+.wr-person { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px; padding:16px 22px 12px }
+.wr-person span { display:block; margin-bottom:4px }
+.wr-types { border-radius:5px; padding:2px; border:1px solid var(--edge); background:var(--bg-primary) }
+.wr-types button { height:30px; min-width:64px; padding:0 10px; font-size:13px }
+.wr-bar { margin:10px 0; gap:6px }
+.wr-bar h3 { margin-right:auto; font-size:16px }
+.wr-slots { display:grid; gap:5px; margin:10px 0; padding-bottom:10px; border-bottom:1px solid var(--edge) }
+.wr-slots span { width:48px; flex:none }
+.wr-slots select:not(.wr-equipped) { color:#97a9bc }
+.wr-note:not(:empty) { color:#e9c789; font-size:13px; margin-bottom:6px }
+.wr-rule:not(:empty) { color:#e9c789; font-size:13px; margin-top:10px }
+.wr-panel small { display:block; line-height:1.65 }
+
+.wr-side { border-left:1px solid var(--edge); min-width:0; min-height:0; display:grid; grid-template-rows:auto auto auto minmax(0,1fr) }
+.wr-play,.wr-actions,.wr-lights,.wr-buttons,.wr-end,.wr-save,.wr-options [data-field],.wr-options [data-field]>div,.wr-collection>div { display:flex; align-items:center; gap:6px }
+.wr-play { position:absolute; top:14px; left:16px; background:#0d151feb; padding:3px; border-radius:6px; border:1px solid #435266; gap:2px }
+.wr-play select { width:79px; height:31px; font-size:13px; color:var(--gold-light); background:transparent; border:0; padding:0 6px }
+.wr-play option { background:#131d2a }
+.wr-stage[data-light=sun] { background:radial-gradient(ellipse 40% 5% at 50% 84%,#130906b3,transparent),radial-gradient(ellipse at center,#765637,#372b25 67%,#181716) }
+.wr-stage[data-light=night] { background:radial-gradient(ellipse 40% 5% at 50% 84%,#080621b3,transparent),radial-gradient(ellipse at center,#373469,#191d3c 65%,#090f20) }
+.wr-side button:not(.link,.btn),.wr-play button { color:var(--text-primary); background:var(--bg-primary); height:34px; border-radius:4px; padding:0 10px; font-size:13px; border:1px solid var(--edge) }
+.wr-side button:disabled,.wr-play button:disabled { opacity:.5;cursor:default }
+.wr-side .wr-types button,.wr-play button { border:0; height:30px; background:none }
+.wr-side button[aria-pressed=true]:not(.btn,.link) { background:#f1b94414; color:var(--gold-light); box-shadow:inset 0 0 0 1px #cea15575 }
+.wr-side .wr-tabs { display:flex; margin:0 22px; justify-content:space-between; border-bottom:1px solid var(--edge); gap:2px }
+.wr-side .wr-tabs button:not(.btn,.link) { flex:auto; border:0; border-radius:0; background:transparent; box-shadow:none; color:var(--soft); padding:0 4px; height:39px; font-size:14px; white-space:nowrap; border-bottom:2px solid transparent }
+.wr-side .wr-tabs button[aria-pressed=true]:not(.btn,.link) { color:var(--gold); border-bottom-color:var(--gold); font-weight:700 }
+.wr-side .wr-tabs button:hover:not(.btn,.link) { color:var(--gold-light) }
+.wr-message:not(:empty) { margin:10px 22px 0; background:#ecb84313; border-left:2px solid var(--gold); padding:7px 10px; color:var(--gold-light); font-size:13px; overflow-wrap:anywhere }
+.wr-panel h3 { font-size:15px }
+.wr-panel section>h3 { margin:16px 0 10px }
+.wr-panel section>h3:not(:first-child) { border-top:1px solid var(--edge); padding-top:14px }
+.wr-panel .wr-bar { margin:7px 0 }
+.wr-panel select { height:34px }
+.wr-panel input:not([type=checkbox]),.wr-panel textarea { width:100%; min-width:0; padding:7px 10px; font-size:14px; border-radius:4px; border:1px solid var(--edge); background:var(--bg-primary); color:var(--text-primary) }
+.wr-panel textarea { resize:vertical; margin:4px 0; display:block; line-height:1.5 }
+.wr-panel input[type=checkbox] { accent-color:var(--gold); vertical-align:-2px; width:14px; height:14px; margin-right:3px }
+.wr-panel input[type=range] { padding:0; accent-color:var(--gold); margin-top:10px }
+.wr-end { gap:16px; margin:7px 0 }
+.wr-options [data-field] { margin-top:9px; justify-content:space-between }
+.wr-options [data-field]>div { width:69%; flex:none }
+.wr-options [data-field] button:not(.link,.btn) { font-size:20px; padding:0; min-width:32px }
+.wr-options [data-field] .wr-posture button:not(.link,.btn) { flex:1; font-size:14px }
+.wr-options select { text-align:center }
+.wr-options { margin-bottom:14px }
+.wr-editing .wr-play { display:none }
+.wr-swatches { display:flex; flex-wrap:wrap; gap:5px; margin:8px 0 13px }
+.wr-side .wr-swatches button:not(.btn,.link) { width:19px; height:19px; border-radius:50%; background:var(--tone); padding:0; border:1px solid #ffffff38; box-shadow:none }
+.wr-side .wr-swatches button:hover:not(.btn,.link) { border-color:white }
+.wr-side .wr-swatches button[aria-pressed=true]:not(.btn,.link) { box-shadow:0 0 0 1px var(--bg-primary),0 0 0 3px var(--gold-light) }
+.wr-actions,.wr-lights { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:16px }
+.wr-fx,.wr-time,.wr-hide { display:block; margin:10px 0 }
+.wr-panel [data-photo] { margin:16px 0 8px; width:100% }
+.wr-save .btn { flex:none; height:36px }
+.wr-collection { max-height:160px; overflow:auto; margin:10px 0; font-size:13px; color:var(--soft) }
+.wr-collection>div { padding:5px 1px; border-bottom:1px solid var(--edge) }
+.wr-collection span { margin-right:auto; color:var(--text-primary); overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.wr-collection button { flex:none }
+.wr-side .wr-collection button:not(.btn,.link) { padding:0 6px; height:28px }
+.wr-buttons { margin:8px 0 }
+.wr-buttons button { flex:1; white-space:nowrap }
+.wr-output { margin-top:8px }
+.wr-side button[data-apply]:not(.btn,.link) { color:var(--gold); border-color:var(--gold) }
+.wr-import-note { font-size:13px; margin:8px 0; color:var(--gold-light); overflow-wrap:anywhere }
+@media(max-width:740px) {
+  .wardrobe { width:100vw; max-width:100vw; max-height:100dvh; border-radius:0; border:0 }
+  .wr-head { padding:6px 10px 6px 16px; gap:9px }
+  .wr-head span { font-size:13px; padding-left:10px }
+  .wr-frame { height:calc(100dvh - 49px); grid-template-columns:100%; grid-template-rows:53% 47% }
+  .wr-panel { padding:0 16px 14px }
+  .wr-tools { bottom:7px }
+  .wr-tools button { padding:0 9px }
+  .wr-model { bottom:44px }
+  .wr-panel select { height:40px }
+  .wr-types button { height:34px }
+}
+@media(max-width:350px) {
+  .wr-tools button { padding:0 6px }
+  .wr-panel { padding-inline:12px }
+}
+@media(max-height:480px) and (min-width:570px) {
+  .wr-frame { grid-template-columns:minmax(0,1fr) 270px; grid-template-rows:100% }
+  .wr-panel { padding:0 12px 10px }
+  .wr-tools button { padding:0 4px }
+}
+
+@media(max-width:740px) {
+  .wr-side { border-left:0; border-top:1px solid var(--edge) }
+  .wr-person { padding:9px 16px 4px }
+  .wr-person span { margin-bottom:2px }
+  .wr-side .wr-tabs { margin-inline:16px }
+  .wr-message:not(:empty) { margin:5px 14px 0; padding:4px 6px }
+  .wr-side .wr-tabs button:not(.btn,.link) { height:34px }
+  .wr-play { top:8px; left:9px }
+}
+@media(max-height:480px) and (min-width:570px) {
+  .wr-side .wr-tabs { margin:0 10px }
+  .wr-person { padding:5px 10px;gap:4px }
+  .wr-side .wr-types button { min-width:54px; padding-inline:5px }
+  .wr-buttons { flex-wrap:wrap }
+}
