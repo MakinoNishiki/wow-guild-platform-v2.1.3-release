@@ -1,5 +1,9 @@
 // 全站访问统计与本地交互稿共用的只读排行和来源明细。
 const ANX_EVENT_LABEL = {
+  shop_visible:'首页商栈曝光', shop_entry:'点击首页商栈入口',
+  shop_month:'查看商栈月单', shop_detail:'查看商栈商品或奖励详情', shop_model:'查看商栈 3D 外观',
+  shop_try:'进入商栈试衣间并试穿', shop_save:'保存商栈搭配', shop_share:'复制商栈分享链接或代码',
+  shop_receive:'从分享链接应用搭配', shop_import:'手动导入搭配',
   raid_review_entry:'点击首页团本复盘', raid_review_loaded:'成功读取团本复盘',
   raid_review_fight:'查看单把复盘', raid_review_copy:'复制团本复盘链接',
   page_view: '浏览页面', tab_click: '点击导航页签', user_register: '注册账号',
@@ -16,6 +20,7 @@ function anxEsc(s) {
 }
 
 const ANX_TAB_LABEL = {
+  'trading-post':'商栈',
   'raid-review':'团本复盘',
   personal:'个人生涯', characters:'我的角色', guild:'公会战报', 'guild-settings':'公会资料', 'guild-permissions':'成员权限', 'blue-news':'官方蓝帖',
   dashboard: '仪表盘', members: '成员管理', attendance: '考勤记录', loot: '装备分配',
@@ -185,7 +190,35 @@ function anxBreakdownPanelsHtml(d, state) {
         <div class="anx-panel-title">事件 TOP</div>
         ${anxTableHtml(['事件', '次数'], events)}
         <p class="anx-count-note">应用出战名单和应用字体的成功次数从本版上线后开始记录。</p>
-      </div>${anxBannerPanelHtml(d.banners)}`;
+      </div>${anxBannerPanelHtml(d.banners)}${anxShopPanelHtml(d, state.applied?.page)}`;
+}
+
+function anxShopPanelHtml(d, page) {
+  // 只展示已查询的页面范围。筛掉的另一端并不代表零次。
+  const both = page === 'all' || page === 'index';
+  const home = both || page === 'index:home';
+  const shop = both || page === 'index:trading-post';
+  if (!home && !shop) return '';
+  const counts = new Map((d.events || []).map(row => [row.event, row.cnt]));
+  const count = n => Number.isSafeInteger(n) && n >= 0 ? n.toLocaleString('zh-CN') : '暂不可用';
+  const views = d.pages?.find(row => row.page === 'index:trading-post');
+  const actions = {
+    ...(home && {shop_visible:'首页曝光',shop_entry:'入口点击'}),
+    ...(shop && {shop_month:'查看月单',shop_detail:'查看详情',shop_model:'查看 3D',shop_try:'试衣间试穿',
+      shop_save:'保存搭配',shop_import:'手动导入',shop_share:'复制链接或代码',shop_receive:'从分享应用搭配'})
+  };
+  const traffic = !shop ? '仅显示首页曝光和入口点击。' : !Array.isArray(d.pages)
+    ? '商栈浏览量和访客数暂不可用。'
+    : `月单和详情合计 <strong>${count(views ? views.pv : 0)} PV</strong> · <strong>${count(views ? views.uv : 0)} UV</strong>`;
+  return `<section class="card anx-panel" aria-label="商栈统计" tabindex="0">
+    <h3 class="anx-panel-title">商栈统计</h3>
+    <p class="anx-invite-line">${traffic}</p>
+    ${Array.isArray(d.events) ? '<dl class="anx-shop-counts" aria-label="操作次数">'+Object.entries(actions).map(([event,label]) =>
+      `<div><dt title="${ANX_EVENT_LABEL[event]}">${label}</dt><dd>${count(counts.has(event) ? counts.get(event) : 0)}</dd></div>`).join('')+'</dl>'
+      : '<p class="anx-count-note">商栈操作次数暂不可用。</p>'}
+    <p class="anx-count-note">${home ? '首页展示过半满 1 秒计曝光，每次进入最多一次。' : '当前筛选不含首页曝光和点击。'}
+      ${shop ? '操作按次，访客去重。复制成功不代表已发送。' : '选择“全部”或“主站”可同时查看商栈内的访问和操作。'}</p>
+  </section>`;
 }
 
 function anxBannerPanelHtml(banners) {

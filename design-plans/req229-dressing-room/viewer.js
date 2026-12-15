@@ -6,7 +6,7 @@ import * as T from '/js/vendor/three-r180/three.module.js';
 import { GLTFLoader } from '/js/vendor/three-r180/GLTFLoader.js';
 import { OrbitControls } from '/js/vendor/three-r180/OrbitControls.js';
 
-const asset = name => name.startsWith('hand/')?'/models/'+name.slice(5):'/wardrobe/assets/'+name;
+const asset = name => name.startsWith('hand/')?'models/'+name.slice(5):'wardrobe/assets/'+name;
 
 function release(root) {
   const textures=new Set();

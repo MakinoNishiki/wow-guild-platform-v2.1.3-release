@@ -1,6 +1,20 @@
 (() => {
   'use strict';
   const id = key => document.getElementById(key);
+  const live = location.pathname.startsWith('/trading-post/');
+  const root = live ? '/trading-post' : '';
+  if (!live) {
+    for (const a of document.querySelectorAll('.mast a[href="/#/home"]')) a.href='#home';
+    document.querySelector('.review').textContent='国服正式服 · 本机预览';
+    document.body.classList.add('shop-preview');
+  }
+  function track(event) {
+    if (!live) return;
+    try {
+      if (event==='shop_month'||event==='shop_detail') window.WBTrack?.pageView('index:trading-post');
+      window.WBTrack?.event(event,{});
+    } catch { /* 统计故障不打断浏览或试穿 */ }
+  }
   const months = ['2026-12','2026-09','2026-02','2025-12'];
   const current = () => new Intl.DateTimeFormat('sv-SE', {
     timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit'
@@ -24,7 +38,7 @@
   const partial = item => item.pieces?.length>0||partsOnly.has(item.id);
   const poster = item => {
     const target=posters.has(item.id)?item:variants(item).find(v=>posters.has(v.id));
-    return target ? '/models/'+target.id+'.jpg' : '';
+    return target ? root+'/models/'+target.id+'.jpg' : '';
   };
   const previewName = item => partsOnly.get(item.id)||variants(item)[0]?.name||item.name;
   const hasArtwork = item => !!(item.image||poster(item)||clips.has(item.id));
@@ -44,12 +58,12 @@
   const link = (key,item) => '#shop/'+key+(item ? '/'+encodeURIComponent(keyOf(item)) : '');
   const icon = item => {
     const file=icons.has(item.id)?item.id:item.archiveIcon?'history-'+item.archiveIcon:'';
-    return file?`<img class="icon" loading="lazy" alt="物品图标" src="/icons/${file}.webp">`:'';
+    return file?`<img class="icon" loading="lazy" alt="物品图标" src="${root}/icons/${file}.webp">`:'';
   };
   const photo = (item,eager=false,thumbnail=false) => {
     const preview=poster(item);
     const coverId=featuredId(item);
-    const cover=clips.has(coverId)?'/models/'+coverId+'-lit.jpg':'';
+    const cover=clips.has(coverId)?root+'/models/'+coverId+'-lit.jpg':'';
     const lit=cover&&(thumbnail||!item.image);
     const src=lit ? cover : thumbnail&&preview&&!partial(item) ? preview : item.image||preview;
     const fallback=lit||src===preview ? item.image : preview;
@@ -103,7 +117,7 @@
       img.src=next;
       if(img.closest('.full')) {
         id('caption').textContent='原图未能加载，现展示'+img.alt+'。';
-      } else if (next.startsWith('/models/')&&img.closest('.cover-art,.shelf-art,.picks,.art')&&img.dataset.piece) {
+      } else if (next.startsWith(root+'/models/')&&img.closest('.cover-art,.shelf-art,.picks,.art')&&img.dataset.piece) {
         const badge=document.createElement('span');
         badge.className='piece-only';
         badge.textContent='仅展示'+img.dataset.piece;
@@ -153,7 +167,7 @@
         v.muted=true;
         v.onplaying=()=>{if(playing.has(v)) v.classList.add('playing')};
         v.onerror=()=>{pauseClip(v);visible.delete(v);updateClips()};
-        v.src='/models/'+v.dataset.clip+'.mp4';
+        v.src=root+'/models/'+v.dataset.clip+'.mp4';
       }
       playing.add(v);
       v.play().catch(e=>{
@@ -211,19 +225,7 @@
     const key=current(), data=catalog.get(key);
     const reward=data?.rewards[0];
     const items=data?.items||[];
-    // Only feature complete looks. The frost dagger is December's editorial pick.
-    const choices=items.filter(i=>i.status!=='待核'&&(i.image||(!partial(i)&&hasArtwork(i))));
-    const featured=[...new Set([
-      choices.find(i=>i.status==='首售'),
-      choices.find(i=>i.id===248733)||choices.find(i=>clips.has(i.id)),
-      choices.find(i=>i.type==='坐骑'&&i.status==='返场'),
-      choices.find(i=>i.status==='返场'),...choices
-    ].filter(Boolean))].slice(0,3);
-    const shortcuts=[
-      ['return','只看返场',items.some(i=>i.status==='返场')],
-      ['3d','3D 外观',items.some(hasModel)],
-      ['try','可试穿',items.some(canTry)]
-    ].filter(([, ,show])=>show);
+    const {featured,shortcuts}=window.TradingPostPicks.select(items,{partial,hasArtwork,clips,hasModel,canTry});
     id('page-home').innerHTML=`<div class="home-hero">
       <svg class="home-signature" viewBox="268 329 407 352" aria-hidden="true"><use href="/assets/brand/wb-shield.svg#letters"/></svg>
       <div class="home-kicker">魔兽世界玩家的冒险手册与公会大厅</div>
@@ -274,7 +276,7 @@
     id('notes').innerHTML=`<details><summary>标注规则与资料来源（含外部链接）</summary>
       <p>${out(data.source,'国服 '+title(key)+' 资讯')}　发布于 ${esc(data.published)}。奖励与商品分开统计，同套商品按一口价列出。</p>
       ${key==='2026-12'?`<p>按国服客户端与${out('https://db.damijing.com/trading/2026/12','中文商栈目录')}核对价格，参考${out('https://www.wowhead.com/cn/guide/trading-post/rewards','当月分类')}。以物品编号核对返场。两顶春花之冠在不同清单中有差异，单独标明。</p>`:''}
-      <p>仅展示已收录月份。未标上架情况的商品，资料不足以区分首售和返场。外观图取自国服资讯、同一物品的往期公告或本机模型预览。图标仅供辨认。</p>
+      <p>仅展示已收录月份。未标上架情况的商品，资料不足以区分首售和返场。外观图取自国服资讯、同一物品的往期公告或游戏模型预览。图标仅供辨认。</p>
       ${catalog.size<months.length?'<p>部分往期记录暂时无法读取。<button class="link" data-retry>重新读取</button></p>':''}</details>`;
     id('search').value=f.q;
     id('sort').value=f.sort;
@@ -404,10 +406,10 @@
     hint.textContent='';
     try {
       const handheld=clips.has(item.id)||(fitting.has(item.id)&&category(item)==='武器与副手');
-      if(item.archiveKey&&!handheld&&!archiveView) ({archiveView}=await import('/archive-view.js'));
-      const {createViewer}=handheld?await import('/display.js'):await import('/js/decorModelViewer.js?v=20261215.1');
+      if(item.archiveKey&&!handheld&&!archiveView) ({archiveView}=await import('./archive-view.js'));
+      const {createViewer}=handheld?await import('./display.js'):await import('/js/decorModelViewer.js?v=20261215.1');
       if (signal.aborted) return;
-      const viewer=await createViewer({host,itemId:item.id,url:'/models/'+item.id+'.glb',metadata:{name:label(item),type:item.type},signal,onError:fail});
+      const viewer=await createViewer({host,itemId:item.id,url:root+'/models/'+item.id+'.glb',metadata:{name:label(item),type:item.type},signal,onError:fail});
       if (signal.aborted) return;
       stage=viewer;
       id('flat').hidden=true;
@@ -418,6 +420,7 @@
       button.setAttribute('aria-pressed','true');
       hint.textContent='拖动旋转，滚轮缩放。'+(stage.missing?'光效暂不可用，当前仅展示静态模型。':'')+scopeNote(product,item);
       requestAnimationFrame(()=>{if (!signal.aborted) resetView(item)});
+      if (host.querySelector('canvas')) track('shop_model');
       host.querySelector('canvas')?.focus({preventScroll:true});
     } catch { fail() }
   }
@@ -474,13 +477,13 @@
         button.dataset.loading='1';
         id('tryHint').textContent='正在打开试衣间…';
         try {
-          const {openRoom}=await import('/wardrobe/room.js?v=20261215.7');
+          const {openRoom}=await import('./wardrobe/room.js?v=20261215.229');
           if(id('tryOn')!==button||id('detail').hidden) return;
           id('tryHint').textContent='';
           if(stage) id('openModel').click();
           button.focus({preventScroll:true});
           const target=item.bundle?selected():item;
-          openRoom(target.id,label(target),'商栈',new URLSearchParams(location.hash.split('?')[1]).get('look'));
+          openRoom(target.id,label(target),'商栈',new URLSearchParams(location.hash.split('?')[1]).get('look'),track);
         } catch {
           if(id('tryOn')===button) id('tryHint').textContent='试衣间暂时无法打开，请重试。';
         } finally { delete button.dataset.loading; }
@@ -515,13 +518,14 @@
     const data=catalog.get(edition);
     const saved=memory.get(edition);
     let toList=false, focusHref;
+    if (goHome&&live) return location.replace('/#/home');
     if (goHome) home();
     else if (!data) {
       switchView('load');
       id('load').innerHTML=months.includes(edition) ? retry() : noMonth(edition);
     } else if (parts[2]) {
       const row=[...data.rewards,...data.items].find(i=>encodeURIComponent(keyOf(i))===parts[2]||(i.archiveKey&&encodeURIComponent(i.archiveKey)===parts[2]));
-      if (row) detail(data,row);
+      if (row) { detail(data,row); track('shop_detail'); }
       else {
         switchView('load');
         id('load').innerHTML=`<div class="empty">该期没有找到这件商品。 <a href="${link(edition)}">返回当期清单</a></div>`;
@@ -534,6 +538,7 @@
       if (!returning&&hash.endsWith('?try')&&data.items.some(canTry)) f.scope='try';
       if (!returning&&hash.endsWith('?hands')&&data.items.some(i=>category(i)==='武器与副手')) f.category='武器与副手';
       list(data);
+      track('shop_month');
       toList=returning&&saved;
       if (toList) focusHref=saved.focus;
     }
@@ -549,7 +554,7 @@
     loadInProgress=true;
     switchView('load');
     id('load').textContent='正在读取商栈清单…';
-    const resources=fetch('/models.json',{signal:AbortSignal.timeout(3000)}).then(r=>r.json()).catch(()=>[]);
+    const resources=fetch(root+'/models.json',{signal:AbortSignal.timeout(3000)}).then(r=>r.json()).catch(()=>[]);
     const values=await Promise.all(months.map(async key=>{
       try {
         const r=await fetch('data/'+key+'.json',{cache:'no-store',signal:AbortSignal.timeout(9000)});

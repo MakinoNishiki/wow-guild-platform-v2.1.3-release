@@ -1,0 +1,85 @@
+/* REQ-231 · Current month only. Keep the homepage news and module grids independent. */
+#homeTradingPost {
+  --tp-soft:#b1bfce;
+  max-width:960px;
+  margin:18px auto 16px;
+  display:grid;
+  grid-template-columns:auto auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:10px 14px;
+  line-height:1.55;
+  font-size:14px;
+  container:trading-home / inline-size;
+}
+#homeTradingPost .tp-heading { display:contents }
+#homeTradingPost h2 { display:flex; align-items:center; gap:10px; font:600 19px/1.36 var(--ws-book); color:var(--text-primary) }
+#homeTradingPost h2::before { content:""; width:3px; height:17px; border-radius:2px; background:var(--gold) }
+#homeTradingPost a { text-decoration:none; color:var(--gold) }
+#homeTradingPost .tp-month { color:var(--tp-soft); font-size:13px }
+#homeTradingPost a[data-shop-entry=all] { grid-area:1/4; padding-block:7px; font-size:13px; font-weight:600 }
+#homeTradingPost a[data-shop-entry=all]::after { content:"›"; margin-left:6px; font-size:17px; line-height:1; vertical-align:-1px }
+#homeTradingPost .tp-shortcuts { grid-area:1/3; display:flex; align-items:center; justify-content:flex-end; gap:20px; font-size:13px }
+#homeTradingPost .tp-shortcuts a { padding-block:7px; color:var(--tp-soft) }
+#homeTradingPost .tp-shortcuts::after { content:""; height:14px; border-right:1px solid #394451 }
+#homeTradingPost .tp-shortcuts a:is(:hover,:focus-visible),
+#homeTradingPost a[data-shop-entry=all]:is(:hover,:focus-visible) { color:var(--gold-light) }
+#homeTradingPost .tp-shelf { grid-column:1/-1; display:grid; grid-template-columns:minmax(334px,2fr) minmax(0,3fr); gap:12px }
+#homeTradingPost .tp-reward,#homeTradingPost .tp-pick { overflow:hidden; border:1px solid var(--border-color); border-radius:8px; color:var(--text-primary); min-width:0 }
+#homeTradingPost .tp-reward { display:flex; align-items:center; position:relative; min-height:188px; padding:20px; background:linear-gradient(110deg,#161f2d,#1c2c40 45%,#233753); border-color:#3b5067 }
+#homeTradingPost .tp-reward:only-child { grid-column:1/-1 }
+#homeTradingPost .tp-copy { z-index:1; width:57% }
+#homeTradingPost .tp-copy small { display:flex; align-items:center; gap:6px; color:var(--gold); font-size:13px }
+#homeTradingPost .tp-copy h3 { margin:9px 0 4px; font-size:20px; line-height:1.36; overflow-wrap:anywhere; text-wrap:pretty }
+#homeTradingPost .tp-copy p { font-size:13px; color:var(--tp-soft) }
+#homeTradingPost .tp-copy span { display:inline-block; margin-top:19px; color:var(--gold) }
+#homeTradingPost .tp-art { display:grid; place-items:center; position:relative; aspect-ratio:16/9; background:#152131 }
+#homeTradingPost .tp-reward .tp-art { position:absolute; inset:0 0 0 auto; width:min(56%,330px); aspect-ratio:auto; mask-image:linear-gradient(90deg,transparent,#000 38%) }
+#homeTradingPost .tp-art img { position:absolute; width:100%; height:100%; inset:0; object-fit:cover }
+#homeTradingPost .tp-piece { position:absolute; right:6px; bottom:6px; border-radius:4px; padding:2px 6px; color:var(--text-primary); background:#0a101ae6; font-size:12px }
+#homeTradingPost .tp-missing { color:var(--tp-soft); font-size:12px; padding:8px; text-align:center }
+#homeTradingPost .tp-reward .tp-missing { margin-left:33% }
+#homeTradingPost .tp-picks { --tp-pad:12px; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:12px }
+#homeTradingPost .tp-pick { display:flex; flex-direction:column; background:var(--bg-card) }
+#homeTradingPost .tp-pick strong { padding:10px var(--tp-pad) 6px; font-weight:600; line-height:1.45; text-wrap:pretty; overflow-wrap:anywhere }
+#homeTradingPost .tp-pick small { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; padding:0 var(--tp-pad) 10px; margin-top:auto }
+#homeTradingPost .tp-price { display:flex; align-items:center; margin-left:auto; gap:4px; color:var(--gold); font-size:15px; font-weight:700; font-variant-numeric:tabular-nums }
+#homeTradingPost .tp-first,#homeTradingPost .tp-returned { font-size:12px; padding:2px 6px; color:#93d5ff; border-radius:4px; background:#223a4c; white-space:nowrap }
+#homeTradingPost .tp-returned { color:#fbd588; background:#362b1a }
+#homeTradingPost :is(.tp-reward,.tp-pick):is(:hover,:focus-visible) { border-color:var(--gold) }
+#homeTradingPost .tp-pick:is(:hover,:focus-visible) strong { color:var(--gold) }
+@container trading-home (max-width:880px) {
+  #homeTradingPost .tp-picks { gap:10px; --tp-pad:9px }
+}
+@container trading-home (max-width:770px) {
+  #homeTradingPost .tp-shelf { grid-template-columns:minmax(0,1fr); gap:10px }
+  #homeTradingPost .tp-reward { min-height:170px }
+}
+@container trading-home (max-width:565px) {
+  #homeTradingPost h2 { font-size:16px; gap:6px }
+  #homeTradingPost .tp-month,#homeTradingPost a[data-shop-entry=all] { font-size:12px }
+  #homeTradingPost .tp-reward { padding:16px; min-height:160px }
+  #homeTradingPost .tp-copy h3 { font-size:18px }
+  #homeTradingPost .tp-copy small,#homeTradingPost .tp-copy p { font-size:12px }
+  #homeTradingPost .tp-copy span { font-size:13px; margin-top:14px }
+  #homeTradingPost .tp-shelf,#homeTradingPost .tp-picks { gap:8px }
+  #homeTradingPost .tp-picks { --tp-pad:7px }
+  #homeTradingPost .tp-picks .tp-art:has(.tp-piece) { margin-bottom:18px }
+  #homeTradingPost .tp-picks .tp-piece { inset:100% 0 auto; padding:0; border-radius:0; text-align:center }
+  #homeTradingPost .tp-pick strong { font-size:13px; padding-block:8px }
+  #homeTradingPost .tp-price { font-size:13px; gap:2px }
+  #homeTradingPost .tp-price svg { width:14px; height:14px }
+  #homeTradingPost .tp-first,#homeTradingPost .tp-returned { padding:1px 4px }
+  #homeTradingPost .tp-shortcuts { grid-area:auto/1/auto/-1; gap:0 }
+  #homeTradingPost .tp-shortcuts a { flex:1; text-align:center; padding:9px 0 }
+  #homeTradingPost .tp-shortcuts::after { display:none }
+}
+@container trading-home (max-width:303px) {
+  #homeTradingPost .tp-picks { gap:6px; --tp-pad:5px }
+  #homeTradingPost .tp-pick small { gap:2px }
+  #homeTradingPost .tp-first,#homeTradingPost .tp-returned { padding-inline:2px }
+  #homeTradingPost .tp-copy { width:62% }
+  #homeTradingPost .tp-copy p { text-wrap:balance }
+}
+@media(max-width:620px) {
+  #homeTradingPost { gap:6px 10px; margin-block:16px }
+}

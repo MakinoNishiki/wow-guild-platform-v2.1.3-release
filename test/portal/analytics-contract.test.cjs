@@ -1,0 +1,20 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const verify = require('../../scripts/verify-analytics-contract.cjs');
+const read = file=>fs.readFileSync(path.resolve(__dirname,'../..',file),'utf8');
+test('发布前检查覆盖登记、上报、接收及中文展示，任何一处脱节均失败',()=>{
+  const workflow=read('.github/workflows/deploy.yml');
+  assert.match(workflow,/run: node scripts\/verify-analytics-contract\.cjs[\s\S]+name: Configure SSH/);
+  const files=workflow.split('sparse-checkout: |')[1].split('\n\n')[0].trim().split(/\s+/).map(s=>s.slice(1));
+  assert.ok(files.includes('scripts/verify-analytics-contract.cjs'));
+  verify(file=>{
+    assert.ok(files.includes(file)||(/^js\/[^/]+\.js$/.test(file)&&files.includes('js/*.js')),file);
+    return read(file);
+  });
+  for(const changed of ['docs/开发规范.md','server.js','js/analyticsBreakdown.js','design-plans/req229-dressing-room/looks.js']){
+    assert.throws(()=>verify(file=>file===changed ? read(file).replaceAll('shop_share','unregistered_share') : read(file)));
+  }
+});

@@ -20,6 +20,26 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      - name: Read release checks and public clients
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/verify-analytics-contract.cjs
+            /server.js
+            /docs/开发规范.md
+            /js/*.js
+            /js/auth-email/view.js
+            /font-manager/font-install-panel.js
+            /design-plans/req219-tactics/roster-import.js
+            /design-plans/req231-trading-post/shop.js
+            /design-plans/req229-dressing-room/room.js
+            /design-plans/req229-dressing-room/looks.js
+
+      - name: Check analytics registration before deployment
+        run: node scripts/verify-analytics-contract.cjs
+
       - name: Configure SSH
         env:
           DEPLOY_SSH_KEY: ${{ secrets.CN_DEPLOY_SSH_KEY }}

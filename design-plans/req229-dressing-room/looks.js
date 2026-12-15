@@ -30,7 +30,7 @@ export function unpackLook(code,characters,allowed) {
   return {body,gear,style,action,play,fx,time:ms/1000,light,stow};
 }
 
-export function setupLooks(panel,{snapshot,inspect,apply,title,notify}) {
+export function setupLooks(panel,{snapshot,inspect,apply,title,notify,track=()=>{}}) {
   panel.innerHTML=`
     <h3>我的搭配</h3>
     <form class="wr-save"><input aria-label="搭配名称" placeholder="给搭配取个名字" maxlength="24" required>
@@ -39,7 +39,7 @@ export function setupLooks(panel,{snapshot,inspect,apply,title,notify}) {
     <small>仅保存在当前浏览器，清除站点数据会移除记录。</small>
     <h3>分享给朋友</h3>
     <div class="wr-buttons"><button data-share="link">复制链接</button><button data-share="code">复制搭配码</button><button data-share="game">游戏代码</button></div>
-    <small>链接仅限本机预览。搭配码包含外貌和穿搭，可在另一份试衣间粘贴。</small>
+    <small>${location.pathname.startsWith('/trading-post/')?'分享链接可直接打开这套搭配。':'链接仅限本机预览。'}搭配码包含外貌和穿搭，可在试衣间粘贴。</small>
     <div class="wr-output" hidden><label><span></span><textarea rows="3" readonly></textarea></label><small></small></div>
     <h3>导入搭配</h3>
     <textarea data-input rows="2" maxlength="4096" placeholder="粘贴搭配码、链接或游戏自定义套装代码" aria-label="导入内容"></textarea>
@@ -52,8 +52,15 @@ export function setupLooks(panel,{snapshot,inspect,apply,title,notify}) {
     if(!Array.isArray(rows)||!rows.every(r=>typeof r?.name==='string'&&typeof r?.code==='string')) throw Error();
     return rows;
   };
-  function save(next,message) {
-    try {localStorage.setItem(storageKey,JSON.stringify(next));render();notify(message)}
+  function save(next,message,remove=false) {
+    try {
+      const value=JSON.stringify(next);
+      localStorage.setItem(storageKey,value);
+      if(localStorage.getItem(storageKey)!==value) throw Error();
+      render();notify(message);
+      if(!remove) track('shop_save');
+      return true;
+    }
     catch{notify('无法写入当前浏览器，请先复制搭配码保留。')}
   }
   const button=(text,fn)=>{
@@ -81,7 +88,7 @@ export function setupLooks(panel,{snapshot,inspect,apply,title,notify}) {
       }),button('更新',()=>confirm('确认更新',(list,i)=>{
         list[i].code=packLook(snapshot());save(list,'已更新搭配。');
       })),button('删除',()=>confirm('确认删除',(list,i)=>{
-        list.splice(i,1);save(list,'已删除本机记录。');
+        list.splice(i,1);save(list,'已删除本机记录。',true);
       })));
       collection.append(line);
     }
@@ -93,8 +100,7 @@ export function setupLooks(panel,{snapshot,inspect,apply,title,notify}) {
     try {
       const rows=read();
       if(rows.some(r=>r.name===key)) {notify('已有同名搭配，可以点「更新」覆盖。');return}
-      save([{name:key,code:packLook(snapshot())},...rows],'已保存在当前浏览器。');
-      name.value='';
+      if(save([{name:key,code:packLook(snapshot())},...rows],'已保存在当前浏览器。')) name.value='';
     }catch{notify('当前浏览器无法保存，请先复制搭配码。')}
   };
   const box=one('.wr-output'),copied=box.querySelector('textarea');
@@ -114,13 +120,13 @@ export function setupLooks(panel,{snapshot,inspect,apply,title,notify}) {
         const url=new URL(location.href);
         url.search='';
         url.hash=url.hash.split('?')[0]+'?look='+value;
-        value=url.href;what='本机链接';
+        value=url.href;what=location.pathname.startsWith('/trading-post/')?'分享链接':'本机链接';
       }
     }
     copied.value=value;box.querySelector('span').textContent=what;
     box.querySelector('small').textContent=help;
     box.hidden=false;
-    try {await navigator.clipboard.writeText(value);notify('已复制'+what+'。')}
+    try {await navigator.clipboard.writeText(value);track('shop_share');notify('已复制'+what+'。')}
     catch {copied.focus();copied.select();notify('请复制已选中的'+what+'。')}
     copied.scrollIntoView({block:'nearest'});
   }
@@ -154,7 +160,7 @@ export function setupLooks(panel,{snapshot,inspect,apply,title,notify}) {
   };
   commit.onclick=async()=>{
     if(!pending) return;
-    try{await apply(pending);input.value='';input.oninput();notify('已应用搭配。')}
+    try{await apply(pending);track('shop_import');input.value='';input.oninput();notify('已应用搭配。')}
     catch(e){note.textContent=e.message}
   };
   render();

@@ -31,6 +31,7 @@
   // ---- page 推导：按外壳 pathname ----
   function derivePage() {
     var p = location.pathname || "";
+    if (p.startsWith("/trading-post/")) return "index:trading-post";
     if (p.startsWith("/blue-news/")) return "index:blue-news";
     if (p.indexOf("decor.html") !== -1) return "decor";
     if (p.indexOf("data.html") !== -1) return "data";

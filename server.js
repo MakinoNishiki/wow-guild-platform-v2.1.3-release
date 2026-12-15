@@ -404,7 +404,9 @@ const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join"
   "decor_plan_add", "decor_plan_save", "decor_plan_export_text",
   "decor_plan_create", "decor_plan_switch", "decor_plan_export_image",
   "tab_click", "font_apply_success", "raid_roster_apply", "home_banner_click", "home_banner_visible", "blue_news_interaction",
-  "raid_review_entry", "raid_review_loaded", "raid_review_fight", "raid_review_copy"];
+  "raid_review_entry", "raid_review_loaded", "raid_review_fight", "raid_review_copy",
+  "shop_visible", "shop_entry", "shop_month", "shop_detail", "shop_model",
+  "shop_try", "shop_save", "shop_share", "shop_receive", "shop_import"];
 const TRACK_PAGE_RE = /^(decor|data|index:[a-z-]+)$/; // 任务书 #58-WP2-3：index 页签 key 放行连字符（修复 index:decor-plan PV 被吞）
 const TRACK_MAX_BODY_BYTES = 8 * 1024;   // body >8KB → 204 吞掉
 const TRACK_MAX_PROPS_BYTES = 2 * 1024;  // props 序列化 >2KB → 204 吞掉
@@ -1661,6 +1663,7 @@ const handlePortal = createPortalRoutes({
   auth:verifyTokenAsync,get:supabaseRestGet,write:supabaseRestWrite,body:readBody,
   root:process.env.WB_PORTAL_RESOURCE_ROOT || process.env.WB_RESOURCE_ROOT || '',legacyRoot:process.env.WB_RESOURCE_LEGACY_ROOT || '',
 });
+const handleTradingPost = require('./lib/trading-post/routes.cjs').createTradingPostRoutes({root:ROOT});
 const handleBlueNews = require('./lib/blue-news/routes.cjs')({
   auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody,signingKey:getServiceRoleKey,origin:searchOrigin,
 });
@@ -1766,6 +1769,7 @@ const server = http.createServer(async (req, res) => {
   if (await handleHousingBuilds(req, res, corsHeaders, urlPath)) return;
   if (await handleResources(req, res, corsHeaders, urlPath)) return;
   if (await handlePortal(req, res, corsHeaders, urlPath)) return;
+  if (handleTradingPost(req, res, urlPath)) return;
   if (await handleBlueNews(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingSupplies(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingCommunity(req, res, corsHeaders, urlPath)) return;
@@ -1866,6 +1870,15 @@ const server = http.createServer(async (req, res) => {
         if (body.event.startsWith('raid_review_')) {
           if (body.page !== (body.event === 'raid_review_entry' ? 'index:home' : 'index:raid-review')) return;
           props = {};
+        }
+        if (body.event.startsWith('shop_')) {
+          const home = body.event === 'shop_visible' || body.event === 'shop_entry';
+          if (body.page !== (home ? 'index:home' : 'index:trading-post')) return;
+          // 仅保存入口枚举，不接收商品、角色或分享内容。
+          if (body.event === 'shop_entry') {
+            if (!['all','reward','pick','return','3d','try'].includes(props.target)) return;
+            props = { target: props.target };
+          } else props = {};
         }
         if (['home_banner_visible','home_banner_click'].includes(body.event)) {
           const {slot,position,campaign,revision,destination} = props;
@@ -2280,6 +2293,7 @@ function startServer() {
 if (require.main === module) startServer();
 
 module.exports = {
+  server, // 本地隔离验收复用相同的请求处理器，不启动定时任务。
   handlePlannerRoster,
   authorizeProxyRequest,
   authorizeRpcPayload,

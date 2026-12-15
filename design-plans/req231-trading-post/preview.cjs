@@ -10,7 +10,7 @@ for (const name of ['index.html', 'shop.js', 'shop.css', 'display.js', 'archive-
   .filter(name => /^\d{4}-\d{2}\.json$/.test(name)).map(name=>'data/'+name)]) {
   files.set('/'+name,path.join(__dirname,name));
 }
-for (const name of ['js/decorModelViewer.js',...['three.module','three.core','GLTFLoader','OrbitControls','BufferGeometryUtils']
+for (const name of ['js/tradingPostPicks.js','js/decorModelViewer.js',...['three.module','three.core','GLTFLoader','OrbitControls','BufferGeometryUtils']
   .map(n=>'js/vendor/three-r180/'+n+'.js'),'css/main.css','css/portal-home.css','assets/brand/wb-shield.svg','assets/brand/favicon-32.png',
   'assets/icons/nav/lootdrop.svg','assets/icons/nav/decor.svg']) {
   files.set('/'+name,path.join(root,name));
@@ -43,6 +43,7 @@ types['.mp4']='video/mp4';
 const port = Number(process.argv[2] || 55741);
 http.createServer((req,res)=>{
   const url=req.url.split('?')[0];
+  if(url==='/js/track.js') return res.writeHead(200,{'Content-Type':'application/javascript'}).end();
   if(url==='/models.json'&&req.method==='GET') {
     const available=ext=>[...modelFiles.keys()].filter(id=>fs.existsSync(files.get('/models/'+id+ext)));
     const icons=products.map(p=>p.id).filter(id=>fs.existsSync(files.get('/icons/'+id+'.webp')));

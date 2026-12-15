@@ -15,7 +15,8 @@ function handPoint(item,slot,stow) {
 }
 const tabs=['搭配','外貌','拍照','保存与分享'];
 
-export function openRoom(itemId,title,sourceName,sharedCode=null) {
+export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
+  let tried=false;
   if(document.querySelector('#wardrobe[open]')) return;
   const node=document.createElement('dialog');
   node.className='wardrobe';
@@ -118,7 +119,7 @@ export function openRoom(itemId,title,sourceName,sharedCode=null) {
     error.hidden=true;busy.hidden=false;side.inert=true;
     try {
       const read=async path=>{
-        const res=await fetch('/wardrobe/'+path,{signal});
+        const res=await fetch('wardrobe/'+path,{signal});
         if(!res.ok) throw Error('暂时无法读取资源。');
         return res.json();
       };
@@ -132,7 +133,7 @@ export function openRoom(itemId,title,sourceName,sharedCode=null) {
       one('[data-view="closeup"]').setAttribute('aria-pressed','false');
       if(opening&&sharedCode!==null) {
         opening=false;
-        try {await apply(inspect(sharedCode));if(!signal.aborted)notify('已打开分享的搭配，可以继续试穿。');return}
+        try {await apply(inspect(sharedCode));if(!signal.aborted){track('shop_receive');notify('已打开分享的搭配，可以继续试穿。')}return}
         catch(e) {if(signal.aborted) return;notify(e.message+' 已展示原商品。')}
       }
       opening=false;
@@ -179,7 +180,7 @@ export function openRoom(itemId,title,sourceName,sharedCode=null) {
     preset.value='';
     race.value=character.raceId;
     switchPane(0,false);
-    await refresh();
+    if(!await refresh()) throw Error('未能应用搭配，请重试。');
   }
   function switchPane(i,redraw=true) {
     const was=pane;
@@ -268,7 +269,7 @@ export function openRoom(itemId,title,sourceName,sharedCode=null) {
     one('[data-again]').onclick=()=>pose(state.action);
     scrub.oninput=()=>{state.time=+scrub.value;state.play=false;controls();view.update()};
     setupLooks(all('.wr-panel>section')[3],{
-      snapshot,apply,inspect,notify,
+      snapshot,apply,inspect,notify,track,
       title:look=>(look.body?data.characters.find(c=>c.id===look.body)?.name+' · ':'')+
         (Object.values(look.gear).map(id=>data.items[id].name).join('、')||'基础衣物')
     });
@@ -434,6 +435,8 @@ export function openRoom(itemId,title,sourceName,sharedCode=null) {
       busy.hidden=true;node.dataset.state='ready';
       all('.wr-panel>section')[3].inert=false;
       one('[data-photo]').disabled=false;
+      if(!tried) {tried=true;track('shop_try')}
+      return true;
     } catch(e) { if(current===revision) {console.warn('试穿失败',e);fail()} }
   }
   start();

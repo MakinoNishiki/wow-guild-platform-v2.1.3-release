@@ -1,4 +1,4 @@
-/* Isolated REQ-231 review surface. Theme and base controls are supplied by the site. */
+/* Theme and base controls are supplied by the site. */
 [hidden],.symbols { display:none!important }
 body { color-scheme:dark; font-size:14px; line-height:1.55; --soft:#b1bfce; --edge:#394451 }
 a,.link,summary { color:var(--gold); text-decoration:none; cursor:pointer }
@@ -212,8 +212,8 @@ body:has(#photoViewer[open]) { overflow:hidden }
   .brand img { width:21px }
   nav { gap:5px }
   nav a { padding:13px 6px 11px }
-  .review { font-size:0 }
-  .review::after { content:"本机预览"; font-size:12px }
+  .shop-preview .review { font-size:0 }
+  .shop-preview .review::after { content:"本机预览"; font-size:12px }
   #main { margin-top:18px }
   .head { margin-bottom:13px; gap:6px }
   .months>span,.head small { display:none }

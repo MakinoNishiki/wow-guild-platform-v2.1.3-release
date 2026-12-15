@@ -3,7 +3,7 @@
 import * as T from '/js/vendor/three-r180/three.module.js';
 import {GLTFLoader} from '/js/vendor/three-r180/GLTFLoader.js';
 import {OrbitControls} from '/js/vendor/three-r180/OrbitControls.js';
-import {makeEffects} from '/wardrobe/effects.js';
+import {makeEffects} from './wardrobe/effects.js';
 
 async function resources(itemId,signal) {
   const cache=new Map();
@@ -27,14 +27,14 @@ async function resources(itemId,signal) {
     for(const task of cache.values())task.then(v=>v.close?.(),()=>{});
   }
   try {
-    const src=await read('/models/'+itemId+'.glb');
+    const src=await read('models/'+itemId+'.glb');
     model=(await new GLTFLoader().parseAsync(src,'')).scene;
     signal.throwIfAborted();
     let missing=false;
     try {
-      const {refs}=await read('/wardrobe/effects/index.json');
+      const {refs}=await read('wardrobe/effects/index.json');
       effect=await makeEffects({},[{id:itemId,point:1}],refs,
-        path=>read('/wardrobe/assets/'+path),signal);
+        path=>read('wardrobe/assets/'+path),signal);
     } catch {missing=true}
     signal.throwIfAborted();
     return {model,effect,missing,release};

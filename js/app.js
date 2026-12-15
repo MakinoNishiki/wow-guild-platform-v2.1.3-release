@@ -31,7 +31,8 @@ const releaseRaidReview = { version: 'v3.9.0', date: '2026-12-14' };
 const releaseRaidPause = { version: 'v3.9.1', date: '2026-12-14' };
 const releaseCardOrder = { version: 'v3.9.2', date: '2026-12-14' };
 const releaseReviewRounds = { version: 'v3.9.3', date: '2026-12-15' };
-const APP_VERSION = releaseReviewRounds.version;
+const releaseTradingPost = { version: 'v3.10.0', date: '2026-12-15' };
+const APP_VERSION = releaseTradingPost.version;
 
 let appData = {
   members: [],
@@ -9230,6 +9231,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req231-store',...releaseTradingPost,type:'feature',typeLabel:'新增功能',title:'逛商栈，试穿本月新品',summary:'在首页查看旅行者日志奖励、精选商品和价格。进入商栈可按月份查往期，旋转查看带 3D 标记的外观。',details:[]},
+  {id:'req229-looks',...releaseTradingPost,type:'improve',typeLabel:'功能优化',title:'把搭配分享给朋友',summary:'从可试穿商品进入试衣间，调整角色、动作和搭配。可以保存在当前浏览器，也可以复制链接或导出游戏代码。',details:[]},
+  {id:'req231-state',...releaseTradingPost,type:'fix',typeLabel:'修复BUG',title:'搭配应用失败时不再提示成功',summary:'只有角色和穿搭加载完成后才会确认应用。未成功保存时保留填写的搭配名称。',details:[]},
+  {id:'req216-shop',...releaseTradingPost,type:'refactor',typeLabel:'模块调整',title:'商栈和蓝帖分区展示',summary:'商栈和官方蓝帖在首页上下排列，保留原有功能卡。网站管理的访问统计可查看商栈浏览、试穿和分享情况。',details:[]},
   {id:'req224-roster',...releaseReviewRounds,type:'feature',typeLabel:'新增功能',title:'按团队打法核对搬蛋分工',summary:'史诗乌拉特克复盘可从整晚记录推测固定组、两轮分组和隔把轮换。确认或调整名单后，逐轮查看分工差异。',details:[]},
   {id:'req224-chain',...releaseReviewRounds,type:'improve',typeLabel:'功能优化',title:'整晚对照断链时间',summary:'根据六人移除时刻推测常见打法，可手动切换一人先断或六人一起。记录不足时只显示时间差。',details:[]},
   {id:'req224-cut',...releaseReviewRounds,type:'fix',typeLabel:'修复BUG',title:'校正截止时间后刷新统计',summary:'不再符合条件的场次会移出统计，支持撤销校正。同一时刻首死的角色全部保留。',details:[]},
@@ -16450,7 +16455,7 @@ function renderAnalytics(panel) {
     .map(([v, l]) => `<option value="${v}"${anxState.grain === v ? ' selected' : ''}>${l}</option>`).join('');
   // 保留旧页面键，单页签选项使用统计服务的 index: 前缀。
   const pageOpts = [['all', '全部'], ['index', '主站'], ['decor', '家宅公示'], ['data', '掉落公示'],
-    ['index:home', '主站·首页'], ['index:blue-news', '主站·官方蓝帖'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
+    ['index:home', '主站·首页'], ['index:trading-post', '主站·商栈'], ['index:blue-news', '主站·官方蓝帖'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
     ['index:attendance', '主站·考勤记录'], ['index:loot', '主站·装备分配'], ['index:wishlist', '主站·心愿单'],
     ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·更新日志'],
     ['index:datacenter', '主站·数据中心'], ['index:lootdrop', '主站·副本掉落'], ['index:decor', '主站·家宅图鉴'],

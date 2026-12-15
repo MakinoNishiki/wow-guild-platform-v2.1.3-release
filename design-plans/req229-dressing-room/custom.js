@@ -1,7 +1,7 @@
 // Local portrait choices. The client associates some faces with a specific
 // skin/fur tone, and some hair or eyebrow textures with a specific dye.
 export async function readCustom(character,signal) {
-  const response=await fetch('/wardrobe/assets/custom/'+character.id+'.json',{signal});
+  const response=await fetch('wardrobe/assets/custom/'+character.id+'.json',{signal});
   if(!response.ok) return null;
   const defs=await response.json();
   if(defs?.id!==character.id||defs.mesh!=='custom/'+character.id+'.glb'||!defs.slots?.length||!defs.sections?.length) return null;
