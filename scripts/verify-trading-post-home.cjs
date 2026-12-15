@@ -70,16 +70,23 @@ async function run(browser) {
   await page.waitForTimeout(1150);
   assert.equal(visible().length,1);
   assert.deepEqual(visible()[0].props,{});
-  const links = {all:'',reward:'/249745',pick:'/284016',return:'?return','3d':'?3d',try:'?try'};
+  const hint = shelf.locator('.tp-hint');
+  assert.equal(await hint.textContent(),'部分商品支持 3D 预览和多种族试穿');
+  assert.equal(await shelf.locator('a,button').count(),5);
+  const links = {all:'',reward:'/249745',pick:'/284016'};
   await page.evaluate(()=>document.addEventListener('click',e=>e.preventDefault()));
+  await hint.click();
+  assert.ok(!events.some(e=>e.event==='shop_entry'));
   for (const [target,suffix] of Object.entries(links)) {
     const a = shelf.locator('[data-shop-entry="'+target+'"]').first();
     assert.equal(await a.getAttribute('href'),'/trading-post/#shop/2026-12'+suffix);
     await a.click();
   }
-  for (const width of [390,320,1366]) {
+  for (const width of [390,320,660,1366]) {
     await page.setViewportSize({width,height:768});
     assert.ok(await shelf.evaluate(el => el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth));
+    assert.equal(await hint.isVisible(),await shelf.evaluate(el=>el.clientWidth>565));
+    assert.ok(await shelf.locator('.tp-all').isVisible());
   }
   await shelf.evaluate(center);
   await page.waitForTimeout(1150);
@@ -94,10 +101,22 @@ async function run(browser) {
   assert.equal(visible().length,2);
   await page.evaluate(()=>{window.WBTrack.event=()=>{throw Error('tracker failed');};});
   await shelf.locator('.tp-reward').click();
+  for (const [ids,tryOn,label] of [
+    [[248733],[],'部分商品支持 3D 预览'],
+    [[],[248733],'部分商品支持多种族试穿'],
+    [[],[],null]
+  ]) {
+    Object.assign(models,{ids,tryOn});
+    await page.reload();
+    await shelf.locator('.tp-all').waitFor();
+    assert.equal(await hint.count(),label ? 1 : 0);
+    if (label) assert.equal(await hint.textContent(),label);
+  }
   modelError=true;
   await page.reload();
   await shelf.locator('.tp-missing').first().waitFor();
-  assert.equal(await shelf.locator('.tp-shortcuts a').count(),1);
+  assert.equal(await hint.count(),0);
+  assert.ok(await shelf.locator('.tp-all').isVisible());
   await headlines.nth(14).waitFor();
   await page.clock.setFixedTime(new Date('2026-12-31T16:00:01Z'));
   await setHidden(true);
@@ -106,7 +125,7 @@ async function run(browser) {
   assert.equal(await shelf.locator('.tp-pick').count(),0);
   assert.equal(await headlines.count(),15);
   assert.deepEqual(errors,[]);
-  console.log('PASS: 4 modules, 15 headlines, 6 entry targets, foreground timing and re-entry, 320/390/1366px, tracker failure, missing images/models and Beijing month rollover');
+  console.log('PASS: 4 modules, 15 headlines, 3 entry targets, non-clickable capability hint, foreground timing and re-entry, 320/390/660/1366px, tracker failure, missing images/models and Beijing month rollover');
 }
 
 (async()=>{

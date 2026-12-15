@@ -127,12 +127,14 @@
       picks.append(a);
     }
     if (featured.length) row.append(picks);
-    const filters = node('div','tp-shortcuts');
-    for (const [target,name] of shortcuts) filters.append(link(target,path+'?'+target,name));
+    const previews = [];
+    if (shortcuts.some(([key]) => key === '3d')) previews.push(' 3D 预览');
+    if (shortcuts.some(([key]) => key === 'try')) previews.push('多种族试穿');
     const heading = root.querySelector('h2');
     const date = node('small','tp-month',key.slice(0,4)+' 年 '+Number(key.slice(5))+' 月');
-    root.replaceChildren(heading,date,link('all',path,'查看全部'),row);
-    if (shortcuts.length) root.append(filters);
+    root.replaceChildren(heading,date);
+    if (previews.length) root.append(node('span','tp-hint','部分商品支持'+previews.join('和')));
+    root.append(link('all',path,'查看全部'),row);
     displayed = key;
   }
   async function read(path, timeout) {

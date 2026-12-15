@@ -33,7 +33,8 @@ const releaseCardOrder = { version: 'v3.9.2', date: '2026-12-14' };
 const releaseReviewRounds = { version: 'v3.9.3', date: '2026-12-15' };
 const releaseTradingPost = { version: 'v3.10.0', date: '2026-12-15' };
 const releaseTradingFix = { version: 'v3.10.1', date: '2026-12-15' };
-const APP_VERSION = releaseTradingFix.version;
+const releaseShopHeading = { version: 'v3.10.2', date: '2026-12-15' };
+const APP_VERSION = releaseShopHeading.version;
 
 let appData = {
   members: [],
@@ -9232,6 +9233,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req231-preview-hint',...releaseShopHeading,type:'feature',typeLabel:'新增功能',title:'本月商栈增加外观提示',summary:'在首页就能看到当月是否有商品支持 3D 预览和多种族试穿。',details:[]},
+  {id:'req231-home-action',...releaseShopHeading,type:'improve',typeLabel:'功能优化',title:'商栈标题栏只留「查看全部」',summary:'点击奖励或精选商品图片，仍能直接查看对应外观。',details:[]},
+  {id:'req231-home-width',...releaseShopHeading,type:'fix',typeLabel:'修复BUG',title:'收起窄屏上另占一行的筛选入口',summary:'窄屏下隐藏外观提示，给商品卡片留出空间。',details:[]},
+  {id:'req231-home-filters',...releaseShopHeading,type:'refactor',typeLabel:'模块调整',title:'在商品清单中筛选',summary:'点「查看全部」后，可按返场、可看 3D 或可试穿筛选商品。',details:[]},
   {id:'req231-archive',...releaseTradingFix,type:'feature',typeLabel:'新增功能',title:'查阅历月商栈',summary:'补入 25 期月单，可从 2024 年 8 月起逐月查看奖励、商品和标币价格。',details:[]},
   {id:'req231-rewards',...releaseTradingFix,type:'improve',typeLabel:'功能优化',title:'分档查看旅行者日志奖励',summary:'有多档奖励的月份分别列出领取进度。相同物品可查其他月份的价格和已收录的外观。',details:[]},
   {id:'bug150-appearance',...releaseTradingFix,type:'fix',typeLabel:'修复BUG',title:'外观加载异常时可重试',summary:'3D、动态卡片或角色试穿清单加载失败时保留商品和价格，页面提示重新加载。',details:[]},
