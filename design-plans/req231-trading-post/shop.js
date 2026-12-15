@@ -15,7 +15,13 @@
       window.WBTrack?.event(event,{});
     } catch { /* 统计故障不打断浏览或试穿 */ }
   }
-  const months = ['2026-12','2026-09','2026-02','2025-12'];
+  const monthlyFiles = ['2026-12','2026-09','2026-02','2025-12'];
+  // Only offer verified periods. A missing annual file must not look like a month without a sale.
+  const months = [];
+  for (let y=2026;y>=2024;y--) for(let m=12;m>=(y===2024?8:1);m--)
+    months.push(y+'-'+String(m).padStart(2,'0'));
+  const archives = [...new Set(months.filter(m=>!monthlyFiles.includes(m)).map(m=>m.slice(0,4)))];
+  let warnings = [];
   const current = () => new Intl.DateTimeFormat('sv-SE', {
     timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit'
   }).format(new Date());
@@ -211,6 +217,9 @@
   });
   function switchView(view) {
     if(view!=='catalog') stopClips();
+    const notice=id('shopNotice');
+    notice.hidden=!warnings.length||!['catalog','detail'].includes(view);
+    if (!notice.hidden) notice.innerHTML=warnings.map(esc).join(' ')+' <button type="button" class="link" data-retry>重新加载</button>';
     for (const name of ['load','page-home','catalog','detail']) id(name).hidden=name!==view;
     if (view==='page-home') id('homeLink').setAttribute('aria-current','page');
     else id('homeLink').removeAttribute('aria-current');
@@ -254,30 +263,42 @@
     id('heading').textContent=title(key)+'商栈';
     document.title=title(key)+'商栈 · 魔兽管家';
     id('monthCount').textContent='已收录 '+catalog.size+' 期';
-    id('month').innerHTML='<optgroup label="仅列出已收录的月份">'+options([...new Set([key,current(),...months])].sort().reverse().map(m=>
-      [m,title(m)+(m===current()?' · 本月':'')]),key)+'</optgroup>';
+    const groups=new Map();
+    for (const m of Array.from(catalog.keys()).sort().reverse()) {
+      const year=m.slice(0,4);
+      if(!groups.has(year)) groups.set(year,[]);
+      groups.get(year).push([m,title(m)+(m===current()?' · 本月':'')]);
+    }
+    id('month').innerHTML=Array.from(groups,([year,rows])=>
+      `<optgroup label="${year} 年 · ${rows.length} 期">${options(rows,key)}</optgroup>`).join('');
   }
 
+  function rewardText(r,key) {
+    return r.note||((key<current()?'该期':'本月')+'完成旅行者日志，填满进度条即可领取。');
+  }
   function list(data) {
-    const key=data.month, r=data.rewards[0];
+    const key=data.month;
     const timeLabel=key<current()?'往期奖励':key>current()?'下期预告':'本月奖励';
     heading(key);
-    id('reward').innerHTML=`<a class="cover" href="${link(key,r)}">
-       <div class="cover-art">${photo(r,true)}</div>
+    id('reward').classList.toggle('reward-tiers',data.rewards.length>1);
+    id('reward').innerHTML=data.rewards.map(r=>`<a class="cover${hasArtwork(r)?'':' no-art'}" href="${link(key,r)}">
+       ${hasArtwork(r)?`<div class="cover-art">${photo(r,true)}</div>`:''}
        <div class="cover-copy"><div class="kicker">${symbol('gift',19)} 旅行者日志　/　${timeLabel}</div>
        <h2>${esc(label(r))}</h2>
-       <p>${key<current()?'该期':'本月'}完成旅行者日志，填满进度条即可领取。</p>
-       <span class="btn btn-primary">查看${r.type==='套装'?'套装':'奖励'}外观 <span aria-hidden="true">→</span></span></div>
-     </a>`;
+       <p>${esc(rewardText(r,key))}</p>
+       <span class="btn btn-primary">查看${hasArtwork(r)?(r.type==='套装'?'套装外观':'奖励外观'):'奖励详情'} <span aria-hidden="true">→</span></span></div>
+     </a>`).join('');
     id('dates').textContent=key<current()?'该期已结束':(data.availableFrom||'');
     const counts=new Map();
     data.items.forEach(i=>counts.set(category(i),(counts.get(category(i))||0)+1));
     id('category').innerHTML=options([['','全部分类'],...Array.from(counts,([k,v])=>[k,k+' · '+v])],f.category);
     id('notes').innerHTML=`<details><summary>标注规则与资料来源（含外部链接）</summary>
-      <p>${out(data.source,'国服 '+title(key)+' 资讯')}　发布于 ${esc(data.published)}。奖励与商品分开统计，同套商品按一口价列出。</p>
+      <p>${out(data.source,title(key)+' 商栈资讯')}　发布于 ${esc(data.published)}。奖励与商品分开统计，同套商品按一口价列出。</p>
       ${key==='2026-12'?`<p>按国服客户端与${out('https://db.damijing.com/trading/2026/12','中文商栈目录')}核对价格，参考${out('https://www.wowhead.com/cn/guide/trading-post/rewards','当月分类')}。以物品编号核对返场。两顶春花之冠在不同清单中有差异，单独标明。</p>`:''}
-      <p>仅展示已收录月份。未标上架情况的商品，资料不足以区分首售和返场。外观图取自国服资讯、同一物品的往期公告或游戏模型预览。图标仅供辨认。</p>
-      ${catalog.size<months.length?'<p>部分往期记录暂时无法读取。<button class="link" data-retry>重新读取</button></p>':''}</details>`;
+      ${data.idSource?'<p>'+[out(data.idSource,'补充商品与价格来源'),data.wikiSource&&out(data.wikiSource,'海外月单'),data.supplement&&out(data.supplement,'特别分销记录')].filter(Boolean).join('　')+'</p>':''}
+      <p>未标上架情况的商品，资料不足以区分首售和返场。外观图取自当期资讯、同一物品的往期公告或游戏模型预览。图标仅供辨认。</p></details>`;
+    id('sourceNote').hidden=!data.note;
+    id('sourceNote').textContent=data.note||'';
     id('search').value=f.q;
     id('sort').value=f.sort;
     id('photos').checked=f.photos;
@@ -290,7 +311,7 @@
     const q=f.q.trim().toLowerCase();
     const base=items.filter(i=>(!q||[i.name,i.type,i.alias,i.id,...(i.parts||[]),...(i.pieces||[]).flatMap(piece=>[piece.name,piece.itemId])].some(x=>x&&String(x).toLowerCase().includes(q)))&&
       (!f.category||category(i)===f.category)&&(!f.photos||hasArtwork(i)));
-    const scopes=[['','全部'],['首售','首次上架'],['返场','返场'],['待核','待核'],['往期奖励','往期奖励'],['分销','特别分销'],['3d','可看 3D'],['try','可试穿']];
+    const scopes=[['','全部'],['首售','首次上架'],['返场','返场'],['待核','待核'],['往期奖励','往期奖励'],['分销','特别分销'],['国服专属','国服专属'],['3d','可看 3D'],['try','可试穿']];
     const has=(i,k)=>!k||i.status===k||i.shop===k||(k==='3d'&&hasModel(i))||(k==='try'&&canTry(i));
     id('status').innerHTML=scopes.filter(([k])=>!k||items.some(i=>has(i,k))).map(([k,v])=>
       `<button data-scope="${k}" aria-pressed="${k===f.scope}">${v} <span>${base.filter(i=>has(i,k)).length}</span></button>`).join('');
@@ -321,6 +342,7 @@
   }
   function gap(item) {
     if(!item.archiveIcon&&!icons.size&&!posters.size) return ['预览资源未加载','暂时无法加载外观资源，请稍后重试。'];
+    if (item.id&&!item.archiveIcon) return ['暂无外观图','已核对物品编号，当前没有这件商品的外观图或可用模型。'];
     if (!item.archiveIcon) return ['外观待核对','还未核对到唯一的客户端物品，暂不展示相似款。'];
     if (item.type==='玩具') return ['使用效果待补','物品图标不能代表玩具使用后的效果，需另行核实。'];
     if (item.type==='军械'||item.type==='套装') return ['组合外观待核对','仍需核对组合中各件外观和显示方式。'];
@@ -336,7 +358,7 @@
       `<div class="thumb">${photo(i,eager,true)}</div>`:icon(i);
     const note=(i.status==='待核'?' · 请以游戏内为准':'')+(hasArtwork(i)?'':' · '+gap(i)[0]);
     return `<a class="good" href="${link(edition,i)}">${visual}<div class="info">
-      <div class="name"><strong>${esc(label(i))}</strong><small>${large?'':status(i)}${esc(i.type)}${i.shop?' · 特别分销':''}${note}${hasModel(i)?`<span class="tag3d">${i.outfit?'穿着示例 3D':partial(i)?'部件 3D':'3D'}</span>`:''}${canTry(i)?'<span class="tag3d try-tag">可试穿</span>':''}</small></div>
+      <div class="name"><strong>${esc(label(i))}</strong><small>${large?'':status(i)}${esc(i.type)}${i.shop==='国服专属'?' · 国服专属':i.shop?' · 特别分销':''}${note}${hasModel(i)?`<span class="tag3d">${i.outfit?'穿着示例 3D':partial(i)?'部件 3D':'3D'}</span>`:''}${canTry(i)?'<span class="tag3d try-tag">可试穿</span>':''}</small></div>
       ${price(i)}</div></a>`;
   }
   function comparison(item) {
@@ -436,7 +458,7 @@
     const pieces=item.pieces?.length?item.pieces.map(i=>esc(i.slot)+' · '+esc(i.name)):
       item.parts?.map(esc);
     const origin=previous==='#home'?'#home':link(edition);
-    const issues=[item.variant,item.note, item.status==='待核'?'客户端和中文物品目录收录了此款，部分攻略未列出。当期供应情况仍待核实。':'',
+    const issues=[item.variant,item.note,data.note, item.status==='待核'?'客户端和中文物品目录收录了此款，部分攻略未列出。当期供应情况仍待核实。':'',
       item.alias?'其他资料中也称「'+item.alias+'」。':''].filter(Boolean);
     document.title=label(item)+' · '+title(edition)+'商栈';
     id('detail').innerHTML=`<a class="backlink" id="back" href="${origin}">← ${origin==='#home'?'返回首页':'返回 '+title(edition)+'商栈'}</a>
@@ -453,7 +475,7 @@
         `<div class="unavailable">${icon(item)}<strong>${wearable?'在角色身上看外观':gap(item)[0]}</strong><span>${wearable?'打开试衣间，可切换种族和体型。':missing}</span></div>`}
         </div>
         <details class="sources"><summary>资料来源（外部链接）</summary>
-          <p>${out(data.source,'本期资讯')} ${item.pictureSource?out(item.pictureSource,'配图出处'):''}</p>
+          <p>${out(data.source,'本期资讯')} ${data.idSource?out(data.idSource,'补充来源'):''} ${item.pictureSource?out(item.pictureSource,'配图出处'):''}</p>
           ${item.id?`<p>物品编号 ${item.id}${choices.length?'　模型来自国服正式服客户端':''}</p>`:''}
         </details>
       </div>
@@ -462,8 +484,8 @@
         <h1>${esc(label(item))}</h1>
         <div class="value">${price(item)}${r?'':'<span>商贩标币</span>'} ${status(item)}</div>
         ${wearable?'<button type="button" class="btn btn-primary" id="tryOn" aria-haspopup="dialog">'+(item.bundle?'试穿所选部件':'角色试穿')+'</button><p role="status" id="tryHint"></p>':''}
-        <p>${r?'完成该期旅行者日志活动，填满进度条后领取。无需购买。':
-        (item.shop?'特别分销商 · 多恩诺嘉尔'+(edition==='2026-09'?'、银月城':''):'常规商栈 · 暴风城、奥格瑞玛、多恩诺嘉尔'+(edition>='2026-09'?'、银月城':''))}${edition<current()?'　该期已结束。':''}</p>
+        <p>${r?(item.note?'旅行者日志奖励，无需购买。':'完成该期旅行者日志活动，填满进度条后领取。无需购买。'):
+        (item.shop==='国服专属'?'国服专属商栈':item.shop?'特别分销商':'常规商栈 · 暴风城、奥格瑞玛')}${edition<current()?'　该期已结束。':''}</p>
         ${issues.map(s=>`<p class="help">${esc(s)}</p>`).join('')}
         ${pieces?.length?`<h3>${item.type==='军械'?'包含物品':'套装部件'} · ${pieces.length}</h3><ul class="parts">${pieces.map(s=>'<li>'+s+'</li>').join('')}</ul>`:''}
         ${comparison(item)}
@@ -477,7 +499,7 @@
         button.dataset.loading='1';
         id('tryHint').textContent='正在打开试衣间…';
         try {
-          const {openRoom}=await import('./wardrobe/room.js?v=20261215.229');
+          const {openRoom}=await import('./wardrobe/room.js?v=20261215.230');
           if(id('tryOn')!==button||id('detail').hidden) return;
           id('tryHint').textContent='';
           if(stage) id('openModel').click();
@@ -507,7 +529,7 @@
   function retry(){
     return '<div class="empty"><h2>清单读取失败</h2><p>请检查连接后重试。</p><button type="button" class="btn btn-secondary" data-retry>重新读取</button></div>';
   }
-  function route() {
+  function route(reloaded=false) {
     id('wardrobe')?.close();
     if(zoom.open) zoom.close();
     stopModel();
@@ -525,20 +547,22 @@
       id('load').innerHTML=months.includes(edition) ? retry() : noMonth(edition);
     } else if (parts[2]) {
       const row=[...data.rewards,...data.items].find(i=>encodeURIComponent(keyOf(i))===parts[2]||(i.archiveKey&&encodeURIComponent(i.archiveKey)===parts[2]));
-      if (row) { detail(data,row); track('shop_detail'); }
+      if (row) { detail(data,row); if(!reloaded) track('shop_detail'); }
       else {
         switchView('load');
-        id('load').innerHTML=`<div class="empty">该期没有找到这件商品。 <a href="${link(edition)}">返回当期清单</a></div>`;
+        const canRetry=monthlyFiles.includes(edition) && !models.size && /^\d+$/.test(parts[2]);
+        id('load').innerHTML=`<div class="empty">${canRetry?'外观资料未读取完整，暂时无法定位这件商品。<button type="button" class="link" data-retry>重新加载</button>':'该期没有找到这件商品。'} <a href="${link(edition)}">返回当期清单</a></div>`;
       }
     } else {
       const returning=previous?.startsWith(link(edition)+'/')&&!hash.endsWith('?all');
-      f=returning&&saved ? saved.filter : defaults();
+      if(!reloaded) f=returning&&saved ? saved.filter : defaults();
+      if(reloaded && ((f.scope==='3d'&&!data.items.some(hasModel))||(f.scope==='try'&&!data.items.some(canTry)))) f.scope='';
       if (!returning&&hash.endsWith('?return')&&data.items.some(i=>i.status==='返场')) f.scope='返场';
       if (!returning&&hash.endsWith('?3d')&&data.items.some(hasModel)) f.scope='3d';
       if (!returning&&hash.endsWith('?try')&&data.items.some(canTry)) f.scope='try';
       if (!returning&&hash.endsWith('?hands')&&data.items.some(i=>category(i)==='武器与副手')) f.category='武器与副手';
       list(data);
-      track('shop_month');
+      if(!reloaded) track('shop_month');
       toList=returning&&saved;
       if (toList) focusHref=saved.focus;
     }
@@ -552,19 +576,33 @@
   async function load() {
     if (loadInProgress) return;
     loadInProgress=true;
+    const retryingView=!id('detail').hidden||!id('catalog').hidden;
     switchView('load');
     id('load').textContent='正在读取商栈清单…';
-    const resources=fetch(root+'/models.json',{signal:AbortSignal.timeout(3000)}).then(r=>r.json()).catch(()=>[]);
-    const values=await Promise.all(months.map(async key=>{
+    warnings=[];
+    const resources=fetch(root+'/models.json',{cache:'no-store',signal:AbortSignal.timeout(8500)})
+      .then(r=>r.ok?r.json():null).catch(()=>null);
+    // Preserve the four releases used by the pinned media index. Fetch the
+    // older compact month lists by year, not one request per month.
+    const keys=[...monthlyFiles,...archives.map(year=>'archive-'+year)];
+    const batches=await Promise.all(keys.map(async key=>{
       try {
-        const r=await fetch('data/'+key+'.json',{cache:'no-store',signal:AbortSignal.timeout(9000)});
+        const r=await fetch('data/'+key+'.json',{cache:'no-cache',signal:AbortSignal.timeout(9000)});
         if (!r.ok) throw Error('HTTP '+r.status);
         const data=await r.json();
-        if (data.month!==key||!data.rewards?.[0]||!Array.isArray(data.items)||
-            !data.items.every(item=>item.name&&item.type&&Number.isInteger(item.price)&&item.price>=0)) throw Error('商品数据不完整');
-        return data;
-      } catch (error) {console.warn('无法读取 '+key,error.message);return null;}
+        const annual=key.startsWith('archive-');
+        const rows=annual?data:[data];
+        if(!Array.isArray(rows)||!rows.length||rows.some(d=>
+          !months.includes(d.month)||
+          (annual?(!d.month.startsWith(key.slice(-4)+'-')||monthlyFiles.includes(d.month)):d.month!==key)||
+          !Array.isArray(d.rewards)||!d.rewards.length||!d.rewards.every(i=>i.name&&i.type)||
+          !Array.isArray(d.items)||!d.items.length||
+          !d.items.every(i=>i.name&&i.type&&Number.isInteger(i.price)&&i.price>=0))) throw Error('商品数据不完整');
+        return rows;
+      } catch (error) {console.warn('无法读取 '+key,error.message);return [];}
     }));
+    const values=batches.flat();
+    if (months.some(m=>!values.some(d=>d.month===m))) warnings.push('部分月份未能加载，当前仅列出已读取的月单。');
     catalog.clear();
     models.clear();
     clips.clear();
@@ -572,6 +610,8 @@
     posters.clear();
     icons.clear();
     const available=await resources;
+    if(!['ids','posters','clips','tryOn','icons','pastIcons','archive'].every(k=>Array.isArray(available?.[k])&&available[k].length))
+      warnings.push('外观资源加载不完整，3D、动态预览或角色试穿暂时不可用。商品和价格仍可查看。');
     if (Array.isArray(available?.tryOn)) for (const itemId of available.tryOn) fitting.add(itemId);
     if (Array.isArray(available?.ids)) for (const itemId of available.ids) models.add(itemId);
     if (Array.isArray(available?.clips)) for (const itemId of available.clips) if(models.has(itemId)) clips.add(itemId);
@@ -598,12 +638,33 @@
       if(clientType) item.type=clientType;
       if(view==='front'||view==='back') item.outfit=view;
     }
-    const sets = new Map(values.filter(Boolean).flatMap(d=>d.items).filter(i=>i.id&&i.pieces).map(i=>[i.id,i.pieces]));
-    for(const data of catalog.values()) for(const item of data.items) {
-      if(item.type==='套装'&&sets.has(item.id)) item.pieces=sets.get(item.id);
+    // Only reuse a verified appearance by item ID, never by name or price.
+    const byId=new Map();
+    for(const d of catalog.values()) {
+      for(const item of [...d.rewards,...d.items]) {
+        if(!item.id)continue;
+        const info=byId.get(item.id)||{};
+        for(const k of ['pieces','outfit','bundle','variant','archiveKey'])
+          if(item[k]!==undefined&&info[k]===undefined)info[k]=item[k];
+        if(item.image&&!info.image) {
+          info.image=item.image;
+          info.caption=item.caption||(/图中|合影/.test(item.note||'')?'图片中包含多件外观。':'');
+          info.pictureSource=item.pictureSource||d.source;
+        }
+        byId.set(item.id,info);
+      }
+    }
+    for (const d of catalog.values()) for (const item of [...d.rewards,...d.items]) {
+      const info=byId.get(item.id);
+      if(!info)continue;
+      if (info.pieces&&!item.pieces) {item.pieces=info.pieces;if(info.bundle)item.bundle=true}
+      if(monthlyFiles.includes(d.month))continue;
+      for(const k of ['outfit','variant'])if(info[k])item[k]=info[k];
+      if(info.archiveKey)item.archiveKey=keyOf(item);
+      if(!item.image&&info.image){item.image=info.image;item.caption=info.caption;item.pictureSource=info.pictureSource}
     }
     loadInProgress=false;
-    route();
+    route(retryingView && previous===(location.hash||'#shop'));
   }
   id('month').onchange=e=>{location.hash=link(e.target.value)};
   function refresh() {

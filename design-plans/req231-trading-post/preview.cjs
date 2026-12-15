@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '../..');
 const {folder,models,products} = require('./models.cjs');
 const files = new Map();
 for (const name of ['index.html', 'shop.js', 'shop.css', 'display.js', 'archive-view.js', ...fs.readdirSync(path.join(__dirname,'data'))
-  .filter(name => /^\d{4}-\d{2}\.json$/.test(name)).map(name=>'data/'+name)]) {
+  .filter(name => /^(?:\d{4}-\d{2}|archive-20(?:24|25|26))\.json$/.test(name)).map(name=>'data/'+name)]) {
   files.set('/'+name,path.join(__dirname,name));
 }
 for (const name of ['js/tradingPostPicks.js','js/decorModelViewer.js',...['three.module','three.core','GLTFLoader','OrbitControls','BufferGeometryUtils']

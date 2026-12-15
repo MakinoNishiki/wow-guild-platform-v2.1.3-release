@@ -27,6 +27,8 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /scripts/verify-analytics-contract.cjs
+            /scripts/verify-trading-post-public.cjs
+            /design-plans/req231-trading-post/data/*.json
             /server.js
             /docs/开发规范.md
             /js/*.js
@@ -39,6 +41,9 @@ jobs:
 
       - name: Check analytics registration before deployment
         run: node scripts/verify-analytics-contract.cjs
+
+      - name: Check Trading Post month lists before deployment
+        run: node scripts/verify-trading-post-public.cjs --offline
 
       - name: Configure SSH
         env:
@@ -66,3 +71,12 @@ jobs:
             -o HostKeyAlias=wow-production-cn \
             -p "$DEPLOY_PORT" \
             "$DEPLOY_USER@$DEPLOY_HOST"
+
+      - name: Verify public Trading Post lists and media after deployment
+        run: |
+          for attempt in 1 2 3; do
+            if node scripts/verify-trading-post-public.cjs; then exit 0; fi
+            if [ "$attempt" != "3" ]; then sleep 10; fi
+          done
+          echo "::error::Code rollout finished but public Trading Post verification failed. Check the read-only Caddy media mount, media routes and monthly data before acceptance."
+          exit 1

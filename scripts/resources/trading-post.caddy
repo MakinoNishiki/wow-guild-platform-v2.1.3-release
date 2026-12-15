@@ -1,0 +1,20 @@
+# WB_TRADING_POST_12.1.7.71423_588f5f1bcc0d
+@wb_shop_assets {
+    method GET HEAD
+    path_regexp wb_shop_assets ^/trading-post/(models[.]json|models/[0-9]+([.](glb|jpg|mp4)|-lit[.]jpg)|icons/(history-)?[0-9]+[.]webp|wardrobe/((effects/)?index[.]json|motion/[0-9]+-[01][.]bin|assets/([0-9]+-[01](-[0-9]+)?[.]glb|(custom/|effects/)?t-[0-9]+[.]webp|custom/[0-9]+-[01][.](json|glb)|effects/[0-9]+-[0-9]+[.]json)))$
+}
+handle @wb_shop_assets {
+    uri strip_prefix /trading-post
+    root * /srv/wowbutler-resources/trading-post-12.1.7.71423-588f5f1bcc0d
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+    @wb_shop_files not path /trading-post/models.json /models.json
+    header @wb_shop_files Cache-Control "public, max-age=300, must-revalidate"
+    @wb_shop_index path /trading-post/models.json /models.json
+    header @wb_shop_index Cache-Control "no-store"
+    @wb_shop_glb path *.glb
+    header @wb_shop_glb Content-Type model/gltf-binary
+    file_server
+}

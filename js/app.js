@@ -32,7 +32,8 @@ const releaseRaidPause = { version: 'v3.9.1', date: '2026-12-14' };
 const releaseCardOrder = { version: 'v3.9.2', date: '2026-12-14' };
 const releaseReviewRounds = { version: 'v3.9.3', date: '2026-12-15' };
 const releaseTradingPost = { version: 'v3.10.0', date: '2026-12-15' };
-const APP_VERSION = releaseTradingPost.version;
+const releaseTradingFix = { version: 'v3.10.1', date: '2026-12-15' };
+const APP_VERSION = releaseTradingFix.version;
 
 let appData = {
   members: [],
@@ -9231,6 +9232,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req231-archive',...releaseTradingFix,type:'feature',typeLabel:'新增功能',title:'查阅历月商栈',summary:'补入 25 期月单，可从 2024 年 8 月起逐月查看奖励、商品和标币价格。',details:[]},
+  {id:'req231-rewards',...releaseTradingFix,type:'improve',typeLabel:'功能优化',title:'分档查看旅行者日志奖励',summary:'有多档奖励的月份分别列出领取进度。相同物品可查其他月份的价格和已收录的外观。',details:[]},
+  {id:'bug150-appearance',...releaseTradingFix,type:'fix',typeLabel:'修复BUG',title:'外观加载异常时可重试',summary:'3D、动态卡片或角色试穿清单加载失败时保留商品和价格，页面提示重新加载。',details:[]},
+  {id:'req231-months',...releaseTradingFix,type:'refactor',typeLabel:'模块调整',title:'商栈月份按年分组',summary:'月份从近到远排列。部分往期读取失败时，可以先浏览其他月份。',details:[]},
   {id:'req231-store',...releaseTradingPost,type:'feature',typeLabel:'新增功能',title:'逛商栈，试穿本月新品',summary:'在首页查看旅行者日志奖励、精选商品和价格。进入商栈可按月份查往期，旋转查看带 3D 标记的外观。',details:[]},
   {id:'req229-looks',...releaseTradingPost,type:'improve',typeLabel:'功能优化',title:'把搭配分享给朋友',summary:'从可试穿商品进入试衣间，调整角色、动作和搭配。可以保存在当前浏览器，也可以复制链接或导出游戏代码。',details:[]},
   {id:'req231-state',...releaseTradingPost,type:'fix',typeLabel:'修复BUG',title:'搭配应用失败时不再提示成功',summary:'只有角色和穿搭加载完成后才会确认应用。未成功保存时保留填写的搭配名称。',details:[]},

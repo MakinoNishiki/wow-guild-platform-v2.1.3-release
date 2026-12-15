@@ -44,7 +44,9 @@ async function isolated(dir,run) {
 }
 
 async function fallback(request) {
-  const index = JSON.parse((await request('models.json')).body);
+  const absent = await request('models.json',503);
+  assert.equal(absent.headers['cache-control'],'no-store');
+  const index = JSON.parse(absent.body);
   assert.deepEqual(index,{ids:[],posters:[],icons:[],tryOn:[],clips:[],pastIcons:[],archive:[]});
   assert((await request('data/2026-12.json')).body.length>0);
   await request('models/212228.glb',404);
@@ -58,6 +60,11 @@ async function basic(request) {
   const html = await request('');
   assert(html.body.equals((await request('index.html?x=y')).body));
   assert.match(html.headers['content-security-policy'],/object-src 'none'/);
+  for(const year of ['2024','2025','2026']) {
+    const rows=JSON.parse((await request('data/archive-'+year+'.json')).body);
+    assert.equal(rows.length,{'2024':5,'2025':11,'2026':9}[year]);
+    assert(rows.every(d=>d.month.startsWith(year+'-')&&d.rewards.length&&d.items.length));
+  }
   assert.equal(html.headers['x-content-type-options'],'nosniff');
   assert.equal(html.headers['referrer-policy'],'no-referrer');
   for (const file of ['shop.js','shop.css','archive-view.js','display.js',
@@ -86,6 +93,11 @@ async function basic(request) {
 
 async function release(dir) {
   const files = readRelease(root,dir).files;
+  const proxy = fs.readFileSync(path.join(root,'scripts/resources/trading-post.caddy'),'utf8');
+  const pattern = new RegExp(proxy.match(/path_regexp wb_shop_assets (\S+)/)[1]);
+  for (const file of ['models.json',...files.keys()]) assert(pattern.test(prefix+file),file);
+  for (const file of ['release-inventory.json','wardrobe/room.js','shop.js','data/2026-12.json','models/../release-inventory.json'])
+    assert(!pattern.test(prefix+file),file);
   await isolated(dir,async request=>{
     const index = JSON.parse((await request('models.json')).body);
     assert.deepEqual(Object.values(index).map(list=>list.length),[457,461,38,216,196,622,624]);

@@ -7,6 +7,9 @@ Object.assign(process.env, {
   COZE_SUPABASE_URL:origin, COZE_SUPABASE_ANON_KEY:'preview',
   COZE_SUPABASE_SERVICE_ROLE_KEY:'', SUPABASE_SERVICE_ROLE_KEY:''
 });
+if (require.main===module && !process.env.WB_TRADING_POST_ROOT) {
+  process.env.WB_TRADING_POST_ROOT=require('./trading-post-resources.cjs').defaultRoot;
+}
 const {server} = require('../server.js');
 const pages = new Set(['/api/blue-news/latest','/api/portal/home','/api/wow-token/cn','/trial/road.png']);
 const cache = new Map();

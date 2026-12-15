@@ -273,7 +273,7 @@ async function test(){
     await p.waitForSelector('#flat .no-photo');
     assert.equal(await p.locator('#flat a[target="_blank"]').count(),0);
     assert.equal(await p.locator('#flat .full').count(),0);
-    await p.goto(base+'#shop/2026-11');await p.waitForSelector('#load .empty');
+    await p.goto(base+'#shop/2024-07');await p.waitForSelector('#load .empty');
     assert.match(await p.innerText('#load'),/暂未收录/);
     await p.clock.setFixedTime(new Date('2027-01-01T00:01:00+08:00'));
     await p.goto(base+'#home');await p.waitForSelector('#page-home .empty');

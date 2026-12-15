@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- REQ-231 + REQ-229 · 国服商栈 · 20261215.229 -->
+<!-- REQ-231 + REQ-229 · 国服商栈 · 20261215.230 -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -8,13 +8,13 @@
   <meta name="referrer" content="no-referrer">
   <title>商栈 · 魔兽管家</title>
   <link rel="icon" href="/assets/brand/favicon-32.png">
-  <link rel="stylesheet" href="/css/main.css?v=20261215.229">
-  <link rel="stylesheet" href="/css/portal-home.css?v=20261215.229">
-  <link rel="stylesheet" href="shop.css?v=20261215.229">
-  <link rel="stylesheet" href="wardrobe/room.css?v=20261215.229">
-  <script defer src="/js/tradingPostPicks.js?v=20261215.229"></script>
-  <script defer src="/js/track.js?v=20261215.229"></script>
-  <script defer src="shop.js?v=20261215.229"></script>
+  <link rel="stylesheet" href="/css/main.css?v=20261215.230">
+  <link rel="stylesheet" href="/css/portal-home.css?v=20261215.230">
+  <link rel="stylesheet" href="shop.css?v=20261215.230">
+  <link rel="stylesheet" href="wardrobe/room.css?v=20261215.230">
+  <script defer src="/js/tradingPostPicks.js?v=20261215.230"></script>
+  <script defer src="/js/track.js?v=20261215.230"></script>
+  <script defer src="shop.js?v=20261215.230"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -30,6 +30,7 @@
     </div>
   </header>
   <main id="main" class="wrap" tabindex="-1">
+    <aside id="shopNotice" role="status" hidden></aside>
     <div id="load" role="status">正在读取商栈清单…</div>
     <section id="page-home" hidden></section>
     <section id="catalog" hidden>
@@ -38,6 +39,7 @@
         <label class="months"><span id="monthCount">已收录月份</span><select id="month" aria-label="查看收录月份"></select></label>
       </div>
       <div id="reward"></div>
+      <p class="help" id="sourceNote" hidden></p>
       <div class="bar">
         <h2>商品清单</h2>
         <small id="dates"></small>
