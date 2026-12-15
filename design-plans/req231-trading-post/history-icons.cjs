@@ -130,4 +130,5 @@ async function main() {
   if(!fs.existsSync(file)||!data.equals(fs.readFileSync(file))) publish(file,data);
   console.log(created,'new icons',icons.size-created,'reused');
 }
+module.exports = {vendorIndex, sameType, months};
 if(require.main===module) main().catch(e=>{console.error(e);process.exitCode=1});

@@ -6,7 +6,12 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const {folder}=require('./models.cjs');
 const base='http://127.0.0.1:'+(+process.argv[2]||55741)+'/';
-const only=new Set(process.argv.slice(3).map(Number));
+const archive=require('./archive.cjs')({strict:true});
+const historical=process.argv.includes('--archive');
+const covers=process.argv.includes('--covers');
+const requested=process.argv.slice(3).filter(s=>/^\d+$/.test(s)).map(Number);
+const only=new Set(requested);
+const missingOnly=process.argv.includes('--missing');
 const fps=20, frames=4*fps;
 async function prepare() {
   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
@@ -52,12 +57,23 @@ async function prepare() {
     });
     for(const item of hands){
       const {id}=item;
+      if(!!item.archive!==historical)continue;
       if(only.size&&!only.has(id)) continue;
+      const dir=historical?path.join(folder,archive.files.get(id)):folder;
+      if(covers&&!requested.length&&fs.existsSync(path.join(dir,id+'.jpg'))) continue;
+      if(!covers&&missingOnly&&['.mp4','-lit.jpg'].every(ext=>fs.existsSync(path.join(dir,id+ext)))) continue;
       const count=await page.evaluate(async row=>{
         window.period=[248830,248827].includes(row.id)?0:4;
         return await window.setup(row);
       },item);
-      const temp=path.join(folder,id+'.partial.mp4');
+      if(covers){
+        const cover=Buffer.from(await page.evaluate(()=>window.paint(0)),'base64');
+        assert(cover.length>4000,'空封面 '+id);
+        fs.writeFileSync(path.join(dir,id+'.jpg'),cover);
+        console.log(id,item.name,cover.length);
+        continue;
+      }
+      const temp=path.join(dir,id+'.partial.mp4');
       const proc=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0','-an','-threads','3','-vcodec','libx264','-pix_fmt','yuv420p','-crf','18','-preset','medium','-movflags','+faststart',temp],{windowsHide:true,stdio:['pipe','ignore','inherit']});
       const finished=once(proc,'close');
       let poster;
@@ -70,9 +86,9 @@ async function prepare() {
       } finally {proc.stdin.end()}
       assert.equal((await finished)[0],0,'编码失败');
       assert(fs.statSync(temp).size>4000);
-      fs.writeFileSync(path.join(folder,id+'-lit.jpg'),poster);
-      fs.renameSync(temp,path.join(folder,id+'.mp4'));
-      console.log(id,item.name,count?'流光':'转动',fs.statSync(path.join(folder,id+'.mp4')).size);
+      fs.writeFileSync(path.join(dir,id+'-lit.jpg'),poster);
+      fs.renameSync(temp,path.join(dir,id+'.mp4'));
+      console.log(id,item.name,count?'叠加材质':'转动',fs.statSync(path.join(dir,id+'.mp4')).size);
     }
   } finally {await browser.close()}
 }

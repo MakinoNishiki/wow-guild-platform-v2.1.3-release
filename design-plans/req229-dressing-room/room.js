@@ -1,12 +1,18 @@
 import {slots,unpackLook,setupLooks} from './looks.js';
+import {handFits,twoHanded,setHandSources} from './game.js';
 import {readCustom,resolveCustom} from './custom.js';
 import {createFittingView} from './viewer.js?v=20261215.4';
 
 let previousCharacter;
 const option=(v,t)=>new Option(t,String(v));
-const twoHanded=item=>[15,17].includes(item?.inv);
-const allowedSlot=(i,slot)=>i.inv?(slot==='主手'?i.inv!==23:slot==='副手'&&[13,23].includes(i.inv)):i.slot===slot;
+const allowedSlot=(i,slot)=>i.inv?handFits(slot,i.inv):i.slot===slot;
 const isHand=slot=>slot==='主手'||slot==='副手';
+function handPoint(item,slot,stow) {
+  if(item.inv===14) return stow?28:0; // The forearm anchor is a real zero.
+  const left=slot==='副手'||item.inv===15;
+  if(!stow) return left?2:1;
+  return item.sheath===3?(left?33:32):(left?31:30);
+}
 const tabs=['搭配','外貌','拍照','保存与分享'];
 
 export function openRoom(itemId,title,sourceName,sharedCode=null) {
@@ -191,8 +197,9 @@ export function openRoom(itemId,title,sourceName,sharedCode=null) {
     }
   }
   function init(index) {
+    setHandSources(extension.hands);
     for(const item of extension.hands){
-      index.items[item.id]={...item,slot:item.inv===23?'副手':'主手'};
+      index.items[item.id]={...item,slot:handFits('主手',item.inv)?'主手':'副手'};
       index.offers.push({id:item.id,items:[item.id],name:item.name});
     }
     offer=index.offers.find(o=>o.id===itemId)||(index.items[itemId]?{id:itemId,items:[itemId]}:null);
@@ -208,14 +215,24 @@ export function openRoom(itemId,title,sourceName,sharedCode=null) {
     all('[data-pane]').forEach(b=>b.onclick=()=>switchPane(+b.dataset.pane));
     preset.add(option('','自选搭配'));
     for(const o of data.offers.filter(o=>o.items.length>1)) preset.add(option(o.id,o.name));
+    const itemIds=new Set(data.offers.flatMap(o=>o.items));
     for(const slot of slots) {
       const label=document.createElement('label'), name=document.createElement('span'), select=document.createElement('select');
       name.textContent=slot;
       select.dataset.slot=slot;
       select.add(option('',slot==='胸部'?'基础上衣':slot==='腿部'?'基础裤装':'不穿戴'));
-      for(const id of new Set(data.offers.flatMap(o=>o.items))) {
+      const groups=new Map();
+      for(const id of itemIds) {
         const item=data.items[id];
-        if(permitted(slot,id)) select.add(option(id,item.name));
+        if(!permitted(slot,id)) continue;
+        if(!item.archive) {select.add(option(id,item.name));continue}
+        if(!groups.has(item.type)) {
+          const group=document.createElement('optgroup');
+          group.label='往期 · '+item.type;
+          groups.set(item.type,group);
+          select.append(group);
+        }
+        groups.get(item.type).append(option(id,item.name));
       }
       select.onchange=()=>{
         preset.value='';notify();
@@ -382,9 +399,7 @@ export function openRoom(itemId,title,sourceName,sharedCode=null) {
       if(pane===1&&nohat.checked&&(isHand(slot)||slot==='头部')) continue;
       if(isHand(slot)) {
         if(!id) continue;
-        const item=data.items[id], left=slot==='副手'||item.inv===15;
-        const point=state.stow?(item.sheath===3?(left?33:32):(left?31:30)):(left?2:1);
-        hands.push({id,slot,point});
+        hands.push({id,slot,point:handPoint(data.items[id],slot,state.stow)});
         continue;
       }
       if(id&&body.equipment[id]) choice.push(id);

@@ -6,7 +6,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
 const {folder,models,products} = require('./models.cjs');
 const files = new Map();
-for (const name of ['index.html', 'shop.js', 'shop.css', 'display.js', ...fs.readdirSync(path.join(__dirname,'data'))
+for (const name of ['index.html', 'shop.js', 'shop.css', 'display.js', 'archive-view.js', ...fs.readdirSync(path.join(__dirname,'data'))
   .filter(name => /^\d{4}-\d{2}\.json$/.test(name)).map(name=>'data/'+name)]) {
   files.set('/'+name,path.join(__dirname,name));
 }
@@ -32,8 +32,10 @@ for(const id of looks) files.set('/models/'+id+'.jpg',path.join(wardrobe,'look-'
 for(const {id} of products) files.set('/icons/'+id+'.webp',path.join(folder,'icons',id+'.webp'));
 const pastIcons=require('./history-map.cjs')();
 for(const [, ,iconId] of pastIcons) files.set('/icons/history-'+iconId+'.webp',path.join(folder,'history-icons',iconId+'.webp'));
-for (const [itemId] of models) {
-  for(const suffix of ['.glb','.jpg','-lit.jpg','.mp4']) files.set('/models/'+itemId+suffix,path.join(folder,itemId+suffix));
+const archived=require('./archive.cjs')();
+const modelFiles=new Map([...models.map(([id])=>[id,'']),...archived.files]);
+for (const [itemId,dir] of modelFiles) {
+  for(const suffix of ['.glb','.jpg','-lit.jpg','.mp4']) files.set('/models/'+itemId+suffix,path.join(folder,dir,itemId+suffix));
 }
 const types = {'.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.json':'application/json', '.png':'image/png', '.svg':'image/svg+xml','.glb':'model/gltf-binary','.jpg':'image/jpeg','.webp':'image/webp'};
 types['.bin']='application/octet-stream';
@@ -42,7 +44,7 @@ const port = Number(process.argv[2] || 55741);
 http.createServer((req,res)=>{
   const url=req.url.split('?')[0];
   if(url==='/models.json'&&req.method==='GET') {
-    const available=ext=>models.map(([id])=>id).filter(id=>fs.existsSync(path.join(folder,id+ext)));
+    const available=ext=>[...modelFiles.keys()].filter(id=>fs.existsSync(files.get('/models/'+id+ext)));
     const icons=products.map(p=>p.id).filter(id=>fs.existsSync(files.get('/icons/'+id+'.webp')));
     const tryOn=fittingIndex()?.offers.map(o=>o.id)||[];
     if(tryOn.length) {
@@ -54,8 +56,9 @@ http.createServer((req,res)=>{
       } catch { /* The previous preview does not need the optional effects cache. */ }
     }
     const posters=available('.jpg').concat(looks.filter(id=>tryOn.includes(id)&&fs.existsSync(files.get('/models/'+id+'.jpg'))));
-    const clips=available('.mp4').filter(id=>fs.existsSync(path.join(folder,id+'-lit.jpg')));
-    const result={ids:available('.glb'),posters,icons,tryOn,clips,pastIcons};
+    const clips=available('.mp4').filter(id=>fs.existsSync(files.get('/models/'+id+'-lit.jpg')));
+    const {archive}=archived;
+    const result={ids:available('.glb'),posters,icons,tryOn,clips,pastIcons,archive};
     return res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(result));
   }
   const asset=/^\/wardrobe\/assets\/((?:[0-9]+-[01](?:-[0-9]+)?\.glb|t-[0-9]+\.webp))$/.exec(url);

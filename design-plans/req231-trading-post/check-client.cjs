@@ -159,7 +159,7 @@ async function inspect() {
   return {build:source.build.Version, month:'2026-12', rows};
 }
 
-module.exports = { openLocal, SRC, BUILD };
+module.exports = { openLocal, SRC, BUILD, defs, define };
 if (require.main === module) inspect().then(result => {
   if (!process.argv.includes('--verify')) return console.log(JSON.stringify(result));
   const data = require('./data/2026-12.json');

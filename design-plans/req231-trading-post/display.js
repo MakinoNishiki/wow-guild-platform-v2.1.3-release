@@ -70,7 +70,9 @@ export async function createViewer({host,itemId,metadata,signal,onError,capture=
   for(const v of samples)v.sub(center);
   const long=box.max.x-box.min.x;
   const tilt=long/(box.max.y-box.min.y)>2.2?.285:.115;
-  const orient=phase=>pivot.rotation.set(.59+.38*Math.sin(phase),.19*Math.sin(phase),tilt+.045*Math.sin(phase),'ZXY');
+  const shield=metadata.type==='盾牌', reverse=shield||metadata.type==='弓';
+  const orient=phase=>pivot.rotation.set((reverse?-.25:.59)+.38*Math.sin(phase),
+    (reverse?Math.PI:0)+.19*Math.sin(phase),(shield?-1.46:tilt)+.045*Math.sin(phase),'ZXY');
   // Fit the full orbit to avoid zoom pumping or slicing the ends of the silhouette.
   const bounds=new T.Box3();
   for(const phase of [0,Math.PI/2,Math.PI*1.5]){

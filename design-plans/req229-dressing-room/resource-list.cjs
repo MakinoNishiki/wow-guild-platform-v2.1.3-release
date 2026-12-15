@@ -57,7 +57,15 @@ assert.equal(referenced.size,0,'缺少光效资源 '+[...referenced].join(', '))
 scan('motion/',/^\d+-[01]\.bin$/);
 for(const [id] of models) for(const ext of ['glb','jpg']) add(shop,id+'.'+ext,'models/'+id+'.'+ext);
 for(const {id} of products) add(shop,'icons/'+id+'.webp','icons/'+id+'.webp');
-for(const {id} of effects.hands) for(const suffix of ['.mp4','-lit.jpg']) add(shop,id+suffix,'models/'+id+suffix);
+for(const {id} of effects.hands.filter(h=>!h.archive)) for(const suffix of ['.mp4','-lit.jpg']) add(shop,id+suffix,'models/'+id+suffix);
+const archived=require('../req231-trading-post/archive.cjs')({strict:true});
+const {archive}=archived;
+for(const [id,dir] of archived.files) {
+  const suffixes=['.glb','.jpg'];
+  if(fs.existsSync(path.join(shop,dir,id+'.mp4'))) suffixes.push('.mp4','-lit.jpg');
+  for(const suffix of suffixes) add(shop,dir+'/'+id+suffix,'models/'+id+suffix);
+}
+for(const h of effects.hands) if(h.archive) assert(archived.files.has(h.id),'缺少往期手持物 '+h.id);
 const pastIcons=require('../req231-trading-post/history-map.cjs')({required:true});
 for(const iconId of new Set(pastIcons.map(row=>row[2]))) add(shop,'history-icons/'+iconId+'.webp','icons/history-'+iconId+'.webp');
 const urls=new Set(files.map(f=>f.url));
@@ -67,7 +75,7 @@ for(const {id} of JSON.parse(fs.readFileSync(path.join(room,'index.json'))).char
 }
 files.sort((a,b)=>a.url<b.url?-1:1);
 const bytes=files.reduce((n,f)=>n+f.bytes,0);
-const result=JSON.stringify({build,bytes,files,pastIcons},null,2);
+const result=JSON.stringify({build,bytes,files,pastIcons,archive},null,2);
 if(process.argv.includes('--check')) assert(fs.readFileSync(target,'utf8')===result,'清单与当前资源不一致，请先复查来源');
 else fs.writeFileSync(target,result);
 console.log(build,files.length,'files',bytes,'bytes',digest(result));

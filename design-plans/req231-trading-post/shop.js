@@ -19,6 +19,8 @@
   const variants = item => models.has(item.id) ? [item] : (item.pieces||[])
     .filter(p=>models.has(p.itemId)).map(p=>({id:p.itemId,name:p.name,type:p.slot}));
   const hasModel = item => variants(item).length>0;
+  const canTry = item => fitting.has(item.id)||(item.bundle&&item.pieces.every(p=>fitting.has(p.itemId)));
+  const featuredId = item => item.bundle?item.pieces[0].itemId:item.id;
   const partial = item => item.pieces?.length>0||partsOnly.has(item.id);
   const poster = item => {
     const target=posters.has(item.id)?item:variants(item).find(v=>posters.has(v.id));
@@ -26,7 +28,7 @@
   };
   const previewName = item => partsOnly.get(item.id)||variants(item)[0]?.name||item.name;
   const hasArtwork = item => !!(item.image||poster(item)||clips.has(item.id));
-  let stage,controller;
+  let stage,controller,archiveView;
   const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const symbol = (key,n=18) => `<svg width="${n}" height="${n}" aria-hidden="true"><use href="#${key}"/></svg>`;
   const out = (url,copy) => `<a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(copy)} ↗</a>`;
@@ -36,7 +38,7 @@
     `<span class="price" aria-label="${item.price} 枚商贩标币">${symbol('mark',17)}${item.price}</span>`;
   const category = item => {
     if (['坐骑','宠物','玩具','套装','军械'].includes(item.type)) return item.type;
-    return /斧|剑|法杖|匕首|魔杖|战刃|盾牌|拳套|长柄|枪械|锤|副手|弓/.test(item.type) ? '武器与副手' : '护甲外观';
+    return /斧|剑|法杖|匕首|魔杖|战刃|盾牌|拳套|长柄|枪械|锤|副手|弓|弩/.test(item.type) ? '武器与副手' : '护甲外观';
   };
   const keyOf = item => String(item.id || [item.shop||'常规',item.type,item.name].join('-'));
   const link = (key,item) => '#shop/'+key+(item ? '/'+encodeURIComponent(keyOf(item)) : '');
@@ -46,7 +48,8 @@
   };
   const photo = (item,eager=false,thumbnail=false) => {
     const preview=poster(item);
-    const cover=clips.has(item.id)?'/models/'+item.id+'-lit.jpg':'';
+    const coverId=featuredId(item);
+    const cover=clips.has(coverId)?'/models/'+coverId+'-lit.jpg':'';
     const lit=cover&&(thumbnail||!item.image);
     const src=lit ? cover : thumbnail&&preview&&!partial(item) ? preview : item.image||preview;
     const fallback=lit||src===preview ? item.image : preview;
@@ -207,10 +210,20 @@
   function home() {
     const key=current(), data=catalog.get(key);
     const reward=data?.rewards[0];
-    const choices=data?.items.filter(i=>i.image)||[];
-    const featured=[choices.find(i=>i.status==='首售')||choices[0],choices.find(i=>i.status==='返场'&&models.has(i.id))||choices[1]].filter(Boolean);
-    const count=data?.items.filter(i=>i.status==='返场').length;
-    const rotatable=data?.items.some(hasModel);
+    const items=data?.items||[];
+    // Only feature complete looks. The frost dagger is December's editorial pick.
+    const choices=items.filter(i=>i.status!=='待核'&&(i.image||(!partial(i)&&hasArtwork(i))));
+    const featured=[...new Set([
+      choices.find(i=>i.status==='首售'),
+      choices.find(i=>i.id===248733)||choices.find(i=>clips.has(i.id)),
+      choices.find(i=>i.type==='坐骑'&&i.status==='返场'),
+      choices.find(i=>i.status==='返场'),...choices
+    ].filter(Boolean))].slice(0,3);
+    const shortcuts=[
+      ['return','只看返场',items.some(i=>i.status==='返场')],
+      ['3d','3D 外观',items.some(hasModel)],
+      ['try','可试穿',items.some(canTry)]
+    ].filter(([, ,show])=>show);
     id('page-home').innerHTML=`<div class="home-hero">
       <svg class="home-signature" viewBox="268 329 407 352" aria-hidden="true"><use href="/assets/brand/wb-shield.svg#letters"/></svg>
       <div class="home-kicker">魔兽世界玩家的冒险手册与公会大厅</div>
@@ -220,14 +233,16 @@
         <a class="home-entry-card" target="_blank" rel="noopener" href="https://wow.ddctl.com/#/team/lootdrop"><span class="home-entry-title"><img src="/assets/icons/nav/lootdrop.svg" width="22" height="22" alt="">副本掉落<span aria-hidden="true" class="home-entry-arrow">↗</span></span><div class="home-entry-desc">查看当季团本和大秘境的装备。</div></a>
         <a class="home-entry-card" target="_blank" rel="noopener" href="https://wow.ddctl.com/#/house/decor"><span class="home-entry-title"><img src="/assets/icons/nav/decor.svg" width="22" height="22" alt="">家宅图鉴<span aria-hidden="true" class="home-entry-arrow">↗</span></span><div class="home-entry-desc">查家具外观、来源和价格。</div></a>
       </div>
-      <section class="homepage-shop"><div class="bar"><h2>本月商栈</h2><small>${title(key)}</small>
+      <section class="homepage-shop" aria-labelledby="shopTitle"><div class="bar"><h2 id="shopTitle">本月商栈</h2><small>${title(key)}</small>
       ${data?`<a href="${link(key)}">查看全部</a>`:''}</div>
       ${!data ? (months.includes(key) ? retry() : noMonth(key)) : `<div class="shelf">
-       <a class="shelf-main" href="${link(key,reward)}"><div class="shelf-art">${photo(reward,true)}</div><div><small>旅行者日志 · 进度条奖励</small>
-       <h3>${esc(label(reward))}</h3><p>完成本月活动，填满进度条领取</p><span>查看外观 →</span></div></a>
-       <div class="picks">${featured.map(item=>`<a href="${link(key,item)}"><div>${photo(item)}</div><span>${esc(label(item))}<small>${status(item)}${price(item)}</small></span></a>`).join('')}</div>
-      </div><div class="shelf-links">${count?`<a href="${link(key)}?return">只看返场</a>`:''}
-      ${rotatable?`<a href="${link(key)}?3d">3D 外观</a>`:''}</div>`}</section>
+       <a class="shelf-main" href="${link(key,reward)}"><div class="shelf-art">${photo(reward,true)}</div><div><small>${symbol('gift',17)}旅行者日志奖励</small>
+       <h3>${esc(label(reward))}</h3><p>填满本月进度条即可领取</p><span>查看外观 →</span></div></a>
+       ${featured.length?`<div class="picks">${featured.map(item=>`<a href="${link(key,item)}">
+         <div>${photo(item,false,clips.has(item.id))}</div><strong>${esc(label(item))}</strong>
+         <small>${item.status==='首售'?'<span class="flag">首售</span>':status(item)}${price(item)}</small>
+       </a>`).join('')}</div>`:''}
+      </div>${shortcuts.length?`<div class="shelf-links">${shortcuts.map(([filter,name])=>`<a href="${link(key)}?${filter}">${name}</a>`).join('')}</div>`:''}`}</section>
       <p class="home-note">首页局部预览 · 商栈在本机打开，副本掉落与家宅图鉴为正式站链接。</p>`;
     document.title='首页 · 商栈预览';
     switchView('page-home');
@@ -274,7 +289,7 @@
     const base=items.filter(i=>(!q||[i.name,i.type,i.alias,i.id,...(i.parts||[]),...(i.pieces||[]).flatMap(piece=>[piece.name,piece.itemId])].some(x=>x&&String(x).toLowerCase().includes(q)))&&
       (!f.category||category(i)===f.category)&&(!f.photos||hasArtwork(i)));
     const scopes=[['','全部'],['首售','首次上架'],['返场','返场'],['待核','待核'],['往期奖励','往期奖励'],['分销','特别分销'],['3d','可看 3D'],['try','可试穿']];
-    const has=(i,k)=>!k||i.status===k||i.shop===k||(k==='3d'&&hasModel(i))||(k==='try'&&fitting.has(i.id));
+    const has=(i,k)=>!k||i.status===k||i.shop===k||(k==='3d'&&hasModel(i))||(k==='try'&&canTry(i));
     id('status').innerHTML=scopes.filter(([k])=>!k||items.some(i=>has(i,k))).map(([k,v])=>
       `<button data-scope="${k}" aria-pressed="${k===f.scope}">${v} <span>${base.filter(i=>has(i,k)).length}</span></button>`).join('');
     if (refocus) id('status').querySelector('[aria-pressed=true]').focus({preventScroll:true});
@@ -302,14 +317,24 @@
     if ([284016,248994,252199,249736].includes(i.id)) return 3;
     return 2;
   }
+  function gap(item) {
+    if(!item.archiveIcon&&!icons.size&&!posters.size) return ['预览资源未加载','暂时无法加载外观资源，请稍后重试。'];
+    if (!item.archiveIcon) return ['外观待核对','还未核对到唯一的客户端物品，暂不展示相似款。'];
+    if (item.type==='玩具') return ['使用效果待补','物品图标不能代表玩具使用后的效果，需另行核实。'];
+    if (item.type==='军械'||item.type==='套装') return ['组合外观待核对','仍需核对组合中各件外观和显示方式。'];
+    if (item.type==='坐骑'||item.type==='宠物') return ['造型待核对',item.name==='艾什阿达，晨曦使者'?'客户端有两种条件外观，尚未核实适用条件。':'还在核对该商品对应的造型和材质。'];
+    if (category(item)==='武器与副手') return ['模型待核对','模型的一层贴图尚未核实，暂时只显示物品图标。'];
+    return ['穿着效果待核对','还在核对这件物品在角色身上的位置和贴图。'];
+  }
   function card(i,large,eager) {
     const portrait=artOrder(i)===1;
-    const clip=large&&clips.has(i.id)?`<video data-clip="${i.id}" muted loop playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>`:'';
-    const visual=large?`<div class="art${portrait?' portrait':''}">${photo(i,eager,true)}${clip}${status(i)}</div>`:hasArtwork(i)?
+    const id=featuredId(i);
+    const clip=large&&clips.has(id)?`<video data-clip="${id}" muted loop playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>`:'';
+    const visual=large?`<div class="art${portrait?' portrait':''}">${photo(i,eager,true)}${clip}${status(i)}${i.bundle?'<span class="piece-only">含 '+i.pieces.length+' 件</span>':''}</div>`:hasArtwork(i)?
       `<div class="thumb">${photo(i,eager,true)}</div>`:icon(i);
-    const note=(i.status==='待核'?' · 请以游戏内为准':'')+(hasArtwork(i)?'':' · 暂无外观图');
+    const note=(i.status==='待核'?' · 请以游戏内为准':'')+(hasArtwork(i)?'':' · '+gap(i)[0]);
     return `<a class="good" href="${link(edition,i)}">${visual}<div class="info">
-      <div class="name"><strong>${esc(label(i))}</strong><small>${large?'':status(i)}${esc(i.type)}${i.shop?' · 特别分销':''}${note}${hasModel(i)?`<span class="tag3d">${partial(i)?'部件 3D':'3D'}</span>`:''}${fitting.has(i.id)?'<span class="tag3d try-tag">可试穿</span>':''}</small></div>
+      <div class="name"><strong>${esc(label(i))}</strong><small>${large?'':status(i)}${esc(i.type)}${i.shop?' · 特别分销':''}${note}${hasModel(i)?`<span class="tag3d">${i.outfit?'穿着示例 3D':partial(i)?'部件 3D':'3D'}</span>`:''}${canTry(i)?'<span class="tag3d try-tag">可试穿</span>':''}</small></div>
       ${price(i)}</div></a>`;
   }
   function comparison(item) {
@@ -334,6 +359,7 @@
   function resetView(item) {
     if(stage.isShowpiece) return stage.reset();
     stage.reset();
+    if (item.archiveKey&&archiveView) return archiveView(stage,item);
     if (item.type==='坐骑') {
       stage.rotate(-.46,.25);
       stage.zoom(.84);
@@ -349,7 +375,9 @@
     }
   }
   function scopeNote(product,model) {
-    if(fitting.has(product.id)) return '这里单独展示'+(partsOnly.get(product.id)||model?.name||previewName(product))+'。点「角色试穿」看上身效果。';
+    if(product.bundle) return '当前展示「'+(model?.name||previewName(product))+'」。可在上方切换部件，逐件查看。';
+    if(product.outfit) return '人类体型 1 穿着示例。打底衣物不随商品出售，暂不支持切换体型。';
+    if(fitting.has(product.id)) return '这里单独展示'+(partsOnly.get(product.id)||model?.name||previewName(product))+'。点「角色试穿」'+(category(product)==='武器与副手'?'查看手持效果。':'看上身效果。');
     if(partsOnly.has(product.id)) return '仅展示'+partsOnly.get(product.id)+'，穿着效果需结合角色查看。';
     if(product.pieces) return '仅展示'+(model?.name||previewName(product))+'，未模拟整套穿着效果。';
     return product.type==='头部'?'单件展示，未模拟各族佩戴效果。':'静态外观，不含动作和特效。';
@@ -375,9 +403,11 @@
     button.textContent='正在加载…';
     hint.textContent='';
     try {
-      const {createViewer}=clips.has(item.id)?await import('/display.js'):await import('/js/decorModelViewer.js?v=20261215.1');
+      const handheld=clips.has(item.id)||(fitting.has(item.id)&&category(item)==='武器与副手');
+      if(item.archiveKey&&!handheld&&!archiveView) ({archiveView}=await import('/archive-view.js'));
+      const {createViewer}=handheld?await import('/display.js'):await import('/js/decorModelViewer.js?v=20261215.1');
       if (signal.aborted) return;
-      const viewer=await createViewer({host,itemId:item.id,url:'/models/'+item.id+'.glb',metadata:{name:label(item)},signal,onError:fail});
+      const viewer=await createViewer({host,itemId:item.id,url:'/models/'+item.id+'.glb',metadata:{name:label(item),type:item.type},signal,onError:fail});
       if (signal.aborted) return;
       stage=viewer;
       id('flat').hidden=true;
@@ -392,17 +422,18 @@
     } catch { fail() }
   }
   function detail(data,item) {
-    const wearable=fitting.has(item.id);
+    const wearable=canTry(item);
     const r=isReward(item);
     const choices=variants(item);
+    const selected=()=>choices.find(v=>v.id===Number(id('piecePicker')?.value))||choices[0];
     const caption=item.image?(item.caption||'')+([249736,252200].includes(item.id)&&item.caption?'，分别计价。':''):
       wearable&&!choices.length?'角色试穿示例 · 搭配的基础衣物不随商品出售。':'国服客户端模型预览 · '+scopeNote(item,choices[0]);
     const missing=[279429,279434].includes(item.id)?'帽子和装饰的佩戴位置尚待核对。':
-      [262856,262861].includes(item.id)?'这件背心需要穿在角色身上才能显示。':'';
+      [262856,262861].includes(item.id)?'这件背心需要穿在角色身上才能显示。':gap(item)[1];
     const pieces=item.pieces?.length?item.pieces.map(i=>esc(i.slot)+' · '+esc(i.name)):
       item.parts?.map(esc);
     const origin=previous==='#home'?'#home':link(edition);
-    const issues=[item.note, item.status==='待核'?'客户端和中文物品目录收录了此款，部分攻略未列出。当期供应情况仍待核实。':'',
+    const issues=[item.variant,item.note, item.status==='待核'?'客户端和中文物品目录收录了此款，部分攻略未列出。当期供应情况仍待核实。':'',
       item.alias?'其他资料中也称「'+item.alias+'」。':''].filter(Boolean);
     document.title=label(item)+' · '+title(edition)+'商栈';
     id('detail').innerHTML=`<a class="backlink" id="back" href="${origin}">← ${origin==='#home'?'返回首页':'返回 '+title(edition)+'商栈'}</a>
@@ -416,7 +447,7 @@
         <div id="flat">
         ${hasArtwork(item)?`<button class="full" type="button" aria-label="放大查看外观">${photo(item,true)}<span>放大查看</span></button>
         <p id="caption">${esc(caption)}</p>`:
-        `<div class="unavailable">${icon(item)}<strong>${wearable?'在角色身上看外观':'暂未收录外观图'}</strong><span>${wearable?'打开试衣间，可切换种族和体型。':missing}</span></div>`}
+        `<div class="unavailable">${icon(item)}<strong>${wearable?'在角色身上看外观':gap(item)[0]}</strong><span>${wearable?'打开试衣间，可切换种族和体型。':missing}</span></div>`}
         </div>
         <details class="sources"><summary>资料来源（外部链接）</summary>
           <p>${out(data.source,'本期资讯')} ${item.pictureSource?out(item.pictureSource,'配图出处'):''}</p>
@@ -427,7 +458,7 @@
         <small>${title(edition)}商栈　/　${esc(item.type)}</small>
         <h1>${esc(label(item))}</h1>
         <div class="value">${price(item)}${r?'':'<span>商贩标币</span>'} ${status(item)}</div>
-        ${wearable?'<button type="button" class="btn btn-primary" id="tryOn" aria-haspopup="dialog">角色试穿</button><p role="status" id="tryHint"></p>':''}
+        ${wearable?'<button type="button" class="btn btn-primary" id="tryOn" aria-haspopup="dialog">'+(item.bundle?'试穿所选部件':'角色试穿')+'</button><p role="status" id="tryHint"></p>':''}
         <p>${r?'完成该期旅行者日志活动，填满进度条后领取。无需购买。':
         (item.shop?'特别分销商 · 多恩诺嘉尔'+(edition==='2026-09'?'、银月城':''):'常规商栈 · 暴风城、奥格瑞玛、多恩诺嘉尔'+(edition>='2026-09'?'、银月城':''))}${edition<current()?'　该期已结束。':''}</p>
         ${issues.map(s=>`<p class="help">${esc(s)}</p>`).join('')}
@@ -443,12 +474,13 @@
         button.dataset.loading='1';
         id('tryHint').textContent='正在打开试衣间…';
         try {
-          const {openRoom}=await import('/wardrobe/room.js?v=20261215.4');
+          const {openRoom}=await import('/wardrobe/room.js?v=20261215.7');
           if(id('tryOn')!==button||id('detail').hidden) return;
           id('tryHint').textContent='';
           if(stage) id('openModel').click();
           button.focus({preventScroll:true});
-          openRoom(item.id,label(item),'商栈',new URLSearchParams(location.hash.split('?')[1]).get('look'));
+          const target=item.bundle?selected():item;
+          openRoom(target.id,label(target),'商栈',new URLSearchParams(location.hash.split('?')[1]).get('look'));
         } catch {
           if(id('tryOn')===button) id('tryHint').textContent='试衣间暂时无法打开，请重试。';
         } finally { delete button.dataset.loading; }
@@ -457,7 +489,6 @@
     }
     id('flat').querySelector('.full')?.addEventListener('click',()=>enlarge(item));
     if (choices.length) {
-      const selected=()=>choices.find(v=>v.id===Number(id('piecePicker')?.value))||choices[0];
       id('openModel').onclick=()=>toggleModel(item,selected());
       if(id('piecePicker')) id('piecePicker').onchange=()=>{
         stopModel();
@@ -489,7 +520,7 @@
       switchView('load');
       id('load').innerHTML=months.includes(edition) ? retry() : noMonth(edition);
     } else if (parts[2]) {
-      const row=[...data.rewards,...data.items].find(i=>encodeURIComponent(keyOf(i))===parts[2]);
+      const row=[...data.rewards,...data.items].find(i=>encodeURIComponent(keyOf(i))===parts[2]||(i.archiveKey&&encodeURIComponent(i.archiveKey)===parts[2]));
       if (row) detail(data,row);
       else {
         switchView('load');
@@ -500,7 +531,7 @@
       f=returning&&saved ? saved.filter : defaults();
       if (!returning&&hash.endsWith('?return')&&data.items.some(i=>i.status==='返场')) f.scope='返场';
       if (!returning&&hash.endsWith('?3d')&&data.items.some(hasModel)) f.scope='3d';
-      if (!returning&&hash.endsWith('?try')&&data.items.some(i=>fitting.has(i.id))) f.scope='try';
+      if (!returning&&hash.endsWith('?try')&&data.items.some(canTry)) f.scope='try';
       if (!returning&&hash.endsWith('?hands')&&data.items.some(i=>category(i)==='武器与副手')) f.category='武器与副手';
       list(data);
       toList=returning&&saved;
@@ -546,6 +577,21 @@
     if(Array.isArray(available?.pastIcons)) for(const [month,index,iconId] of available.pastIcons) {
       const item=catalog.get(month)?.items[index];
       if(item&&!item.id&&!item.image&&Number.isSafeInteger(iconId)&&iconId>0) item.archiveIcon=iconId;
+    }
+    // The preview server checks the exact month, row, name, type and GLB before publishing this mapping.
+    if(Array.isArray(available?.archive)) for(const [month,index,itemId,view,variant,clientType,pieces] of available.archive) {
+      const item=catalog.get(month)?.items[index];
+      if(!item||item.id&&item.id!==itemId) continue;
+      if(Array.isArray(pieces)&&pieces.length>1){
+        if(!pieces.every(p=>models.has(p.itemId)))continue;
+        item.bundle=true;
+        item.pieces=pieces;
+      }else if(!models.has(itemId))continue;
+      item.archiveKey=keyOf(item);
+      item.id=itemId;
+      if(variant) item.variant=variant;
+      if(clientType) item.type=clientType;
+      if(view==='front'||view==='back') item.outfit=view;
     }
     const sets = new Map(values.filter(Boolean).flatMap(d=>d.items).filter(i=>i.id&&i.pieces).map(i=>[i.id,i.pieces]));
     for(const data of catalog.values()) for(const item of data.items) {

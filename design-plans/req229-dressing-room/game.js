@@ -1,4 +1,4 @@
-// CN Retail 12.1.7.71423, December wardrobe. See game.md and game-verify.cjs.
+// CN Retail 12.1.7.71423. The December sources also support older preview packs.
 // [Item.ID, ItemModifiedAppearance.ID (source), Item.InventoryType].
 // An outfit's "appearanceID" is a source, NOT an ItemAppearance.ID or item ID.
 const sources = [
@@ -18,17 +18,43 @@ const sources = [
   [284011,316005,5], [284012,316006,7], [284013,316007,8], [284014,316008,10],
   [284015,316009,16], [285335,316393,3], [285956,317175,17]
 ];
-const byItem = new Map(sources.map(row => [row[0],row]));
-const bySource = new Map(sources.map(row => [row[1],row]));
 // Two additional head sources resolve to exactly the same visual in this build.
 const sameLook = new Map([[292482,257765],[305026,270280]]);
 const positions = ['头部','肩部','另一侧肩部','背部','胸部','衬衣','战袍','手腕',
   '手部','腰部','腿部','脚部','主手','主手附加外观','主手幻象','副手','副手幻象'];
 const types = new Map([
   ['头部',[1]],['肩部',[3]],['背部',[16]],['胸部',[5]],['手部',[10]],['腰部',[6]],
-  ['腿部',[7]],['脚部',[8]],['主手',[13,15,17,26]],['副手',[13,23]]
+  ['腿部',[7]],['脚部',[8]],['主手',[13,15,17,26]],['副手',[13,14,23]]
 ]);
-const occupiesBoth = id => [15,17].includes(byItem.get(id)?.[2]);
+export const handFits = (slot,inv) => (slot==='主手'||slot==='副手')&&types.get(slot).includes(inv);
+// Inventory type 26 covers wands, firearms and crossbows in this catalog.
+export const twoHanded = item => [15,17].includes(item?.inv)||(item?.inv===26&&['枪械','弩'].includes(item.type));
+let byItem,bySource,both;
+export function setHandSources(hands) {
+  // Replace, rather than accumulate, the optional sources on every room open.
+  const items=new Map(sources.map(row=>[row[0],row]));
+  const origins=new Map(sources.map(row=>[row[1],row]));
+  const paired=new Set(sources.filter(([, ,inv])=>twoHanded({inv})).map(([id])=>id));
+  const valid=id=>Number.isSafeInteger(id)&&id>0&&id<=2147483647;
+  for(const hand of hands) {
+    const {id,source,inv}=hand;
+    const original=items.get(id);
+    if(original&&source==null&&original[2]===inv) continue; // Legacy December metadata.
+    if(!valid(id)||!valid(source)||(!handFits('主手',inv)&&!handFits('副手',inv))||
+        (original&&(original[1]!==source||original[2]!==inv))||
+        (origins.has(source)&&origins.get(source)[0]!==id)||sameLook.has(source)) {
+      throw Error('手持外观与游戏来源不匹配。');
+    }
+    const row=[id,source,inv];
+    items.set(id,row);
+    origins.set(source,row);
+    if(twoHanded(hand)) paired.add(id);
+  }
+  byItem=items;
+  bySource=origins;
+  both=paired;
+}
+setHandSources([]);
 
 export function exportGame(slots) {
   const values = Array(positions.length).fill(0);
@@ -41,7 +67,7 @@ export function exportGame(slots) {
     values[positions.indexOf(slot)] = row[1];
   }
   if (!values.some(Boolean)) throw new Error('请先试穿一件外观。');
-  if (occupiesBoth(slots['主手']) && slots['副手']) {
+  if (both.has(slots['主手']) && slots['副手']) {
     throw new Error('请先移除副手，或改选单手外观。');
   }
   // These main hand sources are ordinary appearances, not paired artifacts.
@@ -66,7 +92,7 @@ export function importGame(text) {
     const slot = positions[index];
     const row = bySource.get(source) || byItem.get(sameLook.get(source));
     if (!row || !types.get(slot)?.includes(row[2]) ||
-        (slot === '副手' && occupiesBoth(slots['主手']))) {
+        (slot === '副手' && both.has(slots['主手']))) {
       skipped.push(slot);
       continue;
     }

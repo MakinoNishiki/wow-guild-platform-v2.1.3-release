@@ -60,6 +60,16 @@ function wardrobeAssets(signal) {
       job.then(bitmap=>bitmap.close(),()=>{});
     }
   };
+  // Each hand has its own scene transform. Retain only equipped instances
+  // while browsing the archive, not every mesh the player tried this session.
+  load.trimHands=hands=>{
+    const keep=new Set(hands.map(({id,slot})=>'hand/'+id+'.glb'+slot));
+    for(const [key,task] of cache) {
+      if(!key.startsWith('hand/')||keep.has(key)) continue;
+      cache.delete(key);
+      task.then(release,()=>{});
+    }
+  };
   return load;
 }
 
@@ -143,7 +153,7 @@ export function createFittingView(host,signal,onLost,state) {
     a.href=image.toDataURL('image/png');a.download='魔兽管家-试衣间.png';a.click();
   }
   const frame=(angle=orbit.getAzimuthalAngle())=>{
-    const reach=extras.some(e=>e.point);
+    const reach=extras.some(e=>e.point!=null);
     const span=['wave','cheer','dance'].includes(state.action)?(reach?1.8:1.49):(reach?1.35:1.19);
     const extent=portrait ? height*.47 : Math.max(height*span,width*1.12/camera.aspect);
     const distance=extent/(2*Math.tan(Math.PI/12));
@@ -208,7 +218,7 @@ export function createFittingView(host,signal,onLost,state) {
     const sections=custom?.sections||character.sections;
     const current=wardrobe.signal,mesh=custom?.mesh||character.mesh;
     const [body,mounts,images,cape,maps]=await Promise.all([
-      load(mesh),Promise.all(info.map(({id,point,slot})=>point?load('hand/'+id+'.glb',slot):load(character.equipment[id].mesh))),
+      load(mesh),Promise.all(info.map(({id,point,slot})=>point!=null?load('hand/'+id+'.glb',slot):load(character.equipment[id].mesh))),
       Promise.all(layers.map(x=>load(x.file))),cloak?load(cloak):null,
       custom?paintCustom(custom,load):{}
     ]);
@@ -277,7 +287,9 @@ export function createFittingView(host,signal,onLost,state) {
     canvas.dataset.character=character.id;
     canvas.dataset.upright=String(upright);
     canvas.dataset.equipment=selection.concat(hands.map(h=>h.id)).join(',');
+    canvas.dataset.handPoints=hands.map(h=>h.point).join(',');
     canvas.dataset.custom=JSON.stringify(custom?.choices||{});
+    load.trimHands(hands);
     load.trimPortrait(custom?.layers||[]);
     loading=false;light();tick();
     return {actions,fx:fx?.count??0,fxError:!fx};

@@ -16,7 +16,18 @@ async function main() {
       if(r.request().method()!=='GET') errors.push(r.request().method());
       return r.request().url().startsWith('https:')?r.abort():r.continue();
     });
-    await p.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>window.copied=v}}));
+    await p.addInitScript(()=>{
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>window.copied=v}});
+      // Observe actual WebGL draws separately from the browser's screenshot queue.
+      const gl=WebGL2RenderingContext.prototype;
+      for(const name of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']){
+        const draw=gl[name];
+        gl[name]=function(...args){
+          this.canvas.testDraws=(this.canvas.testDraws||0)+1;
+          return draw.apply(this,args);
+        };
+      }
+    });
     return p;
   }
   const p=await page(), ready=()=>wait(p);
@@ -34,20 +45,40 @@ async function main() {
     await p.goto(url);await ready();
     assert.equal(await p.innerText('[data-play]'),'播放');
     const ext=await (await p.request.get(base+'wardrobe/effects/index.json')).json();
-    assert.equal(ext.hands.length,13);
+    const archive=ext.hands.filter(h=>h.archive);
+    assert.equal(ext.hands.length-archive.length,13);
+    assert.equal(archive.length,183);
+    assert.equal(new Set(ext.hands.map(h=>h.id)).size,ext.hands.length);
+    const wearable=await p.evaluate(()=>Object.fromEntries(['主手','副手'].map(slot=>[slot,
+      Array.from(document.querySelector('[data-slot="'+slot+'"]').options,o=>Number(o.value))])));
     for(const h of ext.hands) {
-      const slot=h.inv===23?'副手':'主手';
-      if(h.inv===23)await hand('主手','');
+      const slot=[14,23].includes(h.inv)?'副手':'主手';
+      assert.equal(wearable.主手.includes(h.id),slot==='主手');
+      assert.equal(wearable.副手.includes(h.id),slot==='副手'||h.inv===13);
+      if(slot==='副手'&&await p.inputValue('[data-slot=主手]')) await hand('主手','');
       await hand(slot,h.id);
-      assert((await signature(p)).equipment.split(',').includes(String(h.id)));
-      assert.equal(await p.isDisabled('[data-slot=副手]'),[15,17].includes(h.inv));
+      const current=await signature(p);
+      assert(current.equipment.split(',').includes(String(h.id)),h.name);
+      const pos=slot==='主手'?0:current.handPoints.split(',').length-1;
+      assert.equal(+current.handPoints.split(',')[pos],h.inv===14?0:[15,23].includes(h.inv)?2:1,h.name);
+      assert.equal(await p.isDisabled('[data-slot=副手]'),[15,17].includes(h.inv)||['枪械','弩'].includes(h.type));
     }
+    await hand('主手',229816);await hand('副手','');
+    const unshielded=await snap();
+    await hand('副手',251972);
+    assert.equal((await signature(p)).handPoints,'1,0');
+    assert.notEqual(await snap(),unshielded);
+    await click('[data-stow]');assert.equal((await signature(p)).handPoints,'32,28');
+    await click('[data-stow]');
+    await hand('主手',251964);
+    assert.equal(await p.inputValue('[data-slot=副手]'),'');
+    assert(await p.isDisabled('[data-slot=副手]'));
     await hand('主手',248733);await hand('副手',282273);
     const drawn=await snap();
     await click('[data-stow]');assert.notDeepEqual(await snap(),drawn);await click('[data-stow]');
     await hand('主手',248830);assert.equal(await p.inputValue('[data-slot=副手]'),'');
     await hand('主手',248733);await hand('副手',282273);
-    console.log('13 件手持外观加载，主副手、收起与双手互斥通过');
+    console.log('本期 13 件与往期 183 件逐件试穿，主副手、盾牌手持与收背、枪械与魔杖互斥差异通过');
     await pick('#wr-race',10);await click('[data-sex="1"]');
     const outfit=(await signature(p)).equipment;
     await open(1);
@@ -70,18 +101,36 @@ async function main() {
       await click('[data-freeze]');
       assert.equal((await signature(p)).pose,action);
       assert.equal(await p.innerText('[data-play]'),'播放');
-      // Give the compositor time to display the last WebGL frame after pausing.
-      await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))));
+      // Drain queued SwiftShader frames before comparing the paused canvas.
+      await p.locator('.wr-model canvas').evaluate(canvas=>{
+        canvas.getContext('webgl2').finish();
+        return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+      });
       const t=await p.inputValue('.wr-time input');
       const pixels=async()=>require('playwright-core/lib/utilsBundle').PNG.sync.read(await p.locator('.wr-model canvas').screenshot()).data;
-      const b=await pixels();
+      const draws=()=>p.locator('.wr-model canvas').evaluate(canvas=>canvas.testDraws);
+      const drawCount=await draws();
+      assert(drawCount>0);
+      const difference=(a,b)=>{
+        assert.equal(a.length,b.length);
+        let changed=0;
+        for(let i=0;i<a.length;i+=4) if(a.readUInt32LE(i)!==b.readUInt32LE(i))changed++;
+        return changed;
+      };
+      // Wait for two consecutive compositor frames to settle before the timed assertion.
+      let b=await pixels();
+      for(let i=0;i<5;i++){
+        const next=await pixels(),stable=difference(next,b)<b.length/4*0.0002;
+        b=next;
+        if(stable) break;
+      }
       await p.waitForTimeout(180);
       assert.equal(await p.inputValue('.wr-time input'),t);
       const frozen=await pixels();
       assert.equal(b.length,frozen.length);
       // Ignore isolated compositor rounding differences on the translucent backdrop.
-      let changed=0;
-      for(let i=0;i<b.length;i+=4) if(b.readUInt32LE(i)!==frozen.readUInt32LE(i))changed++;
+      assert.equal(await draws(),drawCount,action+' still rendering while paused');
+      const changed=difference(b,frozen);
       assert(changed<b.length/4*0.0002,action+' paused, pixels changed: '+changed);
     }
     await click('[data-light=night]');
@@ -92,7 +141,9 @@ async function main() {
     assert.equal(file.toString('ascii',1,4),'PNG');assert(file.length>10000);
     console.log('外貌和色板切换、临时藏帽和恢复十件穿搭、光效开关、六动作播放/暂停、定格和照片下载通过');
     await open(3);
+    await open(0);await hand('主手',229816);await hand('副手',251972);await open(3);
     const original=await signature(p),code=await copy('code'),link=await copy('link');
+    assert.equal(original.handPoints,'1,0');
     assert(code.startsWith('WB1.'));assert(link.includes('?look='+code));
     await p.fill('.wr-save input','冬日 · 搭配测试');await p.click('.wr-save button');
     assert.match(await p.innerText('.wr-collection'),/冬日/);
@@ -120,6 +171,28 @@ async function main() {
     assert(!await q.isVisible('[data-apply]'));assert.deepEqual(await signature(q),original);
     await q.goto(url.split('?')[0]+'?look=WB1.invalid');await wait(q);
     assert.match(await q.innerText('.wr-message'),/原商品/);
+    await q.keyboard.press('Escape');await q.waitForSelector('#wardrobe',{state:'detached'});
+    // An old month can be the origin of the link, not just a choice in a new look.
+    const old=base+'#shop/2025-12/251972';
+    await q.goto(old+'?try');await wait(q);
+    assert.equal(await q.inputValue('[data-slot=主手]'),'');
+    assert.equal(await q.inputValue('[data-slot=副手]'),'251972');
+    assert.equal((await signature(q)).handPoints,'0');
+    await q.click('[data-pane="3"]');
+    const shieldLink=await copy('link',q);
+    assert(shieldLink.startsWith(old+'?look=WB1.'));
+    await q.goto(shieldLink);await wait(q);
+    assert.equal((await signature(q)).handPoints,'0');
+    await q.click('[data-pane="3"]');
+    assert.match(await copy('game',q),/,298455,0$/);
+    // Reject edited WB1 payloads that force a shield alongside a two-hand look.
+    const malformed=JSON.parse(Buffer.from(code.slice(4),'base64url'));
+    malformed[1][8]=251964;
+    await q.fill('[data-input]','WB1.'+Buffer.from(JSON.stringify(malformed)).toString('base64url'));
+    await q.click('[data-inspect]');
+    assert.match(await q.innerText('.wr-import-note'),/双手/);
+    assert(!await q.isVisible('[data-apply]'));
+    assert.equal((await signature(q)).handPoints,'0');
     await q.keyboard.press('Escape');await q.waitForSelector('#wardrobe',{state:'detached'});
     for(const [race,key,straight] of [[2,24,439],[36,353,3427]]) {
       await pick('#wr-race',race);await click('[data-sex="0"]');await open(1);

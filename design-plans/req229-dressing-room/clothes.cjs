@@ -97,9 +97,9 @@ function products() {
   ]);
 }
 
-async function scan() {
-  const rows = products();
-  const source = await openLocal();
+async function scan(options = {}) {
+  const rows = options.rows || products();
+  const source = options.source || await openLocal();
   const read = reader(source);
   const {get_slot_layer} = require(path.join(SRC, 'wow/EquipmentSlots.js'));
   const layouts = await readLayouts(read);
@@ -110,7 +110,7 @@ async function scan() {
     return wanted.get(resource);
   };
   for (const {itemId,name,part,displayId,parentId,base} of rows) {
-    const [slot,groups] = slots[part] || [null,[]];
+    const [slot,groups] = slots[part] || options.additionalSlots?.[part] || [null,[]];
     const item = items[itemId] = {name,part,displayId,parentId:parentId||null,slot,
       layer:slot ? get_slot_layer(slot) : null, sections:[]};
     if (base) item.base = true;

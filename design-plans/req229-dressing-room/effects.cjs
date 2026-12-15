@@ -8,23 +8,31 @@ const {texture}=require('./mesh.cjs');
 const wd=path.resolve(folder,'../../req229',BUILD), out=path.join(wd,'public/effects');
 const json=f=>JSON.parse(fs.readFileSync(f,'utf8'));
 const db=path.resolve(__dirname,'../../scripts/decor/out/room-data');
-async function handItems(source) {
+async function handItems(source,extra) {
   const WDC=require(path.join(SRC,'db/WDCReader.js')),BufferWrapper=require(path.join(SRC,'buffer.js'));
-  const id=json(path.join(db,'manifest.json')).find(t=>t.tableName==='Item').db2FileDataID;
+  const tables=new Map(json(path.join(db,'manifest.json')).map(t=>[t.tableName,t.db2FileDataID]));
   const previous=source.getVirtualFileByName, get=source.cache.getFile;
   const acc=[];
   try {
-    source.getVirtualFileByName=()=>source.getFile(id,true,true,false);
-    source.cache.getFile=async()=>new BufferWrapper(fs.readFileSync(path.join(db,'Item.dbd')));
+    source.getVirtualFileByName=name=>source.getFile(tables.get(path.basename(name,'.db2')),true,true,false);
+    source.cache.getFile=async name=>new BufferWrapper(fs.readFileSync(path.join(db,path.basename(name))));
     const item=new WDC('DBFilesClient/Item.db2');await item.parse();
-    for (const p of products) {
+    const modified=new WDC('DBFilesClient/ItemModifiedAppearance.db2');await modified.parse();
+    const byItem=new Map();
+    for(const mod of modified.getAllRows().values()) if(mod.ItemAppearanceModifierID===0) {
+      byItem.set(mod.ItemID,byItem.has(mod.ItemID)?null:mod.ID);
+    }
+    const seen=new Set();
+    for (const p of [...products,...extra]) {
+      if(seen.has(p.id)) continue;
+      seen.add(p.id);
       const row=item.getRow(p.id), inv=row.InventoryType;
-      if(![13,14,15,17,21,22,23,26].includes(inv)) continue;
-      assert(fs.existsSync(path.join(folder,p.id+'.glb')));
-      acc.push({id:p.id,name:p.name,type:p.type,inv,sheath:row.SheatheType});
+      if(![13,14,15,17,21,22,23,25,26].includes(inv)) continue;
+      assert(fs.existsSync(path.join(folder,p.dir||'',p.id+'.glb')));
+      acc.push({id:p.id,name:p.name,type:p.clientType||p.type,inv,sheath:row.SheatheType,source:byItem.get(p.id),...(p.dir?{archive:true}:{})});
     }
   } finally {source.getVirtualFileByName=previous;source.cache.getFile=get}
-  assert.equal(acc.length,13);
+  assert.equal(acc.filter(h=>!h.archive).length,13);
   return acc;
 }
 const round=n=>+n.toFixed(5);
@@ -75,12 +83,20 @@ async function run() {
   fs.mkdirSync(out,{recursive:true});
   const scan=json(path.join(folder,'appearances.json'));
   assert.equal(scan.build,BUILD);
-  const source=await openLocal(), hands=await handItems(source), variants=await readVariants(source);
+  const archive=require('../req231-trading-post/archive.cjs')({strict:true});
+  const extra=archive.rows.filter(r=>r.dir==='history-models').concat([...archive.groupPieces.values()]);
+  if(extra.length) {
+    const past=json(path.join(folder,'history-models','appearances.json'));
+    assert.equal(past.build,BUILD);
+    if(archive.groupPieces.size) past.rows.push(...json(path.join(folder,'history-models','groups.json')).appearances);
+    scan.rows.push(...past.rows.filter(r=>extra.some(p=>p.id===r.itemId)).map(r=>({...r,archive:true})));
+  }
+  const source=await openLocal(), hands=await handItems(source,extra), variants=await readVariants(source);
   const characters=['base','base-extra','base-special'].flatMap(k=>json(path.join(wd,k+'.json')).characters).filter(c=>c.raceId!==52);
   const refs={}, files=new Map();
   for(const row of scan.rows) {
     const hand=hands.find(h=>h.id===row.itemId);
-    if(!hand&&!anchors[row.part]) continue;
+    if(!hand&&(row.archive||!anchors[row.part])) continue;
     if(!row.models.some(m=>m.draws.some(d=>d.blend>1))) continue;
     const refsForItem={};
     for(const c of (hand?[null]:characters)) {
@@ -88,9 +104,15 @@ async function run() {
       for(const m of row.models) {
         const modelId=hand?m.modelId:variantFor(m.modelIds,variants,c.raceId,c.sex,row.part==='肩部'?m.slot:-1,c.modelFallback);
         if(!modelId) continue;
-        const key=modelId+'-'+m.textureIds[0];
+        const skin=m.textureIds[0]||m.baseTextureId;
+        if(!skin)continue;
+        const key=modelId+'-'+skin;
         if(!files.has(key)) {
-          const effect=await layers(source,modelId,m.textureIds[0]);
+          let effect;
+          try {effect=await layers(source,modelId,m.textureIds[0])} catch(error) {
+            if(!row.archive) throw error;
+            console.warn('附加图层不可读',row.itemId,error.message);continue;
+          }
           if(effect.length) fs.writeFileSync(path.join(out,key+'.json'),JSON.stringify(effect));
           files.set(key,effect.length);
         }
@@ -100,7 +122,7 @@ async function run() {
     }
     if(Object.keys(refsForItem).length) refs[row.itemId]=refsForItem;
   }
-  console.log(hands.map(h=>[h.id,h.type,h.inv,h.sheath]),Object.keys(refs).length,'items with effects',files.size,'variants');
+  console.log(hands.length,'handheld appearances',Object.keys(refs).length,'items with effects',files.size,'variants');
   fs.writeFileSync(path.join(out,'index.json'),JSON.stringify({build:BUILD,hands,refs}));
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

@@ -42,7 +42,7 @@ function tableReader(source) {
     return source.getFile(fid, true, true, false);
   };
   source.cache.getFile = async name => {
-    assert(['ItemModifiedAppearance.dbd', 'ItemAppearance.dbd'].includes(name), 'Unexpected definition ' + name);
+    assert(['Item.dbd', 'ItemModifiedAppearance.dbd', 'ItemAppearance.dbd'].includes(name), 'Unexpected definition ' + name);
     return new BufferWrapper(fs.readFileSync(path.join(dbDir, name)));
   };
   return async name => {
@@ -210,7 +210,7 @@ function output(snapshot) {
   console.log(file);
 }
 
-module.exports = { scan };
+module.exports = { scan, tableReader, resolveDisplays, groupFiles, sampleGeometry, sectionsFor };
 if (require.main === module) scan().then(output).catch(error => {
   console.error('商栈外观复核失败', error.message);
   process.exitCode = 1;

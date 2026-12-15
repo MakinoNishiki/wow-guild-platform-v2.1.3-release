@@ -39,7 +39,7 @@ async function test(){
   }
   const size=async p=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),p.url()+' 有横向溢出');
   const count=async(p,n)=>{await p.waitForFunction(x=>document.querySelectorAll('#items .good').length===x,n)};
-  async function checkHistoryIcons(entries=[]) {
+  async function checkHistoryIcons(entries=[],archive=[]) {
     const keys=new Set();
     const fox='翔天之狐的缰绳';
     const index=last.items.findIndex(item=>item.name===fox);
@@ -70,6 +70,16 @@ async function test(){
         assert(await icon.isVisible()&&await icon.evaluate(img=>img.naturalWidth>0));
         assert.equal(await icon.evaluate(img=>img.currentSrc),base+'icons/history-5482799.webp');
       };
+      if(archive.some(([m,i,id])=>m===last.month&&i===index&&id===212228)){
+        await row.locator('.photo').evaluate(img=>img.decode());
+        assert.equal(await row.locator('.price').innerText(),'750');
+        await q.check('#photos');await count(q,2);
+        await row.click();await q.click('#openModel');
+        await q.waitForSelector('#model canvas:visible');
+        await size(q);
+        console.log('新模型替代图标，翔天之狐封面、筛选和 3D 通过');
+        return;
+      }
       await checkIcon(row);
       assert.equal(await row.locator('.price').innerText(),'750');
       assert.equal(await row.locator('.photo,.tag3d').count(),0);
@@ -155,7 +165,8 @@ async function test(){
       assert.equal(await p.innerText('#matches'),'共 330 件');
       await p.fill('#search','琥珀掠蜓');await count(p,1);
       await goods.click();await p.waitForSelector('#detail:not([hidden]) .other');
-      assert.match(await p.innerText('.other'),/同名参考/);
+      const known=p.url().endsWith('/192766')&&(await p.getAttribute('.other','href')).endsWith('/192766');
+      assert.equal((await p.innerText('.other')).includes('同名参考'),!known);
       await p.goBack();await p.waitForSelector('#catalog:not([hidden])');
       assert.equal(await p.inputValue('#search'),'琥珀掠蜓');
       await p.selectOption('#month','2026-02');await p.waitForFunction(()=>document.title.includes('2026 年 2 月'));
@@ -177,9 +188,9 @@ async function test(){
     await p.goto(base);
     await count(p,37);
     const assets=await (await p.request.get(base+'models.json')).json();
-    await checkHistoryIcons(assets.pastIcons);
+    await checkHistoryIcons(assets.pastIcons,assets.archive);
     const available=models.filter(([item])=>assets.ids.includes(item));
-    assert.equal(available.length,assets.ids.length);
+    assert.deepEqual(new Set(assets.ids),new Set([...available.map(([id])=>id),...(assets.archive||[]).flatMap(a=>a[6]?.map(p=>p.itemId)||[a[2]])]));
     const offers=(ids,i)=>ids.includes(i.id)||i.pieces?.some(piece=>ids.includes(piece.itemId));
     const rotatable=dec.items.filter(i=>offers(assets.ids,i));
     await p.check('#photos');

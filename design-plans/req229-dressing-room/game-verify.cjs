@@ -15,7 +15,7 @@ const winter = '/customset v1 296299,296300,0,296306,296301,0,0,0,296305,296302,
 const slots = {头部:249737,肩部:249738,背部:249744,胸部:249739,手部:249743,腰部:249740,腿部:249741,
   脚部:249742,主手:248733,副手:282273};
 
-function verify({importGame,exportGame}) {
+function verify({importGame,exportGame,setHandSources}) {
   assert.equal(new Set(rows).size,59);
   assert.deepEqual(importGame(winter), {slots,warnings:[]});
   assert.equal(exportGame(slots).code,winter);
@@ -41,10 +41,32 @@ function verify({importGame,exportGame}) {
     winter.replace('296299','1e2'),winter.replace('296299','-1'),winter.replace('296299','2147483648'),
     winter.replace('v1','v2'),winter.replace('v1','v1\n'),winter.slice(0,-2),winter+',0',winter+'|r'];
   for(const payload of bad) assert.throws(()=>importGame(payload),/游戏/);
+  const archive=[
+    {id:229816,source:227682,inv:26,type:'魔杖'},
+    {id:251964,source:298451,inv:26,type:'枪械'},
+    {id:251972,source:298455,inv:14,type:'盾牌'}
+  ];
+  const pair={主手:229816,副手:251972};
+  setHandSources([{id:248733,inv:13},...archive]);
+  const pairCode=exportGame(pair).code;
+  assert.match(pairCode,/,227682,-1,0,298455,0$/);
+  assert.deepEqual(importGame(pairCode),{slots:pair,warnings:[]});
+  assert.throws(()=>exportGame({主手:251972}),/位置/);
+  assert.throws(()=>exportGame({副手:251964}),/位置/);
+  assert.throws(()=>exportGame({...pair,主手:251964}),/副手/);
+  const ranged=importGame(pairCode.replace('227682','298451'));
+  assert.deepEqual(ranged.slots,{主手:251964});
+  assert.match(ranged.warnings.join(''),/副手/);
+  assert.throws(()=>setHandSources([{...archive[0],source:295661}]),/来源/);
+  assert.equal(exportGame(pair).code,pairCode);
+  assert.deepEqual(importGame(winter),{slots,warnings:[]});
+  setHandSources([]);
+  assert.throws(()=>exportGame(pair),/位置/);
+  assert.equal(exportGame(slots).code,winter);
   console.log('固定套装、客户端样例、旧码、同款、缺项提示、冲突拦截及 '+bad.length+' 种异常输入通过。');
 }
 
-async function verifyCN({importGame,exportGame}) {
+async function verifyCN({importGame,exportGame,setHandSources}) {
   const {openLocal,SRC,BUILD}=require('../req231-trading-post/check-client.cjs');
   assert.equal(BUILD,'12.1.7.71423');
   const source=await openLocal();
@@ -60,10 +82,23 @@ async function verifyCN({importGame,exportGame}) {
     return wdc.getAllRows();
   }
   const modified=await read('ItemModifiedAppearance'), items=await read('Item');
-  const catalog=new Set(rows);
+  const {folder}=require('../req231-trading-post/models.cjs');
+  const ext=require(path.resolve(folder,'../../req229',BUILD,'public/effects/index.json'));
+  assert.equal(ext.build,BUILD);
+  const archive=ext.hands.filter(h=>h.archive);
+  assert.equal(archive.length,183);
+  const catalog=new Set([...rows,...archive.map(h=>h.id)]);
+  assert.equal(catalog.size,242);
+  for(const h of ext.hands) {
+    const item=items.get(h.id);
+    assert.equal(item.InventoryType,h.inv);
+    assert.equal(modified.get(h.source).ItemID,h.id);
+    if(h.inv===26) assert.equal(['枪械','弩'].includes(h.type),[3,18].includes(item.SubclassID));
+  }
+  setHandSources(ext.hands);
   const checked=new Set();
   // Indices in Blizzard's numeric payload (1-based) and inventory types from Item.
-  const indices={1:[1],3:[2],16:[4],5:[5],10:[9],6:[10],7:[11],8:[12],13:[13,16],15:[13],17:[13],23:[16],26:[13]};
+  const indices={1:[1],3:[2],16:[4],5:[5],10:[9],6:[10],7:[11],8:[12],13:[13,16],14:[16],15:[13],17:[13],23:[16],26:[13]};
   const labels={1:'头部',2:'肩部',4:'背部',5:'胸部',9:'手部',10:'腰部',11:'腿部',12:'脚部',13:'主手',16:'副手'};
   let checks=0;
   for(const row of modified.values()){
@@ -71,6 +106,13 @@ async function verifyCN({importGame,exportGame}) {
     assert(!checked.has(row.ItemID),'Duplicate default source');
     checked.add(row.ItemID);
     const allowed=indices[items.get(row.ItemID).InventoryType];
+    if(allowed.includes(13)) {
+      const item=items.get(row.ItemID);
+      const both=[15,17].includes(item.InventoryType)||(item.InventoryType===26&&[3,18].includes(item.SubclassID));
+      const pair={主手:row.ItemID,副手:251972};
+      if(both) assert.throws(()=>exportGame(pair),/副手/);
+      else assert.deepEqual(importGame(exportGame(pair).code),{slots:pair,warnings:[]});
+    }
     for(const pos of allowed) {
       const outfit={[labels[pos]]:row.ItemID};
       const raw=Array(17).fill(0);
@@ -99,6 +141,7 @@ async function verifyBrowser() {
   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
   try {
     const page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
+    await page.route('https://**/*',route=>route.abort());
     page.setDefaultTimeout(12000);
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -133,8 +176,18 @@ async function verifyBrowser() {
       assert.equal(await page.inputValue('[data-slot="'+slot+'"]'),String(id));
     }
     assert.equal(await copy(),full);
+    const shield=full.replace('295661,-1,0,313082','227682,-1,0,298455');
+    assert.match(await inspect(shield),/天空女巫的空灵魔杖.*蓝玉圣甲虫壁障/);
+    await page.click('[data-apply]');await ready();
+    assert.equal(await page.inputValue('[data-slot=副手]'),'251972');
+    assert.equal(await copy(),shield);
+    const gun=shield.replace('227682','298451');
+    assert.match(await inspect(gun),/跳过暂不支持的副手/);
+    await page.click('[data-apply]');await ready();
+    assert(await page.isDisabled('[data-slot=副手]'));
+    assert.equal(await copy(),gun.replace('298455','0'));
     assert.deepEqual(errors,[]);
-    console.log('Chrome 试衣间生成代码、缺项预告、拒绝宏、十部位应用和重新导出通过。');
+    console.log('Chrome 生成与应用十部位代码、往期魔杖与盾牌、枪械冲突提示、拒绝宏与重新导出通过。');
   } finally {await browser.close()}
 }
 

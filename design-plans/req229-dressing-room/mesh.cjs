@@ -122,4 +122,4 @@ async function exportBody(source,ch,body,cache,output,shapes) {
   fs.writeFileSync(output,bytes);
   return sections;
 }
-module.exports={texture,exportBody,compact,packStaticGroups};
+module.exports={texture,exportBody,compact,packStaticGroups, bodyGroup };

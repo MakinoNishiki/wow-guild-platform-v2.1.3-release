@@ -61,7 +61,7 @@ function variantFor(ids, variants, raceId, sex, side, fallback) {
   return null; // Never silently borrow the first race's geometry.
 }
 
-function meshParts(model, skin, allowed, textureId) {
+function meshParts(model, skin, allowed, textureId, embedded=false) {
   const parts = [], geosets = new Set();
   for (const [i, sub] of skin.subMeshes.entries()) {
     if (!sub.triangleCount || !allowed.has(sub.submeshID)) continue;
@@ -82,14 +82,16 @@ function meshParts(model, skin, allowed, textureId) {
       break;
     }
   }
-  assert(parts.some(p => p.id === textureId), 'Missing equipment texture variant ' + textureId);
+  assert(embedded ? parts.length : parts.some(p => p.id === textureId),
+    'Missing equipment texture variant ' + textureId);
   return { parts, geosets: [...geosets] };
 }
 
-async function createAttacher(source) {
-  const scan = JSON.parse(fs.readFileSync(path.join(folder, 'appearances.json'), 'utf8'));
-  const clothes = JSON.parse(fs.readFileSync(target, 'utf8'));
-  assert(BUILD === '12.1.7.71423' && scan.build === BUILD && scan.month === '2026-12',
+async function createAttacher(source, options = {}) {
+  const scan = options.scan || JSON.parse(fs.readFileSync(path.join(folder, 'appearances.json'), 'utf8'));
+  const clothes = options.clothes || JSON.parse(fs.readFileSync(target, 'utf8'));
+  assert(BUILD === '12.1.7.71423' && scan.build === BUILD &&
+    (options.scan ? Array.isArray(scan.rows) : scan.month === '2026-12'),
     'Check client version and re-run scan-appearances.cjs --write');
   assert.equal(clothes.build, BUILD, 'Re-run clothes.cjs');
   const variants = await readVariants(source);
@@ -116,7 +118,7 @@ async function createAttacher(source) {
     return [x, z, -y];
   }
 
-  async function attach({ model: body, raceId, sex, itemId, modelFallback }) {
+  async function attach({ model: body, raceId, sex, itemId, modelFallback, sections }) {
     const row = items.get(itemId);
     if (!row?.models.length) return [];
     const display = clothes.items[itemId];
@@ -124,24 +126,42 @@ async function createAttacher(source) {
     const groups = [];
     for (const c of row.models) {
       const { slot } = c;
-      assert.equal(c.textureIds.length, 1, 'Check item display ' + itemId);
+      const embedded = options.embedded && c.materialResourceId===0 && c.textureIds.length===0;
+      if (!embedded) assert.equal(c.textureIds.length, 1, 'Check item display ' + itemId);
       const modelId = variantFor(c.modelIds, variants, raceId, sex, row.part === '肩部' ? slot : -1, modelFallback);
       if (!modelId) return [];
-      const type = display.modelTypes[slot];
+      // DBItemModels compacts non-empty resource slots for a single rigid
+      // backpack. Its material still comes from the original display slot.
+      const backpack = options.singleBack && row.part==='背部' && row.models.length===1 &&
+        slot===1 && display.modelTypes[0]===-1 && display.modelTypes[1]===4;
+      const type = backpack ? 0 : display.modelTypes[slot];
       assert(type === 0 || type === 1, 'Unsupported equipment model type ' + type);
-      const attachmentId = type === 0 ? anchors[row.part]?.[slot] : null;
+      const attachmentId = type === 0 ? anchors[row.part]?.[backpack ? 0 : slot] : null;
       if (attachmentId === undefined) return [];
       const delta = type === 0 ? await offsetFor(body, attachmentId) : null;
       if (type === 0 && !delta) return [];
       const model = new M2(await source.getFile(modelId, false, true, false));
       await model.load();
       const skin = await model.getSkin(0);
-      const allowed = type === 0 ? [0] : display.attachmentGeosets;
+      const standard = type === 0 ? [0] : display.attachmentGeosets;
+      const allowed = sections ? sections({row,display,skin,type,standard}) : standard;
+      if (allowed===null) continue; // Explicitly covered by other pieces of a verified set.
+      if (embedded) {
+        // A standalone diffuse is trustworthy only when all visible base draws
+        // reference the embedded files directly. Never substitute a variant.
+        for (const draw of skin.textureUnits) {
+          const mesh = skin.subMeshes[draw.skinSectionIndex];
+          if (!mesh.triangleCount || !allowed.includes(mesh.submeshID) ||
+              model.materials[draw.materialIndex].blendingMode > 1) continue;
+          const index = model.textureCombos[draw.textureComboIndex];
+          assert(model.textureTypes[index]===0 && model.textures[index].fileDataID,'Missing direct texture');
+        }
+      }
       groups.push({
         modelId, itemId, attachmentId,
         vertices: delta ? model.vertices.map((v, i) => v + delta[i % 3]) : model.vertices,
         normals: model.normals, uv: model.uv,
-        ...meshParts(model, skin, new Set(allowed), c.textureIds[0])
+        ...meshParts(model, skin, new Set(allowed), c.textureIds[0], embedded)
       });
     }
     return groups;
