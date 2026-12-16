@@ -26,3 +26,5 @@ REQ-224 超管内测覆盖原免登录安排。首页卡片、活动详情和更
 变更 index.html、css/main.css、js/app.js、js/portalHome.js、replay.html、js/replay.js、server.js、lib/replay/routes.cjs、scripts/verify-replay-p1.cjs。沿用上述 REPLAY_BROWSER=1 命令 12/12 通过，含四类非超管共 24 项 403、访客和会长直达回首页、合成超管查报告。Chrome 隔离渲染验证两处入口隐藏、显示、再隐藏。未使用真实账号，未上线。
 
 发布整合基线 master@4d5d2a1，保留已有团本复盘和独立超管入口。静态版本 20261216.241。合并后 Chrome 回归 12/12、verify-req224-review.cjs 通过。
+
+BUG-153 · REQ-224 灭团研究所单场死亡漏计。改读 Deaths 表并按角色 ID 和场次核对，受击单独读取 DamageTaken，表缺失或截断提示不完整。合成 14 行含重复死亡，首减 101 秒。真实报告未回读，未上线。

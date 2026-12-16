@@ -15,6 +15,9 @@ function fixture(){
  const query=async q=>{
    calls++;
    const report={...r};
+   if(q.includes('table(dataType:Deaths')){
+     report.d={data:{entries:[{fight:Number(q.match(/fightIDs:\[(\d+)/)[1]),id:1,timestamp:2300}]}};
+   }
    if(q.includes('events(')){
      pages++;
      report.events=q.includes('startTime:1000,')?{data:[],nextPageTimestamp:2000}:
@@ -186,4 +189,24 @@ test('CN 已验证角色三场仅参加两场，重复报告、同名异服、�
  query:async q=>{calls++;assert(!q.includes('events('));return {characterData:{character:{id:99,name:'A',server:{name:'S',region:r.region},recentReports:{data:[r,r]}}}}}});
  const out=await api.route('personal',{character:99},'owner','uid');
  assert.deepEqual(out.fights.map(f=>f.id),[1,2]);assert.equal(calls,1);assert.equal(api.scheduler.limits().runs,0);
+});
+
+test('BUG-153 死亡表 14 行，事件流无死亡，战复重复和时间排序',async()=>{
+ const {query}=fixture();
+ let rows=Array.from({length:14},(_,i)=>({id:i%2+1,fight:7,timestamp:102000+i*1000})).reverse();
+ const api=createReplayRoutes({query:async q=>{
+   const out=await query(q);
+   const report=out.reportData.report;
+   report.fights=[{...fight,id:7,endTime:198846}];
+   if(report.events)report.events={data:[],nextPageTimestamp:null};
+   if(report.d)report.d.data.entries=rows;
+   return out;
+ }});
+ const sub=await api.route('submit',{url,fightId:7,revision:'1/1/41000'},'one');
+ await pause(5);
+ const s=await api.route('status',sub,'one');
+ assert.equal(s.result.deaths.length,14);assert.equal(s.result.firstMs,101000);
+ for(const invalid of [undefined,Array(200).fill(rows[0]),[{...rows[0],fight:8}],[{...rows[0],id:99}]]){
+   assert.equal(analyzer({...fight,id:7,endTime:198846}).loadDeaths(invalid),false);
+ }
 });

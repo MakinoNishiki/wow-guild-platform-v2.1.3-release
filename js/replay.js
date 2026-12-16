@@ -30,6 +30,7 @@ const words={
  FULL:'队满或繁忙，请稍后重试|佇列已滿，稍後重試|Busy · retry later|사용 중 · 나중에 재시도',
  timeout:'分析超时，请重试|分析逾時，請重試|Timeout · retry|시간 초과 · 재시도',
  NETWORK:'读取失败，请重试|讀取失敗，請重試|Read failed · retry|읽기 실패 · 재시도',
+ DEATHS:'死亡表缺失或不完整，请核对原场次|死亡表缺失或不完整，請核對原場次|Incomplete death table · check original fight|사망 기록 불완전 · 원본 확인',
  ROSTER:'无法确认参战名单|無法確認參戰名單|Roster unavailable|명단 확인 불가',
  OFF:'分析已暂停|分析已暫停|Analysis paused|분석 중단',
  LIMIT:'超过分析预算|超過分析預算|Analysis limit exceeded|분석 한도 초과'
