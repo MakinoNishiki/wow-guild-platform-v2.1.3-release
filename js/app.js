@@ -9288,7 +9288,7 @@ const changelogData = [
   {id:'req175-two-stage',...releaseBannerMetrics,date:'2026-12-11',type:'improve',typeLabel:'功能优化',title:'职业测试新增结局后的玩法偏好探索',summary:'走完六幕护送故事，可以按实际选择查看职业推荐，或再回答五道偏好题。同页展开相近专精，自选手记制作邀请卡。',details:[]},
   {id:'req213-halls',...releaseBannerMetrics,date:'2026-12-08',type:'feature',typeLabel:'新增功能',title:'排行榜可查看全球与国服名人堂',summary:'查看烈毒之渊的史诗公会名次、服务器与完成时间。',details:[]},
   {id:'req216-registration-counts',...releaseBannerMetrics,date:'2026-12-08',type:'improve',typeLabel:'功能优化',title:'访问统计增加近3天、注册人数与职业手记邀请流量',summary:'按所选时段核对新增注册、邀请浏览与访客，明细卡内可滚动查看全部条目。',details:[]},
-  {id:'req224-replay',version:'待发布',date:'2026-12-16',type:'feature',typeLabel:'新增功能',title:'灭团研究所限超管内测',summary:'从首页或活动详情进入，按场查看公开团本的死亡记录。',details:['功能优化 · 团队、个人和四语视图共享结果','修复BUG · 按单场死亡表统计减员，刷新可恢复有效订阅','模块调整 · 分析排队与考勤同步独立']},
+  {id:'req224-replay',version:'待发布',date:'2026-12-16',type:'feature',typeLabel:'新增功能',title:'灭团研究所限超管内测',summary:'手动模拟存活和正常发挥对击杀缺口的影响，查看最少补救组合。',details:['功能优化 · 团队、个人和四语视图共享结果','修复BUG · 切回页面保留复盘内容，显示致死技能和死前受击','模块调整 · 分析排队与考勤同步独立']},
   {id:'req227-auth-compat',...releaseNov28,date:'2026-12-06',type:'fix',typeLabel:'修复BUG',title:'补齐跨标签会话及只读通知身份边界',summary:'避免注册确认覆盖另一标签页的账号。缺少安全会话协调能力时保留现有登录，邮箱验证、改密和找回提示使用新版浏览器。',details:['本人通知RPC保留已验真的调用者身份，表写代理授权保持原边界；新增最终隔离集成合同及上线前操作单，真实SMTP与生产门禁仍待验收。']},
   {id:'req227-auth-email',...releaseNov28,date:'2026-12-06',type:'feature',typeLabel:'新增功能',title:'注册邮箱验证与找回密码进入验收',summary:'新注册验证邮箱后进入网站；找回密码可通过注册邮箱设置新密码。当前处于隔离验收，生产尚未开放。',details:[]},
   {id:'req227-auth-feedback',...releaseNov28,date:'2026-12-06',type:'improve',typeLabel:'功能优化',title:'改密时显示所需验证与退出结果',summary:'按会话状态提示邮箱重新认证，重发有倒计时。密码修改成功后若退出未完成，可单独重试退出。',details:[]},

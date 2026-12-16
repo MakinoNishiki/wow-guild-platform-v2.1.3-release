@@ -12,3 +12,14 @@ body{display:block;height:auto;overflow:auto}
 #grid section{min-width:0}
 #lab summary{cursor:pointer;color:var(--gold);padding:10px 0}
 @media(max-width:768px){#grid{display:block}}
+
+#lab .simulation{padding:18px;display:grid;gap:12px;grid-template-columns:1fr 1fr}
+#lab .simulation>:not(button){grid-column:1/-1;min-width:0}
+#lab .simulation h3{color:var(--gold);font-variant-numeric:tabular-nums}
+#lab .sim-fields{display:grid;grid-template-columns:2fr 3fr;align-items:end;gap:12px}
+#lab .sim-fields input{width:100%;display:block;margin-top:5px}
+#lab .sim-player{border-top:1px solid var(--border);padding:10px 0}
+#lab .sim-player select{margin-left:10px}
+#lab .sim-player input[type=checkbox]{min-width:0;accent-color:var(--gold)}
+#lab .simulation small{display:block;margin-top:6px;color:var(--text-secondary)}
+@media(max-width:560px){#lab .sim-fields{grid-template-columns:1fr}}

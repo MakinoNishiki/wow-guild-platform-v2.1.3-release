@@ -6,7 +6,7 @@ const {analyzer}=require('../lib/replay/engine.cjs');
 const {setTimeout:pause}=require('node:timers/promises');
 const cases=require('../wow-replay-kit/fixtures/cases.json');
 const code='SyntheticOnly123',url='https://cn.warcraftlogs.com/reports/'+code;
-const fight={id:1,startTime:1000,endTime:41000,encounterID:3492,difficulty:5,friendlyPlayers:[1,2]};
+const fight={kill:false,id:1,startTime:1000,endTime:41000,encounterID:3492,difficulty:5,friendlyPlayers:[1,2]};
 function fixture(){
  const r={code,region:{slug:'KR'},visibility:'public',revision:1,segments:1,startTime:0,endTime:41000,
  masterData:{gameVersion:1,actors:[{id:1,name:'A',server:'S'},{id:2,name:'B',server:'S'}]},
@@ -16,7 +16,8 @@ function fixture(){
    calls++;
    const report={...r};
    if(q.includes('table(dataType:Deaths')){
-     report.d={data:{entries:[{fight:Number(q.match(/fightIDs:\[(\d+)/)[1]),id:1,timestamp:2300}]}};
+     report.masterData={abilities:[{gameID:42,name:'模拟终击'}]};
+     report.d={data:{entries:[{fight:Number(q.match(/fightIDs:\[(\d+)/)[1]),id:1,timestamp:2300,killingBlow:{guid:42,name:"模拟终击"},events:[1,2].map(()=>({type:"damage",targetID:1,timestamp:2200,ability:{guid:42,name:"模拟终击"}}))}]}};
    }
    if(q.includes('events(')){
      pages++;
@@ -108,10 +109,44 @@ if(process.env.REPLAY_BROWSER==='1')test('Chrome 离线主流程',async()=>{
    await p.evaluate(()=>localStorage.testRole='superadmin');
    await p.goto(base+'/replay.html');
    await p.fill('#url',url);await p.click('form button');await p.click('#list button');
-   await p.click('summary');const before=counts();
-   await p.selectOption('#result select','2');assert.equal(await p.locator('summary').count(),0);
+   await p.click('#evidence > summary');
+   await p.click('#evidence details summary');
+   assert.match(await p.innerText('details'),/模拟终击 × 2/);
+   assert.match(await p.innerText('details strong'),/模拟终击/);
+   assert.match(await p.innerText('#result'),/模拟终击 × 3/);
+   await p.evaluate(()=>{
+     Object.defineProperty(document,'hidden',{value:true,configurable:true});
+     document.dispatchEvent(new Event('visibilitychange'));
+   });
+   assert.equal(await p.locator('#evidence details[open]').count(),1);
+   const refreshed=p.waitForResponse(r=>r.url().endsWith('/status'));
+   await p.evaluate(()=>{
+     delete document.hidden;
+     document.dispatchEvent(new Event('visibilitychange'));
+   });
+   assert.equal(await p.locator('#evidence details[open]').count(),1);
+   await refreshed;
+   const before=counts();
+   await p.selectOption('#lang','0');
+   const panel=p.locator('.simulation'),inputs=panel.locator('.sim-fields input');
+   const output=panel.locator('h3');
+   assert.match(await output.innerText(),/缺口/);
+   for(const [i,v] of ['120','10','0','70','12','65,66,67,68,69'].entries())await inputs.nth(i).fill(v);
+   await panel.locator('button').first().click();
+   assert.match(await output.innerText(),/富余 5/);
+   await panel.locator('select').first().selectOption('normal');
+   assert.match(await output.innerText(),/补全/);
+   await panel.locator('select').first().selectOption('survive');
+   assert.match(await output.innerText(),/富余 5/);
+   await panel.locator('button').last().click();
+   assert.match(await output.innerText(),/仍差 120 ≈ 12 s/);
+   await panel.locator('input[type=checkbox]').first().check();
+   assert.match(await output.innerText(),/仍差 50/);
+   await p.selectOption('#result > select','2');assert.equal(await p.locator('#evidence details summary').count(),0);
    for(const lang of ['0','1','2','3',''])await p.selectOption('#lang',lang);
-   await p.selectOption('#result select','1');await p.waitForSelector('summary');
+   await p.selectOption('#result > select','1');await p.waitForSelector('summary');
+   assert.equal(await inputs.first().inputValue(),'120');
+   assert(await panel.locator('input[type=checkbox]').first().isChecked());
    assert.deepEqual(counts(),before);
    await p.reload();await p.waitForSelector('summary');assert.equal(counts()[1],2);
    r.visibility='private';await p.reload();await p.waitForSelector('#status:text("报告不可访问")');

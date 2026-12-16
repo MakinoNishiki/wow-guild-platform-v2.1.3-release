@@ -12,7 +12,10 @@ const words={
  wipe:'未击杀|未擊殺|Wipe|전멸',kill:'击杀|擊殺|Kill|처치',
  action:'分析|分析|Analyze|분석',source:'原场次|原場次|Open fight|원본',
  deaths:'死亡记录|死亡紀錄|Deaths|사망 기록',first:'首减|首次死亡|First death|첫 사망',
- hits:'重复命中 · 可规避性未知|重複命中 · 可避免性未知|Repeated hits · avoidability unknown|반복 피격 · 회피 가능 여부 불명',
+ hits:'重复受击|重複受擊|Repeated hits|반복 피격',
+ blow:'致死技能|致死技能|Killing blow|사망 원인',
+ priorHits:'死前 5 秒内记录的受击|死亡前 5 秒內記錄的受擊|Recorded hits in the last 5 seconds|사망 전 5초간 기록된 피격',
+ note:'次数包含连续伤害，不能据此判断是否可躲。|次數包含連續傷害，無法據此判斷能否躲避。|Counts can include periodic damage and do not establish avoidability.|지속 피해가 포함될 수 있어 회피 가능 여부를 판단할 수 없습니다.',
  partial:'缺页，仅显示已观察事件|缺頁，僅顯示已觀察事件|Partial log|불완전한 기록',
  empty:'无可确认记录|無可確認記錄|No confirmed records|확인된 기록 없음',
  ready:'公开正式服团本 · 点击单场分析|公開正式服團隊 · 點選單場分析|Public retail raids · select one fight|공개 일반 서버 공격대 · 전투 선택',
@@ -72,25 +75,30 @@ function render(){
  sel.value=String(actor);
  sel.onchange=()=>{actor=+sel.value;render()};
  box.append(el('h2',fight.name),el('p',describe(fight)+' · '+fight.region+' · r'+fight.revision),sel,link(fight));
+ window.ReplayWhatIf.mount(box,data,language());
  if(!actor&&data.prior.length){
    box.append(el('h3',t('prior')+' (n='+data.prior.length+')'));
    for(const r of data.prior)box.append(el('p','#'+r.id+' · '+(r.first==null?'—':r.first/1000+' s')+' / '+r.count),link({...fight,id:r.id}));
  }
  const hits=result.findings.filter(h=>!actor||h.actor===actor).sort((a,b)=>b.hits-a.hits);
  if(hits.length&&!result.partial){
-   box.append(el('h3',t('review')));
-   for(const h of hits.slice(0,3))box.append(el('p',t('hits')+' · #'+h.spell+' × '+h.hits+' · '+h.start/1000+' s · '+(actors.find(a=>a.id===h.actor)?.name||'#'+h.actor)));
+   box.append(el('h3',t('review')),el('p',t('note')));
+   for(const h of hits.slice(0,3))box.append(el('p',t('hits')+' · '+(h.name||'#'+h.spell)+' × '+h.hits+' · '+h.start/1000+' s · '+(actors.find(a=>a.id===h.actor)?.name||'#'+h.actor)));
  }
  const deaths=result.deaths.filter(d=>!actor||actor===d.actor);
- box.append(el('h3',t('deaths')+' · '+deaths.length));
+ const evidence=el('details');evidence.id='evidence';evidence.open=opened.includes('evidence');
+ evidence.append(el('summary',t('deaths')+' · '+deaths.length));box.append(evidence);
  for(const d of deaths){
    const detail=el('details','');
    detail.id='d'+d.actor+'-'+d.time;detail.open=opened.includes(detail.id);
    const name=actors.find(a=>a.id===d.actor)?.name||'#'+d.actor;
    detail.append(el('summary',(d.time===result.firstMs&&!result.partial?t('first')+' · ':'')+name+' · '+d.time/1000+' s'));
-   for(const h of result.findings.filter(h=>h.actor===d.actor&&h.end<=d.time&&d.time-h.end<=10000))
-     detail.append(el('p',t('hits')+' #'+h.spell+' × '+h.hits+' · '+h.start/1000+'–'+h.end/1000+' s'));
-   detail.append(link(fight));box.append(detail);
+   if(d.killingBlow)detail.append(el('strong',t('blow')+' · '+d.killingBlow));
+   if(d.priorHits?.length){
+     detail.append(el('p',t('priorHits')));
+     for(const h of d.priorHits)detail.append(el('p',h.name+' × '+h.hits));
+   }
+   detail.append(link(fight));evidence.append(detail);
  }
 }
 async function post(action,b,signal){
@@ -106,19 +114,23 @@ async function post(action,b,signal){
  if(!r.ok)throw Error(value.error);
  return value;
 }
-function reset(){
+function reset(keep){
  clearTimeout(timer);controller?.abort();controller=new AbortController();
- data=null;msg='loading';position='';render();return controller.signal;
+ if(!keep){data=null;msg='loading';position='';render()}
+ return controller.signal;
 }
-async function run(fn){
- const signal=reset();
- try{await fn(signal)}catch(e){if(!signal.aborted){msg=e.message;render()}}
+async function run(fn,keep=false){
+ const signal=reset(keep);
+ try{await fn(signal)}catch(e){if(!signal.aborted){data=null;msg=e.message;render()}}
 }
 function poll(){
- if(!id||document.hidden)return;
+ if(!id)return;
+ if(document.hidden){if(!data)msg='running';return}
  run(async signal=>{
    const s=await post('status',{id},signal);
    if(signal.aborted)return;
+   if(data&&s.result&&JSON.stringify(data)===JSON.stringify(s))return;
+   data=null;
    msg=s.error||s.status;
    if(s.result){
      data=s;region=s.fight.region;msg=s.result.partial?'partial':'ready';
@@ -128,7 +140,7 @@ function poll(){
      timer=setTimeout(poll,wait=Math.min(6000,wait*1.5));
    }
    render();
- });
+ },!!data);
 }
 function start(f){
  run(async signal=>{
@@ -158,7 +170,7 @@ $('lang').onchange=()=>{
  else localStorage.removeItem('replayLanguage');
  render();
 };
-document.onvisibilitychange=()=>{if(document.hidden){clearTimeout(timer);controller?.abort();data=null;render()}else poll()};
+document.onvisibilitychange=()=>{if(document.hidden){clearTimeout(timer);if(data)controller?.abort()}else if(data||msg==='running'||msg==='queued')poll()};
 window.addEventListener('storage',e=>{if(!e.key||e.key==='wow_raid_supabase'){ $('lab').hidden=true;location.reload() }});
 async function init(){
  render();
