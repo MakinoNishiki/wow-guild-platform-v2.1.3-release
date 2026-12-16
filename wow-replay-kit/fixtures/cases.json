@@ -1,0 +1,124 @@
+[
+  {
+    "id": "D1",
+    "input": {
+      "hitsMs": [
+        8000,
+        9000,
+        10000,
+        11000
+      ],
+      "spell": 42,
+      "deathMs": 11000,
+      "mechanic": null
+    },
+    "expected": {
+      "hits": 4,
+      "repeat": true,
+      "avoidability": "unknown",
+      "assignBlame": false
+    }
+  },
+  {
+    "id": "D2",
+    "input": {
+      "deathsMs": [
+        10000,
+        31000,
+        32000
+      ],
+      "stopMs": 30000
+    },
+    "expected": {
+      "effectiveDeaths": 1,
+      "firstMs": 10000,
+      "excluded": 2
+    }
+  },
+  {
+    "id": "R1",
+    "input": {
+      "gap": 120,
+      "reference": [
+        132,
+        151,
+        146,
+        158,
+        139,
+        148
+      ],
+      "residual": 12
+    },
+    "expected": {
+      "median": 147,
+      "increment": 135,
+      "surplus": 15,
+      "guaranteedKill": false
+    }
+  },
+  {
+    "id": "R2",
+    "input": {
+      "gap": 120,
+      "reference": [
+        132,
+        151
+      ],
+      "residual": 0
+    },
+    "expected": {
+      "increment": null,
+      "reason": "insufficient_samples"
+    }
+  },
+  {
+    "id": "R3",
+    "input": {
+      "gap": 120,
+      "independentGains": [
+        70,
+        55,
+        30
+      ],
+      "dps": 0
+    },
+    "expected": {
+      "minCount": 2,
+      "surplus": 5,
+      "equivalentSeconds": null
+    }
+  },
+  {
+    "id": "L1",
+    "input": {
+      "eligible": 20,
+      "hits": 19,
+      "casts": 12,
+      "teams": 1,
+      "replayCopies": 2
+    },
+    "expected": {
+      "uniqueCasts": 12,
+      "coverage": 0.95,
+      "candidate": "high_coverage",
+      "shared": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "L2",
+    "input": {
+      "teamIds": [
+        "a",
+        "b"
+      ],
+      "withdraw": "a",
+      "newPatch": true
+    },
+    "expected": {
+      "remainingTeams": 1,
+      "inheritVerifiedRule": false,
+      "shared": false
+    }
+  }
+]

@@ -19,9 +19,10 @@ const tokenMarket = createTokenMarket();
 const {createItemIcons, warmPublicItemIcons}=require('./lib/itemIcons.cjs');
 const itemIcons=createItemIcons();
 const { handleCnLeaderboards } = require("./lib/cnLeaderboards.cjs");
+const { createReplayRoutes } = require('./lib/replay/routes.cjs');
 // 任务书 #23 WP2：data.html 数据公示页（免登录公开页，与 index.html 同级放行）；
 // 任务书 #51 WP2：decor.html 家宅图鉴公示页同级放行（免登录，anon 只读）
-const PUBLIC_STATIC_FILES = new Set(["index.html","data.html","decor.html","guild-report.html","guild-recruitment.html"].map(name => path.join(ROOT,name)));
+const PUBLIC_STATIC_FILES = new Set(["index.html","data.html","decor.html","guild-report.html","guild-recruitment.html","replay.html"].map(name => path.join(ROOT,name)));
 const PUBLIC_STATIC_ROOTS = ["assets", "css", "js", "font-manager"].map(
   (dir) => `${path.join(ROOT, dir)}${path.sep}`
 );
@@ -1044,7 +1045,7 @@ function wclHttpsRequest(options, body) {
   return new Promise((resolve, reject) => {
     const req = https.request(options, (res) => {
       let data = "";
-      res.on("data", (chunk) => { data += chunk; });
+      res.on("data", (chunk) => { if(options.signal && data.length+chunk.length>2097152) req.destroy(Error("LIMIT")); else data += chunk; });
       res.on("end", () => resolve({ status: res.statusCode, body: data }));
     });
     req.on("error", reject);
@@ -1286,13 +1287,13 @@ function supabaseRestWrite(method, restPath, bodyObj) {
 }
 
 // WCL 公开 API（/api/v2/client，client_credentials）通用 GraphQL 查询，错误映射与 fetchWclReportSummary 同口径
-async function wclClientQuery(query, variables, localized = false) {
+async function wclClientQuery(query, variables, localized = false, signal) {
   const token = await getWclAccessToken();
   let res;
   try {
     res = await wclHttpsRequest(
       {
-        hostname: localized ? "cn.warcraftlogs.com" : "www.warcraftlogs.com",
+        signal, hostname: localized ? "cn.warcraftlogs.com" : "www.warcraftlogs.com",
         path: "/api/v2/client",
         method: "POST",
         headers: {
@@ -1677,6 +1678,8 @@ const handlePlannerRoster = require('./lib/wclPlannerRoster.cjs')(wclClientQuery
 const handleRaidReview = require('./lib/raidReview.cjs').createReview({
   auth:verifyTokenAsync, body:readBody, query:wclClientQuery
 });
+const replayCoordinator = require("./lib/replay/coordinator.cjs");
+const replayRoutes = createReplayRoutes({ paused:replayCoordinator.pressure(), query: wclClientQuery, readBody, auth:verifyTokenAsync, get:supabaseRestGet, enabled:()=>process.env.REPLAY_DISABLED!=="1" });
 const handleWclUser = require('./lib/wclUserRoutes.cjs')({
   siteOrigin: origin => ALLOWED_CORS_ORIGINS.has(origin),
   auth: verifyTokenCached, role: getGuildRole, can:hasGuildPermission, get: supabaseRestGet,
@@ -1794,6 +1797,14 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "application/json", ...corsHeaders });
     res.end(JSON.stringify(config));
     return;
+  }
+
+  // 灭团研究所 P0/P1：超管内测，限公开报告与单场分析。原始事件只在任务内存中存在。
+  const replayAction = /^\/api\/replay\/(access|summary|submit|status|cancel|personal)$/.exec(urlPath);
+  if (replayAction && req.method === "POST") {
+    const coordinatorPort = Number(process.env.REPLAY_COORDINATOR_PORT || 5000);
+    if (PORT !== coordinatorPort) return replayCoordinator.forward(req,res,coordinatorPort);
+    return replayRoutes.handle(req,res,replayAction[1]);
   }
 
   // API: WCL - /api/wcl/report-summary、/api/wcl/attendance-snapshot（任务书 #11）

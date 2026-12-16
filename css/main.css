@@ -5578,3 +5578,5 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 .hb-discover label { display:grid; gap:4px; font-size:12px; color:var(--text-secondary); }
 .hb-discover .form-input,.hb-discover .form-select { width:auto; min-width:130px; }
 .hb-hot-rank { color:var(--gold); font-size:12px; margin:6px 0; }
+
+#attendanceReplay[hidden], #homeModules > [data-home-module="replay"][hidden] { display: none; }

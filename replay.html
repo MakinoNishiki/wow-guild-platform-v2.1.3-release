@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>魔兽管家</title>
+<link rel="stylesheet" href="css/main.css?v=20261216.241">
+<link rel="stylesheet" href="css/replay.css?v=20261216.241">
+</head><body><main id="lab" hidden>
+<header><div><a href="/">WoW Butler</a><h1 data-t="title"></h1></div>
+<select id="lang" aria-label="Language"><option value="">Auto</option><option value="0">简体中文</option><option value="1">繁體中文</option><option value="2">English</option><option value="3">한국어</option></select></header>
+<section class="card">
+<select hidden id="chars" aria-label="CN"></select>
+<form><input aria-label="WCL" required maxlength="1536" placeholder="https://www.warcraftlogs.com/reports/…" id="url">
+<button class="btn btn-primary" data-t="read"></button></form>
+<p id="status" role="status"></p><button id="cancel" hidden class="btn" data-t="cancel"></button>
+</section>
+<div id="grid"><section id="list"></section><section id="result"></section></div>
+</main>
+<script src="assets/vendor/supabase-js-2.js?v=20261216.241"></script>
+<script src="js/cloud.js?v=20261216.241"></script>
+<script src="js/replay.js?v=20261216.241"></script></body></html>

@@ -87,7 +87,12 @@
     }
     campaigns.append(tabs);
   }
-  function drawModules(keys) {
+  let currentModules;
+  function drawModules(configured) {
+    currentModules = configured;
+    const keys = configured.filter(key => key !== 'replay');
+    const planner = keys.indexOf('planner');
+    if (window.MasterData?.isSuperadmin()) keys.splice(planner < 0 ? keys.length : planner + 1, 0, 'replay');
     const cards = Array.from(modules.children);
     const visibleCards = keys.map(key => cards.find(card => card.dataset.homeModule === key)).filter(Boolean);
     if (!visibleCards.length) throw Error('首页功能卡配置无效');
@@ -171,7 +176,7 @@
     if (!observer) watchCurrentBanner?.();
     refresh();
   }
-  window.PortalHome = {refresh, pageChanged};
+  window.PortalHome = {refresh, pageChanged, syncAccess: () => currentModules && drawModules(currentModules)};
   window.addEventListener('portal-config-updated', refresh);
   function resume() {
     stopExposure();
