@@ -1,0 +1,616 @@
+{
+  "build": "12.1.7.71423",
+  "raid": "基希克斯破封",
+  "expansion": "至暗之夜",
+  "bosses": [
+    "基希克斯"
+  ],
+  "difficulties": [
+    "随机",
+    "普通",
+    "英雄",
+    "史诗"
+  ],
+  "items": [
+    {
+      "id": 280799,
+      "name": "露瑟拉玛，圣光之裁",
+      "slot": "双手",
+      "type": "双手剑",
+      "boss": "基希克斯",
+      "icon": 7350841,
+      "journal": 47256,
+      "variants": [
+        {
+          "difficulty": "随机",
+          "source": 311586,
+          "appearance": 127572,
+          "modifier": 4,
+          "display": 727128,
+          "others": []
+        },
+        {
+          "difficulty": "普通",
+          "source": 311585,
+          "appearance": 127573,
+          "modifier": 0,
+          "display": 727129,
+          "others": []
+        },
+        {
+          "difficulty": "英雄",
+          "source": 311587,
+          "appearance": 127569,
+          "modifier": 1,
+          "display": 727125,
+          "others": []
+        },
+        {
+          "difficulty": "史诗",
+          "source": 311588,
+          "appearance": 127568,
+          "modifier": 3,
+          "display": 727124,
+          "others": []
+        }
+      ]
+    },
+    {
+      "id": 281056,
+      "name": "圣洁骑士的凰刃",
+      "slot": "单手",
+      "type": "单手剑",
+      "boss": "基希克斯",
+      "icon": 7490210,
+      "journal": 47253,
+      "variants": [
+        {
+          "difficulty": "随机",
+          "source": 311705,
+          "appearance": 127601,
+          "modifier": 4,
+          "display": 727190,
+          "others": [
+            {
+              "id": 249281,
+              "name": "终焉暮光之刃",
+              "source": 303932,
+              "raid": "虚影尖塔",
+              "boss": "陨落之王萨哈达尔"
+            },
+            {
+              "id": 249294,
+              "name": "盲目裁决之刃",
+              "source": 303947,
+              "raid": "虚影尖塔",
+              "boss": "光盲先锋军"
+            },
+            {
+              "id": 260423,
+              "name": "阿拉托尔的迅疾纪念",
+              "source": 303935,
+              "raid": "虚影尖塔",
+              "boss": "宇宙之冕"
+            }
+          ]
+        },
+        {
+          "difficulty": "普通",
+          "source": 311704,
+          "appearance": 127602,
+          "modifier": 0,
+          "display": 727191,
+          "others": [
+            {
+              "id": 249281,
+              "name": "终焉暮光之刃",
+              "source": 296026,
+              "raid": "虚影尖塔",
+              "boss": "陨落之王萨哈达尔"
+            },
+            {
+              "id": 249294,
+              "name": "盲目裁决之刃",
+              "source": 296039,
+              "raid": "虚影尖塔",
+              "boss": "光盲先锋军"
+            },
+            {
+              "id": 260423,
+              "name": "阿拉托尔的迅疾纪念",
+              "source": 302174,
+              "raid": "虚影尖塔",
+              "boss": "宇宙之冕"
+            }
+          ]
+        },
+        {
+          "difficulty": "英雄",
+          "source": 311706,
+          "appearance": 127598,
+          "modifier": 1,
+          "display": 727187,
+          "others": [
+            {
+              "id": 249281,
+              "name": "终焉暮光之刃",
+              "source": 303933,
+              "raid": "虚影尖塔",
+              "boss": "陨落之王萨哈达尔"
+            },
+            {
+              "id": 249294,
+              "name": "盲目裁决之刃",
+              "source": 303948,
+              "raid": "虚影尖塔",
+              "boss": "光盲先锋军"
+            },
+            {
+              "id": 260423,
+              "name": "阿拉托尔的迅疾纪念",
+              "source": 303936,
+              "raid": "虚影尖塔",
+              "boss": "宇宙之冕"
+            }
+          ]
+        },
+        {
+          "difficulty": "史诗",
+          "source": 311707,
+          "appearance": 127597,
+          "modifier": 3,
+          "display": 727186,
+          "others": [
+            {
+              "id": 249281,
+              "name": "终焉暮光之刃",
+              "source": 303934,
+              "raid": "虚影尖塔",
+              "boss": "陨落之王萨哈达尔"
+            },
+            {
+              "id": 249294,
+              "name": "盲目裁决之刃",
+              "source": 303949,
+              "raid": "虚影尖塔",
+              "boss": "光盲先锋军"
+            },
+            {
+              "id": 260423,
+              "name": "阿拉托尔的迅疾纪念",
+              "source": 303937,
+              "raid": "虚影尖塔",
+              "boss": "宇宙之冕"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 281239,
+      "name": "侵蚀巨怪罩帽",
+      "slot": "头部",
+      "type": "板甲",
+      "boss": "基希克斯",
+      "icon": 7515797,
+      "journal": 47251,
+      "variants": [
+        {
+          "difficulty": "随机",
+          "source": 311835,
+          "appearance": 127988,
+          "modifier": 4,
+          "display": 731371,
+          "others": [
+            {
+              "id": 271456,
+              "name": "翡翠督军的淬火战角",
+              "source": 306685,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "普通",
+          "source": 311836,
+          "appearance": 127961,
+          "modifier": 0,
+          "display": 731368,
+          "others": [
+            {
+              "id": 271456,
+              "name": "翡翠督军的淬火战角",
+              "source": 306684,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "英雄",
+          "source": 311837,
+          "appearance": 127979,
+          "modifier": 1,
+          "display": 731370,
+          "others": [
+            {
+              "id": 271456,
+              "name": "翡翠督军的淬火战角",
+              "source": 306686,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "史诗",
+          "source": 311838,
+          "appearance": 127999,
+          "modifier": 3,
+          "display": 731373,
+          "others": [
+            {
+              "id": 271456,
+              "name": "翡翠督军的淬火战角",
+              "source": 306687,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 281236,
+      "name": "具象恐惧护胸",
+      "slot": "胸部",
+      "type": "皮甲",
+      "boss": "基希克斯",
+      "icon": 7678398,
+      "journal": 47249,
+      "variants": [
+        {
+          "difficulty": "随机",
+          "source": 311811,
+          "appearance": 129785,
+          "modifier": 4,
+          "display": 734309,
+          "others": [
+            {
+              "id": 271513,
+              "name": "天选屠血者绑带罩衫",
+              "source": 307141,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "普通",
+          "source": 311812,
+          "appearance": 129803,
+          "modifier": 0,
+          "display": 734327,
+          "others": [
+            {
+              "id": 271513,
+              "name": "天选屠血者绑带罩衫",
+              "source": 307140,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "英雄",
+          "source": 311813,
+          "appearance": 129830,
+          "modifier": 1,
+          "display": 734354,
+          "others": [
+            {
+              "id": 271513,
+              "name": "天选屠血者绑带罩衫",
+              "source": 307142,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "史诗",
+          "source": 311814,
+          "appearance": 129794,
+          "modifier": 3,
+          "display": 734318,
+          "others": [
+            {
+              "id": 271513,
+              "name": "天选屠血者绑带罩衫",
+              "source": 307143,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 281238,
+      "name": "畸变指挥官护手",
+      "slot": "手部",
+      "type": "锁甲",
+      "boss": "基希克斯",
+      "icon": 7554478,
+      "journal": 47250,
+      "variants": [
+        {
+          "difficulty": "随机",
+          "source": 311827,
+          "appearance": 128051,
+          "modifier": 4,
+          "display": 730516,
+          "others": [
+            {
+              "id": 271493,
+              "name": "潜伏蝰蛇的穿皮护手",
+              "source": 306981,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "普通",
+          "source": 311828,
+          "appearance": 128060,
+          "modifier": 0,
+          "display": 730525,
+          "others": [
+            {
+              "id": 271493,
+              "name": "潜伏蝰蛇的穿皮护手",
+              "source": 306980,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "英雄",
+          "source": 311829,
+          "appearance": 128042,
+          "modifier": 1,
+          "display": 730507,
+          "others": [
+            {
+              "id": 271493,
+              "name": "潜伏蝰蛇的穿皮护手",
+              "source": 306982,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "史诗",
+          "source": 311830,
+          "appearance": 128015,
+          "modifier": 3,
+          "display": 730480,
+          "others": [
+            {
+              "id": 271493,
+              "name": "潜伏蝰蛇的穿皮护手",
+              "source": 306983,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 281235,
+      "name": "虚空编织者护腿",
+      "slot": "腿部",
+      "type": "布甲",
+      "boss": "基希克斯",
+      "icon": 7807657,
+      "journal": 47248,
+      "variants": [
+        {
+          "difficulty": "随机",
+          "source": 311819,
+          "appearance": 133569,
+          "modifier": 4,
+          "display": 743389,
+          "others": [
+            {
+              "id": 271563,
+              "name": "始源魔网守卫的精裁裹腿",
+              "source": 307541,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "普通",
+          "source": 311820,
+          "appearance": 133551,
+          "modifier": 0,
+          "display": 743371,
+          "others": [
+            {
+              "id": 271563,
+              "name": "始源魔网守卫的精裁裹腿",
+              "source": 307540,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "英雄",
+          "source": 311821,
+          "appearance": 133596,
+          "modifier": 1,
+          "display": 743416,
+          "others": [
+            {
+              "id": 271563,
+              "name": "始源魔网守卫的精裁裹腿",
+              "source": 307542,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        },
+        {
+          "difficulty": "史诗",
+          "source": 311822,
+          "appearance": 133587,
+          "modifier": 3,
+          "display": 743407,
+          "others": [
+            {
+              "id": 271563,
+              "name": "始源魔网守卫的精裁裹腿",
+              "source": 307543,
+              "raid": null,
+              "boss": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 281029,
+      "name": "虫群召唤者指环",
+      "slot": "手指",
+      "type": "戒指",
+      "boss": "基希克斯",
+      "icon": 8268560,
+      "journal": 47252,
+      "variants": [
+        {
+          "difficulty": "随机"
+        },
+        {
+          "difficulty": "普通"
+        },
+        {
+          "difficulty": "英雄"
+        },
+        {
+          "difficulty": "史诗"
+        }
+      ]
+    },
+    {
+      "id": 280617,
+      "name": "圣光使者之盾碎片",
+      "slot": "饰品",
+      "type": "饰品",
+      "boss": "基希克斯",
+      "icon": 8268569,
+      "journal": 47255,
+      "variants": [
+        {
+          "difficulty": "随机"
+        },
+        {
+          "difficulty": "普通"
+        },
+        {
+          "difficulty": "英雄"
+        },
+        {
+          "difficulty": "史诗"
+        }
+      ]
+    },
+    {
+      "id": 281215,
+      "name": "扭曲恐兽触须",
+      "slot": "饰品",
+      "type": "饰品",
+      "boss": "基希克斯",
+      "icon": 8268563,
+      "journal": 47254,
+      "variants": [
+        {
+          "difficulty": "随机"
+        },
+        {
+          "difficulty": "普通"
+        },
+        {
+          "difficulty": "英雄"
+        },
+        {
+          "difficulty": "史诗"
+        }
+      ]
+    },
+    {
+      "id": 280835,
+      "name": "日蚀临世之印",
+      "slot": "饰品",
+      "type": "饰品",
+      "boss": "基希克斯",
+      "icon": 8268562,
+      "journal": 47257,
+      "variants": [
+        {
+          "difficulty": "随机"
+        },
+        {
+          "difficulty": "普通"
+        },
+        {
+          "difficulty": "英雄"
+        },
+        {
+          "difficulty": "史诗"
+        }
+      ]
+    },
+    {
+      "id": 281213,
+      "name": "基希克斯之印",
+      "slot": null,
+      "type": "家宅装饰",
+      "boss": "基希克斯",
+      "icon": 7955915,
+      "journal": 47490,
+      "variants": []
+    },
+    {
+      "id": 281615,
+      "name": "织影者的炉石",
+      "slot": null,
+      "type": "玩具",
+      "boss": "基希克斯",
+      "icon": 8268561,
+      "journal": 47489,
+      "variants": []
+    },
+    {
+      "id": 284159,
+      "name": "领袖圣契",
+      "slot": null,
+      "type": "玩具",
+      "boss": "基希克斯",
+      "icon": 4191866,
+      "journal": 47491,
+      "variants": [
+        {
+          "difficulty": "史诗"
+        }
+      ]
+    }
+  ]
+}

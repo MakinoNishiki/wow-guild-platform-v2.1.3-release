@@ -6,12 +6,22 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const {MARKETS:tokenMarkets, HOURS:tokenHours} = require('../../lib/wowToken.cjs');
 const root = path.resolve(__dirname, '../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const admin = crypto.randomUUID();
 const home = 'index:home', shop = 'index:trading-post';
 const actions = ['shop_month','shop_detail','shop_model','shop_demo','shop_try','shop_body','shop_save','shop_share','shop_receive','shop_import'];
 const calendar = ['calendar_open','calendar_month'];
+const tokenPanelEvents = [
+  ['wow_token_open','展开时光徽章行情'],
+  ['wow_token_market','切换时光徽章服务器'],
+  ['wow_token_period','切换时光徽章时段']
+];
+const tokenCardEvents = [
+  ['wow_token_card_market','首页切换时光徽章服别'],
+  ['wow_token_source','点击时光徽章报价来源']
+];
 const targets = ['all','reward','pick','return','3d','try'];
 
 function routes(proxyToSupabase) {
@@ -23,7 +33,7 @@ function routes(proxyToSupabase) {
   };
   const run = vm.runInNewContext(part('const TRACK_EVENTS =', 'const ANALYTICS_PURGE_FIRST_DELAY_MS') +
     '(function(req,res,urlPath,corsHeaders){' + part('if (urlPath === "/api/track"', '// API: DB Proxy') + '})',
-    {Buffer, crypto, console, process:{env:{}}, readBody:req=>req.body, proxyToSupabase,
+    {Buffer, crypto, console, tokenMarkets, tokenHours, process:{env:{}}, readBody:req=>req.body, proxyToSupabase,
       verifyTokenAsync:async token=>({id:admin,app_metadata:{role:token}})});
   return (url, body, token='') => new Promise(resolve => {
     const req = {method:'POST',headers:{authorization:token},socket:{remoteAddress:'127.0.0.1'},body:JSON.stringify(body)};
@@ -31,37 +41,77 @@ function routes(proxyToSupabase) {
   });
 }
 
-async function sample() {
+async function collect(payloads) {
   const rows = [];
   const api = routes((method, url, headers, raw, done)=>{
     assert.equal(url, '/rest/v1/analytics_events');
     rows.push(JSON.parse(raw));
     done({statusCode:201});
   });
-  const track = async (event,page=shop,props={},vid='reader',uid=null) => {
-    const result = await api('/api/track',{event,page,props:{...props,code:'discard-me'},vid,uid});
+  for (const body of payloads) {
+    const result = await api('/api/track',body);
     assert.equal(result.status,204);
-  };
-  await track('shop_visible',home);
-  for (const target of targets) await track('shop_entry',home,{target});
-  for (const event of actions) await track(event,shop,{race:31,body:'31-1'});
-  for (const event of calendar) await track(event,home,{month:'2026-10',holiday:'test'});
-  await track('shop_model');
-  await track('page_view',home);
-  await track('page_view');
-  await track('page_view');
-  await track('shop_detail',shop,{},'operator',admin);
-  await track('page_view',shop,{},'operator',admin);
-  await track('shop_visible');
-  await track('shop_entry',shop,{target:'all'});
-  for (const target of ['url',null,{},['all']]) await track('shop_entry',home,{target});
-  for (const event of actions) await track(event,home);
-  for (const event of calendar) await track(event,shop);
-  for (const event of [...calendar,'shop_body']) await track(event,event==='shop_body'?shop:home,{extra:'x'.repeat(2048)});
-  await track('calendar_unknown',home);
-  await track('shop_unknown');
+  }
   // /api/track 先返回 204，等待稍后的转发操作。
   await new Promise(resolve=>setImmediate(resolve));
+  return rows;
+}
+
+test('时光徽章只收首页、四服和五个数字时段，丢弃报价、自由文本、错页和非法参数', async ()=>{
+  assert.deepEqual(tokenMarkets,['wow_mainline','wow_classic','wow_classictrr','wow_classicann']);
+  assert.deepEqual(tokenHours,[1,6,24,168,720]);
+  for (const [event] of tokenPanelEvents) {
+    const valid = tokenMarkets.flatMap(market => tokenHours.map(hours => ({event,page:home,props:{market,hours}})));
+    const {market,hours} = valid[0].props;
+    const rows = await collect([
+      ...valid.map(row=>({...row,props:{...row.props,price:123,name:'discard-me'}})),
+      {...valid[0],page:shop}, {...valid[0],event:'wow_token_unknown'},
+      ...[null,[],{market},{hours},{market:'other',hours},{market:[market],hours},
+        {market,hours:'1'},{market,hours:0},{market,hours:7},{market,hours,extra:'x'.repeat(2048)}]
+        .map(props=>({event,page:home,props}))
+    ]);
+    assert.deepEqual(rows.map(({event,page,props})=>({event,page,props})),valid);
+  }
+});
+
+test('首页卡片切服只记服别，报价来源仅记有效服别和来源，备用仅限正式服', async ()=>{
+  const card = market => ({event:'wow_token_card_market',page:home,props:{market}});
+  const link = (market,source) => ({event:'wow_token_source',page:home,props:{market,source}});
+  const valid = [...tokenMarkets.map(card), ...tokenMarkets.map(market=>link(market,'official')),
+    link('wow_mainline','wowdata')];
+  const rows = await collect([
+    ...valid.map(row=>({...row,props:{hours:24,price:123,url:'discard-me',name:'discard-me',source:'official',...row.props}})),
+    ...valid.map(row=>({...row,page:shop})),
+    ...[undefined,null,[],['wow_mainline'],'unknown'].flatMap(market=>[card(market),link(market,'official')]),
+    ...[undefined,null,{},['official'],'other','OFFICIAL'].map(source=>link('wow_mainline',source)),
+    ...tokenMarkets.slice(1).map(market=>link(market,'wowdata'))
+  ]);
+  assert.deepEqual(rows.map(({event,page,props})=>({event,page,props})),valid);
+});
+
+async function sample() {
+  const requests = [];
+  const track = (event,page=shop,props={},vid='reader',uid=null) =>
+    requests.push({event,page,props:{...props,code:'discard-me'},vid,uid});
+  track('shop_visible',home);
+  for (const target of targets) track('shop_entry',home,{target});
+  for (const event of actions) track(event,shop,{race:31,body:'31-1'});
+  for (const event of calendar) track(event,home,{month:'2026-10',holiday:'test'});
+  track('shop_model');
+  track('page_view',home);
+  track('page_view');
+  track('page_view');
+  track('shop_detail',shop,{},'operator',admin);
+  track('page_view',shop,{},'operator',admin);
+  track('shop_visible');
+  track('shop_entry',shop,{target:'all'});
+  for (const target of ['url',null,{},['all']]) track('shop_entry',home,{target});
+  for (const event of actions) track(event,home);
+  for (const event of calendar) track(event,shop);
+  for (const event of [...calendar,'shop_body']) track(event,event==='shop_body'?shop:home,{extra:'x'.repeat(2048)});
+  track('calendar_unknown',home);
+  track('shop_unknown');
+  const rows = await collect(requests);
   assert.equal(rows.length,25);
   for (const event of [...calendar,'shop_body']) {
     assert.deepEqual(rows.filter(r=>r.event===event).map(r=>r.page),[event==='shop_body'?shop:home]);
@@ -73,7 +123,7 @@ async function sample() {
 
 test('商栈和日历只接收约定页面和入口，拒绝超限参数，不存角色、搭配和日历选择', sample);
 
-test('商栈采集经 SQL 33、70、69 到网站管理，页面、日期及本人筛选生效',
+test('商栈、活动日历和时光徽章经 SQL 33、70、69 到网站管理，页面、日期及本人筛选生效',
   {skip:!process.env.WB_PGLITE_PATH && '设置 WB_PGLITE_PATH 运行内存数据库和浏览器验证'},async t=>{
   const {PGlite} = require(process.env.WB_PGLITE_PATH);
   const db = new PGlite();
@@ -171,22 +221,55 @@ test('商栈采集经 SQL 33、70、69 到网站管理，页面、日期及本�
   assert.equal(await panel.evaluate(el=>el.scrollWidth <= el.clientWidth),true);
   await query('index:decor');
   assert.equal(await panel.count(),0);
-  if (process.env.WB_TRADING_POST_ROOT) {
-    const live=await require('./shop-clicks.cjs')(browser);
+  async function replay(live) {
     await db.exec('TRUNCATE analytics_events');
-    const captured=[];
-    const ingest=routes((method,url,headers,raw,done)=>{
-      captured.push(JSON.parse(raw));
-      done({statusCode:201});
-    });
-    for(const row of live) await ingest('/api/track',row);
-    await new Promise(resolve=>setImmediate(resolve));
+    const captured=await collect(live);
     assert.equal(captured.length,live.length);
-    assert.ok(captured.filter(r=>calendar.includes(r.event)||r.event==='shop_body').every(r=>!Object.keys(r.props).length));
     for (const row of captured) {
       await db.query('INSERT INTO analytics_events(event,page,vid,props) VALUES($1,$2,$3,$4)',
         [row.event,row.page,row.vid,JSON.stringify(row.props)]);
     }
+    return captured;
+  }
+  // 两组隔离浏览器请求仅第一组含首页 PV，第二组单独记录卡片切服与来源点击。
+  const file = process.env.WB_REQ210_EVENTS;
+  const cardFile = process.env.WB_REQ210_CARD_EVENTS;
+  const panelClicks = file ? JSON.parse(fs.readFileSync(file,'utf8')) : [
+    {event:'page_view',page:home,vid:'reader',props:{}},
+    ...tokenPanelEvents.map(([event],i)=>({event,page:home,vid:'reader',props:{
+      market:i?'wow_classic':'wow_mainline',hours:i===2?24:6}}))
+  ];
+  const cardClicks = cardFile ? JSON.parse(fs.readFileSync(cardFile,'utf8')) : [
+    {event:'wow_token_card_market',page:home,vid:'reader',props:{market:'wow_classic'}},
+    {event:'wow_token_source',page:home,vid:'reader',props:{market:'wow_classic',source:'official'}},
+    {event:'wow_token_source',page:home,vid:'reader',props:{market:'wow_mainline',source:'wowdata'}}
+  ];
+  assert.equal(cardClicks.length,3);
+  assert.ok(cardClicks.every(row=>row.page===home && tokenCardEvents.some(([event])=>row.event===event)));
+  const liveToken = [...panelClicks,...cardClicks];
+  const tokenEvents = [...tokenPanelEvents,...tokenCardEvents];
+  const expected = file ? [1,4,5,1,2] : [1,1,1,1,2];
+  assert.equal(liveToken.length,1+expected.reduce((a,b)=>a+b));
+  await replay(liveToken);
+  const stored = await db.query('SELECT event,page,props FROM analytics_events ORDER BY id');
+  assert.deepEqual(stored.rows,liveToken.map(({event,page,props})=>({event,page,props})));
+  for (const filter of ['all','index',home]) {
+    await query(filter);
+    assert.deepEqual((await page.locator('#anxBody .anx-card-num').allTextContents()).slice(0,2),['1','1']);
+    for (const [i,[event,label]] of tokenEvents.entries()) {
+      const row = top.locator('tr:has(span[title="'+event+'"])');
+      assert.deepEqual(await row.locator('td').allTextContents(),[label,String(expected[i])],event);
+    }
+  }
+  await query(shop);
+  assert.equal(await top.locator('span[title^=wow_token_]').count(),0);
+  const sampleKind = filename => filename ? '浏览器记录' : '合成请求';
+  t.diagnostic('时光徽章面板'+sampleKind(file)+'、卡片及来源'+sampleKind(cardFile)+
+    '，展开、面板切服、切时段、卡片切服、来源点击 '+expected.join('/')+'，首页 1 PV、1 UV');
+  if (process.env.WB_TRADING_POST_ROOT) {
+    const live=await require('./shop-clicks.cjs')(browser);
+    const captured=await replay(live);
+    assert.ok(captured.filter(r=>calendar.includes(r.event)||r.event==='shop_body').every(r=>!Object.keys(r.props).length));
     await query('index');
     await checkActions('index',2);
     assert.equal(await count('切换种族或体型'),'2');

@@ -1,0 +1,50 @@
+import {createFittingView} from './wardrobe/viewer.js?v=20261217.2';
+import {fetchPreview} from './wardrobe/custom.js?v=20261216.240';
+
+// Same character and materials as the wardrobe, with a per-slot camera target.
+const frames={
+  '头部':{center:.86,height:.41,angle:1.33},
+  '胸部':{center:.697,height:.44,angle:1.4},
+  '手部':{center:.51,height:.52,angle:1.19},
+  '腿部':{center:.282,height:.69,angle:2.05}
+};
+let data;
+function read(){
+  if(!data)data=Promise.all(['index','effects/index'].map(async file=>{
+    const r=await fetchPreview('wardrobe/'+file+'.json');
+    if(!r.ok)throw Error('试穿资源索引暂不可用');
+    return r.json();
+  })).catch(e=>{data=null;throw e});
+  return data;
+}
+export async function garment({host,itemId,metadata,signal,onError,capture=false}){
+  const [index,effects]=await read();
+  signal.throwIfAborted();
+  const body=index.characters.find(c=>c.id==='1-0');
+  const slot=metadata.slot;
+  const ids=[itemId];
+  if(slot!=='胸部')ids.push(index.defaults.shirt);
+  if(slot!=='腿部')ids.push(index.defaults.pants);
+  ids.sort((a,b)=>index.items[a].layer-index.items[b].layer);
+  const mq=matchMedia('(prefers-reduced-motion: reduce)');
+  const state={action:'stand',play:false,fx:true,time:0,light:'dusk',stow:false};
+  const stop=new AbortController();
+  signal.addEventListener('abort',()=>stop.abort(),{once:true});
+  const view=createFittingView(host,stop.signal,onError,state,frames[slot]);
+  try{
+    const output=await view.dress(body,ids,null,[],effects.refs);
+    signal.throwIfAborted();
+    const canvas=host.querySelector('canvas');
+    canvas.setAttribute('aria-label',metadata.name+'局部试穿。方向键旋转，加减键缩放，Home 键复位。');
+    view.view('reset');
+    function update(){
+      state.play=!capture&&!mq.matches&&(state.fx||!output.fx);
+      view.update();
+    }
+    mq.addEventListener('change',update,{signal:stop.signal});
+    update();
+    return {destroy:()=>stop.abort(),reset:()=>view.view('reset'),zoom:n=>view.view(n<1?'in':'out'),
+      setEffects(value){state.fx=value;update()},
+      pose(t){state.time=t;view.update()},layers:output.fx,missing:output.fxError};
+  }catch(e){stop.abort();throw e}
+}

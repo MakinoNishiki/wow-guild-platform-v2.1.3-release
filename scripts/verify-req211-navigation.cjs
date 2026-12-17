@@ -22,9 +22,11 @@ async function run() {
       const {origin,pathname} = new URL(route.request().url());
       if (origin !== base) return route.abort();
       if (pathname === '/api/supabase-config') return route.fulfill({json:{url:base+'/fixture',anonKey:'fixture'}});
+      if (pathname === '/api/portal/home') return route.fulfill({json:{modules:['trial','token'],banners:[]}});
       if (pathname === '/api/wow-token/cn') {
         const now = Date.now();
-        return route.fulfill({json:{gold:100500,readAt:now,samples:[{at:now-300000,gold:100000},{at:now,gold:100500}]}});
+        return route.fulfill({json:{market:'wow_mainline',source:'official',gold:100500,readAt:now,sourceAt:now,
+          stale:false,samples:[{at:now-360000,gold:100000},{at:now,gold:100500}]}});
       }
       if (pathname.startsWith('/fixture/') || pathname.startsWith('/api/')) return route.fulfill({json:[]});
       const file = path.resolve(root,'.'+(pathname === '/' ? '/index.html' : decodeURIComponent(pathname)));
@@ -78,12 +80,12 @@ async function run() {
     await page.locator('#appVersion').waitFor();
     await page.emulateMedia({reducedMotion:'no-preference'});
     pass('减少动态效果时立即切换，更新日志显示版本');
+    await tab('home').click();
     const quote = page.locator('#tokenMenu > summary');
     await quote.hover();
     await page.locator('#topTokenChart').waitFor();
-    await page.locator('#tokenMenu').getByRole('button',{name:'24 小时'}).click();
-    await page.getByText('区间统计',{exact:true}).click();
-    await page.locator('#tokenMenu [data-value=high]').waitFor();
+    await page.locator('#tokenMenu [data-hours="24"]').click();
+    await page.locator('#tokenMenu [data-value=high]').filter({hasText:'100,500'}).waitFor();
     await page.mouse.move(20,200);
     await page.waitForFunction(()=>!document.getElementById('tokenMenu').open);
     await quote.press('Enter');
@@ -93,7 +95,7 @@ async function run() {
     await page.locator('#feedbackBtn').press('Enter');
     await page.locator('#feedbackQqCopy').waitFor();
     await page.keyboard.press('Escape');
-    pass('时光徽章悬浮查看走势、切时段、展开统计、移出收回；问题反馈与徽章均可用键盘开启及收回');
+    pass('首页时光徽章悬浮查看走势、切时段、直读统计、移出收回；问题反馈与徽章均可用键盘开启及收回');
     await page.evaluate(()=>{
       const me={id:'fixture-player',email:'player@example.invalid',user_metadata:{display_name:'霜林'}};
       const characters=[];
@@ -122,7 +124,9 @@ async function run() {
       [el.closest('.modal-overlay')?.id,location.hash,document.querySelector('.page.active')?.id].join(' ')), 'page-characters', errors.join('; '));
     await page.locator('#page-characters #characterList').getByText('银松',{exact:true}).waitFor();
     await page.locator('[data-ia-key="claims"]').click();
-    await page.locator('#page-claims #myClaimsList').getByText(/暂无认领/).waitFor();
+    // The active workspace now renders the current guild in paRoster, not the legacy account dialog.
+    await page.locator('#page-claims.active #paGuilds').getByText('尚未加入公会。').waitFor();
+    await page.locator('#page-claims.active #paRoster').getByText('加入公会后，可在名册中认领角色。').waitFor();
     await personal.click();
     await page.locator('#wsCharacterPreview').getByText(/银松/).waitFor();
     pass('无公会测试账号从档案添加角色并回读，进入认领、切换账号面板后返回原角色页');

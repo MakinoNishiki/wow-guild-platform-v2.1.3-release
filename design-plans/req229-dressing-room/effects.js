@@ -42,6 +42,7 @@ function layeredMesh(layer,textures,updates) {
   const interleaved=new T.InterleavedBuffer(new Float32Array(layer.vertices),5);
   g.setAttribute('position',new T.InterleavedBufferAttribute(interleaved,3,0));
   g.setAttribute('uv',new T.InterleavedBufferAttribute(interleaved,2,3));
+  if(layer.uv2) g.setAttribute('flowUV',new T.Float32BufferAttribute(layer.uv2,2));
   g.setIndex(layer.indices);
   const uniforms={atlas:{value:textures[0]},flow:{value:textures[1]||textures[0]},
     strength:{value:1},offset1:{value:new T.Vector2()},offset2:{value:new T.Vector2()}};
@@ -53,17 +54,17 @@ function layeredMesh(layer,textures,updates) {
     blending:additive?T.CustomBlending:T.NormalBlending,
     blendSrc:T.OneFactor,blendDst:T.OneFactor,
     blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor,
-    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    vertexShader:(layer.uv2?'attribute vec2 flowUV;':'')+'varying vec2 v,v2;void main(){v=uv;v2='+(layer.uv2?'flowUV':'uv')+';gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`
-      varying vec2 v;
+      varying vec2 v,v2;
       uniform sampler2D atlas,flow;
       uniform vec2 offset1,offset2;
       uniform float strength;
       void main(){
         vec4 color=texture2D(atlas,v+offset1);
-        vec4 glint=texture2D(flow,v+offset2);
+        vec4 glint=texture2D(flow,v2+offset2);
         float opacity=color.a*strength;
-        ${textures.length>1?'opacity*=.38+.62*glint.a; color.rgb*=.6+glint.rgb;':''}
+        ${textures.length>1?(layer.uv2?'opacity*=glint.a; color.rgb*=glint.rgb;':'opacity*=.38+.62*glint.a; color.rgb*=.6+glint.rgb;'):''}
         gl_FragColor=vec4(color.rgb,opacity);
         #include <colorspace_fragment>
         ${additive?`gl_FragColor.rgb*=opacity;
@@ -73,7 +74,7 @@ function layeredMesh(layer,textures,updates) {
     const [a,b]=layer.images;
     uniforms.offset1.value.set(sample(a.move,t,1,0),sample(a.move,t,2,0));
     uniforms.offset2.value.set(sample(b?.move,t,1,0),sample(b?.move,t,2,0));
-    uniforms.strength.value=sample(layer.alpha,t,1,1)*(additive?.8:1);
+    uniforms.strength.value=sample(layer.alpha,t,1,1)*(layer.uv2?1:additive?.8:1);
   });
   return new T.Mesh(g,material);
 }

@@ -81,7 +81,7 @@ function surface(image) {
   return map;
 }
 
-export function createFittingView(host,signal,onLost,state) {
+export function createFittingView(host,signal,onLost,state,crop=null) {
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(30,1,.01,90);
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -112,7 +112,11 @@ export function createFittingView(host,signal,onLost,state) {
   orbit.enablePan=false;
   orbit.minPolarAngle=.62;
   orbit.maxPolarAngle=Math.PI-.62;
-  const render=()=>{if(!signal.aborted) renderer.render(scene,camera)};
+  let fitHeld=null,activeMesh;
+  const render=()=>{
+    if(signal.aborted)return;
+    renderer.render(scene,camera);
+  };
   orbit.addEventListener('change',render);
   let height=2, width=1, bottom=0, portrait=false, revision=0, active, wardrobe, load, bodyMap, capeMap;
   let rigTask,rig,fx,extras=[],request=0,last=0,loading=true,upright=false,actions=[];
@@ -136,7 +140,7 @@ export function createFittingView(host,signal,onLost,state) {
   }
   document.addEventListener('visibilitychange',()=>tick(),{signal});
   function recycle() {
-    stop();fx?.dispose();fx=null;rig?.dispose();rig=null;rigTask=null;
+    stop();fitHeld=null;fx?.dispose();fx=null;rig?.dispose();rig=null;rigTask=null;
     extras=[];group.clear();wardrobe?.abort();
   }
   function snapshot() {
@@ -159,10 +163,21 @@ export function createFittingView(host,signal,onLost,state) {
     const distance=extent/(2*Math.tan(Math.PI/12));
     orbit.minDistance=height*.6; orbit.maxDistance=height*6;
     orbit.target.set(0,bottom+height*(portrait?.835:span>1.4?.56:.5),0);
+    // A gallery may frame a particular part of the outfit on the same rig.
+    // Leave the full-size wardrobe and its portrait controls unchanged.
+    if(crop&&!portrait){
+      orbit.target.y=bottom+height*crop.center;
+      orbit.minDistance=height*.27;
+    }
     // Head position changes independently of the bind pose, especially on a hunched character.
     const head=portrait&&rig?.attachment(11);
     if(head)orbit.target.setFromMatrixPosition(head);
-    camera.position.copy(orbit.target).add(new T.Vector3(Math.sin(angle),.025,Math.cos(angle)).multiplyScalar(distance));
+    let radius=crop&&!portrait?height*crop.height/(2*Math.tan(Math.PI/12)):distance;
+    if(fitHeld&&!portrait){
+      radius=Math.max(radius,fitHeld(camera,orbit.target));
+      orbit.maxDistance=Math.max(orbit.maxDistance,radius*1.25);
+    }
+    camera.position.copy(orbit.target).add(new T.Vector3(Math.sin(angle),.025,Math.cos(angle)).multiplyScalar(radius));
     orbit.update();render();
   };
   function view(mode) {
@@ -172,7 +187,7 @@ export function createFittingView(host,signal,onLost,state) {
       case 'back': return frame(-Math.PI/2);
       case 'posture': portrait=false;return frame(.42);
       case 'closeup': portrait=!portrait;return frame(theta);
-      case 'reset': portrait=false;return frame(Math.PI/2-.24);
+      case 'reset': portrait=false;return frame(crop?.angle??(Math.PI/2-.24));
     }
     const p=new T.Spherical().setFromVector3(camera.position.clone().sub(orbit.target));
     if(mode==='left'||mode==='right') p.theta+=mode==='left'?.24:-.24;
@@ -204,11 +219,12 @@ export function createFittingView(host,signal,onLost,state) {
   async function dress(character,selection,custom,hands,refs) {
     stop();loading=true;
     const token=++revision;
-    if(active!==character) {
+    const mesh=custom?.mesh||character.mesh;
+    if(active!==character||activeMesh!==mesh) {
       recycle();
       wardrobe=new AbortController();
       load=wardrobeAssets(wardrobe.signal);
-      active=character;
+      active=character;activeMesh=mesh;
     }
     const outfit=selection.map(id=>character.equipment[id]).filter(Boolean);
     const layers=outfit.flatMap(x=>x.layers);
@@ -216,7 +232,7 @@ export function createFittingView(host,signal,onLost,state) {
     const mounted=selection.filter(id=>character.equipment[id]?.mesh);
     const info=mounted.map(id=>({id,slot:character.equipment[id].slot})).concat(hands);
     const sections=custom?.sections||character.sections;
-    const current=wardrobe.signal,mesh=custom?.mesh||character.mesh;
+    const current=wardrobe.signal;
     const [body,mounts,images,cape,maps]=await Promise.all([
       load(mesh),Promise.all(info.map(({id,point,slot})=>point!=null?load('hand/'+id+'.glb',slot):load(character.equipment[id].mesh))),
       Promise.all(layers.map(x=>load(x.file))),cloak?load(cloak):null,
@@ -228,7 +244,7 @@ export function createFittingView(host,signal,onLost,state) {
       return null;
     });
     const [nextRig,nextFX]=await Promise.all([rigTask,
-      makeEffects(character,info,refs,load,current).catch(e=>{
+      makeEffects(character,info,refs,load,current,{body,mounts,selection,sections}).catch(e=>{
         if(!current.aborted) console.warn('特效载入失败',e);
         return null;
       })]);
@@ -269,9 +285,12 @@ export function createFittingView(host,signal,onLost,state) {
         o.material.map=capeMap||o.userData.original;
       }
     }
+    fx?.bindMaterials?.();
     group.clear();group.add(body,...mounts);
     if(fx)group.add(fx.root);
     rig?.apply(state.editing?0:state.time,state.editing?'stand':state.action,extras,upright);
+    const wasFitted=!!fitHeld;
+    fitHeld=fx?.fitHeld?.()||null;
     // Use only referenced, visible vertices. Body variants share a single position buffer.
     const bounds=new T.Box3(), point=new T.Vector3();
     body.traverseVisible(o=>{
@@ -286,7 +305,7 @@ export function createFittingView(host,signal,onLost,state) {
     const w=Math.min(2*Math.max(-bounds.min.z,bounds.max.z),baseHeight*1.45);
     const refit=Math.abs(height-h)>.035||Math.abs(width-w)>.08||canvas.dataset.character!==character.id;
     bottom=bounds.min.y; height=h; width=w;
-    if(refit||state.editing) frame();else render();
+    if(refit||state.editing||fitHeld||wasFitted) frame();else render();
     canvas.dataset.character=character.id;
     canvas.dataset.upright=String(upright);
     canvas.dataset.equipment=selection.concat(hands.map(h=>h.id)).join(',');

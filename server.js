@@ -14,8 +14,7 @@ const {createPortalRoutes,isPortalImageUpload}=require('./lib/portal/routes.cjs'
 const searchPages = require('./js/publicSearchPages.js');
 const searchOrigin = 'https://wow.ddctl.com';
 const publicSearchPaths = new Map(Object.entries(searchPages).map(([key, page]) => [page.path, key]));
-const { createTokenMarket } = require("./lib/wowToken.cjs");
-const tokenMarket = createTokenMarket();
+const { createTokenMarket, MARKETS: tokenMarkets, HOURS: tokenHours } = require("./lib/wowToken.cjs");
 const {createItemIcons, warmPublicItemIcons}=require('./lib/itemIcons.cjs');
 const itemIcons=createItemIcons();
 const { handleCnLeaderboards } = require("./lib/cnLeaderboards.cjs");
@@ -59,6 +58,12 @@ function loadDotEnv() {
   }
 }
 loadDotEnv();
+
+// Keep quotes across releases, outside the checkout and the public static roots.
+const tokenDataRoot = process.env.WB_TOKEN_HISTORY_DIR || path.join(
+  process.env.WB_PORTAL_RESOURCE_ROOT || process.env.WB_RESOURCE_ROOT ||
+    path.join(require('node:os').homedir(), '.wow-butler'), 'token-history');
+const tokenMarket = createTokenMarket({ historyFile: path.join(tokenDataRoot, 'cn.json') });
 
 const PORT = parseInt(process.env.DEPLOY_RUN_PORT || "5000", 10);
 const HOST = process.env.DEPLOY_RUN_HOST || "127.0.0.1";
@@ -408,7 +413,8 @@ const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join"
   "raid_review_entry", "raid_review_loaded", "raid_review_fight", "raid_review_copy",
   "shop_visible", "shop_entry", "shop_month", "shop_detail", "shop_model", "shop_demo",
   "shop_try", "shop_body", "shop_save", "shop_share", "shop_receive", "shop_import",
-  "calendar_open", "calendar_month"];
+  "calendar_open", "calendar_month",
+  "wow_token_open", "wow_token_market", "wow_token_period", "wow_token_card_market", "wow_token_source"];
 const TRACK_PAGE_RE = /^(decor|data|index:[a-z-]+)$/; // 任务书 #58-WP2-3：index 页签 key 放行连字符（修复 index:decor-plan PV 被吞）
 const TRACK_MAX_BODY_BYTES = 8 * 1024;   // body >8KB → 204 吞掉
 const TRACK_MAX_PROPS_BYTES = 2 * 1024;  // props 序列化 >2KB → 204 吞掉
@@ -1759,9 +1765,18 @@ const server = http.createServer(async (req, res) => {
       res.end();
       return;
     }
-    const quote = await tokenMarket.read();
+    const query = new URLSearchParams(req.url.split('?')[1]);
+    const market = query.get('market') ?? 'wow_mainline';
+    const hours = query.get('hours') ?? '24';
+    if (!tokenMarkets.includes(market) || !tokenHours.map(String).includes(hours) ||
+        query.getAll('market').length > 1 || query.getAll('hours').length > 1) {
+      res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders });
+      res.end(JSON.stringify({ message: "请选择有效的服务器版本和时段" }));
+      return;
+    }
+    const quote = await tokenMarket.read(market, Number(hours));
     res.writeHead(quote ? 200 : 503, { "Content-Type": "application/json", ...corsHeaders });
-    res.end(JSON.stringify(quote || { message: "暂时无法取得国服正式服报价" }));
+    res.end(JSON.stringify(quote || { message: "暂时无法取得该版本报价" }));
     return;
   }
   // REQ-185: authenticated account linking and confirmed batch claims.
@@ -1886,6 +1901,19 @@ const server = http.createServer(async (req, res) => {
         if (body.event.startsWith('calendar_')) {
           if (body.page !== 'index:home') return;
           props = {};
+        }
+        if (body.event.startsWith('wow_token_')) {
+          const {market, hours, source} = props;
+          if (body.page !== 'index:home' || !tokenMarkets.includes(market)) return;
+          if (body.event === 'wow_token_card_market') {
+            props = {market};
+          } else if (body.event === 'wow_token_source') {
+            if (source !== 'official' && !(source === 'wowdata' && market === 'wow_mainline')) return;
+            props = {market, source};
+          } else {
+            if (!tokenHours.includes(hours)) return;
+            props = {market, hours};
+          }
         }
         if (body.event.startsWith('shop_')) {
           const home = body.event === 'shop_visible' || body.event === 'shop_entry';

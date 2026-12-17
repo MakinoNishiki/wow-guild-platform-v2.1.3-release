@@ -2,6 +2,8 @@
 const ANX_EVENT_LABEL = {
   shop_visible:'首页商栈曝光', shop_entry:'点击首页商栈入口',
   calendar_open:'打开活动日历', calendar_month:'切换日历月份', shop_body:'切换试穿种族或体型',
+  wow_token_open:'展开时光徽章行情', wow_token_market:'切换时光徽章服务器', wow_token_period:'切换时光徽章时段',
+  wow_token_card_market:'首页切换时光徽章服别', wow_token_source:'点击时光徽章报价来源',
   shop_month:'查看商栈月单', shop_detail:'查看商栈商品或奖励详情', shop_model:'查看商栈 3D 外观', shop_demo:'播放商栈商品展示视频',
   shop_try:'进入商栈试衣间并试穿', shop_save:'保存商栈搭配', shop_share:'复制商栈分享链接或代码',
   shop_receive:'从分享链接应用搭配', shop_import:'手动导入搭配',

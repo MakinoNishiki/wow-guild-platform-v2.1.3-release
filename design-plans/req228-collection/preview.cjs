@@ -1,0 +1,103 @@
+'use strict';
+// Dedicated loopback origin. Only read public preview files, never site APIs or credentials.
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const repo=path.resolve(__dirname,'../..');
+const build='12.1.7.71423';
+const local=path.join(process.env.LOCALAPPDATA,'WoWButler','preview');
+const pack=path.join(local,'req228',build);
+const port=Number(process.argv[2]||55759);
+const enhanced=port!==55758;
+const base=process.env.REQ228_BASE||path.join(local,'req231-expansion','candidate-4inhfv');
+const files=new Map();
+for(const f of ['index.html','collection.css','collection.js']) files.set('/'+f,path.join(__dirname,f));
+files.set('/',files.get('/index.html'));
+for(const f of ['css/main.css','assets/brand/wb-shield.svg','assets/brand/favicon-32.png',
+  ...['three.module','three.core','GLTFLoader','OrbitControls','BufferGeometryUtils'].map(n=>'js/vendor/three-r180/'+n+'.js')]) {
+  files.set('/'+f,path.join(repo,f));
+}
+for(const f of ['display.js','shop.css']) files.set('/'+f,path.join(__dirname,'../req231-trading-post',f));
+for(const f of ['room.css','room.js','looks.js','viewer.js','game.js','custom.js','effects.js','motion.js']) {
+  files.set('/wardrobe/'+f,path.join(__dirname,'../req229-dressing-room',f));
+}
+if(enhanced) {
+  files.set('/wardrobe/store-effects.js',files.get('/wardrobe/effects.js'));
+  files.set('/wardrobe/effects.js',path.join(__dirname,'raid-effects.js'));
+  files.set('/wardrobe/fit.js',path.join(__dirname,'fit.js'));
+  files.set('/clothes.js',path.join(__dirname,'clothes.js'));
+}
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
+  '.json':'application/json','.glb':'model/gltf-binary','.webp':'image/webp','.jpg':'image/jpeg',
+  '.png':'image/png','.svg':'image/svg+xml','.bin':'application/octet-stream'};
+function resolve(url) {
+  if(files.has(url)) return files.get(url);
+  if(enhanced&&/^\/models\/\d{7}-(?:(?:lit|plain)\.jpg|motion\.webp)$/.test(url))return path.join(pack,'fx',path.basename(url));
+  if(enhanced&&/^\/wardrobe\/assets\/effects\/(?:\d+-\d+\.json|t-\d+\.webp)$/.test(url)){
+    const f=path.join(pack,'fx',path.basename(url));
+    if(fs.existsSync(f)) return f;
+  }
+  if(/^\/(?:828089[678]\.webp|icons\/\d+\.webp|wardrobe\/(?:effects\/)?index\.json)$/.test(url)) return path.join(pack,url);
+  if(/^\/(?:models\/\d+\.(?:jpg|glb)|wardrobe\/(?:motion\/\d+-[01]\.bin|assets\/(?:\d+-[01](?:-\d+)?\.glb|t-\d+\.webp|custom\/(?:\d+-[01]\.(?:glb|json)|t-\d+\.webp)|effects\/(?:\d+-\d+\.json|t-\d+\.webp))))$/.test(url)) {
+    const file=path.join(pack,url);
+    // Never substitute a store item's model for a missing raid appearance.
+    return fs.existsSync(file)||/^\/models\/\d{7}/.test(url)?file:path.join(base,url);
+  }
+}
+const indexes=new Map();
+function index(file) {
+  const src=file.startsWith('/')?resolve(file):path.join(pack,file),stamp=fs.statSync(src,{throwIfNoEntry:false})?.mtimeMs;
+  if(!stamp) return null;
+  if(indexes.get(src)?.stamp!==stamp) indexes.set(src,{stamp,data:JSON.parse(fs.readFileSync(src,'utf8'))});
+  return indexes.get(src).data;
+}
+function effectsIndex(){
+  const original=index('/wardrobe/effects/index.json');
+  const fx=index('fx/index.json');
+  if(original?.build!==build||fx&&fx.build!==build) throw Error('Resource version mismatch');
+  const raid={},catalog=JSON.parse(fs.readFileSync(path.join(__dirname,'catalog.json'),'utf8'));
+  for(const row of catalog.items)for(const v of row.variants)if(v.source){
+    const key=1000000+v.source;
+    raid[key]={slot:row.slot,tier:catalog.difficulties.indexOf(v.difficulty),
+      layers:fx?.refs?.[key],material:fx?.materials?.[key]};
+  }
+  return {...original,refs:{...original.refs,raid}};
+}
+function catalog() {
+  const data=JSON.parse(fs.readFileSync(path.join(__dirname,'catalog.json'),'utf8'));
+  if(enhanced)data.enhanced=true;
+  const wardrobe=index('/wardrobe/index.json'),effects=index('/wardrobe/effects/index.json');
+  const fits=new Set(wardrobe?.build===build?wardrobe.offers.map(o=>o.id):[]);
+  const hands=new Set(effects?.build===build?effects.hands.map(h=>h.id):[]);
+  for(const item of data.items) {
+    for(const v of item.variants) {
+      if(!v.appearance||!v.source) continue;
+      v.key=1000000+v.source;
+      v.poster=fs.existsSync(resolve('/models/'+v.key+'.jpg'));
+      v.glb=fs.existsSync(resolve('/models/'+v.key+'.glb'));
+      v.tryOn=wardrobe?.build===build&&(fits.has(v.key)||v.glb&&hands.has(v.key));
+      if(enhanced){
+        v.lit=fs.existsSync(resolve('/models/'+v.key+'-lit.jpg'));
+        v.plain=fs.existsSync(resolve('/models/'+v.key+'-plain.jpg'));
+        v.motion=fs.existsSync(resolve('/models/'+v.key+'-motion.webp'));
+        v.cloth=['胸部','腿部'].includes(item.slot);
+      }
+    }
+  }
+  return data;
+}
+http.createServer((req,res)=>{
+  if(!['GET','HEAD'].includes(req.method)||req.headers.host!=='127.0.0.1:'+port) return res.writeHead(404).end();
+  const url=req.url.split('?')[0];
+  const mime=types[path.extname(url||'')]||types['.html'];
+  const headers={'Content-Type':mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+    'Content-Security-Policy':"default-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"};
+  if(url==='/catalog.json'||enhanced&&url==='/wardrobe/effects/index.json') {
+    try {const body=JSON.stringify(url==='/catalog.json'?catalog():effectsIndex());return res.writeHead(200,headers).end(body)}
+    catch(e) {console.error(e.message);return res.writeHead(503).end()}
+  }
+  const file=resolve(url);
+  if(!file) return res.writeHead(404).end();
+  fs.readFile(file,(err,content)=>{
+    if(err) return res.writeHead(404).end();
+    res.writeHead(200,{...headers,'Content-Length':content.length}).end(content);
+  });
+}).listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+port+'/'));

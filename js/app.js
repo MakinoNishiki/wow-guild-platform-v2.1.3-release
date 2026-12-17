@@ -9237,6 +9237,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req210-cn-markets',version:'待发布',date:'2026-12-18',type:'feature',typeLabel:'新增功能',title:'首页时光徽章可以记住常看的服',summary:'点卡片上的服名，选择正式服、怀旧服、时光服或周年服。下次用同一浏览器打开，首页仍显示你选的服。展开走势可临时切服比价。',details:[]},
+  {id:'req210-cn-range',version:'待发布',date:'2026-12-18',type:'improve',typeLabel:'功能优化',title:'在走势图下直接比较价格',summary:'新增近 7 天和 30 天走势，可查看均价、高低价、涨跌和当前价位。点「官方更新」可到国服官网核对。',details:[]},
+  {id:'req210-cn-freshness',version:'待发布',date:'2026-12-18',type:'fix',typeLabel:'修复BUG',title:'区分官方更新时间和本站读取时间',summary:'不再把重复读取当成新的官方报价。更新延迟和备用价会单独标明。',details:[]},
+  {id:'req210-cn-history',version:'待发布',date:'2026-12-18',type:'refactor',typeLabel:'模块调整',title:'分服保存官方行情',summary:'各版本独立记录近 30 天的官方报价，正式服备用价格不参与走势与涨跌计算。',details:[]},
   {id:'req233-signature',...releaseShopArchive,type:'improve',typeLabel:'功能优化',title:'调整首页节日横幅',summary:'八款手绘节日旗帜挂在横幅左侧。电脑端的旗尖与介绍末行对齐，投影留在旗帜下方，右下角保留 WB 水印。手机上显示短旗。',details:[]},
   {id:'req233-calendar',...releaseShopArchive,type:'feature',typeLabel:'新增功能',title:'在首页查看国服活动日历',summary:'首页左侧织旗随游戏内节日更换。悬停或点开右上角的节日名称，就能看到「首页主题」对应的活动和起止时间，也能按月查暗月马戏团和时空漫游。',details:[]},
   {id:'req231-fit-body',...releaseShopArchive,type:'improve',typeLabel:'功能优化',title:'商栈试穿按种族和体型开放',summary:'更多往期服饰可以试穿。当前搭配缺少可用外观的体型会显示为灰色，并说明原因。商栈月份也换上了四季手书。',details:[]},

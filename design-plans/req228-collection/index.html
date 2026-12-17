@@ -1,0 +1,91 @@
+<!doctype html>
+<!-- 图鉴本机预览 20261217.3 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>幻化图鉴 · 魔兽管家</title>
+  <link rel="icon" href="/assets/brand/favicon-32.png">
+  <link rel="stylesheet" href="/css/main.css?v=20261217.3">
+  <link rel="stylesheet" href="/shop.css?v=20261217.3">
+  <link rel="stylesheet" href="/wardrobe/room.css?v=20261217.3">
+  <link rel="stylesheet" href="collection.css?v=20261217.3">
+  <script type="module" src="collection.js?v=20261217.3"></script>
+</head>
+<body class="collection">
+  <header class="mast">
+    <div class="wrap">
+      <span class="brand"><img width="27" height="27" src="/assets/brand/wb-shield.svg" alt="">魔兽管家</span>
+      <span class="crumb">资料库 <i>/</i> <strong>幻化图鉴</strong></span>
+      <span class="review"><span>国服正式服 · </span>本机预览</span>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <div id="notice" role="status">正在读取副本手册…</div>
+    <div id="library" hidden>
+      <section class="raid">
+        <div class="raid-text">
+          <div id="expansion"></div>
+          <h1 id="raid"></h1>
+          <p id="overview"></p>
+        </div>
+      </section>
+      <div class="workspace">
+        <section id="gallery" aria-label="掉落清单">
+          <div class="switcher" role="group" aria-label="浏览范围">
+            <button data-scope="looks" aria-pressed="true">幻化外观 <span></span></button>
+            <button data-scope="all" aria-pressed="false">全部掉落 <span></span></button>
+          </div>
+          <div class="tools">
+            <label class="find">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+              <input type="search" id="search" aria-label="搜索名称、部位或编号" placeholder="搜索名称、部位或编号" autocomplete="off" maxlength="60">
+            </label>
+            <select id="kind" aria-label="分类"></select>
+            <button class="link" id="reset" disabled>重置</button>
+          </div>
+          <div class="tiles" id="tiles"></div>
+          <div class="empty-note" id="empty" hidden>
+            <h2>没有符合条件的物品</h2>
+            <p>试试只输入名称里的两三个字，或切换到全部掉落。</p>
+            <button class="btn btn-secondary" id="clear">查看全部掉落</button>
+          </div>
+          <p class="sr-only" id="count" aria-live="polite"></p>
+        </section>
+        <section id="detail" tabindex="-1" aria-label="当前物品" hidden>
+          <button id="back" class="link">← 返回清单</button>
+          <div class="detail-head">
+            <img id="detail-icon" width="44" height="44" alt="">
+            <div><h2 id="chosen" aria-live="polite"></h2><small id="sub"></small></div>
+          </div>
+          <div class="stage" id="stage">
+            <img id="portrait" alt="" hidden>
+            <div id="model"></div>
+            <button id="light" aria-pressed="true" hidden>光效开</button>
+            <div id="model-actions" hidden>
+              <button aria-label="放大" data-view="in">＋</button><button aria-label="缩小" data-view="out">−</button><button data-view="reset">复位</button>
+            </div>
+            <small id="model-note" role="status"></small>
+            <button class="btn btn-secondary" id="retry-model" hidden>重新加载</button>
+          </div>
+          <div class="detail-content">
+            <div id="dyes" role="group" aria-label="选择难度配色"></div>
+            <p id="reason" hidden></p>
+            <div class="detail-actions">
+              <button class="btn btn-primary" id="try">角色试穿</button>
+              <button class="btn btn-secondary" id="locate" aria-controls="sources" aria-expanded="false">掉落来源</button>
+            </div>
+            <p id="message" role="alert" hidden></p>
+            <div id="sources" hidden></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="wrap">
+    <p id="footnote"></p>
+    <details><summary>本次体验统计</summary><p>仅在当前页面计数，刷新后清空。</p><dl id="events"></dl></details>
+  </footer>
+</body>
+</html>
