@@ -15,8 +15,12 @@ for(const f of ['css/main.css','assets/brand/wb-shield.svg','assets/brand/favico
   ...['three.module','three.core','GLTFLoader','OrbitControls','BufferGeometryUtils'].map(n=>'js/vendor/three-r180/'+n+'.js')]) {
   files.set('/'+f,path.join(repo,f));
 }
-for(const f of ['display.js','shop.css']) files.set('/'+f,path.join(__dirname,'../req231-trading-post',f));
-for(const f of ['room.css','room.js','looks.js','viewer.js','game.js','custom.js','effects.js','motion.js']) {
+// The gallery's framing and shaders are preview-only. Public shop routes stay on their approved renderer.
+files.set('/shop.css',path.join(__dirname,'../req231-trading-post/shop.css'));
+for(const f of ['display.js','wardrobe/viewer.js','wardrobe/effects.js']) {
+  files.set('/'+f,path.join(__dirname,'preview-renderer',path.basename(f)));
+}
+for(const f of ['room.css','room.js','looks.js','game.js','custom.js','motion.js']) {
   files.set('/wardrobe/'+f,path.join(__dirname,'../req229-dressing-room',f));
 }
 if(enhanced) {

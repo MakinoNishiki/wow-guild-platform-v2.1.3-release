@@ -21,7 +21,8 @@ async function render() {
       const url = new URL(route.request().url()), key = url.pathname.slice(1);
       if (url.origin !== origin) return route.abort();
       if (!key) return route.fulfill({contentType:'text/html', body:'<!doctype html><body></body>'});
-      const file = key === 'display.js' ? path.resolve(__dirname, '../req231-trading-post/display.js')
+      const file = ['display.js','wardrobe/viewer.js','wardrobe/effects.js'].includes(key)
+        ? path.resolve(__dirname,'preview-renderer',path.basename(key))
         : /^wardrobe\/[a-z]+\.js$/.test(key) ? path.resolve(__dirname, '../req229-dressing-room', path.basename(key))
         : key.startsWith('js/vendor/three-r180/') ? path.join(repo, key)
         : fs.existsSync(path.join(out,key)) ? path.join(out,key) : path.join(base,key);

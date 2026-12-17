@@ -35,8 +35,7 @@ async function resources(itemId,signal) {
     try {
       const {refs}=await read('wardrobe/effects/index.json');
       effect=await makeEffects({},[{id:itemId,point:1}],refs,
-        path=>read('wardrobe/assets/'+path),signal,{mounts:[model]});
-      effect?.bindMaterials?.();
+        path=>read('wardrobe/assets/'+path),signal);
     } catch {missing=true}
     signal.throwIfAborted();
     return {model,effect,missing,release};
@@ -103,10 +102,9 @@ export async function createViewer({host,itemId,metadata,signal,onError,capture=
     controls=new OrbitControls(camera,canvas);
     controls.minZoom=.65;controls.maxZoom=3.2;controls.enablePan=false;
     function draw(){if(!disposed)renderer.render(scene,camera)}
-    let lighting=true;
     const pose=(seconds,phase=0)=>{
       orient(phase);
-      effect?.step(seconds,anchor,lighting);
+      effect?.step(seconds,anchor,true);
       draw();
     };
     function reset() {
@@ -131,12 +129,6 @@ export async function createViewer({host,itemId,metadata,signal,onError,capture=
       camera.updateProjectionMatrix();draw();
     };
     resize();reset();
-    let restart;
-    function setEffects(value) {
-      if(lighting===!!value)return;
-      lighting=!!value;pose(time);
-      restart?.();
-    }
     if(!capture) {
       observer=new ResizeObserver(resize);observer.observe(host);
       canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();destroy();onError()},{signal});
@@ -147,16 +139,15 @@ export async function createViewer({host,itemId,metadata,signal,onError,capture=
       const start=performance.now();
       function play(){
         cancelAnimationFrame(frame);
-        if(disposed||!lighting||!effect?.count||motion.matches||document.hidden)return;
+        if(disposed||!effect?.count||motion.matches||document.hidden)return;
         time=(performance.now()-start)/1000;
         pose(time);
         frame=requestAnimationFrame(play);
       }
       document.addEventListener('visibilitychange',play,{signal});
       motion.addEventListener('change',play,{signal});
-      restart=play;
       play();
     }
-    return {isShowpiece:true,destroy,reset,rotate,zoom,pose,setEffects,missing,layers:effect?.count||0};
+    return {isShowpiece:true,destroy,reset,rotate,zoom,pose,missing,layers:effect?.count||0};
   } catch(e) {destroy();throw e}
 }
