@@ -1,3 +1,4 @@
+import {mountIllusions,previewIds} from './illusion-panel.js?v=20261219.250';
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
 function el(tag,content,cls) {
@@ -6,22 +7,29 @@ function el(tag,content,cls) {
   if(cls) node.className=cls;
   return node;
 }
+const lostConnection=location.pathname.startsWith('/collection/')?'图鉴连接中断，请稍后重试':'本机预览已断开，恢复后请重试';
 const narrow=matchMedia('(max-width:899px)');
-const labels={open:'打开图鉴',scope:'切换清单',filter:'切换分类',search:'搜索命中',empty:'搜索无结果',
-  item:'选择物品',dye:'切换难度',source:'展开来源',shop_try:'试穿成功',
+const labels={open:'打开图鉴',scope:'切换图鉴',filter:'切换分类',search:'搜索命中',empty:'搜索无结果',
+  slot_search:'试衣间搜索',slot_empty:'试衣间搜索无结果',slot_pick:'选中装备并试穿',back:'返回清单',
+  illusion:'查看幻象来源',more:'展开试穿清单',
+  illusion_ready:'幻象实装加载成功',illusion_switch:'切换武器幻象',illusion_compare:'对照附魔原貌',illusion_motion:'播放幻象缩略图',
+  illusion_pause:'切换幻象播放',illusion_camera:'调整幻象视角',illusion_page:'幻象翻页',illusion_filter:'筛选幻象来源',
+  item:'选择物品',dye:'切换难度',model:'装备模型加载成功',source:'展开来源',shop_try:'试穿成功',
   shop_body:'切换体型',shop_save:'保存搭配',shop_share:'复制分享',shop_import:'导入搭配',shop_receive:'打开分享',
   outfit:'查看搭配来源',light:'切换装备光效',motion:'播放动态卡片',retry:'重新加载成功',error:'预览失败'};
 const stats={};
 function count(action) {
+  try { window.WBCollectionTrack?.(action); } catch { /* 不影响图鉴操作 */ }
   const node=stats[action];
   if(node) node.textContent=Number(node.textContent)+1;
 }
-for(const [key,label] of Object.entries(labels)){
+if($('#events'))for(const [key,label] of Object.entries(labels)){
   stats[key]=el('dd','0');
   $('#events').append(el('dt',label),stats[key]);
 }
 
 let data,item,current,scope='looks',mode='普通',controller,viewer;
+let lastModelKey;
 let expanded=false,reading=false,scrollYBefore=0,opening=false,lighting=true;
 const variations=row=>row.variants.filter(v=>v.appearance&&v.source);
 const defaultLook=(row,difficulty)=>variations(row).find(v=>v.difficulty===difficulty);
@@ -57,9 +65,7 @@ function playCard(tile){
 }
 motionOK.addEventListener('change',()=>stopCard?.());
 document.addEventListener('visibilitychange',()=>stopCard?.());
-const category=row=>['单手','双手'].includes(row.slot)?'武器':variations(row).length?'护甲':row.type;
 const parts=row=>row.slot&&!row.type.includes(row.slot)?row.type+' · '+row.slot:row.type;
-const sourceNote=row=>row.variants.length?row.variants.map(v=>v.difficulty).join('、'):'具体难度待核对';
 const message=text=>{$('#message').textContent=text;$('#message').hidden=!text};
 const contains=(text,query)=>String(text).toLowerCase().includes(query);
 function searchVariant(row,q){
@@ -84,22 +90,173 @@ function thumbnail(row,v,onlyPoster=false) {
   else return null;
   return image;
 }
-function showScope(){
-  for(const btn of $$('[data-scope]')) btn.setAttribute('aria-pressed',String(btn.dataset.scope===scope));
-  const list=data.items.filter(row=>scope==='all'||variations(row).length);
-  const kind=$('#kind'),old=kind.value;
-  kind.replaceChildren(new Option('全部分类',''));
-  for(const type of new Set(list.map(category))) kind.add(new Option(type,type));
-  if([...kind.options].some(o=>o.value===old)) kind.value=old;
+const wardrobeSlots=['头部','肩部','背部','胸部','衬衣','战袍','腕部','手部','腰部','腿部','脚部','主手','副手'];
+const groups=[
+  ['按部位',wardrobeSlots],
+  ['单手武器',['单手斧','单手锤','单手剑','匕首','拳套','战刃']],
+  ['双手武器',['双手斧','双手锤','双手剑','长柄武器','法杖']],
+  ['远程武器',['弓','弩','枪械','魔杖']],
+  ['副手装备',['盾牌','副手物品']]
+];
+function matchesKind(row,kind){
+  if(!kind)return true;
+  const hand=row.inv || (row.slot==='单手'?13:row.slot==='双手'?17:0);
+  if(kind==='武器')return !!hand;
+  if(kind==='护甲')return !hand;
+  if(kind==='主手')return [13,15,17,26].includes(hand);
+  if(kind==='副手')return [13,14,23].includes(hand);
+  return kind===row.slot||kind===row.type;
+}
+function setupParts(){
+  const kind=$('#kind');
+  kind.replaceChildren(new Option('全部部位',''),new Option('全部护甲','护甲'),new Option('全部武器','武器'));
+  for(const [label,values] of groups){
+    const group=el('optgroup',null);group.label=label;
+    for(const v of values)group.append(new Option(v,v));
+    kind.append(group);
+  }
+}
+// Pieces from the Trading Post can be tried on here. They never inherit the raid as a source.
+function showCloset(kind,q,raidCount){
+  const section=$('#closet'),rows=$('#closet-rows'),more=$('#more-gear');
+  const matches=(q||kind)?extras.filter(row=>matchesKind(row,kind)&&(!q||[row.name,row.slot,row.type,row.id]
+    .some(x=>x&&contains(x,q)))):[];
+  section.hidden=!matches.length;
+  rows.replaceChildren();
+  more.onclick=null;
+  if(!matches.length)return 0;
+  section.querySelector('h2').textContent='商栈试衣间 · '+matches.length+' 件';
+  section.querySelector('p').textContent=raidCount?'还可以试试这些商栈外观。':'本副本没有匹配外观，以下来自商栈。';
+  let seen=0;
+  function append(){
+    for(const row of matches.slice(seen,seen+10)){
+      const button=el('button',null,'closet-piece');
+      button.dataset.gear=row.id;
+      const info=el('span',null);
+      info.append(el('b',row.name),el('small',(row.slot||row.type)+' · 物品 ID '+row.id));
+      button.append(info,el('span','试穿'));
+      button.onclick=()=>tryOn(null,row,button);
+      rows.append(button);
+      seen++;
+    }
+    more.hidden=seen===matches.length;
+  }
+  more.onclick=()=>{append();count('more')};
+  append();
+  return matches.length;
+}
+let extras=[],illusions,loadingMagic=false;
+let fxPanel,fxPage=0,fxTarget;
+const pageSize=18;
+function sourceType(row){
+  const s=row.source;
+  if(/^专业/.test(s))return '专业技能';
+  if(/^(首领)?掉落/.test(s))return '战利品';
+  if(/^商[人贩]/.test(s))return '商人出售';
+  if(/^需要在|^你必须/.test(s))return '声望与盟约';
+  if(/^获取方式待核实/.test(s))return '待核实';
+  if(/^客户端未列/.test(s))return '未列条件';
+  if(/^(节日|战友招募|成就|学习物品)/.test(s))return s.split('：')[0];
+  return '其他';
+}
+const playable=row=>data.enhanced&&previewIds.includes(row.id);
+function illusionCard(rows){
+  const [first]=rows;
+  const card=el('details',null,'illusion');
+  card.classList.toggle('playable',!!playable(first));
+  const summary=el('summary',null);
+  summary.title='展开查看'+first.name+'的获取线索';
+  const img=el('img',null);
+  img.src='illusions/'+first.icon+'.webp';img.alt='';img.width=44;img.height=44;img.loading='lazy';
+  img.onerror=()=>{img.hidden=true};
+  const title=el('span',null);
+  title.append(el('strong',first.name),el('small',playable(first)?'实装预览':rows.length>1?rows.length+' 条线索':sourceType(first)));
+  summary.append(img,title);card.append(summary);
+  for(const row of rows){
+    const section=el('div',null);
+    section.append(el('p',row.source));
+    for(const book of row.items){
+      const title=rows.length>1||!row.source.includes(book.name)?book.name+' · ':'';
+      section.append(el('p',title+'物品 ID '+book.id,'book'));
+    }
+    const ids=el('small',null);
+    ids.append(el('span','幻象 ID '+row.id),el('span','附魔 ID '+row.enchantId),el('span','视觉 ID '+row.visualId));
+    section.append(ids);
+    if(playable(row)){
+      const view=el('button','查看实装 ↑','link');
+      view.dataset.preview=row.id;
+      view.onclick=()=>fxPanel.choose(row.id,true);
+      section.append(view);
+    }
+    card.append(section);
+  }
+  card.ontoggle=()=>{if(card.open)count('illusion')};
+  return card;
+}
+async function showIllusions(q){
+  const box=$('#illusions');
+  $('#empty').hidden=true;
+  if(!illusions){
+    if(loadingMagic)return;
+    loadingMagic=true;
+    box.textContent='正在读取武器幻象…';
+    try{
+      const res=await fetch('illusions.json');
+      if(!res.ok)throw Error();
+      const info=await res.json();
+      if(info.build!==data.build||!info.illusions?.length)throw Error();
+      const groups=new Map();
+      for(const row of info.illusions){
+        const key=row.visualId+'-'+row.name;
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(row);
+      }
+      illusions=[...groups.values()];
+      const types=[...new Set(info.illusions.map(sourceType))];
+      $('#fx-source').replaceChildren(new Option('全部来源',''),
+        ...(data.enhanced?[new Option('实装预览','preview')]:[]),...types.map(type=>new Option(type,type)));
+    }catch{
+      const again=el('button','重新加载','link');
+      again.onclick=()=>fillGrid();
+      if(scope==='illusions'){box.replaceChildren('武器幻象暂时无法读取。',again);count('error')}
+      return;
+    }finally{loadingMagic=false}
+    if(scope==='illusions')fillGrid();
+    return;
+  }
+  if(data.enhanced&&!fxPanel)fxPanel=mountIllusions(illusions.flat(),count,fxTarget,data.build);
+  const source=$('#fx-source').value;
+  const matches=illusions.filter(group=>group.some(row=>
+    (!source||(source==='preview'?playable(row):sourceType(row)===source))&&
+    (!q||[row.name,row.source,row.id,row.enchantId,row.visualId,...row.items.flatMap(x=>[x.name,x.id])]
+      .some(s=>/^\d+$/.test(q)?String(s)===q:contains(s,q)))));
+  $('#fx-summary').textContent=illusions.length+' 种幻象'+(data.enhanced?' · '+previewIds.length+' 种实装预览':'');
+  $('#fx-heading small').textContent=matches.length+' 种';
+  $('#count').textContent='找到 '+matches.length+' 种幻象';
+  $('#empty').hidden=!!matches.length;
+  box.replaceChildren(...matches.map(illusionCard));
+  pageIllusions(0);
+}
+function pageIllusions(page){
+  const cards=$('#illusions').children,pages=Math.ceil(cards.length/pageSize);
+  fxPage=Math.max(0,Math.min(page,pages-1));
+  for(const [i,card] of Array.from(cards).entries())card.hidden=Math.floor(i/pageSize)!==fxPage;
+  $('#fx-pages').hidden=pages<=1;
+  $('#fx-prev').disabled=fxPage===0;
+  $('#fx-next').disabled=fxPage>=pages-1;
+  $('#fx-page').textContent=(fxPage+1)+' / '+pages+' 页';
 }
 function fillGrid() {
   stopCard?.();
-  const kind=$('#kind').value,q=$('#search').value.trim().toLowerCase();
-  const active=data.items.filter(row=>(scope==='all'||variations(row).length)&&(!kind||category(row)===kind)
+  $('#catalog-notice').hidden=true;
+  const kind=$('#kind').value,q=$('#search').value.normalize('NFKC').trim().toLowerCase().replace(/^(?:(?:物品|附魔|视觉|幻象)\s*)?(?:id|#)\s*[:：]?\s*(?=\d)/,'');
+  $('#reset').disabled=!kind&&!$('#search').value&&!$('#fx-source').value;
+  if(scope==='illusions')return showIllusions(q);
+  const active=data.items.filter(row=>matchesKind(row,kind)
     &&(!q||[row.id,row.name,row.type,row.slot,row.boss].some(v=>v&&contains(v,q))||searchVariant(row,q)));
-  $('#reset').disabled=!kind&&!$('#search').value;
-  $('#empty').hidden=!!active.length;
-  $('#count').textContent='共 '+active.length+' 件';
+  const extraCount=showCloset(kind,q,active.length);
+  $('#empty').hidden=!!(active.length+extraCount);
+  $('#count').textContent='本副本 '+active.length+' 件'+(extraCount?'，商栈 '+extraCount+' 件':'');
   if(!active.includes(item)) item=active[0];
   // A pasted appearance or source number must take the player to that colour.
   if(item&&/^\d{4,}$/.test(q)){
@@ -137,10 +294,37 @@ function fillGrid() {
   $('#tiles').replaceChildren(fragment);
   showItem();
 }
-function switchScope(next,clear=false) {
+function switchScope(next,clear=false,requested) {
   scope=next;
-  if(clear) {$('#kind').value='';$('#search').value=''}
-  showScope();
+  if(clear) {$('#kind').value='';$('#search').value='';$('#fx-source').value=''}
+  const magic=scope==='illusions';
+  for(const btn of $$('[data-scope]'))btn.setAttribute('aria-pressed',String(btn.dataset.scope===scope));
+  $('#catalog-notice').hidden=true;
+  $('.workspace').classList.toggle('magic',magic);
+  $('#fx-summary').hidden=$('#fx-heading').hidden=$('#fx-source').hidden=!magic;
+  $('#fx-pages').hidden=true;
+  $('#tiles').hidden=$('#kind').hidden=magic;
+  $('#illusions').hidden=!magic;
+  $('#search').placeholder=magic?'搜索幻象、来源或编号':'搜索名称、部位或物品 ID';
+  $('#search').setAttribute('aria-label',$('#search').placeholder);
+  $('#expansion').textContent=magic?'藏品　/　武器附魔':data.expansion+'　/　团队副本';
+  $('#raid').textContent=magic?'武器幻象':data.raid;
+  if(!magic||!fxPanel)$('#footnote').textContent='国服客户端 '+data.build+(magic?'　·　附魔幻象与装备自带光效分开收录。':'　·　展示基础配色，升级后外观可能改变。');
+  $('#empty h2').textContent=magic?'没有符合条件的幻象':'没有符合条件的外观';
+  $('#overview').textContent=magic?'查看武器附魔外观及获取线索。':
+    '首领 '+data.bosses.join('、')+'　·　'+data.items.length+' 件装备　·　'+data.items.flatMap(variations).length+' 种外观配色';
+  document.title=(magic?'武器幻象':data.raid)+' · 幻化图鉴 · 魔兽管家';
+  if(magic){
+    controller?.abort();viewer=null;reading=false;
+    $('#detail').hidden=$('#closet').hidden=true;
+    $('#gallery').hidden=false;
+    fxTarget=data.enhanced&&previewIds.includes(requested)?requested:undefined;
+    const hash='#/illusions'+(fxTarget?'/'+fxTarget:'');
+    if(location.hash!==hash)history.replaceState(null,'',hash);
+    fxPanel?.choose(fxTarget,false,true);
+  }else{
+    fxPanel?.destroy();fxPanel=null;
+  }
   fillGrid();
 }
 function syncAddress(push=false) {
@@ -151,6 +335,7 @@ function syncAddress(push=false) {
   else history.replaceState(history.state,'',url);
 }
 function showItem(push=false) {
+  if(scope!=='looks')return;
   stopCard?.();
   controller?.abort();
   viewer=null;
@@ -200,13 +385,13 @@ function display(retrying=false){
   message('');
   const v=current,row=item;
   for(const btn of $$('.dye')) btn.setAttribute('aria-pressed',String(+btn.dataset.source===v.source));
-  $('#sub').textContent=parts(row)+'　·　'+(v?mode+'难度':'物品 '+row.id);
+  $('#sub').textContent=parts(row)+' · '+mode+'难度';
+  $('#item-number').textContent='物品 ID '+row.id;
   $('#try').hidden=!v;
   $('#try').disabled=!v?.tryOn||opening;
   $('#try').textContent=v?.tryOn?'角色试穿':'暂不可试穿';
   let reason='';
-  if(!v) reason=(row.type==='玩具'||row.type==='家宅装饰'?row.type:'这件'+row.type)+'没有可试穿的装备外观。';
-  else if(!v.tryOn) reason='此配色的试穿模型暂未就绪，可先查看来源。';
+  if(!v?.tryOn) reason='此配色的试穿模型暂未就绪，可先查看来源。';
   $('#reason').textContent=reason;
   $('#reason').hidden=!reason;
   showSources();
@@ -214,15 +399,15 @@ function display(retrying=false){
 }
 function showSources() {
   const area=$('#sources'),v=current,row=item,others=v?.others||[];
-  const open=expanded||!v;
+  const open=expanded&&!!v;
   $('#locate').hidden=!v;
   $('#locate').setAttribute('aria-expanded',String(open));
-  $('#locate').textContent=open?'收起来源':others.length?'掉落来源与同款 ('+others.length+')':'掉落来源';
+  $('#locate').textContent=open?'收起来源':others.length?'来源与同款 ('+others.length+')':'获取来源';
   area.hidden=!open;
   area.replaceChildren();
   if(!open) return;
-  area.append(el('b',data.raid+'　/　'+row.boss),el('p',v?v.difficulty+'难度 · 基础配色，装备升级后可能改变。':sourceNote(row)));
-  if(v) area.append(el('p','物品 '+row.id+'　外观 '+v.appearance+'　来源 '+v.source,'source-num'));
+  area.append(el('b',data.raid+'　/　'+row.boss),el('p',v.difficulty+'难度 · 基础配色，装备升级后可能改变。'));
+  area.append(el('p','物品 ID '+row.id+'　外观 ID '+v.appearance+'　来源 ID '+v.source,'source-num'));
   if(others.length){
     area.append(el('b','同款外观'));
     for(const alt of others) {
@@ -269,7 +454,7 @@ async function draw(row,v,signal,retrying){
     count('error');
     // An already open tab can outlive its local preview process.
     fetch('catalog.json',{method:'HEAD',cache:'no-store',signal}).catch(()=>{
-      if(!signal.aborted)note.textContent='本机预览已断开，恢复后请重试';
+      if(!signal.aborted)note.textContent=lostConnection;
     });
   }
   function fallback(){
@@ -302,8 +487,8 @@ async function draw(row,v,signal,retrying){
   };
   let imported=false;
   try {
-    const createViewer=v.glb?(await import('./display.js?v=20261217.3')).createViewer:
-      (await import('./clothes.js?v=20261217.3')).garment;
+    const createViewer=v.glb?(await import('./display.js?v=20261219.250')).createViewer:
+      (await import('./clothes.js?v=20261219.250')).garment;
     imported=true;
     if(signal.aborted)return;
     const next=await createViewer({host:$('#model'),itemId:v.key,metadata:row,signal,onError:fail});
@@ -318,6 +503,7 @@ async function draw(row,v,signal,retrying){
       if(next.missing||(!v.cloth&&!next.layers))failed('光效载入失败，可查看原始外观');
       else applyLight();
     }else note.textContent='拖动旋转 · 滚轮缩放 · 未含光效';
+    if(!reported && lastModelKey!==v.key){lastModelKey=v.key;count('model')}
     if(retrying&&!reported)count('retry');
   }catch{
     fail();
@@ -327,7 +513,7 @@ async function draw(row,v,signal,retrying){
         try{
           const r=await fetch('catalog.json',{method:'HEAD',cache:'no-store',signal});
           if(r.ok&&!signal.aborted)location.reload();
-        }catch{if(!signal.aborted)note.textContent='本机预览已断开，恢复后请重试'}
+        }catch{if(!signal.aborted)note.textContent=lostConnection}
       };
     }
   }
@@ -337,7 +523,8 @@ function applyLight(){
   viewer?.setEffects(enabled);
   btn.setAttribute('aria-pressed',String(enabled));
   btn.textContent=enabled?'光效开':'光效关';
-  const label=current.cloth?(item.slot==='胸部'?'材质反射 · 无自发光':'原始材质 · 无自发光'):enabled?'客户端光效贴图':'原始材质';
+  const label=current.cloth?(item.slot==='胸部'?'材质反射 · 无自发光':'原始材质 · 无自发光'):
+    !enabled?'原始材质':item.slot==='手部'?'护手纹路微光（预览增强）':'客户端光效贴图';
   $('#model-note').textContent=label+' · 拖动旋转 · 滚轮缩放';
 }
 function toggleLight(){
@@ -373,7 +560,7 @@ function outfitSources(room) {
       const found=variations(row).filter(v=>worn.delete(v.key));
       for(const v of found) {
         const line=el('p',data.raid+' · '+row.boss+' · '+v.difficulty);
-        line.prepend(el('strong',row.name));
+        line.prepend(el('strong',row.name+' · 物品 ID '+row.id));
         fold.append(line);
       }
     }
@@ -388,15 +575,23 @@ function outfitSources(room) {
   observer.observe(room,{attributes:true,attributeFilter:['data-state']});
   room.addEventListener('close',()=>observer.disconnect(),{once:true});
 }
-async function tryOn(code=null){
-  const selected=current;
-  if(!selected?.tryOn||opening) return;
+async function tryOn(code=null,gear=null,originButton=null){
+  const selected=gear||current;
+  if(!selected||(!gear&&!selected.tryOn)||opening) return;
   opening=true;$('#try').disabled=true;
   try{
-    const {openRoom}=await import('./wardrobe/room.js?v=20261217.3');
-    if(current!==selected||$('#detail').hidden) return;
-    openRoom(selected.key,item.name,data.raid+' · '+mode,code,count);
+    const [{openRoom},{attachWardrobeSearch}]=await Promise.all([
+      import('./wardrobe/room.js?v=20261219.250'),import('./wardrobe-search.js?v=20261219.250')
+    ]);
+    if(scope!=='looks'||(gear?originButton&&!originButton.isConnected:current!==selected||$('#detail').hidden))return;
+    const previous=location.href;
+    openRoom(selected.key,gear?gear.name:item.name,gear?'商栈':data.raid+' · '+mode,code,count);
     const room=$('#wardrobe');
+    if(gear)history.replaceState(history.state,'','#/try/'+gear.id);
+    room.addEventListener('close',()=>{
+      if(gear&&location.hash.startsWith('#/try/'))history.replaceState(history.state,'',previous);
+      (originButton||$('#try')).focus({preventScroll:true});
+    },{once:true});
     room.querySelector('[data-restore-look]').textContent='还原外观';
     if(data.enhanced){
       const watch=new MutationObserver(()=>{
@@ -410,18 +605,36 @@ async function tryOn(code=null){
       room.addEventListener('change',e=>{if(e.target.matches('[data-fx]'))count('light')});
     }
     outfitSources(room);
-    room.addEventListener('close',()=>$('#try').focus({preventScroll:true}),{once:true});
-  } catch {message('试衣间暂时无法打开，请重新尝试。');count('error')}
+    if(data.wardrobeItems){
+      const itemIds=new Map(),bodies=new Map();
+      for(const gear of data.wardrobeItems){
+        itemIds.set(gear.key,gear.id);
+        if(gear.bodies)bodies.set(gear.key,gear.bodies);
+      }
+      if(room.open)attachWardrobeSearch(room,{itemIds,bodies,track:count});
+    }
+  } catch {
+    const msg=gear?$('#catalog-notice'):$('#message');
+    msg.textContent='试衣间暂时无法打开，请重新尝试。';msg.hidden=false;count('error');
+  }
   finally{opening=false;$('#try').disabled=!current?.tryOn}
 }
 function returnToList() {
   reading=false;
   showItem();
-  $('.tile[aria-pressed=true]')?.focus({preventScroll:true});
+  $('.tile[data-item="'+item?.id+'"]')?.focus({preventScroll:true});
   window.scrollTo(0,scrollYBefore);
 }
 function route(){
   const [path,query]=location.hash.slice(1).split('?');
+  const magic=/^\/illusions(?:\/(\d+))?$/.exec(path);
+  if(magic)return switchScope('illusions',true,Number(magic[1]));
+  const target=/^\/try\/(\d+)$/.exec(path);
+  if(target){
+    const gear=extras.find(row=>row.id===+target[1]);
+    reading=false;switchScope('looks',true);
+    if(gear)return tryOn(new URLSearchParams(query).get('look'),gear);
+  }
   const [,id,source]=/^\/item\/(\d+)(?:\/(\d+))?$/.exec(path)||[];
   const requested=data.items.find(row=>row.id===Number(id));
   const variant=requested?.variants.find(v=>v.source===Number(source));
@@ -429,7 +642,7 @@ function route(){
     reading=true;
     item=requested;
     if(variant) mode=variant.difficulty;
-    switchScope(variations(item).length?'looks':'all',true);
+    switchScope('looks',true);
     if(source&&!variant) message('未找到链接中的配色，当前显示该物品的默认资料。');
     else if(query&&current) {
       const code=new URLSearchParams(query).get('look');
@@ -437,34 +650,41 @@ function route(){
     }
   } else if(!path&&reading) returnToList();
   else {
-    switchScope('looks',true);
-    if(path) message('此链接中的物品尚未收录。');
+    reading=false;switchScope('looks',true);
+    if(path){
+      $('#catalog-notice').textContent='此链接没有收录的幻化外观，已返回装备清单。';
+      $('#catalog-notice').hidden=false;
+    }
   }
 }
 async function main(){
   const res=await fetch('catalog.json');
   if(!res.ok)throw Error('缺少图鉴索引');
   data=await res.json();
-  const looks=data.items.filter(row=>variations(row).length);
+  data.items=data.items.filter(row=>variations(row).length);
+  extras=(data.wardrobeItems||[]).filter(row=>row.id===row.key).map(row=>
+    ['锤','斧'].includes(row.type)?{...row,type:(row.inv===17?'双手':'单手')+row.type}:row);
+  setupParts();
   $('#notice').hidden=true;
   $('#library').hidden=false;
-  document.title=data.raid+' · 幻化图鉴 · 魔兽管家';
-  $('#expansion').textContent=data.expansion+'　/　团队副本';
-  $('#raid').textContent=data.raid;
-  $('#overview').textContent='首领 '+data.bosses.join('、')+'　·　'+data.items.length+' 件掉落　·　'+looks.flatMap(variations).length+' 种外观配色';
-  $('#footnote').textContent='国服客户端 '+data.build+'　·　展示基础配色，升级后外观可能改变。';
   for(const button of $$('[data-scope]')){
-    button.querySelector('span').textContent=button.dataset.scope==='all'?data.items.length:looks.length;
     button.onclick=()=>{
       if(button.dataset.scope===scope) return;
-      count('scope');switchScope(button.dataset.scope);
+      count('scope');reading=false;switchScope(button.dataset.scope,true);
     };
   }
   $('#search').oninput=fillGrid;
-  $('#search').onchange=()=>{if($('#search').value.trim()) count(item?'search':'empty')};
+  $('#search').onchange=()=>{if($('#search').value.trim()) count($('#empty').hidden?'search':'empty')};
   $('#kind').onchange=()=>{count('filter');fillGrid()};
-  $('#reset').onclick=()=>switchScope(scope,true);
-  $('#clear').onclick=()=>switchScope('all',true);
+  $('#fx-source').onchange=()=>{count('illusion_filter');fillGrid()};
+  for(const [id,step] of [['#fx-prev',-1],['#fx-next',1]])$(id).onclick=()=>{
+    pageIllusions(fxPage+step);count('illusion_page');
+    if($('#fx-heading').getBoundingClientRect().top<0)$('#fx-heading').scrollIntoView({block:'start'});
+  };
+  $('#reset').onclick=$('#clear').onclick=()=>{
+    $('#search').value=$('#kind').value=$('#fx-source').value='';
+    fillGrid();
+  };
   $('#try').onclick=()=>tryOn();
   $('#light').onclick=toggleLight;
   $('#locate').onclick=()=>{
@@ -477,17 +697,18 @@ async function main(){
     if(btn.dataset.view==='reset') viewer?.reset();
     else viewer?.zoom(btn.dataset.view==='in'?.85:1.18);
   };
-  $('#back').onclick=()=>history.state?.detail?history.back():returnToList();
+  $('#back').onclick=()=>{count('back');history.state?.detail?history.back():returnToList()};
   narrow.addEventListener('change',()=>showItem());
   window.addEventListener('popstate',route);
   route();
   count('open');
 }
 main().catch(error=>{
+  count('error');
   console.error(error);
   $('#library').hidden=true;
   $('#notice').hidden=false;
-  $('#notice').textContent='暂时无法读取副本手册。';
+  $('#notice').textContent='暂时无法读取幻化图鉴。';
   const retry=el('button','重新加载','link');
   retry.onclick=()=>location.reload();
   $('#notice').append(retry);

@@ -1,0 +1,116 @@
+/* Weapon illusions share the gallery shell, but not the raid banner or item panel. */
+.collection .raid:has(+.magic) { position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden }
+.collection .raid:has(+.magic)::before,.collection .raid:has(+.magic)::after { display:none }
+#fx-summary { margin:0 0 8px auto;font-size:13px;color:var(--soft) }
+#enchant { display:grid;grid-template-columns:clamp(224px,26%,282px) minmax(0,1fr);margin:18px 0 26px;
+  background:var(--bg-secondary);border:1px solid var(--edge);border-radius:9px;overflow:hidden;scroll-margin-top:12px }
+.fx-picker { display:flex;flex-direction:column;gap:14px;padding:19px 16px;border-right:1px solid var(--edge) }
+.fx-picker h2,#fx-heading { font-size:17px }
+#fx-choices { flex:1;display:grid;grid-template-rows:repeat(4,1fr);gap:9px }
+#fx-choices button { display:flex;align-items:center;gap:10px;position:relative;isolation:isolate;
+  border:1px solid var(--edge);background:linear-gradient(110deg,#202936,#141c25);border-radius:6px;
+  padding:10px 12px;min-height:66px;white-space:nowrap;color:var(--text-primary);font-size:15px }
+#fx-choices img { border:1px solid #786644;border-radius:5px }
+#fx-choices canvas { position:absolute;right:3px;z-index:-1;width:42%;height:auto;pointer-events:none }
+#fx-choices button:hover { border-color:#b58b4c }
+#fx-choices button[aria-pressed=true] { background:linear-gradient(100deg,#413322,#222121);color:var(--gold-light);
+  border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold),inset 0 0 14px #d7993521 }
+.fx-display { display:flex;flex-direction:column;min-width:0 }
+.fx-stage { position:relative;isolation:isolate;flex:1;min-height:clamp(328px,31vw,378px);
+  background:radial-gradient(ellipse at 50% 52%,#34485f,#1c2a3a 60%,#101721 100%);overflow:hidden }
+.fx-stage::before,.fx-stage::after { content:'';pointer-events:none;position:absolute;inset:50% auto auto 50%;
+  transform:translate(-50%,-50%);height:76%;aspect-ratio:1;border:1px solid #accbfe19;border-radius:50%;z-index:-1 }
+.fx-stage::after { height:82%;border:1px dashed #accbfe20 }
+#fx-scene { position:absolute;inset:0 }
+#fx-scene canvas:focus-visible { outline-offset:-3px }
+.fx-weapon,.fx-hint { position:absolute;pointer-events:none;filter:drop-shadow(0 1px 4px #0c1219) }
+.fx-weapon { top:18px;left:22px }
+.fx-weapon h2 { color:#fff1d4;font:700 24px/1.38 "Noto Serif SC","Songti SC",SimSun,serif }
+.fx-weapon small { color:#c5d2e1;font-size:12px }
+.fx-hint { bottom:58px;right:20px;color:#c5d2e1;font-size:12px }
+#fx-camera { position:absolute;bottom:16px;right:18px }
+.fx-control,#fx-pages,.fx-caption { display:flex;align-items:center;gap:7px }
+.fx-control button,#fx-pages button { padding:5px 10px;min-width:34px;min-height:34px;border-radius:5px;
+  background:#0e151edb;border:1px solid #506071;color:var(--text-primary);font-size:13px }
+.fx-control button:not(:disabled):hover,#fx-pages button:not(:disabled):hover { border-color:var(--gold);color:var(--gold-light) }
+.fx-control button:disabled,#fx-pages button:disabled { opacity:.48 }
+.fx-control button { white-space:nowrap }
+#fx-toggle[aria-pressed=true] { color:var(--gold-light);border-color:#bc9146;background:#362c1c }
+.fx-status { position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:15px;
+  flex-direction:column;padding:25px;text-align:center;color:var(--soft) }
+#enchant[data-state=ready] .fx-status,#enchant:not([data-state=ready]) :is(#fx-camera,.fx-hint) { display:none }
+.fx-caption { justify-content:space-between;gap:14px;padding:12px 20px;background:#1b232d;border-top:1px solid var(--edge) }
+.fx-caption h3 { color:var(--gold-light);margin-bottom:2px }
+.fx-caption small { display:block }
+#fx-heading { margin-right:auto;scroll-margin-top:16px }
+#fx-heading small { font-weight:400;font-variant-numeric:tabular-nums;margin-left:4px }
+.magic .find { max-width:322px }
+#fx-source { height:38px;font-size:14px;color:var(--text-primary);padding:6px 10px;
+  background:var(--bg-secondary);border:1px solid var(--edge);border-radius:6px }
+.magic #illusions { grid-template-columns:repeat(6,minmax(0,1fr)) }
+.magic .illusion summary { padding:12px 10px;gap:9px;font-size:14px;min-height:74px;color:var(--text-primary) }
+.magic .illusion[open] { grid-column:span 2 }
+.magic .illusion:only-child { grid-column:1/-1;max-width:500px }
+.magic .illusion:only-child summary,.magic .illusion[open] summary { flex-direction:row;text-align:left;padding-inline:12px }
+.magic .illusion:only-child summary::after,.magic .illusion[open] summary::after { display:block }
+.magic .illusion summary strong { display:block;line-height:1.4;text-wrap:balance }
+.magic .illusion summary small { font-size:12px }
+.magic .illusion summary::after { display:none }
+.magic .illusion summary:hover strong,.magic .illusion[open] strong { color:var(--gold-light) }
+.magic .illusion.playable summary small { color:var(--gold) }
+.magic .illusion>div { padding:10px 12px;font-size:13px }
+.magic .illusion>div small { display:flex;gap:1px 10px;flex-wrap:wrap;font-size:12px }
+.magic .illusion>div span { white-space:nowrap }
+#fx-pages { justify-content:center;margin:18px auto 0;gap:14px;color:var(--soft);font-variant-numeric:tabular-nums }
+#fx-pages button { font:20px/1 system-ui }
+@media(max-width:1100px) {
+  .fx-picker { padding:16px 12px }
+  #fx-choices button { padding-inline:9px;gap:7px;font-size:14px }
+  #fx-choices canvas { right:0 }
+}
+@media(min-width:741px) and (max-width:1100px) {
+  .magic .illusion summary { flex-direction:column;gap:7px;text-align:center;font-size:13px;padding:11px 4px }
+  .magic .illusion>div { padding:9px }
+}
+@media(max-width:920px) {
+  .fx-weapon { top:12px;left:15px }
+  .fx-weapon h2 { font-size:21px }
+  #fx-camera { bottom:12px;right:12px }
+  .fx-hint { bottom:53px;right:14px }
+  .fx-caption { padding-inline:14px }
+}
+@media(max-width:740px) {
+  #enchant { grid-template-columns:minmax(0,1fr);margin:14px 0 18px }
+  .fx-picker { padding:10px;border:0;border-bottom:1px solid var(--edge) }
+  .fx-picker h2,#fx-choices canvas { display:none }
+  #fx-choices { grid-template-rows:auto;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px }
+  #fx-choices button { min-height:0;padding:8px 2px;flex-direction:column;gap:4px;font-size:13px }
+  #fx-choices img { width:30px;height:30px }
+  .magic #illusions { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .fx-stage { min-height:305px }
+  .magic .tools { flex-wrap:wrap }
+  #fx-heading { width:100% }
+  .magic .find { max-width:none }
+}
+@media(max-width:550px) {
+  .magic #illusions { grid-template-columns:repeat(2,minmax(0,1fr));gap:7px }
+  .magic .illusion summary { padding:8px;gap:7px;min-height:66px;font-size:13px }
+  .magic .illusion summary img { width:36px;height:36px }
+  .magic .switcher { gap:10px;flex-wrap:wrap }
+  .magic .switcher button { font-size:14px;padding-inline:3px }
+  #fx-summary { font-size:12px }
+  .fx-weapon h2 { font-size:18px }
+  .fx-caption { padding:10px 12px;flex-wrap:wrap;gap:9px }
+  #fx-source { width:94px;padding-inline:5px;font-size:13px }
+  .fx-hint { display:none }
+  .fx-control button { padding:4px 8px }
+  .fx-caption .fx-control { width:100% }
+  .fx-caption button { flex:1;min-height:38px }
+  .fx-weapon { left:10px }
+  #fx-camera { right:8px;gap:4px }
+  .fx-stage { min-height:284px }
+}
+@media(max-width:370px) {
+  #fx-summary { display:none }
+  #fx-source { width:84px }
+}

@@ -1,0 +1,57 @@
+/* REQ-228. Limited to the preview, without affecting the shop's selects. */
+.wrs-field { display:flex; align-items:center; position:relative; min-width:0 }
+.wrs-field select[data-slot] { position:absolute; inset:0 0 0 auto; width:1px; opacity:0; pointer-events:none }
+.wr-side .wrs-field .wrs-open {
+  flex:1; min-width:0; display:flex; align-items:center; gap:8px;
+  border-radius:5px; background:var(--bg-primary); text-align:left;
+}
+.wrs-open b { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:14px; font-weight:400; line-height:1.5 }
+.wrs-field select:not(.wr-equipped)+button b { color:#97a9bc }
+.wrs-open::after {
+  content:""; flex:none; width:14px; height:14px; background:var(--soft);
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 5 5'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.wrs-open:disabled::after { display:none }
+.wr-side .wrs-open:is(:hover,:focus-visible,[aria-expanded=true]):not(:disabled) { border-color:var(--gold-dark) }
+.wrs-open:is(:hover,:focus-visible,[aria-expanded=true])::after { background:var(--gold) }
+.wrs-open small.wrs-id,.wrs-option .wrs-id {
+  flex:none; color:var(--soft); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.wrs-popup {
+  position:absolute; z-index:2; display:flex; flex-direction:column; background:var(--bg-secondary);
+  border:1px solid var(--edge); border-radius:8px; padding:8px; box-shadow:0 10px 28px #0008;
+}
+.wrs-popup[hidden] { display:none }
+.wrs-up { flex-direction:column-reverse }
+.wrs-bar { display:flex; align-items:center; gap:8px; padding-bottom:8px; border-bottom:1px solid var(--edge) }
+.wrs-up .wrs-bar { padding:8px 0 0; border:0; border-top:1px solid var(--edge) }
+.wrs-bar input {
+  flex:1; min-width:0; height:36px; padding:6px 9px; background:var(--bg-primary);
+  color:var(--text-primary); border:1px solid var(--gold); border-radius:4px; font-size:14px;
+}
+.wrs-bar input::placeholder { color:var(--soft) }
+.wrs-bar input:focus { outline:none; box-shadow:0 0 0 2px #e7b24722 }
+.wrs-bar small { min-width:42px; text-align:center; font-variant-numeric:tabular-nums }
+.wrs-popup p { color:var(--soft); font-size:13px; line-height:1.6; padding:14px 7px 8px }
+#wrs-list {
+  position:relative; margin-top:4px; padding:0; min-height:0; overflow-y:auto;
+  list-style:none; scrollbar-width:thin; overscroll-behavior:contain;
+}
+.wrs-up #wrs-list { margin:0 0 4px }
+.wrs-group { margin-top:4px; padding:7px 8px; color:var(--soft); font-size:12px; border-top:1px solid var(--edge) }
+.wrs-option {
+  display:flex; align-items:center; gap:8px; font-size:14px; line-height:1.45;
+  padding:8px; min-height:38px; border-radius:4px; cursor:pointer;
+}
+.wrs-option span { flex:1; overflow-wrap:anywhere }
+.wrs-option[aria-selected=true] { color:var(--gold); font-weight:600 }
+.wrs-option[aria-selected=true] span::after { content:" ✓" }
+.wrs-option.wrs-active { background:#f1b9441a; box-shadow:inset 0 0 0 1px #cea15580 }
+.wrs-option:not([aria-disabled]):hover { color:var(--gold-light); background:#ffffff0d }
+.wrs-option:not([aria-disabled]):active { background:#f1b9442e }
+.wrs-option[aria-disabled] { cursor:not-allowed; color:var(--text-secondary) }
+.wrs-option span small { display:block; font-size:12px; color:var(--soft) }
+@media(max-width:740px) {
+  .wr-side .wrs-field .wrs-open { height:40px }
+  .wrs-option { min-height:42px }
+}

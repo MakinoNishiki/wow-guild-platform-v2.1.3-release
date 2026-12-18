@@ -123,7 +123,35 @@ async function sample() {
 
 test('商栈和日历只接收约定页面和入口，拒绝超限参数，不存角色、搭配和日历选择', sample);
 
-test('商栈、活动日历和时光徽章经 SQL 33、70、69 到网站管理，页面、日期及本人筛选生效',
+test('幻化图鉴预览不发送事件，公开页单次浏览仅一次，试衣间不混入商栈统计',()=>{
+  const seen=[];
+  const run=pathname=>{
+    const window={WBTrack:{pageView:page=>seen.push(page),event:event=>seen.push(event)}};
+    vm.runInNewContext(read('design-plans/req228-collection/analytics.js'),{window,location:{pathname}});
+    for(const action of ['open','open','motion','shop_save','shop_import','unknown'])window.WBCollectionTrack?.(action);
+  };
+  run('/');
+  run('/design-plans/req228-collection/');
+  assert.deepEqual(seen,[]);
+  run('/collection/');
+  assert.deepEqual(seen,['index:collection','collection_save','collection_import']);
+});
+
+test('幻化图鉴只收对应页面的登记事件，丢弃搜索词、搭配、装备和非法来源',async()=>{
+  const page='index:collection';
+  const props={query:'discard-me',item:281056,look:'hidden',entry:'trial_invite',utm_source:'invalid'};
+  const events=JSON.parse(read('server.js').match(/const TRACK_EVENTS\s*=\s*(\[[^\]]+\])/)[1])
+    .filter(event=>event.startsWith('collection_'));
+  const valid=events.map(event=>({page:event==='collection_entry'?home:page,event,props:{}}));
+  assert.ok(valid.length && events.includes('collection_save'));
+  const rows=await collect([...valid.map(row=>({...row,props})),{page,event:'page_view',props},
+    {page,event:'shop_save',props},{page,event:'blue_news_interaction',props:{product:'retail',action:'read'}},
+    {page,event:'collection_unknown',props}]);
+  assert.deepEqual(rows.map(({event,page,props})=>({event,page,props})),[...valid,{page,event:'page_view',props:{}}]);
+  assert.deepEqual(await collect(valid.map(row=>({...row,page:row.page===home?page:home}))),[]);
+});
+
+test('商栈、活动日历、时光徽章和幻化图鉴经 SQL 33、70、69 到网站管理，页面、日期及本人筛选生效',
   {skip:!process.env.WB_PGLITE_PATH && '设置 WB_PGLITE_PATH 运行内存数据库和浏览器验证'},async t=>{
   const {PGlite} = require(process.env.WB_PGLITE_PATH);
   const db = new PGlite();
@@ -149,7 +177,8 @@ test('商栈、活动日历和时光徽章经 SQL 33、70、69 到网站管理�
   const summary = '/api/analytics/summary';
   assert.equal((await api(summary,{})).status,401);
   assert.equal((await api(summary,{},'Bearer member')).status,403);
-  const browser = await require('playwright').chromium.launch({channel:'chrome',headless:true});
+  const browser = await require('playwright').chromium.launch({channel:'chrome',headless:true,
+    args:process.env.WB_COLLECTION_PORT?['--enable-unsafe-swiftshader','--use-angle=swiftshader']:[]});
   t.after(()=>browser.close());
   const page = await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}});
   page.setDefaultTimeout(7000);
@@ -280,6 +309,37 @@ test('商栈、活动日历和时光徽章经 SQL 33、70、69 到网站管理�
     }
     assert.ok(await panel.evaluate(el=>el.scrollHeight<=el.clientHeight));
     if(process.env.WB_SHOP_SCREEN) await panel.screenshot({path:process.env.WB_SHOP_SCREEN});
+  }
+  if (process.env.WB_COLLECTION_PORT) {
+    const live=await require('./collection-clicks.cjs')(browser);
+    const captured=await replay(live);
+    assert.ok(captured.every(row=>!Object.keys(row.props).length));
+    const info=page.getByRole('region',{name:'幻化图鉴统计'});
+    const value=label=>info.locator('dl > div').filter({hasText:label}).locator('dd').innerText();
+    await query('all');
+    assert.equal(await value('入口点击'),'1');
+    await page.getByText('生成带渠道标记的链接').click();
+    await page.locator('[data-share-path]').selectOption('/collection/');
+    assert.equal(await page.locator('[data-share-url]').inputValue(),'https://wow.ddctl.com/collection/?utm_source=qq');
+    await query(home);
+    assert.equal(await info.locator('dd').count(),1);
+    assert.equal(await value('入口点击'),'1');
+    await query('index:collection');
+    assert.match(await info.innerText(),/2 PV.*1 UV/);
+    assert.equal(await panel.count(),0);
+    assert.ok(!await info.getByText('入口点击').count());
+    for(const [label,n] of [['切换幻象',1],['实装幻象',1],['试衣间试穿',2],['保存搭配',1],['复制分享',1],['应用分享',1],['预览失败',2]]){
+      assert.equal(await value(label),String(n),label);
+    }
+    assert.ok(await info.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight));
+    for (const event of new Set(live.filter(r=>r.page==='index:collection').map(r=>r.event))){
+      const row=top.locator('tr:has(span[title="'+event+'"])');
+      assert.equal(await row.locator('td').last().innerText(),String(live.filter(r=>r.event===event).length),event);
+    }
+    if(process.env.WB_COLLECTION_SCREEN) await info.screenshot({path:process.env.WB_COLLECTION_SCREEN});
+    await query(shop);
+    assert.equal(await info.count(),0);
+    t.diagnostic('幻化图鉴浏览器 '+captured.length+' 条请求通过接收、数据库、看板回读，2 PV、1 UV');
   }
   assert.deepEqual(errors,[]);
 });

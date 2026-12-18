@@ -36,7 +36,8 @@ const releaseTradingFix = { version: 'v3.10.1', date: '2026-12-15' };
 const releaseShopHeading = { version: 'v3.10.2', date: '2026-12-15' };
 const releaseShopArchive = { version: 'v3.10.3', date: '2026-12-16' };
 const releaseTokenMarkets = { version: 'v3.11.0', date: '2026-12-18' };
-const APP_VERSION = releaseTokenMarkets.version;
+const releaseCollection = { version: 'v3.12.0', date: '2026-12-19' };
+const APP_VERSION = releaseCollection.version;
 
 let appData = {
   members: [],
@@ -9238,6 +9239,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req228-library',...releaseCollection,type:'feature',typeLabel:'新增功能',title:'幻化图鉴开放首批装备和武器幻象',summary:'从首页进入图鉴，查看基希克斯破封的 6 件装备、24 种配色。可查 90 种幻象的来源，其中 4 种可以在汉娜之刃上对照。',details:[]},
+  {id:'req228-search',...releaseCollection,type:'improve',typeLabel:'功能优化',title:'试衣间可以按名称和物品 ID 查找装备',summary:'选定部位后搜索，切换种族和体型查看搭配，也能保存、分享。',details:[]},
+  {id:'bug158-light',...releaseCollection,type:'fix',typeLabel:'修复BUG',title:'修正图鉴护手光效和转动时的取景',summary:'光效只在有对应贴图的区域生效。转动模型时保持观察距离。',details:[]},
+  {id:'req228-scope',...releaseCollection,type:'refactor',typeLabel:'模块调整',title:'图鉴按外观归类，保留获取来源',summary:'找装备外观和幻象进幻化图鉴，查完整物品清单仍用副本掉落。',details:[]},
   {id:'req210-cn-markets',...releaseTokenMarkets,type:'feature',typeLabel:'新增功能',title:'首页时光徽章可以记住常看的服',summary:'点卡片上的服名，选择正式服、怀旧服、时光服或周年服。下次用同一浏览器打开，首页仍显示你选的服。展开走势可临时切服比价。',details:[]},
   {id:'req210-cn-range',...releaseTokenMarkets,type:'improve',typeLabel:'功能优化',title:'在走势图下直接比较价格',summary:'新增近 7 天和 30 天走势，可查看均价、高低价、涨跌和当前价位。点「官方更新」可到国服官网核对。',details:[]},
   {id:'req210-cn-freshness',...releaseTokenMarkets,type:'fix',typeLabel:'修复BUG',title:'区分官方更新时间和本站读取时间',summary:'不再把重复读取当成新的官方报价。更新延迟和备用价会单独标明。',details:[]},
@@ -16485,7 +16490,8 @@ function renderAnalytics(panel) {
     .map(([v, l]) => `<option value="${v}"${anxState.grain === v ? ' selected' : ''}>${l}</option>`).join('');
   // 保留旧页面键，单页签选项使用统计服务的 index: 前缀。
   const pageOpts = [['all', '全部'], ['index', '主站'], ['decor', '家宅公示'], ['data', '掉落公示'],
-    ['index:home', '主站·首页'], ['index:trading-post', '主站·商栈'], ['index:blue-news', '主站·官方蓝帖'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
+    ['index:home', '主站·首页'], ['index:trading-post', '主站·商栈'], ['index:collection', '主站·幻化图鉴'],
+    ['index:blue-news', '主站·官方蓝帖'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
     ['index:attendance', '主站·考勤记录'], ['index:loot', '主站·装备分配'], ['index:wishlist', '主站·心愿单'],
     ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·更新日志'],
     ['index:datacenter', '主站·数据中心'], ['index:lootdrop', '主站·副本掉落'], ['index:decor', '主站·家宅图鉴'],

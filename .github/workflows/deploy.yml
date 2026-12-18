@@ -27,6 +27,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /scripts/verify-analytics-contract.cjs
+            /scripts/verify-collection-public.cjs
             /scripts/verify-trading-post-public.cjs
             /lib/trading-post/monthly.cjs
             /lib/trading-post/release.cjs
@@ -38,6 +39,7 @@ jobs:
             /font-manager/font-install-panel.js
             /design-plans/req219-tactics/roster-import.js
             /design-plans/req231-trading-post/shop.js
+            /design-plans/req228-collection/analytics.js
             /design-plans/req229-dressing-room/room.js
             /design-plans/req229-dressing-room/looks.js
 
@@ -81,4 +83,12 @@ jobs:
             if [ "$attempt" != "3" ]; then sleep 10; fi
           done
           echo "::error::Code rollout finished but public Trading Post verification failed. Check the read-only Caddy media mount, media routes and monthly data before acceptance."
+          exit 1
+
+      - name: Verify public collection entry and independent assets
+        run: |
+          for attempt in 1 2 3; do
+            if node scripts/verify-collection-public.cjs; then exit 0; fi
+            if [ "$attempt" != "3" ]; then sleep 10; fi
+          done
           exit 1

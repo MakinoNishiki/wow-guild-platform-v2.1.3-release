@@ -1,5 +1,20 @@
 // 全站访问统计与本地交互稿共用的只读排行和来源明细。
 const ANX_EVENT_LABEL = {
+  collection_entry:'点击首页幻化图鉴入口', collection_scope:'切换幻化图鉴栏目',
+  collection_filter:'筛选幻化部位', collection_search:'图鉴搜索有结果',
+  collection_empty:'图鉴搜索无结果', collection_item:'选择幻化装备',
+  collection_dye:'切换幻化难度', collection_model:'装备模型加载成功',
+  collection_source:'查看外观来源', collection_light:'切换装备光效',
+  collection_illusion:'查看幻象来源', collection_illusion_ready:'幻象实装载入成功',
+  collection_illusion_switch:'切换武器幻象', collection_illusion_compare:'对照武器原貌',
+  collection_illusion_pause:'切换幻象播放', collection_illusion_page:'幻象翻页',
+  collection_illusion_filter:'筛选幻象来源', collection_slot_search:'试衣间按部位搜索',
+  collection_slot_empty:'部位搜索无结果', collection_slot_pick:'选装试穿成功',
+  collection_try:'图鉴试衣间试穿成功', collection_body:'图鉴试穿切换种族或体型',
+  collection_save:'图鉴保存搭配', collection_share:'图鉴复制分享',
+  collection_import:'图鉴导入搭配', collection_receive:'图鉴从分享应用搭配',
+  collection_outfit:'查看搭配来源', collection_retry:'图鉴重试成功',
+  collection_error:'图鉴预览失败',
   shop_visible:'首页商栈曝光', shop_entry:'点击首页商栈入口',
   calendar_open:'打开活动日历', calendar_month:'切换日历月份', shop_body:'切换试穿种族或体型',
   wow_token_open:'展开时光徽章行情', wow_token_market:'切换时光徽章服务器', wow_token_period:'切换时光徽章时段',
@@ -24,6 +39,7 @@ function anxEsc(s) {
 
 const ANX_TAB_LABEL = {
   'trading-post':'商栈',
+  collection:'幻化图鉴',
   'raid-review':'团本复盘',
   personal:'个人生涯', characters:'我的角色', guild:'公会战报', 'guild-settings':'公会资料', 'guild-permissions':'成员权限', 'blue-news':'官方蓝帖',
   dashboard: '仪表盘', members: '成员管理', attendance: '考勤记录', loot: '装备分配',
@@ -178,6 +194,7 @@ function anxBreakdownPanelsHtml(d, state) {
             <select class="form-select" aria-label="推广页面" data-share-path>
               <option value="/">首页</option><option value="/raid-planner/">战术规划器</option><option value="/font-manager/">字体管理器</option>
               <option value="/housing-decor">家宅图鉴</option><option value="/rankings">排行榜</option>
+              <option value="/collection/">幻化图鉴</option>
             </select></div>
           <input class="form-input" aria-label="推广链接" readonly data-share-url value="https://wow.ddctl.com/?utm_source=qq">
           <button type="button" class="btn btn-secondary" data-copy-share>复制链接</button>
@@ -193,35 +210,51 @@ function anxBreakdownPanelsHtml(d, state) {
         <div class="anx-panel-title">事件 TOP</div>
         ${anxTableHtml(['事件', '次数'], events)}
         <p class="anx-count-note">应用出战名单和应用字体的成功次数从本版上线后开始记录。</p>
-      </div>${anxBannerPanelHtml(d.banners)}${anxShopPanelHtml(d, state.applied?.page)}`;
+      </div>${anxBannerPanelHtml(d.banners)}${anxShopPanelHtml(d, state.applied?.page)}${anxCollectionPanelHtml(d, state.applied?.page)}`;
 }
 
-function anxShopPanelHtml(d, page) {
+function anxActivityPanelHtml(d, page, {key, title, summary, entry, actions, note}) {
   // 只展示已查询的页面范围。筛掉的另一端并不代表零次。
   const both = page === 'all' || page === 'index';
   const home = both || page === 'index:home';
-  const shop = both || page === 'index:trading-post';
-  if (!home && !shop) return '';
+  const inside = both || page === key;
+  if (!home && !inside) return '';
   const counts = new Map((d.events || []).map(row => [row.event, row.cnt]));
   const count = n => Number.isSafeInteger(n) && n >= 0 ? n.toLocaleString('zh-CN') : '暂不可用';
-  const views = d.pages?.find(row => row.page === 'index:trading-post');
-  const actions = {
-    ...(home && {shop_visible:'首页曝光',shop_entry:'入口点击'}),
-    ...(shop && {shop_month:'查看月单',shop_detail:'查看详情',shop_model:'查看 3D',shop_demo:'播放展示视频',shop_try:'试衣间试穿',
-      shop_body:'切换种族或体型',shop_save:'保存搭配',shop_import:'手动导入',shop_share:'复制链接或代码',shop_receive:'从分享应用搭配'})
-  };
-  const traffic = !shop ? '仅显示首页曝光和入口点击。' : !Array.isArray(d.pages)
-    ? '商栈浏览量和访客数暂不可用。'
-    : `月单和详情合计 <strong>${count(views ? views.pv : 0)} PV</strong> · <strong>${count(views ? views.uv : 0)} UV</strong>`;
-  return `<section class="card anx-panel" aria-label="商栈统计" tabindex="0">
-    <h3 class="anx-panel-title">商栈统计</h3>
+  const views = d.pages?.find(row => row.page === key);
+  const visible = {...(home && entry), ...(inside && actions)};
+  const traffic = !inside ? '仅显示'+Object.values(entry).join('和')+'。' : !Array.isArray(d.pages)
+    ? title+'浏览量和访客数暂不可用。'
+    : `${summary} <strong>${count(views ? views.pv : 0)} PV</strong> · <strong>${count(views ? views.uv : 0)} UV</strong>`;
+  return `<section class="card anx-panel" aria-label="${title}统计" tabindex="0">
+    <h3 class="anx-panel-title">${title}统计</h3>
     <p class="anx-invite-line">${traffic}</p>
-    ${Array.isArray(d.events) ? '<dl class="anx-shop-counts" aria-label="操作次数">'+Object.entries(actions).map(([event,label]) =>
+    ${Array.isArray(d.events) ? '<dl class="anx-shop-counts" aria-label="操作次数">'+Object.entries(visible).map(([event,label]) =>
       `<div><dt title="${ANX_EVENT_LABEL[event]}">${label}</dt><dd>${count(counts.has(event) ? counts.get(event) : 0)}</dd></div>`).join('')+'</dl>'
-      : '<p class="anx-count-note">商栈操作次数暂不可用。</p>'}
-    <p class="anx-count-note">${home ? '首页展示过半满 1 秒计曝光，每次进入最多一次。' : '当前筛选不含首页曝光和点击。'}
-      ${shop ? '操作按次，访客去重。复制成功不代表已发送。' : '选择“全部”或“主站”可同时查看商栈内的访问和操作。'}</p>
+      : '<p class="anx-count-note">'+title+'操作次数暂不可用。</p>'}
+    <p class="anx-count-note">${inside ? note(home) : '选择“全部”或“主站”可同时查看'+title+'内的访问和操作。'}</p>
   </section>`;
+}
+
+function anxShopPanelHtml(d, page) {
+  return anxActivityPanelHtml(d, page, {
+    key:'index:trading-post', title:'商栈', summary:'月单和详情合计',
+    entry:{shop_visible:'首页曝光',shop_entry:'入口点击'},
+    actions:{shop_month:'查看月单',shop_detail:'查看详情',shop_model:'查看 3D',shop_demo:'播放展示视频',shop_try:'试衣间试穿',
+      shop_body:'切换种族或体型',shop_save:'保存搭配',shop_import:'手动导入',shop_share:'复制链接或代码',shop_receive:'从分享应用搭配'},
+    note:home=>(home?'首页展示过半满 1 秒计曝光，每次进入最多一次。':'当前筛选不含首页曝光和点击。')+'操作按次，访客去重。复制成功不代表已发送。'
+  });
+}
+
+function anxCollectionPanelHtml(d, page) {
+  return anxActivityPanelHtml(d, page, {
+    key:'index:collection', title:'幻化图鉴', summary:'打开图鉴',
+    entry:{collection_entry:'首页入口点击'},
+    actions:{collection_item:'选择装备',collection_model:'加载 3D',collection_dye:'切换难度',collection_source:'查看来源',
+      collection_illusion_ready:'实装幻象',collection_illusion_switch:'切换幻象',collection_try:'试衣间试穿',collection_save:'保存搭配',
+      collection_share:'复制分享',collection_receive:'应用分享',collection_error:'预览失败'},
+    note:home=>(home?'':'不含首页点击。')+'打开计一次浏览。复制不代表已发送。'
+  });
 }
 
 function anxBannerPanelHtml(banners) {

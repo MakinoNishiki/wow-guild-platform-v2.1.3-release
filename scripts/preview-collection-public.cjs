@@ -1,0 +1,27 @@
+'use strict';
+// Local replica of the app + Caddy split. No credentials, tracking or API proxy.
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.join(__dirname,'..');
+const target=process.argv[3]||path.join(process.env.LOCALAPPDATA,'WoWButler/releases/req228/766c44dc56a1');
+const handle=require('../lib/collection/routes.cjs').createCollectionRoutes(root);
+const manifest=JSON.parse(fs.readFileSync(path.join(target,'release-inventory.json'),'utf8'));
+const match=new RegExp(fs.readFileSync(path.join(root,'scripts/resources/collection.caddy'),'utf8').match(/path_regexp wb_collection_assets (.+)/)[1].trim());
+const files=new Map();
+const shop=process.env.REQ228_BASE||path.join(process.env.LOCALAPPDATA,'WoWButler/preview/req231-expansion/candidate-4inhfv');
+for(const {url,source} of manifest.files){
+  assert(match.test('/collection/'+url),url);
+  files.set('/collection/'+url,path.join(source==='shop'?shop:path.join(target,'public'),url));
+}
+const type={'.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.glb':'model/gltf-binary','.json':'application/json','.bin':'application/octet-stream'};
+http.createServer((req,res)=>{
+  const url=req.url.split('?')[0];
+  if(url==='/')return res.writeHead(302,{Location:'/collection/'}).end();
+  if(url==='/api/track')return res.writeHead(204).end();
+  let file=files.get(url);
+  if(!file && handle(req,res,url))return;
+  if(/^\/(css\/main[.]css|js\/track[.]js|assets\/brand\/(wb-shield[.]svg|favicon-32[.]png)|js\/vendor\/three-r180\/[a-zA-Z.0-9-]+[.]js)$/.test(url))file=path.join(root,url);
+  if(!file || !fs.existsSync(file))return res.writeHead(404).end();
+  res.writeHead(200,{'Content-Type':type[path.extname(file)],'Content-Length':fs.statSync(file).size});
+  if(req.method==='HEAD')return res.end();
+  fs.createReadStream(file).pipe(res);
+}).listen(Number(process.argv[2]||55876),'127.0.0.1',()=>console.log('Ready',files.size));

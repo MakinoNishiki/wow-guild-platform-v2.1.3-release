@@ -3,13 +3,16 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {items}=require('./catalog.json');
+const looks=items.filter(row=>row.variants.some(v=>v.appearance&&v.source));
+const excluded=items.filter(row=>!looks.includes(row));
 const port=Number(process.argv[2])||55759;
 const full=port!==55758;
 const url='http://127.0.0.1:'+port+'/';
 const ready='#wardrobe[data-state="ready"]';
 const errors=[];
 const tab=(name)=>'[data-scope="'+name+'"]';
-const tile=(id)=>'[data-item="'+id+'"]';
+const tile=(id)=>'#tiles [data-item="'+id+'"]';
+const shown=p=>p.locator('#tiles .tile').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.item)));
 const dye=(n)=>'[data-source="'+n+'"]';
 const slot=name=>'select[data-slot="'+name+'"]';
 const value=(p,key)=>p.locator(key).inputValue();
@@ -37,29 +40,43 @@ function tally(p,name) {
 }
 async function browse(browser) {
   const p=await page(browser,1366,768);
-  assert.equal(await p.locator('.tile').count(),6);
+  assert.equal(looks.length,6);
+  assert.equal(excluded.length,7);
+  const served=await (await fetch(url+'catalog.json')).json();
+  assert.deepEqual(served.items.map(row=>row.id),looks.map(row=>row.id));
+  assert.deepEqual(await shown(p),looks.map(row=>row.id));
+  assert.deepEqual(await p.locator('[data-scope]').evaluateAll(nodes=>nodes.map(n=>n.dataset.scope)),['looks','illusions']);
+  assert.doesNotMatch(await text(p,'#library'),/全部掉落|件掉落/);
+  assert.deepEqual(await p.locator('#kind optgroup[label="按部位"] option').allTextContents(),
+    ['头部','肩部','背部','胸部','衬衣','战袍','腕部','手部','腰部','腿部','脚部','主手','副手']);
+  for(const [label,types] of Object.entries({
+    单手武器:['单手斧','单手锤','单手剑','匕首','拳套','战刃'],
+    双手武器:['双手斧','双手锤','双手剑','长柄武器','法杖'],
+    远程武器:['弓','弩','枪械','魔杖'],副手装备:['盾牌','副手物品']
+  }))assert.deepEqual(await p.locator('#kind optgroup[label="'+label+'"] option').allTextContents(),types);
+  // An archived boss drop without a wearable appearance must not surface through search either.
+  for(const row of excluded){
+    assert.equal(await p.locator('[data-item="'+row.id+'"]').count(),0);
+    for(const term of [row.name,String(row.id)]){
+      await p.fill('#search',term);
+      assert.deepEqual(await shown(p),[]);
+      assert(await p.isHidden('#detail'));
+    }
+  }
+  await p.fill('#search','');
   await fits(p);
   await p.waitForSelector('#model canvas');
   for(const action of ['in','out','reset']) await p.click('#model-actions [data-view='+action+']');
   await p.locator('#model canvas').press('ArrowLeft');
-  const first=p.locator('.tile').first();
+  const first=p.locator('#tiles .tile').first();
   await first.hover();await p.mouse.down();await p.mouse.up();await first.focus();
   assert(await first.evaluate(n=>n===document.activeElement));
   await p.click('#locate');
-  await p.click(tab('all'));
-  assert.equal(await p.locator('.tile').count(),items.length);
   let total=0;
-  for(const row of items) {
+  for(const row of looks) {
     await p.click(tile(row.id));
     assert.equal(await text(p,'#chosen'),row.name);
-    if(!row.variants.some(v=>v.source)) {
-      assert(await p.locator('#try').isHidden());
-      assert.match(await text(p,'#sources'),new RegExp(row.boss));
-      assert((await text(p,'#sub')).includes(String(row.id)));
-      if(!row.variants.length) assert((await text(p,'#sources')).includes('待核对'));
-      if(row.id===284159) assert(!(await text(p,'#sources')).includes('普通'));
-      continue;
-    }
+    assert.equal(await text(p,'#item-number'),'物品 ID '+row.id);
     for(const v of row.variants){
       await p.click(dye(v.source));
       assert.equal(await p.locator('.dye[aria-pressed=true]').innerText(),v.difficulty);
@@ -76,7 +93,8 @@ async function browse(browser) {
         assert.equal(await p.isHidden('#light'),cloth);
         if(!cloth)assert.equal(await p.getAttribute('#light','aria-pressed'),'true');
         assert.equal(await p.locator('#model canvas').count(),1);
-        assert((await text(p,'#model-note')).includes(cloth?'无自发光':'客户端光效贴图'));
+        const effect=cloth?'无自发光':row.slot==='手部'?'护手纹路微光':'客户端光效贴图';
+        assert((await text(p,'#model-note')).includes(effect));
       }
       else if(row.type.endsWith('剑')) await p.waitForSelector('#model canvas');
       else await p.waitForSelector('#portrait:visible');
@@ -89,14 +107,21 @@ async function browse(browser) {
   assert.equal(await text(p,'#chosen'),'圣洁骑士的凰刃');
   assert.equal(await text(p,'.dye[aria-pressed=true]'),'史诗');
   await p.fill('#search','陨落之王萨哈达尔');
-  assert.equal(await p.locator('.tile').count(),1);
+  assert.equal(await p.locator('#tiles .tile').count(),1);
+  const priorEmpty=await tally(p,'搜索无结果');
   await p.fill('#search','<img onerror=alert(1)>');
   assert(await p.isVisible('#empty'));assert(await p.isHidden('#detail'));
   await p.click('#clear');
-  assert.equal(await tally(p,'搜索无结果'),1);
+  assert.equal(await tally(p,'搜索无结果'),priorEmpty+1);
   await p.selectOption('#kind','护甲');
   assert.equal(await tally(p,'切换分类'),1);
-  assert.equal(await p.locator('.tile').count(),4);
+  assert.equal(await p.locator('#tiles .tile').count(),4);
+  for(const [kind,ids] of Object.entries({
+    武器:[280799,281056],主手:[280799,281056],副手:[281056],单手剑:[281056],双手剑:[280799],腿部:[281235]
+  })){
+    await p.selectOption('#kind',kind);
+    assert.deepEqual(await shown(p),ids);
+  }
   await p.click('#reset');await p.click(tab('looks'));
   await p.click('#locate');
   await p.click(tile(281238));
@@ -107,7 +132,7 @@ async function browse(browser) {
   await close(p);
   assert.equal(await tally(p,'预览失败'),0);
   await p.close();
-  console.log('OK 1366x768 | 13 items, 24 variant links, 28 shared references, search, filters, camera, blocked gloves');
+  console.log('OK 1366x768 | 6 appearances, 7 non-wearables excluded, 24 variant links, 28 shared references, 13 slots, weapon types, camera, blocked gloves');
 }
 async function variants(browser){
   const p=await page(browser,1280,800);
@@ -188,20 +213,20 @@ async function mix(browser){
 async function small(browser) {
   const p=await page(browser,390,720);
   await fits(p);
-  await p.click(tab('all'));
-  await p.locator(tile(284159)).scrollIntoViewIfNeeded();
+  await p.locator(tile(281235)).scrollIntoViewIfNeeded();
   const y=await p.evaluate(()=>scrollY);
-  await p.click(tile(284159));await fits(p);
-  assert.match(await text(p,'#sources'),/史诗/);
+  await p.click(tile(281235));await fits(p);
+  assert.equal(await text(p,'#chosen'),'虚空编织者护腿');
+  assert.equal(await text(p,'#item-number'),'物品 ID 281235');
   await p.click('#back');await p.waitForSelector('#tiles');
   await p.waitForFunction(n=>Math.abs(scrollY-n)<5,y);
-  assert.equal(await p.locator('.tile').count(),13);
+  assert.equal(await p.locator('#tiles .tile').count(),6);
   await p.selectOption('#kind','护甲');
   await p.click(tile(281239));await p.click('.dye:last-child');
   await p.click('#try');await waitReady(p);await close(p);await p.goBack();
   await p.waitForSelector('#gallery');
   assert.equal(await value(p,'#kind'),'护甲');
-  assert.equal(await p.locator('.tile').count(),4);
+  assert.equal(await p.locator('#tiles .tile').count(),4);
   await p.close();
   console.log('OK mobile | armour try-on and list return, category & scroll retained');
 }

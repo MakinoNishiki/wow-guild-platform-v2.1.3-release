@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 图鉴本机预览 20261217.3 -->
+<!-- 图鉴本机预览 20261219.250 -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -7,11 +7,14 @@
   <meta name="robots" content="noindex,nofollow">
   <title>幻化图鉴 · 魔兽管家</title>
   <link rel="icon" href="/assets/brand/favicon-32.png">
-  <link rel="stylesheet" href="/css/main.css?v=20261217.3">
-  <link rel="stylesheet" href="/shop.css?v=20261217.3">
-  <link rel="stylesheet" href="/wardrobe/room.css?v=20261217.3">
-  <link rel="stylesheet" href="collection.css?v=20261217.3">
-  <script type="module" src="collection.js?v=20261217.3"></script>
+  <link rel="stylesheet" href="/css/main.css?v=20261219.250">
+  <link rel="stylesheet" href="shop.css?v=20261219.250">
+  <link rel="stylesheet" href="wardrobe/room.css?v=20261219.250">
+  <link rel="stylesheet" href="collection.css?v=20261219.250">
+  <link rel="stylesheet" href="wardrobe-search.css?v=20261219.250">
+  <link rel="stylesheet" href="illusion-panel.css?v=20261219.250">
+  <!-- public-analytics -->
+  <script type="module" src="collection.js?v=20261219.250"></script>
 </head>
 <body class="collection">
   <header class="mast">
@@ -22,7 +25,7 @@
     </div>
   </header>
   <main class="wrap" id="main">
-    <div id="notice" role="status">正在读取副本手册…</div>
+    <div id="notice" role="status">正在读取幻化图鉴…</div>
     <div id="library" hidden>
       <section class="raid">
         <div class="raid-text">
@@ -32,32 +35,84 @@
         </div>
       </section>
       <div class="workspace">
-        <section id="gallery" aria-label="掉落清单">
-          <div class="switcher" role="group" aria-label="浏览范围">
-            <button data-scope="looks" aria-pressed="true">幻化外观 <span></span></button>
-            <button data-scope="all" aria-pressed="false">全部掉落 <span></span></button>
+        <section id="gallery" aria-label="幻化图鉴">
+          <div class="switcher" role="group" aria-label="图鉴分类">
+            <button data-scope="looks" aria-pressed="true">装备外观</button>
+            <button data-scope="illusions" aria-pressed="false">武器幻象</button>
+            <span id="fx-summary" hidden></span>
           </div>
+          <p id="catalog-notice" role="status" hidden></p>
+          <section id="enchant" aria-label="武器附魔实装预览" hidden>
+            <div class="fx-picker">
+              <h2>实装预览</h2>
+              <div id="fx-choices" role="group" aria-label="选择附魔幻象"></div>
+            </div>
+            <div class="fx-display">
+              <div class="fx-stage">
+                <div id="fx-scene"></div>
+                <div class="fx-weapon">
+                  <h2>汉娜之刃</h2>
+                  <small>双手剑 · 物品 ID 2801</small>
+                </div>
+                <div id="fx-camera" class="fx-control" role="group" aria-label="调整视角">
+                  <button id="fx-in" aria-label="放大">＋</button>
+                  <button id="fx-out" aria-label="缩小">−</button>
+                  <button id="fx-reset">复位</button>
+                </div>
+                <div class="fx-status">
+                  <span id="fx-notice" role="status"></span>
+                  <button id="fx-retry" class="btn btn-secondary" hidden>重新加载</button>
+                </div>
+                <span class="fx-hint">拖动旋转 · 滚轮缩放</span>
+              </div>
+              <div class="fx-caption">
+                <div aria-live="polite"><h3 id="fx-name"></h3><small id="fx-origin"></small></div>
+                <div class="fx-control">
+                  <button id="fx-pause" aria-pressed="false">暂停</button>
+                  <button id="fx-toggle" aria-pressed="true">附魔开</button>
+                </div>
+              </div>
+            </div>
+          </section>
           <div class="tools">
+            <h2 id="fx-heading" hidden>幻象图鉴 <small></small></h2>
             <label class="find">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-              <input type="search" id="search" aria-label="搜索名称、部位或编号" placeholder="搜索名称、部位或编号" autocomplete="off" maxlength="60">
+              <input type="search" id="search" aria-label="搜索名称、部位或物品 ID" placeholder="搜索名称、部位或物品 ID" autocomplete="off" maxlength="60">
             </label>
-            <select id="kind" aria-label="分类"></select>
+            <select id="kind" aria-label="部位与武器类型"></select>
+            <select id="fx-source" aria-label="筛选幻象来源或实装预览" hidden></select>
             <button class="link" id="reset" disabled>重置</button>
           </div>
           <div class="tiles" id="tiles"></div>
+          <section id="closet" hidden aria-label="商栈试穿">
+            <h2></h2><p class="closet-note"></p>
+            <div id="closet-rows"></div>
+            <button class="btn btn-secondary" id="more-gear">查看更多</button>
+          </section>
+          <div id="illusions" hidden></div>
+          <div id="fx-pages" role="group" aria-label="幻象翻页" hidden>
+            <button id="fx-prev" aria-label="上一页">‹</button>
+            <span id="fx-page" aria-live="polite"></span>
+            <button id="fx-next" aria-label="下一页">›</button>
+          </div>
           <div class="empty-note" id="empty" hidden>
-            <h2>没有符合条件的物品</h2>
-            <p>试试只输入名称里的两三个字，或切换到全部掉落。</p>
-            <button class="btn btn-secondary" id="clear">查看全部掉落</button>
+            <h2>没有符合条件的外观</h2>
+            <p>试试名称中的两三个字，或清除筛选。</p>
+            <button class="btn btn-secondary" id="clear">清除筛选</button>
           </div>
           <p class="sr-only" id="count" aria-live="polite"></p>
         </section>
         <section id="detail" tabindex="-1" aria-label="当前物品" hidden>
-          <button id="back" class="link">← 返回清单</button>
+          <div class="detail-nav">
+            <button id="back" class="btn btn-secondary" type="button">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+              返回清单
+            </button>
+          </div>
           <div class="detail-head">
             <img id="detail-icon" width="44" height="44" alt="">
-            <div><h2 id="chosen" aria-live="polite"></h2><small id="sub"></small></div>
+            <div><h2 id="chosen" aria-live="polite"></h2><small id="sub"></small><small id="item-number"></small></div>
           </div>
           <div class="stage" id="stage">
             <img id="portrait" alt="" hidden>
@@ -74,7 +129,7 @@
             <p id="reason" hidden></p>
             <div class="detail-actions">
               <button class="btn btn-primary" id="try">角色试穿</button>
-              <button class="btn btn-secondary" id="locate" aria-controls="sources" aria-expanded="false">掉落来源</button>
+              <button class="btn btn-secondary" id="locate" aria-controls="sources" aria-expanded="false">获取来源</button>
             </div>
             <p id="message" role="alert" hidden></p>
             <div id="sources" hidden></div>
@@ -85,7 +140,7 @@
   </main>
   <footer class="wrap">
     <p id="footnote"></p>
-    <details><summary>本次体验统计</summary><p>仅在当前页面计数，刷新后清空。</p><dl id="events"></dl></details>
+    <!-- preview-only --><details><summary>本次体验统计</summary><p>仅在当前页面计数，刷新后清空。</p><dl id="events"></dl></details><!-- /preview-only -->
   </footer>
 </body>
 </html>

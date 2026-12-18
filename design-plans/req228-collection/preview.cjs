@@ -1,15 +1,35 @@
 'use strict';
 // Dedicated loopback origin. Only read public preview files, never site APIs or credentials.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const {Worker,isMainThread,parentPort}=require('node:worker_threads');
+if(!isMainThread){
+  // Only this fixed set can be loaded. No client paths or IDs come from the request.
+  require('./illusion-input.cjs').loadIllusions().then(result=>parentPort.postMessage(JSON.stringify(result)));
+  return;
+}
+let packRequest;
+function illusionPack(){
+  if(!packRequest)packRequest=new Promise((resolve,reject)=>{
+    const worker=new Worker(__filename);
+    const timer=setTimeout(()=>{worker.terminate();reject(Error('Client read timeout'))},60000);
+    worker.once('message',body=>{clearTimeout(timer);resolve(body);worker.terminate()});
+    worker.once('error',reject);
+    worker.once('exit',()=>{clearTimeout(timer);reject(Error('Client read stopped'))});
+  }).catch(error=>{packRequest=null;throw error});
+  return packRequest;
+}
 const repo=path.resolve(__dirname,'../..');
 const build='12.1.7.71423';
 const local=path.join(process.env.LOCALAPPDATA,'WoWButler','preview');
 const pack=path.join(local,'req228',build);
 const port=Number(process.argv[2]||55759);
-const enhanced=port!==55758;
+const enhanced=require.main!==module||port!==55758;
 const base=process.env.REQ228_BASE||path.join(local,'req231-expansion','candidate-4inhfv');
 const files=new Map();
-for(const f of ['index.html','collection.css','collection.js']) files.set('/'+f,path.join(__dirname,f));
+for(const f of ['index.html','collection.css','collection.js','wardrobe-search.js','wardrobe-search.css','illusions.json',
+  'illusion-panel.js','illusion-panel.css','illusion-viewer.js']) {
+  files.set('/'+f,path.join(__dirname,f));
+}
 files.set('/',files.get('/index.html'));
 for(const f of ['css/main.css','assets/brand/wb-shield.svg','assets/brand/favicon-32.png',
   ...['three.module','three.core','GLTFLoader','OrbitControls','BufferGeometryUtils'].map(n=>'js/vendor/three-r180/'+n+'.js')]) {
@@ -34,6 +54,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
   '.png':'image/png','.svg':'image/svg+xml','.bin':'application/octet-stream'};
 function resolve(url) {
   if(files.has(url)) return files.get(url);
+  if(/^\/illusions\/\d+\.webp$/.test(url))return path.join(pack,'illusions',path.basename(url));
   if(enhanced&&/^\/models\/\d{7}-(?:(?:lit|plain)\.jpg|motion\.webp)$/.test(url))return path.join(pack,'fx',path.basename(url));
   if(enhanced&&/^\/wardrobe\/assets\/effects\/(?:\d+-\d+\.json|t-\d+\.webp)$/.test(url)){
     const f=path.join(pack,'fx',path.basename(url));
@@ -50,11 +71,20 @@ const indexes=new Map();
 function index(file) {
   const src=file.startsWith('/')?resolve(file):path.join(pack,file),stamp=fs.statSync(src,{throwIfNoEntry:false})?.mtimeMs;
   if(!stamp) return null;
-  if(indexes.get(src)?.stamp!==stamp) indexes.set(src,{stamp,data:JSON.parse(fs.readFileSync(src,'utf8'))});
+  if(indexes.get(src)?.stamp!==stamp) {
+    const data=JSON.parse(fs.readFileSync(src,'utf8'));
+    if(file==='/wardrobe/effects/index.json'&&data.build===build){
+      // The archived pack predates the zhCN ItemSparse correction.
+      const eye=data.hands.find(hand=>hand.id===190710);
+      if(eye)eye.name='观察者的笼中之眼';
+    }
+    indexes.set(src,{stamp,data});
+  }
   return indexes.get(src).data;
 }
 function effectsIndex(){
   const original=index('/wardrobe/effects/index.json');
+  if(!enhanced)return original;
   const fx=index('fx/index.json');
   if(original?.build!==build||fx&&fx.build!==build) throw Error('Resource version mismatch');
   const raid={},catalog=JSON.parse(fs.readFileSync(path.join(__dirname,'catalog.json'),'utf8'));
@@ -67,6 +97,8 @@ function effectsIndex(){
 }
 function catalog() {
   const data=JSON.parse(fs.readFileSync(path.join(__dirname,'catalog.json'),'utf8'));
+  // The source journal still covers the boss. The gallery exposes appearances only.
+  data.items=data.items.filter(row=>row.variants.some(v=>v.appearance&&v.source));
   if(enhanced)data.enhanced=true;
   const wardrobe=index('/wardrobe/index.json'),effects=index('/wardrobe/effects/index.json');
   const fits=new Set(wardrobe?.build===build?wardrobe.offers.map(o=>o.id):[]);
@@ -86,7 +118,27 @@ function catalog() {
       }
     }
   }
+  // Local rendering keys in saved outfits are not client Item IDs. Build the
+  // mapping from the item, never from its parent set or an offset calculation.
+  const raidIds=new Map(data.items.flatMap(row=>row.variants.map(v=>[v.key,row.id])));
+  const pieces=new Set(wardrobe?.offers.flatMap(o=>o.items));
+  data.wardrobeItems=[];
+  if(wardrobe?.build===build && effects?.build===build){
+    for(const piece of [...Array.from(pieces,id=>wardrobe.items[id]),...effects.hands]){
+      const {id:key,name,slot,inv,type,bodies}=piece;
+      const id=raidIds.get(key)??key;
+      if(!Number.isSafeInteger(id)||id<=0||id>=1000000)throw Error('Unmapped wardrobe item');
+      const entry={key,id,name,slot,inv,type};
+      if(bodies&&bodies.length<wardrobe.characters.length)entry.bodies=bodies;
+      data.wardrobeItems.push(entry);
+    }
+  }
   return data;
+}
+// Keep the release packer and the reviewed loopback preview on the same resource graph.
+if(require.main!==module){
+  module.exports={resolve,catalog,effectsIndex,illusionPack};
+  return;
 }
 http.createServer((req,res)=>{
   if(!['GET','HEAD'].includes(req.method)||req.headers.host!=='127.0.0.1:'+port) return res.writeHead(404).end();
@@ -94,7 +146,17 @@ http.createServer((req,res)=>{
   const mime=types[path.extname(url||'')]||types['.html'];
   const headers={'Content-Type':mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
     'Content-Security-Policy':"default-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"};
-  if(url==='/catalog.json'||enhanced&&url==='/wardrobe/effects/index.json') {
+  if(enhanced&&url==='/illusion-preview.json'){
+    if((req.headers.origin&&req.headers.origin!=='http://'+req.headers.host)||
+      (req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return res.writeHead(403).end();
+    headers['Cross-Origin-Resource-Policy']='same-origin';
+    illusionPack().then(body=>res.writeHead(200,headers).end(body)).catch(error=>{
+      console.error('Illusion preview:',error.message);
+      res.writeHead(503,headers).end('{}');
+    });
+    return;
+  }
+  if(url==='/catalog.json'||url==='/wardrobe/effects/index.json') {
     try {const body=JSON.stringify(url==='/catalog.json'?catalog():effectsIndex());return res.writeHead(200,headers).end(body)}
     catch(e) {console.error(e.message);return res.writeHead(503).end()}
   }

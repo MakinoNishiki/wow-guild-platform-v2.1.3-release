@@ -413,6 +413,14 @@ const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join"
   "raid_review_entry", "raid_review_loaded", "raid_review_fight", "raid_review_copy",
   "shop_visible", "shop_entry", "shop_month", "shop_detail", "shop_model", "shop_demo",
   "shop_try", "shop_body", "shop_save", "shop_share", "shop_receive", "shop_import",
+  "collection_entry", "collection_scope", "collection_filter", "collection_search",
+  "collection_empty", "collection_item", "collection_dye", "collection_model",
+  "collection_source", "collection_light", "collection_illusion", "collection_illusion_ready",
+  "collection_illusion_switch", "collection_illusion_compare", "collection_illusion_pause", "collection_illusion_page",
+  "collection_illusion_filter", "collection_slot_search", "collection_slot_empty", "collection_slot_pick",
+  "collection_try", "collection_body", "collection_save", "collection_share",
+  "collection_import", "collection_receive", "collection_outfit", "collection_retry",
+  "collection_error",
   "calendar_open", "calendar_month",
   "wow_token_open", "wow_token_market", "wow_token_period", "wow_token_card_market", "wow_token_source"];
 const TRACK_PAGE_RE = /^(decor|data|index:[a-z-]+)$/; // 任务书 #58-WP2-3：index 页签 key 放行连字符（修复 index:decor-plan PV 被吞）
@@ -1672,6 +1680,7 @@ const handlePortal = createPortalRoutes({
   root:process.env.WB_PORTAL_RESOURCE_ROOT || process.env.WB_RESOURCE_ROOT || '',legacyRoot:process.env.WB_RESOURCE_LEGACY_ROOT || '',
 });
 const handleTradingPost = require('./lib/trading-post/routes.cjs').createTradingPostRoutes({root:ROOT});
+const handleCollection = require('./lib/collection/routes.cjs').createCollectionRoutes(ROOT);
 const handleBlueNews = require('./lib/blue-news/routes.cjs')({
   auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody,signingKey:getServiceRoleKey,origin:searchOrigin,
 });
@@ -1789,6 +1798,7 @@ const server = http.createServer(async (req, res) => {
   if (await handleResources(req, res, corsHeaders, urlPath)) return;
   if (await handlePortal(req, res, corsHeaders, urlPath)) return;
   if (handleTradingPost(req, res, urlPath)) return;
+  if (handleCollection(req, res, urlPath)) return;
   if (await handleBlueNews(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingSupplies(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingCommunity(req, res, corsHeaders, urlPath)) return;
@@ -1915,6 +1925,10 @@ const server = http.createServer(async (req, res) => {
             props = {market, hours};
           }
         }
+        if (body.event.startsWith('collection_')) {
+          if (body.page !== (body.event === 'collection_entry' ? 'index:home' : 'index:collection')) return;
+          props = {};
+        } else if (body.page === 'index:collection' && body.event !== 'page_view') return;
         if (body.event.startsWith('shop_')) {
           const home = body.event === 'shop_visible' || body.event === 'shop_entry';
           if (body.page !== (home ? 'index:home' : 'index:trading-post')) return;

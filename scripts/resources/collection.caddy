@@ -1,0 +1,30 @@
+# WB_COLLECTION_766c44dc56a1
+@wb_collection_transfer {
+    method GET
+    path_regexp wb_collection_transfer ^/collection/(.*[.](json|js|css|glb|bin|html))?$
+    not header Range *
+}
+encode @wb_collection_transfer gzip {
+    match {
+        status 200
+    }
+}
+@wb_collection_assets {
+    method GET HEAD
+    path_regexp wb_collection_assets ^/collection/((catalog|illusions|illusion-preview)[.]json|8280897[.]webp|icons/[0-9]+[.]webp|illusions/[0-9]+[.]webp|models/[0-9]+([.](glb|jpg)|-(lit|plain)[.]jpg|-motion[.]webp)|wardrobe/((effects/)?index[.]json|motion/[0-9]+-[01][.]bin|assets/([0-9]+-[01](-[0-9]+)?[.]glb|(custom/|effects/)?t-[0-9]+[.]webp|custom/[0-9]+-[01][.](json|glb)|effects/[0-9]+-[0-9]+[.]json)))$
+}
+handle @wb_collection_assets {
+    uri strip_prefix /collection
+    root * /srv/wowbutler-resources/collection-766c44dc56a1/public
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+    @wb_collection_files not path *.json
+    header @wb_collection_files Cache-Control "public, max-age=300, must-revalidate"
+    @wb_collection_json path *.json
+    header @wb_collection_json Cache-Control "no-store"
+    @wb_collection_glb path *.glb
+    header @wb_collection_glb Content-Type model/gltf-binary
+    file_server
+}

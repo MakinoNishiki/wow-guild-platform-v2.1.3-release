@@ -9,6 +9,7 @@ const {execFileSync}=require('node:child_process');
 const {chromium}=require('playwright');
 const {out,guard}=require('./build-models.cjs');
 const origin='http://127.0.0.1:'+(Number(process.argv[2])||55759);
+const checkOnly=process.argv.includes('--check');
 async function run(){
   const dest=path.join(out,'fx');
   guard(dest);
@@ -39,24 +40,27 @@ async function run(){
         ctx.drawImage(host.querySelector('canvas'),0,0,640,360);
         return ctx.getImageData(0,0,640,360).data;
       }
-      window.poster=async({row,v})=>{
+      window.poster=async({row,v,checkOnly})=>{
         const ctrl=new AbortController();
         try {
           const stage=await (v.glb?createViewer:garment)({host,itemId:v.key,metadata:row,
             capture:true,signal:ctrl.signal,onError:()=>{throw Error('Lost WebGL')}});
           if(stage.missing||Boolean(stage.layers)===v.cloth)throw Error('Unexpected effect layers '+v.key);
-          const changes=[];let best=-1,jpeg,time;
-          for(const t of [.12,.68,1.2,1.84,2.48,3.14]){
+          const changes=[],contrast=[];let best=-1,jpeg,time;
+          // Include the glove pulse minimum (1667 ms) and its first, brightest frame.
+          for(const t of [.12,.68,1.2,1.84,2.48,3.14,0,1.667]){
             const off=sample(stage,t,false),on=sample(stage,t,true);
-            let count=0,energy=0;
+            let count=0,visible=0,energy=0;
             for(let i=0;i<on.length;i+=4){
               const d=Math.max(Math.abs(off[i]-on[i]),Math.abs(off[i+1]-on[i+1]),Math.abs(off[i+2]-on[i+2]));
               if(d>=6)count++;
+              if(d>=24)visible++;
               energy+=d;
             }
-            changes.push(count);
+            changes.push(count);contrast.push(visible);
             if(energy>best){best=energy;time=t;jpeg=canvas.toDataURL('image/jpeg',.96).split(',')[1]}
           }
+          if(checkOnly)return {changes,contrast,time};
           sample(stage,time,false);
           const plain=canvas.toDataURL('image/jpeg',.96).split(',')[1];
           // Capture a gentle back-and-forth scrub, so there is no jump when
@@ -70,7 +74,7 @@ async function run(){
             ctx.drawImage(host.querySelector('canvas'),0,0,640,360);
             loop.push(canvas.toDataURL('image/jpeg',.94).split(',')[1]);
           }
-          return {jpeg,plain,loop,changes,time};
+          return {jpeg,plain,loop,changes,contrast,time};
         }finally{ctrl.abort()}
       };
       return items.flatMap(row=>row.variants.filter(v=>v.key).map(v=>({row,v})));
@@ -78,11 +82,12 @@ async function run(){
     assert.equal(inputs.length,24);
     const frames=[],seen=new Set();
     for(const input of inputs){
-      const {jpeg,plain,loop,changes,time}=await page.evaluate(input=>window.poster(input),input);
+      const {jpeg,plain,loop,changes,contrast,time}=await page.evaluate(input=>window.poster(input),{...input,checkOnly});
       const {key,difficulty}=input.v;
-      console.log(key,input.row.name,difficulty,changes.join(','),time);
-      // Pulsing layers can be below the threshold at the dim end of the track.
-      assert(jpeg&&(input.v.cloth?Math.max(...changes)===0:Math.max(...changes)>0),'Incorrect glow '+key);
+      console.log(key,input.row.name,difficulty,changes.join(','),contrast.join(','),time);
+      // A single changed pixel at the brightest instant must not pass.
+      assert(input.v.cloth?Math.max(...changes)===0:Math.min(...contrast)>=64,'Incorrect glow '+key);
+      if(checkOnly)continue;
       const bytes=Buffer.from(jpeg,'base64');
       const sha=createHash('sha256').update(bytes).digest('hex');
       assert(!seen.has(sha),'Repeated poster '+key);
@@ -91,9 +96,10 @@ async function run(){
         '-loop','0','-f','webp','pipe:1'],{windowsHide:true,maxBuffer:8<<20,
         input:Buffer.concat([...loop,...loop.slice(1,-1).reverse()].map(b=>Buffer.from(b,'base64')))});
       assert(movie.includes('ANIM')&&movie.includes('ANMF'),'Static movie '+key);
-      seen.add(sha);frames.push({key,bytes,plain:Buffer.from(plain,'base64'),movie,changes,time,sha});
+      seen.add(sha);frames.push({key,bytes,plain:Buffer.from(plain,'base64'),movie,changes,contrast,time,sha});
     }
     assert.deepEqual(errors,[]);
+    if(checkOnly)return;
     for(const {key,bytes,plain,movie} of frames){
       fs.writeFileSync(path.join(dest,key+'-lit.jpg'),bytes);
       fs.writeFileSync(path.join(dest,key+'-plain.jpg'),plain);

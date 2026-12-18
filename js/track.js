@@ -31,6 +31,7 @@
   // ---- page 推导：按外壳 pathname ----
   function derivePage() {
     var p = location.pathname || "";
+    if (p.startsWith("/collection/")) return "index:collection";
     if (p.startsWith("/trading-post/")) return "index:trading-post";
     if (p.startsWith("/blue-news/")) return "index:blue-news";
     if (p.indexOf("decor.html") !== -1) return "decor";
@@ -128,6 +129,11 @@
     // 由包装器按实际落地页签上报（#/home 首条即 index:home，不再虚报 index:dashboard）；
     // decor/data 壳（含 WP3 重定向壳）无 switchPage，维持 boot 自动 PV（旧口径 decor/data 不断）
     var p = derivePage();
+    var entry = document.getElementById?.('homeCollectionLink');
+    if (entry) entry.addEventListener('click', function (e) {
+      if (!e.defaultPrevented && entry.getAttribute('href') === '/collection/' &&
+          (currentPage || derivePage()) === 'index:home') window.WBTrack?.event('collection_entry');
+    });
     if (p === "decor" || p === "data" || p === "index:blue-news") reportPageView();
   }
 

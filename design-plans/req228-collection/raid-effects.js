@@ -51,6 +51,18 @@ const reflection=[
   'outgoingLight *= mix(vec3(1.),clamp(metal*2.,vec3(.64),vec3(1.6)),.58*lacquer);'
 ].join('\n');
 
+// These hand trims carry their own dark, RGB intensity mask. The ordinary
+// variant has 95% of texels at <=12/255. Decoding it like a sword's colour
+// texture leaves almost no visible difference at thumbnail size. Keep the
+// original hue and timing, suppress compression noise near black and roll
+// off the gain at bright texels. No light is added outside the trim.
+const trimEmission=`
+  vec3 trim = texture2D(raidTrim,vMapUv).rgb;
+  float peak = max(trim.r,max(trim.g,trim.b));
+  float gain = 10.0 / (1.0 + 9.0 * peak * raidPulse);
+  totalEmissiveRadiance += raidPower * raidPulse * trim * smoothstep(.008,.032,peak) * gain;
+`;
+
 // Modify a material only for the current selection. Do not detach a mesh or
 // transform it twice. This preserves skin weights, rigid hooks and hand poses.
 function decorate(material,maps,power,pulse,restore){
@@ -65,6 +77,7 @@ function decorate(material,maps,power,pulse,restore){
     Object.assign(shader.uniforms,{raidPower:power,raidPulse:pulse});
     shader.fragmentShader=glue+'\nuniform float raidPower,raidPulse;\n'+shader.fragmentShader
       .replace('#include <emissivemap_fragment>',['#include <emissivemap_fragment>',
+        maps.raidTrim?trimEmission:'',
         maps.raidEmission?'totalEmissiveRadiance += raidPower*raidPulse*texture2D(raidEmission,vMapUv).rgb;':''
       ].join('\n'))
       .replace('#include <opaque_fragment>',(maps.raidEnv?reflection+'\n':'')+'#include <opaque_fragment>');
@@ -110,7 +123,10 @@ export async function makeEffects(character,entries,refs,load,signal,context){
         const mat=raid[id]?.material;
         if(!mat)return;
         const maps={},pulse={value:1};
-        if(mat.emissive) maps.raidEmission=get(mat.emissive,false);
+        if(mat.emissive){
+          if(raid[id].slot==='手部') maps.raidTrim=get(mat.emissive,true);
+          else maps.raidEmission=get(mat.emissive,false);
+        }
         if(mat.env) maps.raidEnv=get(mat.env,true);
         tracks.push({pulse,alpha:mat.alpha});
         context.mounts[i].traverse(o=>paint(o,maps,pulse));

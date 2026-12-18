@@ -1,4 +1,5 @@
 // Only the current selection is shared. No saved names, other looks or account data.
+const publicLook=['/trading-post/','/collection/'].some(path=>location.pathname.startsWith(path));
 import {exportGame,importGame} from './game.js?v=20261216.240';
 // The first ten positions are in existing WB1 shares and local saves.
 const originalSlots=10;
@@ -43,7 +44,7 @@ export function setupLooks(panel,{snapshot,inspect,apply,checkGame,title,notify,
     <small>仅保存在当前浏览器，清除站点数据会移除记录。</small>
     <h3>分享给朋友</h3>
     <div class="wr-buttons"><button data-share="link">复制链接</button><button data-share="code">复制搭配码</button><button data-share="game">游戏代码</button></div>
-    <small>${location.pathname.startsWith('/trading-post/')?'分享链接可直接打开这套搭配。':'链接仅限本机预览。'}搭配码包含外貌和穿搭，可在试衣间粘贴。</small>
+    <small>${publicLook?'分享链接可直接打开这套搭配。':'链接仅限本机预览。'}搭配码包含外貌和穿搭，可在试衣间粘贴。</small>
     <div class="wr-output" hidden><label><span></span><textarea rows="3" readonly></textarea></label><small></small></div>
     <h3>导入搭配</h3>
     <textarea data-input rows="2" maxlength="4096" placeholder="粘贴搭配码、链接或游戏自定义套装代码" aria-label="导入内容"></textarea>
@@ -124,7 +125,7 @@ export function setupLooks(panel,{snapshot,inspect,apply,checkGame,title,notify,
         const url=new URL(location.href);
         url.search='';
         url.hash=url.hash.split('?')[0]+'?look='+value;
-        value=url.href;what=location.pathname.startsWith('/trading-post/')?'分享链接':'本机链接';
+        value=url.href;what=publicLook?'分享链接':'本机链接';
       }
     }
     copied.value=value;box.querySelector('span').textContent=what;
