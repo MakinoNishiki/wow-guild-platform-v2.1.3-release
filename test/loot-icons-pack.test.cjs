@@ -18,7 +18,8 @@ test('定时检查核对实际文件，图标编号正确但文件被替换也�
   const rows=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'))).files.map(f=>({icon_id:f.id}));
   let corrupt=false;
   const request=async url=>{
-    const id=Number(url.match(/\/([0-9]+)\.jpg$/)[1]);
+    assert.equal(new URL(url).search,'?v=f57853ef4e18');
+    const id=Number(new URL(url).pathname.match(/\/([0-9]+)\.jpg$/)[1]);
     const data=fs.readFileSync(path.join(dir,id+'.png'));
     if(corrupt && id===7431122)data[32]^=1;
     return new Response(data,{headers:{'Content-Type':'image/png'}});
@@ -218,7 +219,7 @@ test('独立重启后，Chrome 从 .jpg URL 解码全部原生 PNG', {
     const count=await p.evaluate(async ids=>{
       const images=ids.map(id=>{
         const image=new Image();
-        image.src='/assets/icons/items/'+id+'.jpg';
+        image.src='/assets/icons/items/'+id+'.jpg?v=f57853ef4e18';
         return image;
       });
       await Promise.all(images.map(i=>i.decode()));

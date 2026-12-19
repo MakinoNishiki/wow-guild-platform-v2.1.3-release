@@ -12,7 +12,7 @@ async function service(t,options={}){
 test('前台装备图标走本站同一入口，非法标识不生成外链',()=>{
  const context={window:{}};vm.runInNewContext(fs.readFileSync(require.resolve('../js/lootTaxonomy.js'),'utf8'),context);
  const url=context.window.LootTaxonomy.lootIconUrl;
- assert.equal(url(7502390),'/assets/icons/items/7502390.jpg');
+ assert.equal(url(7502390),'/assets/icons/items/7502390.jpg?v=f57853ef4e18');
  assert.equal(url(null,'INV_Sword_01'),'/assets/icons/items/inv_sword_01.jpg');
  assert.equal(url(null,'../../secret'),'');
 });

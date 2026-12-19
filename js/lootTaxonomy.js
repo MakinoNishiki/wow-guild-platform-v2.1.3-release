@@ -154,7 +154,10 @@ window.LootTaxonomy = (function () {
     const id = String(iconId ?? '');
     const name=String(iconName??'');
     const asset = /^[1-9][0-9]{0,11}$/.test(id) ? id : /^(?:[1-9][0-9]{0,11}|(?=[a-z0-9_]*[a-z_])[a-z0-9_]{1,128})$/i.test(name) ? name : '';
-    return asset ? '/assets/icons/items/' + String(asset).toLowerCase() + '.jpg' : '';
+    // The previous 56px JPEG URLs are immutable on the CDN for up to one year.
+    // Change the numeric URL when the reviewed client pack changes.
+    const version = /^[1-9][0-9]{0,11}$/.test(asset) ? '?v=f57853ef4e18' : '';
+    return asset ? '/assets/icons/items/' + String(asset).toLowerCase() + '.jpg' + version : '';
   }
 
   return {

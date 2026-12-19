@@ -122,7 +122,7 @@ async function checkHistory(page){
         t.innerHTML=DPLootDrop.renderItemCard(row);
         return [t.content.querySelector('.dp-item-name').textContent,t.content.querySelector('.dp-item-icon')?.getAttribute('src')];
       }),pool);
-      assert.deepEqual(result,pool.map(row=>[row.item_name,'/assets/icons/items/'+row.icon_id+'.jpg']));
+      assert.deepEqual(result,pool.map(row=>[row.item_name,'/assets/icons/items/'+row.icon_id+'.jpg?v=f57853ef4e18']));
     }
     await checkHistory(page);
     assert.deepEqual(errors,[]);

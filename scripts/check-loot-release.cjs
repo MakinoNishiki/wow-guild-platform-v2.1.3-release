@@ -171,7 +171,7 @@ async function checkImages(rows,request=fetch){
   async function worker(){
     while(cursor<ids.length){
       const id=ids[cursor++];
-      const res=await request('https://wow.ddctl.com/assets/icons/items/'+id+'.jpg',
+      const res=await request('https://wow.ddctl.com/assets/icons/items/'+id+'.jpg?v=f57853ef4e18',
         {redirect:'error',signal:AbortSignal.timeout(15000)});
       if(!res.ok || res.headers.get('content-type')?.split(';')[0]!=='image/png')
         throw Error('图标 '+id+' 返回异常 '+res.status);
