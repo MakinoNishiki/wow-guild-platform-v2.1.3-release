@@ -37,7 +37,8 @@ const releaseShopHeading = { version: 'v3.10.2', date: '2026-12-15' };
 const releaseShopArchive = { version: 'v3.10.3', date: '2026-12-16' };
 const releaseTokenMarkets = { version: 'v3.11.0', date: '2026-12-18' };
 const releaseCollection = { version: 'v3.12.0', date: '2026-12-19' };
-const APP_VERSION = releaseCollection.version;
+const releaseDec19Fixes = { version: 'v3.12.1', date: '2026-12-19' };
+const APP_VERSION = releaseDec19Fixes.version;
 
 let appData = {
   members: [],
@@ -9239,6 +9240,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug157-calendar-status',...releaseDec19Fixes,type:'fix',typeLabel:'修复BUG',title:'活动日历的状态文字与滚动条拉开间距',summary:'切换月份时，「进行中」「未开始」「已结束」保持在同一列，方便逐行查看。',details:[]},
   {id:'req228-library',...releaseCollection,type:'feature',typeLabel:'新增功能',title:'幻化图鉴开放首批装备和武器幻象',summary:'从首页进入图鉴，查看基希克斯破封的 6 件装备、24 种配色。可查 90 种幻象的来源，其中 4 种可以在汉娜之刃上对照。',details:[]},
   {id:'req228-search',...releaseCollection,type:'improve',typeLabel:'功能优化',title:'试衣间可以按名称和物品 ID 查找装备',summary:'选定部位后搜索，切换种族和体型查看搭配，也能保存、分享。',details:[]},
   {id:'bug158-light',...releaseCollection,type:'fix',typeLabel:'修复BUG',title:'修正图鉴护手光效和转动时的取景',summary:'光效只在有对应贴图的区域生效。转动模型时保持观察距离。',details:[]},

@@ -31,7 +31,7 @@
 #calendarPanel {
   position:fixed; width:min(404px,calc(100vw - 20px)); padding:16px; border:1px solid #4d5359; border-radius:8px;
   box-shadow:0 12px 36px #0009; background:var(--bg-card); display:flex; flex-direction:column; overflow:auto;
-  overscroll-behavior:contain;
+  overscroll-behavior:contain; container-type:inline-size;
 }
 #calendarPanel .hc-head { display:flex; gap:5px; align-items:center; margin-bottom:12px }
 #calendarPanel .hc-head strong { flex:1; white-space:nowrap; font:600 19px/1.35 var(--ws-book); color:var(--gold) }
@@ -41,16 +41,23 @@
 #calendarPanel .hc-months button { background:#161c23; font-size:13px; padding:5px 0 }
 #calendarPanel .hc-months .hc-current { color:var(--gold) }
 #calendarPanel .hc-months button[aria-pressed=true] { color:#19170e; font-weight:700; background:var(--gold) }
-#calendarPanel .hc-events { padding:0; margin:0; min-height:80px; overflow-y:auto; max-height:330px; scrollbar-width:thin; overscroll-behavior:contain }
+#calendarPanel .hc-events {
+  padding:0; margin:0; min-height:80px; overflow-y:auto; max-height:330px; overscroll-behavior:contain;
+  /* Use the panel inset for the track. Keep the status column still when a month fits. */
+  margin-inline-end:-.625rem; scrollbar-gutter:stable; scrollbar-width:thin; scrollbar-color:var(--text-muted) transparent;
+}
 #calendarPanel li {
+  /* Overlay scrollbars take no layout space. Limit rows to the width of the month grid. */
+  max-inline-size:100cqi;
   display:flex; gap:10px; align-items:center; min-height:66px; padding:8px 2px;
-  border-top:1px solid #39434e; font-size:14px;
+  padding-inline-end:.75rem; border-top:1px solid #39434e; font-size:14px;
 }
 #calendarPanel li img,#calendarPanel .hc-mark { width:42px; height:42px; display:grid; place-items:center; color:var(--gold); object-fit:cover; flex:none }
+#calendarPanel li > div { min-width:0; overflow-wrap:anywhere }
 #calendarPanel li strong { font-size:14px; font-weight:600; display:block }
 #calendarPanel li div span,#calendarPanel small { color:var(--text-secondary); font-size:12px; font-variant-numeric:tabular-nums }
 #calendarPanel li strong .hc-theme-label { margin-left:8px; color:var(--gold); font-weight:400; white-space:nowrap }
-#calendarPanel li small { margin-left:auto; white-space:nowrap }
+#calendarPanel li small { flex:none; min-width:3em; margin-inline-start:auto; text-align:center; white-space:nowrap }
 #calendarPanel .hc-live small { color:#82dfad }
 #calendarPanel .hc-next small { color:#f4ca77 }
 #calendarPanel>small { border-top:1px solid #39434e; padding-top:10px }
@@ -88,7 +95,8 @@
 }
 @media(max-width:400px) {
   #calendarPanel { padding:12px }
-  #calendarPanel li { gap:6px }
+  #calendarPanel .hc-events { margin-inline-end:-.5rem }
+  #calendarPanel li { gap:6px; padding-inline-end:.625rem }
   #calendarPanel li img,#calendarPanel .hc-mark { width:30px;height:30px }
   #calendarPanel .hc-head strong { font-size:16px }
 }

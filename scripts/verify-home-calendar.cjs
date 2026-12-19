@@ -81,6 +81,27 @@ async function verify(browser){
   assert.equal(await panel.locator('.hc-live').count(),3);
   assert.match(await panel.innerText(),/时空漫游 · 暗影国度/);
   assert.match(await panel.innerText(),/12月6日 00:00 – 12月13日 00:00/);
+  // BUG-157: measure from the text to the track, not to the outer panel.
+  async function statusColumn(sheet) {
+    const layout=await sheet.locator('.hc-events').evaluate(list=>{
+      const edge=list.getBoundingClientRect().left+list.clientWidth;
+      const status=[...list.querySelectorAll('li small')].map(s=>s.getBoundingClientRect());
+      return {
+        gap:Math.min(...status.map(box=>edge-box.right)),
+        right:status[0].right,
+        aligned:status.every(box=>Math.abs(box.right-status[0].right)<1 && box.height<24),
+        overflow:list.scrollWidth>list.clientWidth
+      };
+    });
+    assert(layout.aligned && !layout.overflow && layout.gap>=10,JSON.stringify(layout));
+    return layout.right;
+  }
+  const decemberRight=await statusColumn(panel);
+  const list=panel.locator('.hc-events');
+  await list.evaluate(el=>el.style.scrollbarWidth='none');
+  const overlayRight=await statusColumn(panel);
+  await list.evaluate(el=>el.style.removeProperty('scrollbar-width'));
+  assert(Math.abs(overlayRight-decemberRight)<2,'status shifted without a scrollbar track');
   await p.mouse.move(6,6);
   await panel.waitFor({state:'hidden'});
   await button.focus();await p.keyboard.press('Enter');
@@ -90,6 +111,8 @@ async function verify(browser){
     for(let i=1;i<=12;i++){
       const month=String(i).padStart(2,'0');
       await panel.locator('[data-month="'+month+'"]').click();
+      const right=await statusColumn(panel);
+      assert(Math.abs(right-decemberRight)<1,'status moved in '+year+'-'+month);
       assert.equal(await panel.locator('[aria-pressed=true]').getAttribute('data-month'),month);
       assert.equal(await panel.locator('li').filter({hasText:'暗月马戏团'}).count(),1);
       await panel.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode())));
@@ -261,7 +284,9 @@ async function verify(browser){
     const phone=await open(width,700,'/#/home');
     const sheet=phone.locator('#calendarPanel');
     await phone.locator('#calendarToggle').tap();await sheet.waitFor();
+    await statusColumn(sheet);
     await sheet.locator('[data-month="02"]').tap();
+    await statusColumn(sheet);
     assert(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=window.innerWidth && el.getBoundingClientRect().bottom<=window.innerHeight-82));
     await sheet.locator('button[data-hide]').tap();assert(await sheet.isHidden());
     await phone.close();
@@ -269,5 +294,5 @@ async function verify(browser){
   assert.deepEqual(errors,[]);
   console.log('PASS | 24 months, keyboard/hover/touch, dates and exact scheduled expiry, eight comparisons, 8 x 12 matching home and preview flag layouts and SVGs, 8 shadow on/off text comparisons, left flag + WB in 12 widths, desktop shadow and frame offsets, feedback',geometry);
 }
-(async()=>{const browser=await chromium.launch({channel:'chrome'});try{await verify(browser)}finally{await browser.close()}})()
+(async()=>{const browser=await chromium.launch({channel:'chrome',ignoreDefaultArgs:['--hide-scrollbars']});try{await verify(browser)}finally{await browser.close()}})()
   .catch(e=>{console.error(e);process.exitCode=1;});
