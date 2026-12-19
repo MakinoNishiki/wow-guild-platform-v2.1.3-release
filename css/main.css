@@ -5097,20 +5097,6 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 /* 导流卡标题行：chip 跟随标题、右箭头推至行尾 */
 .home-entry-title { display: flex; align-items: center; gap: 8px; }
 .home-entry-arrow { margin-left: auto; color: var(--gold); font-weight: 600; }
-/* 锁定功能预告带：说明行 + 带锁灰显 pill 排（纯展示不可点） */
-.home-locked-strip { margin-top: 32px; text-align: center; }
-.home-locked-label { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
-.home-locked-pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.home-locked-pill {
-  padding: 5px 12px;
-  font-size: 12px;
-  color: var(--text-muted);
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-color);
-  border-radius: 12px; /* chip 圆角例外已注册（v2 §9） */
-  cursor: default;
-  user-select: none;
-}
 
 /* ==================== 任务书 #59 WP4：视觉密度五项（2026-09-28；纯 CSS 变量/类收口，色值零改动） ==================== */
 /* ① 容器放宽：现行 .page 无 max-width 全宽（实查 1392px@1440 / 1872px@1920 视口；.content-area padding 24px

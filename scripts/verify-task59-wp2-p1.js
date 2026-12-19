@@ -25,8 +25,6 @@ const EXPECT = {
   cardATitle: '🏠 家宅图鉴', cardADesc: '浏览全部家宅物品与获取来源，无需登录，点开即看',
   cardBTitle: '📖 副本掉落', cardBDesc: '各副本装备掉落与分配公示页，游客直读，数据实时同源',
   chip: '免登录', arrow: '→',
-  lockedLabel: '🔒 登录并加入公会后可用',
-  pills: ['🔒 考勤打卡', '🔒 装备分配', '🔒 心愿单', '🔒 团队统计', '🔒 数据中心', '🔒 更新日志'],
   quickLinks: ['家宅图鉴', '副本掉落', '方案单'],
 };
 
@@ -74,9 +72,7 @@ async function assertHomeContent(page, tag) {
         arrow: (c.querySelector('.home-entry-arrow') || {}).textContent || null,
         desc: (c.querySelector('.home-entry-desc') || {}).textContent || null,
       })),
-      lockedLabel: txt('#page-home .home-locked-label'),
-      pills: [...document.querySelectorAll('#page-home .home-locked-pill')].map(p => p.textContent),
-      pillOnclick: [...document.querySelectorAll('#page-home .home-locked-pill')].some(p => p.hasAttribute('onclick')),
+      lockedCount: document.querySelectorAll('#page-home [class*="home-locked-"]').length,
       quickLinks: [...document.querySelectorAll('#page-home .home-quick-link')].map(b => b.textContent),
       kickerStyle: (() => { const cs = getComputedStyle(document.querySelector('#page-home .home-kicker')); return { color: cs.color, ls: cs.letterSpacing, fw: cs.fontWeight }; })(),
       heroLightColor: getComputedStyle(document.querySelector('#page-home .home-hero-light')).color,
@@ -95,9 +91,7 @@ async function assertHomeContent(page, tag) {
     diffText('卡B描述', t.cards[1].desc, EXPECT.cardBDesc);
     check('双卡各带免登录 chip + 右箭头', t.cards.every(c => c.chip === EXPECT.chip && c.arrow === EXPECT.arrow), JSON.stringify(t.cards.map(c => [c.chip, c.arrow])));
   }
-  diffText('预告带 label', t.lockedLabel, EXPECT.lockedLabel);
-  check('预告带 6 pill 文案逐字', JSON.stringify(t.pills) === JSON.stringify(EXPECT.pills), JSON.stringify(t.pills));
-  check('预告带 pill 无 onclick', !t.pillOnclick);
+  check('首页不再显示带锁预告', t.lockedCount === 0);
   check('底部无需登录三链接仍在', JSON.stringify(t.quickLinks) === JSON.stringify(EXPECT.quickLinks), JSON.stringify(t.quickLinks));
   check('kicker 金色+加宽字距+加粗', t.kickerStyle.ls !== 'normal' && parseFloat(t.kickerStyle.ls) > 0 && t.kickerStyle.fw === '600' && t.kickerStyle.color !== t.heroLightColor, JSON.stringify(t.kickerStyle));
   check('主标题双色（浅色≠金色）', t.heroLightColor !== t.heroGoldColor, `light=${t.heroLightColor} gold=${t.heroGoldColor}`);
@@ -142,10 +136,7 @@ async function assertHomeContent(page, tag) {
   check('点卡B → #/team/lootdrop 掉落渲染', true);
   await p1.evaluate(() => { location.hash = '#/home'; });
   await p1.waitForSelector('#page-home.active', { timeout: 10000 });
-  const beforeHash = await p1.evaluate(() => location.hash);
-  await p1.locator('#page-home .home-locked-pill').first().click({ force: true });
-  await sleep(400);
-  check('锁定 pill 点击无路由变化', await p1.evaluate(() => location.hash) === beforeHash);
+  check('返回首页后蓝帖下无锁定预告', await p1.locator('#page-home [class*="home-locked-"]').count() === 0);
 
   // ---- 2 登录态同构 ----
   console.log('\n===== 2 登录无公会 #/home =====');

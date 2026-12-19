@@ -10,6 +10,17 @@ const actor = randomUUID();
 const draft = {name:'活动', kind:'自营推荐', slot:0, img:'/trial/road.png', target:'/trial/',
   start:Date.now()-86400000, end:Date.now()+86400000, note:'内部排期记录'};
 
+test('首页移除锁定预告，保留公会大厅、可配置心愿单和蓝帖入口', () => {
+  const read = file => readFileSync(join(__dirname,'../..',file),'utf8');
+  const home = read('index.html');
+  assert.match(home,/data-ia-tab="team"[^>]*>公会大厅/);
+  assert.match(home,/data-home-module="wishlist"[^>]*href="\/#\/team\/wishlist"/);
+  assert.match(home,/id="homeNews"[^>]*>[\s\S]*?href="\/blue-news\/"/);
+  for (const file of [home,read('design-plans/req226-portal/index.html'),read('css/main.css')]) {
+    assert.doesNotMatch(file,/home-locked-|登录并加入公会后可用/);
+  }
+});
+
 function request(handler, path, token, input) {
   let result;
   const req = {method:input ? 'POST' : 'GET', headers:token ? {authorization:'Bearer '+token} : {}, input};
