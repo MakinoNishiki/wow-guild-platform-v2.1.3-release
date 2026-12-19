@@ -48,6 +48,7 @@ async function verify() {
     // Chrome 不向自动化工具暴露 Blob beacon 的消息体，在浏览器中读取隔离测试事件。
     await page.addInitScript(() => {
       window.testVisits = [];
+      window.__wbTrackTestSink = row => window.testVisits.push(row);
       navigator.sendBeacon = (url, blob) => {
         if (url === '/api/track') window.testVisits.push(blob.text().then(JSON.parse));
         return true;

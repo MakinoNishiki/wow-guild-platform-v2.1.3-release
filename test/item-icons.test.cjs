@@ -4,7 +4,7 @@ const {createItemIcons,warmPublicItemIcons}=require('../lib/itemIcons.cjs');
 const JPEG=Buffer.from([0xff,0xd8,0xff,0xe0,0,2,0xff,0xd9]);
 const image=()=>new Response(JPEG,{headers:{'Content-Type':'image/jpeg'}});
 async function service(t,options={}){
- const icons=createItemIcons(options),server=http.createServer(async(req,res)=>{if(!await icons.handle(req,res)){res.writeHead(404);res.end();}});
+ const icons=createItemIcons({iconDir:'',...options}),server=http.createServer(async(req,res)=>{if(!await icons.handle(req,res)){res.writeHead(404);res.end();}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));
  return {icons,url:'http://127.0.0.1:'+server.address().port+'/assets/icons/items/'};

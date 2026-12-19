@@ -97,6 +97,7 @@ async function verify() {
     await visitor.route('**/api/track', route => route.fulfill({status:204}));
     await visitor.addInitScript(() => {
       window.reviewVisits = [];
+      window.__wbTrackTestSink = row => window.reviewVisits.push(row);
       navigator.sendBeacon = (url,payload) => {
         if (url === '/api/track') window.reviewVisits.push(payload.text().then(JSON.parse));
         return true;

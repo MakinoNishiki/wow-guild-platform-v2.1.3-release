@@ -406,6 +406,7 @@ function isJsonRequest(req) {
 // 事件白名单一处维护——扩名单只改此常量，并与 docs/开发规范.md 埋点纪律章事件表一一对应。
 // 红线：明文 IP 永不落库（仅 ip_h 日盐 hash）；埋点静默兜底，恒 204。
 // ------------------------------------------------------------
+const trackPolicy = require('./js/track.js');
 const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join", "attendance_save", "loot_assign", "wishlist_add", "smart_import",
   "decor_plan_add", "decor_plan_save", "decor_plan_export_text",
   "decor_plan_create", "decor_plan_switch", "decor_plan_export_image",
@@ -428,6 +429,20 @@ const TRACK_MAX_BODY_BYTES = 8 * 1024;   // body >8KB → 204 吞掉
 const TRACK_MAX_PROPS_BYTES = 2 * 1024;  // props 序列化 >2KB → 204 吞掉
 const TRACK_RATE_LIMIT_PER_MIN = 60;     // 同 IP ≤60 次/分钟（滑动窗口）
 const trackRateBuckets = new Map();      // ip -> 时间戳数组（进程内，零依赖）
+
+// The endpoint is anonymous. These checks separate deployments, not users.
+// A privacy-preserving browser may omit Origin and/or Referer on same-site POSTs.
+function publicTrackRequest(headers) {
+  const host = /^(?:wow\.ddctl\.com)(?::443)?$/i;
+  if (!host.test(headers.host) ||
+      (headers['x-forwarded-host'] && !host.test(headers['x-forwarded-host'])) ||
+      (headers['x-forwarded-proto'] && headers['x-forwarded-proto'] !== 'https') ||
+      (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin') ||
+      (headers.origin && headers.origin !== trackPolicy.publicOrigin)) return false;
+  if (!headers.referer) return true;
+  try { return trackPolicy.publicPage(new URL(headers.referer)); }
+  catch { return false; }
+}
 
 function trackClientIp(req) {
   // 当前无反代直连；兼容将来反代场景取 x-forwarded-for 首段
@@ -1886,6 +1901,10 @@ const server = http.createServer(async (req, res) => {
   if (urlPath === "/api/track" && req.method === "POST") {
     res.writeHead(204, corsHeaders);
     res.end();
+    if (!publicTrackRequest(req.headers)) {
+      req.resume?.();
+      return;
+    }
     (async () => {
       try {
         const ip = trackClientIp(req);
@@ -1899,6 +1918,7 @@ const server = http.createServer(async (req, res) => {
         // 白名单校验：event 不在名单 / page 格式非法 → 吞掉（不入库不报错）
         if (!TRACK_EVENTS.includes(body.event)) return;
         if (typeof body.page !== "string" || !TRACK_PAGE_RE.test(body.page)) return;
+        if (trackPolicy.previewEvent(body.page, body.event, body.props)) return;
         let props =
           body.props && typeof body.props === "object" && !Array.isArray(body.props)
             ? body.props
@@ -1965,7 +1985,7 @@ const server = http.createServer(async (req, res) => {
           uid,
           vid: typeof body.vid === "string" && body.vid ? body.vid : null,
           ip_h: trackIpHash(ip),
-          ref_dom: typeof body.ref_dom === "string" && body.ref_dom ? body.ref_dom : null,
+          ref_dom: trackPolicy.sourceDomain(body.ref_dom),
           props: body.event === 'page_view'
             ? {
                 ...(["nga","qq","wechat","bilibili"].includes(props.utm_source) ? {utm_source:props.utm_source} : {}),

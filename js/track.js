@@ -6,8 +6,54 @@
 (function () {
   "use strict";
 
+  // Browser and receiver share the same public page boundary. Query strings,
+  // fragments and campaign parameters are never environment switches.
+  var publicOrigin = "https://wow.ddctl.com";
+  function publicPage(url) {
+    if (url.origin !== publicOrigin) return false;
+    var path = url.pathname;
+    return /^\/(?:index\.html|decor\.html|data\.html|housing-decor|rankings)?$/.test(path) ||
+      /^\/(?:trial|raid-planner|font-manager|collection|trading-post)\/(?:index\.html)?$/.test(path) ||
+      /^\/blue-news\/(?:(?:retail|forever|post\/[a-f0-9]{32})\/)?$/.test(path);
+  }
+
+  // A source is the previous website, not the host serving the page. Do not
+  // retain a local host, IP, port, path, or other arbitrary text as its domain.
+  function sourceDomain(value) {
+    if (typeof value !== "string" || value.length > 253) return null;
+    var domain = value.toLowerCase().replace(/\.$/, "");
+    if (!/^(?:[a-z0-9-]{1,63}\.)+[a-z][a-z0-9-]{0,62}$/.test(domain) ||
+        /\.(?:localhost|local|test|invalid|internal)$/.test(domain)) return null;
+    return domain;
+  }
+
+  // Same explicit markers as the history filter (SQL 74). The receiver must
+  // inspect these before projecting event properties into its allowlist.
+  function previewEvent(page, event, props) {
+    return page === "index:test" || /^index:([a-z-]+-)?preview(-|$)/.test(page) ||
+      /^preview(_|$)/.test(event) || !!(props && (
+        props.preview === true || props.preview === "true" ||
+        [true, "true", "t54", "t55"].includes(props.test)));
+  }
+
+  if (typeof window === "undefined") {
+    module.exports = {publicOrigin:publicOrigin, publicPage:publicPage, sourceDomain:sourceDomain, previewEvent:previewEvent};
+    return;
+  }
+
+  // Only explicit loopback test harnesses may examine events in memory.
+  // They never fall through to the HTTP collector, even when their callback fails.
+  var live = publicPage(location);
+  var isolated = !live && /^(?:127\.0\.0\.1|\[::1\]|(?:[a-z0-9-]+\.)*localhost)$/.test(location.hostname) &&
+    typeof window.__wbTrackTestSink === "function" ? window.__wbTrackTestSink : null;
+  if (!live && !isolated) {
+    window.WBTrack = {event:function () {},pageView:function () {}};
+    return;
+  }
+
   var VID_KEY = "wb_vid";
   var currentPage = null; // 当前页（index 壳随 switchPage 包装更新，自定义事件跟随所在页签）
+  var preview = false;
 
   // ---- vid：localStorage 临时访客牌 ----
   function getVid() {
@@ -51,7 +97,7 @@
   function getRefDom() {
     try {
       if (!document.referrer) return null;
-      return new URL(document.referrer).hostname || null;
+      return sourceDomain(new URL(document.referrer).hostname);
     } catch (e) {
       return null;
     }
@@ -62,6 +108,11 @@
     var body;
     try {
       body = JSON.stringify(payload);
+      if (isolated) {
+        Promise.resolve(isolated(JSON.parse(body))).catch(function () {});
+        return;
+      }
+      if (!publicPage(location)) return;
     } catch (e) {
       return;
     }
@@ -86,7 +137,13 @@
 
   function reportPageView(pageKey, props) {
     try {
+      if (document.prerendering) {
+        document.addEventListener("prerenderingchange", function () { reportPageView(pageKey, props); }, {once:true});
+        return;
+      }
       currentPage = pageKey || currentPage || derivePage();
+      preview = previewEvent(currentPage, "page_view", props);
+      if (preview) return;
       var params = new URLSearchParams(location.search);
       var source = params.get('utm_source') || params.get('from');
       if (['nga', 'qq', 'wechat', 'bilibili'].includes(source)) {
@@ -147,6 +204,7 @@
   window.WBTrack = {
     event: function (name, props) {
       try {
+        if (document.prerendering || preview || previewEvent(currentPage || derivePage(), name, props)) return;
         send({
           event: name,
           page: currentPage || derivePage(),

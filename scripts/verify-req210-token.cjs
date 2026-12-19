@@ -40,6 +40,11 @@ function quote(market, hours, state) {
 }
 
 async function run(page, base, events) {
+  let trackOffline=false;
+  await page.exposeFunction('__wbTrackTestSink',row=>{
+    if(trackOffline)throw Error('模拟统计失败');
+    events.push(row);
+  });
   const calls = [], errors = [];
   const state = { now:initialTime, gold:101500 };
   page.on('pageerror', error => errors.push(error.message));
@@ -355,7 +360,7 @@ async function run(page, base, events) {
   await summary.waitFor();
   assert.equal(await card.isVisible(),false);
   assert.equal(tokenEvents().length,expected.length);
-  await page.route(base + '/api/track', route => route.abort());
+  trackOffline=true;
   await summary.press('Enter');
   await waitPrice(price,state.gold);
   await period(1).click();
@@ -370,7 +375,7 @@ async function run(page, base, events) {
   assert.ok(await summary.evaluate(el => el === document.activeElement));
   console.log('PASS 后台与离开首页暂停、返回恢复、统计不可用时仍可切换');
 
-  await page.unroute(base + '/api/track');
+  trackOffline=false;
   await page.setViewportSize({width:1366,height:850});
   await goHome();
   await waitPrice(home,state.gold);
@@ -484,7 +489,7 @@ async function verify() {
     fs.mkdirSync(output,{recursive:true});
   }
   const events = [];
-  const server = preview(event => events.push(event)).listen(0,'127.0.0.1');
+  const server = preview().listen(0,'127.0.0.1');
   let browser;
   try {
     await once(server, 'listening');

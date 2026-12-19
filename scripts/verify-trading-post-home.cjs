@@ -25,6 +25,7 @@ async function run(browser) {
   const page = await browser.newPage({viewport:{width:1366,height:768}});
   page.setDefaultTimeout(4500);
   const errors=[], events=[];
+  await page.exposeFunction('__wbTrackTestSink',row=>events.push(row));
   page.on('pageerror',error=>errors.push(error.message));
   await page.clock.setFixedTime(new Date('2026-12-15T13:00:00+08:00'));
   let modelError=false;
@@ -34,7 +35,7 @@ async function run(browser) {
     if (file === '/') return route.fulfill({contentType:'text/html',body:html});
     if (/^\/(css|js)\/[\w-]+\.(css|js)$/.test(file)) return route.fulfill({path:path.join(root,file)});
     if (file === '/api/track') {
-      events.push(req.postDataJSON());
+      errors.push('预览不应联网报数');
       return route.fulfill({status:204});
     }
     if (file === '/api/portal/home') return route.fulfill({json:{modules:['trial','fonts','drops','news'],banners:[]}});

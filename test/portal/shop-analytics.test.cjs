@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {MARKETS:tokenMarkets, HOURS:tokenHours} = require('../../lib/wowToken.cjs');
+const trackPolicy = require('../../js/track.js');
 const root = path.resolve(__dirname, '../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const admin = crypto.randomUUID();
@@ -33,13 +34,44 @@ function routes(proxyToSupabase) {
   };
   const run = vm.runInNewContext(part('const TRACK_EVENTS =', 'const ANALYTICS_PURGE_FIRST_DELAY_MS') +
     '(function(req,res,urlPath,corsHeaders){' + part('if (urlPath === "/api/track"', '// API: DB Proxy') + '})',
-    {Buffer, crypto, console, tokenMarkets, tokenHours, process:{env:{}}, readBody:req=>req.body, proxyToSupabase,
+    {Buffer, crypto, console, URL, trackPolicy, tokenMarkets, tokenHours, process:{env:{}}, readBody:req=>req.body, proxyToSupabase,
       verifyTokenAsync:async token=>({id:admin,app_metadata:{role:token}})});
-  return (url, body, token='') => new Promise(resolve => {
-    const req = {method:'POST',headers:{authorization:token},socket:{remoteAddress:'127.0.0.1'},body:JSON.stringify(body)};
+  return (url, body, token='', headers={}) => new Promise(resolve => {
+    const req = {method:'POST',headers:{authorization:token,host:'wow.ddctl.com',...headers},socket:{remoteAddress:'127.0.0.1'},body:JSON.stringify(body)};
     run(req,{writeHead(status){this.status=status;},end(body){resolve({status:this.status,body});}},url,{});
   });
 }
+
+test('本地、预览域、设计稿及冲突来源不占用正式上报配额，同域无来源与隐私模式可用', async ()=>{
+  const rows = [];
+  const api = routes((method,url,headers,body,done)=>{
+    rows.push(JSON.parse(body));
+    done({statusCode:201});
+  });
+  const send = async (headers, ref_dom='localhost')=>{
+    const result=await api('/api/track',{event:'page_view',page:home,ref_dom},'',headers);
+    assert.equal(result.status,204);
+  };
+  const live = trackPolicy.publicOrigin;
+  const rejected = [
+    {host:'127.0.0.1:5000'},{host:'preview.ddctl.com'},{host:''},{host:'wow.ddctl.com.invalid'},
+    {host:'127.0.0.1','x-forwarded-host':'wow.ddctl.com'},
+    {'x-forwarded-host':'preview.ddctl.com'},{'x-forwarded-proto':'http'},
+    {origin:'http://localhost:5000'},{origin:'https://preview.ddctl.com'},
+    {referer:'http://127.0.0.1:5555/'},{referer:live+'/design-plans/req228-collection/'},
+    {referer:live+'/preview/'},{referer:'malformed'},{'sec-fetch-site':'cross-site'},{'sec-fetch-site':'same-site'}
+  ];
+  for(let i=0;i<5;i++)for(const headers of rejected)await send(headers);
+  for(const [page,props] of [['index:preview'],['index:loot-preview'],['index:test'],
+    [home,{preview:true}],[home,{test:'t54'}],[shop,{test:'t55'}]]){
+    assert.equal((await api('/api/track',{event:'page_view',page,props})).status,204);
+  }
+  await send({});
+  await send({host:'wow.ddctl.com:443',origin:live,'x-forwarded-proto':'https'},'192.168.0.1');
+  await send({'sec-fetch-site':'same-origin',referer:live+'/collection/'},'NGA.BBS.CN');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(rows.map(r=>r.ref_dom),[null,null,'nga.bbs.cn']);
+});
 
 async function collect(payloads) {
   const rows = [];
@@ -151,13 +183,14 @@ test('幻化图鉴只收对应页面的登记事件，丢弃搜索词、搭配�
   assert.deepEqual(await collect(valid.map(row=>({...row,page:row.page===home?page:home}))),[]);
 });
 
-test('商栈、活动日历、时光徽章和幻化图鉴经 SQL 33、70、69 到网站管理，页面、日期及本人筛选生效',
+test('商栈、活动日历、时光徽章和幻化图鉴经 SQL 33、70、69、74 到网站管理，兼容本人筛选和超管、预览排除',
   {skip:!process.env.WB_PGLITE_PATH && '设置 WB_PGLITE_PATH 运行内存数据库和浏览器验证'},async t=>{
   const {PGlite} = require(process.env.WB_PGLITE_PATH);
   const db = new PGlite();
   t.after(()=>db.close());
   await db.exec(`CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;
-    CREATE SCHEMA auth;CREATE TABLE auth.users(created_at timestamptz,email_confirmed_at timestamptz,deleted_at timestamptz,is_anonymous boolean);
+    CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid primary key,created_at timestamptz,email_confirmed_at timestamptz,
+      deleted_at timestamptz,is_anonymous boolean,banned_until timestamptz,raw_app_meta_data jsonb);
     CREATE TABLE portal_campaign_versions(campaign_id uuid,revision integer,slot integer,name text);`);
   for (const sql of ['33_task054_analytics_events','70_req216_trial_invite_traffic','69_req216_registration_counts']) {
     await db.exec(read('sql/'+sql+'.sql'));
@@ -225,6 +258,9 @@ test('商栈、活动日历、时光徽章和幻化图鉴经 SQL 33、70、69 �
     await page.waitForFunction(()=>!anxState.loading);
   };
   await panel.waitFor();
+  assert.equal(await page.getByLabel('排除我的访问').isChecked(),true);
+  assert.match(await page.locator('#anxApplied').innerText(),/已排除本人/);
+  assert.match(await page.locator('#anxBody > .anx-count-note').first().innerText(),/原始 4 次浏览，已排除本人 1 次，保留 3 次/);
   assert.equal(await rows(),12);
   await checkActions('index',1);
   assert.equal(await count('切换种族或体型'),'1');
@@ -341,5 +377,74 @@ test('商栈、活动日历、时光徽章和幻化图鉴经 SQL 33、70、69 �
     assert.equal(await info.count(),0);
     t.diagnostic('幻化图鉴浏览器 '+captured.length+' 条请求通过接收、数据库、看板回读，2 PV、1 UV');
   }
+  // Upgrade in place, retaining the current filter state and the old RPC signature.
+  await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
+  await db.exec('TRUNCATE analytics_events');
+  const second = crypto.randomUUID();
+  await db.query(`INSERT INTO auth.users(id,created_at,email_confirmed_at,raw_app_meta_data)
+    SELECT id,'2026-12-18 11:00+08','2026-12-18 11:02+08','{"role":"superadmin"}'
+    FROM unnest(ARRAY[$1,$2]::uuid[]) id`,[admin,second]);
+  await db.query(`INSERT INTO analytics_events(ts,event,page,uid,vid) VALUES
+    ('2026-12-18 20:00+08','page_view','index:collection',$1,'admin1'),
+    ('2026-12-18 20:05+08','page_view','index:collection',null,'preview'),
+    ('2026-12-19 01:00+08','page_view','index:collection',$1,'admin1'),
+    ('2026-12-19 02:00+08','page_view','index:collection',$2,'admin2'),
+    ('2026-12-19 03:00+08','page_view','index:collection',null,'admin2'),
+    ('2026-12-19 04:00+08','page_view','index:collection',null,'player')`,[admin,second]);
+  await page.getByRole('button',{name:'自定义',exact:true}).click();
+  await page.locator('#anxStart').fill('2026-12-17');
+  await page.locator('#anxEnd').fill('2026-12-19');
+  await query('index:collection');
+  const toggle=page.getByLabel('排除超管访问');
+  const caption=page.locator('#anxApplied');
+  const basis=page.locator('#anxBody > .anx-count-note').first();
+  const metrics=()=>page.locator('#anxBody .anx-card-num').allTextContents();
+  assert.equal(await toggle.isChecked(),false);
+  assert.match(await caption.innerText(),/含超管/);
+  assert.match(await basis.innerText(),/共 6 次浏览.*预览 2 次.*保留 4 次/);
+  assert.deepEqual((await metrics()).slice(0,2),['4','4']);
+  const flip=async selected=>{
+    await Promise.all([page.waitForResponse(r=>r.url().endsWith(summary)),toggle.setChecked(selected)]);
+    await page.waitForFunction(()=>!anxState.loading);
+  };
+  await flip(true);
+  assert.match(await caption.innerText(),/主站·幻化图鉴.*已排除超管/);
+  assert.match(await basis.innerText(),/共 6 次浏览.*预览 2 次.*超管 3 次.*保留 1 次/);
+  assert.deepEqual((await metrics()).slice(0,2),['1','1']);
+  assert.deepEqual((await metrics()).slice(-2),['2','2']);
+  const applied=await caption.innerText(), counts=await basis.innerText();
+  await page.route('**/api/analytics/summary',r=>r.fulfill({status:503,json:{error:'稍后重试'}}),{times:1});
+  await flip(false);
+  assert.match(await page.locator('#anxPending').innerText(),/保留上次结果/);
+  assert.equal(await caption.innerText(),applied);
+  assert.equal(await basis.innerText(),counts);
+  let release;
+  const wait = new Promise(resolve=>{release=resolve;});
+  await page.route('**/api/analytics/summary',async r=>{await wait;await r.fallback();},{times:1});
+  await Promise.all([page.waitForRequest(r=>r.url().endsWith(summary)),page.getByRole('button',{name:'重试',exact:true}).click()]);
+  assert.equal(await toggle.isDisabled(),true);
+  assert.equal(await basis.innerText(),counts);
+  assert.match(await page.locator('#anxPending').innerText(),/查询中/);
+  release();
+  await page.waitForFunction(()=>!anxState.loading);
+  assert.match(await basis.innerText(),/保留 4 次/);
+  assert.deepEqual((await metrics()).slice(-2),['2','2']);
+  await query('index:decor');
+  assert.match(await basis.innerText(),/共 0 次浏览.*预览 0 次.*保留 0 次/);
+  assert.match(await page.locator('#anxBody').innerText(),/暂无访问数据/);
+  const big=await page.evaluate(()=>anxState.data);
+  big.excluded_preview_pv=123456789;
+  big.excluded_pv=234567890;
+  big.exclude_self=big.exclude_admins=true;
+  await page.route('**/api/analytics/summary',r=>r.fulfill({json:big}),{times:1});
+  await flip(true);
+  assert.match(await basis.innerText(),/共 358024679 次浏览/);
+  for(const width of [1366,390]){
+    await page.setViewportSize({width,height:900});
+    for(const el of [basis,page.locator('#anxFilterHint'),caption]){
+      assert.ok(await el.evaluate(node=>node.offsetWidth>0 && node.scrollWidth<=node.clientWidth),width+'px');
+    }
+  }
+  t.diagnostic('SQL 74 浏览器回读 6 PV，预览 2、超管 3、保留 1。取消后保留 4，注册 2 不变。');
   assert.deepEqual(errors,[]);
 });

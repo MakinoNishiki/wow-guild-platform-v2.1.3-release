@@ -561,7 +561,8 @@
       const defs = (CAT_CHIPS[state.catL2] || []).filter(d => state.catSel.has(d.key));
       if (defs.length && !defs.some(d => d.match(l))) return false;
     }
-    if (state.search && !String(l.item_name || '').toLowerCase().includes(state.search)) return false;
+    if (state.search && !String(l.item_name || '').toLowerCase().includes(state.search)
+        && !LootTaxonomy.priorLootName(l).includes(state.search)) return false;
     // 任务书 #43 增补：毒咒单选——「有毒咒」判定 = 行 venomcurse 非空（RPC 白名单透出，客户端筛选零 schema）
     if (skip !== 'venom' && state.venomOnly && !String(l.venomcurse || '').trim()) return false;
     // 主/副属性：多标签 AND（选中标签必须全部出现在该装备对应数组中）

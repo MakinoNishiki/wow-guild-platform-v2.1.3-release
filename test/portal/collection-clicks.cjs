@@ -9,6 +9,7 @@ module.exports=async browser=>{
   const origin='http://127.0.0.1:'+Number(process.env.WB_COLLECTION_PORT);
   const live=[],errors=[];
   const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce',serviceWorkers:'block'});
+  await page.exposeFunction('__wbTrackTestSink',row=>live.push(row));
   await page.addInitScript(()=>{
     Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{
       if(window.rejectCopy) throw Error('denied');
@@ -22,7 +23,7 @@ module.exports=async browser=>{
     const req=route.request(),url=new URL(req.url());
     if(url.origin!==origin)return route.abort();
     if(url.pathname==='/api/track'){
-      live.push(req.postDataJSON());
+      errors.push('图鉴隔离测试不应向 HTTP 接收器发请求');
       return route.fulfill({status:204});
     }
     if(url.pathname.startsWith('/api/'))return route.fulfill({json:{}});

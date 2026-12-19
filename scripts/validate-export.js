@@ -1,28 +1,33 @@
 // scripts/validate-export.js — WoWButlerExporter 导出文件本地校验（任务书 #26 管道配套 / REQ-121）
-// 判据口径：addon/WoWButlerExporter/运营测试步骤卡.md（V1-V17 文件侧可判项，终审权威版）
+// 判据口径：addon/WoWButlerExporter/运营测试步骤卡.md（V1-V18 文件侧可判项）
 // 用法：node scripts/validate-export.js [跑A文件 跑B文件] [--wow-dir <_retail_ 目录>]
-//   省略路径时自动扫描游戏目录 WTF/Account/*/SavedVariables/WoWButlerExporter.lua，取最新一份。
-//   给两个文件时按同会话连跑 跑A/跑B 处理：V1 逐实例件数比对，其余判据跑在跑B（后跑文件）上。
-// 零第三方依赖，Node 18+ 直跑。退出码：任一文件侧判据 ❌ → 1，否则 0。
+//   省略路径时仅按正式导出内的 meta.run_id 选取，多个账号同为最新时须显式指定。
+//   给两个文件时按同会话连跑 跑A/跑B 处理：V1 逐来源、逐件、分档比对，其余判据跑在跑B（后跑文件）上。
+// 零第三方依赖，Node 18+ 直跑。退出码：文件侧判据 ❌ → 1，输入不可判定 → 2，否则 0。
 // 判定图例：✅ 文件侧通过 / ❌ 文件侧判负 / ⚠️ 文件侧无法判定或存疑（需聊天框截图或人工佐证）
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { isDeepStrictEqual } = require('node:util');
 
 // ---------- 常量（判据口径，赛季更替时随步骤卡更新） ----------
 const DEFAULT_WOW_DIR = 'C:/Azeroth/World of Warcraft/_retail_';
-// V15：三团本实例基线（名称匹配=前缀包含；件数±容差，烈毒之渊为步骤卡明示 ±4）
+const LOOT_SCAN = 'tier-union-v1';
+const REVIEW_BUILD = '12.1.7.71586';
+const REVIEW_ITEMS = 330, REVIEW_LEVELS = 1070;
+// V15：S2 团本实例基线（名称匹配=前缀包含；件数±容差，烈毒之渊为步骤卡明示 ±4）
 // 至暗之夜 1.0.22 起改 32±4：DB boss_loot 已录 4 首领各 8 件（合计 32）——12.1 EJ 四首领
 // 在册且各有掉落表，097 修复后应出件；旧 8±2 系「12.0 仅 1 encounter」时代口径（待运营裁定）
 const EXPECT_RAIDS = [
   { match: '至暗之夜', expect: 32, tol: 4 },
   { match: '潮缚', expect: 13, tol: 2 },   // DB 全名 潮缚石窟（巢穴）
   { match: '烈毒之渊', expect: 114, tol: 4 },
+  { match: '基希克斯破封', expect: 12, tol: 2 },
 ];
-const RAID_TOTAL = { expect: 159, tol: 10 };   // V1：团本合计 159±（至暗 32 口径随上，待运营裁定）
-const DUNGEON_TOTAL = { expect: 225, tol: 10 }; // V14：大米 8 本合计 225±
+// 71586 各档按编号合并后的原始手册计数，包含世界首领、非装备与旧普通档。
+const RAID_TOTAL = { expect: 176, tol: 10 };
+const DUNGEON_TOTAL = { expect: 237, tol: 10 };
 const EXPECT_DUNGEON_COUNT = 8;                 // BUG-095 期望实例集常量（与插件 EXPECTED_INSTANCE_COUNT 同步）
-const EXPECT_RAID_COUNT = 3;
 // S2 大米 8 本期望名单（2026-08-14 顾问侧按 DB game_dungeons 新赛季集登记；名单不符只 ⚠️ 不 ❌，硬闸=本数+合计）
 const EXPECT_DUNGEON_NAMES = ['毒牙祭坛', '虚空之痕竞技场', '纳洛拉克的洞穴', '密谋小径', '夺目谷', '诸王之眠', '塞塔里斯神庙', '红玉新生法池'];
 // V16 冒烟门槛（1.0.22 堵 097 门洞）：烈毒之渊全 8 BOSS 合计 114±4（2 号位起枚举路径进网）+
@@ -39,14 +44,14 @@ const NO_DIFF_INSTANCE = { match: '至暗之夜', bosses: 4 };
 const VENOM_EQUIP_IDS = [268215, 268202, 268207, 271874, 271875, 268265, 271876, 271878]; // 装备八件：venomcurse 应=毒咒
 const VENOM_TOKEN_IDS = [270911, 270919, 270915, 270927, 270923]; // 兑换物五件（毒咒族）：venomcurse 应空，不误标
 const VENOM_SAMPLE_ID = 271876; // 觉醒恐牙胸甲（V3/V17 逐字判据件，在八件名单内）
-const VENOM_SAMPLE_EFFECT = '装备：你的法术和技能有几率使你的爆击提高377，但会使你的其他次要属性降低62，持续12秒。';
+const VENOM_SAMPLE_EFFECT = /使你的精通提高[\d,]+.*其他次要属性降低[\d,]+/;
 const FLAVOR_SAMPLE_ID = 270165; // flavor 句「"毒咒如影随形。"」不得误判毒咒
 // V2：大米 28 件缺席 + 4 件新增 ID 清单（docs/插件1.0.12-修法送审件.md 附录，2026-08-14 抄录入库；
 // 文件侧只供在场/缺席状态，「错档/去重/真缺数据」去向定性属顾问侧）
 const V2_ABSENT = [[159644, '盖蒂伊库，死界之伤'], [273777, '防毒踏靴'], [160216, '碎玉弯刀'], [273649, '达萨的束风纹章'], [273795, '盘卷牙石'], [239045, '晋升仪式披肩'], [159667, '临终仪式器皿'], [273785, '始源仪式法袍'], [159409, '防腐平稳护腕'], [239050, '迅猛龙之王头盔'], [159312, '干燥工的庇护手套'], [239051, '一统肩甲'], [159412, '金泥践踏者'], [159243, '睿智巫毒便鞋'], [159234, '绒线护腿'], [159418, '致命净化束腰'], [159300, '库拉的屠宰裹腕'], [159618, '姆沁巴的仪式绷带'], [239047, '第一帝国头饰'], [273793, '多头蛇刺双刃'], [159137, '金色风蛇之牙'], [159645, '恳求碎颅者'], [273780, '毒液蚀刻新月刃'], [159413, '鸟类守护者手套'], [159313, '神圣大厅马裤'], [159301, '原始恐龙统领的腰带'], [239048, '圣洁爱慕外衣'], [159304, '金羽长靴']];
 const V2_NEW = [[159921, '迅猛龙枯骨'], [160832, '完好的眼镜蛇蛋'], [268728, '迅叶龙药膏'], [276804, '扭缠群嗣']];
 const PSEUDO_INSTANCE = '史诗钥石地下城'; // V7：伪实例绝迹（BUG-087）
-const MPLUS_TRINKET_TARGET = 24; // V6：M+ 饰品 effect 非空 24/24
+const MPLUS_TRINKET_TARGET = 27; // 12.1.5 全量实测
 const BOSS_ITEM_SANITY_MAX = 40; // BUG-096 sanity 守卫（与插件 BOSS_ITEM_SANITY_MAX 同步）
 
 // ---------- 极简 Lua SavedVariables 解析（零依赖，仅覆盖 WoW 序列化形态） ----------
@@ -160,6 +165,142 @@ function allItems(dump) {
   return rows;
 }
 
+// 文件本身的完整性。这里不给缺失的档位补数值，也不把空槽观察当成固定槽。
+function isReviewedScan(meta) {
+  return meta?.client+'.'+meta?.build === REVIEW_BUILD && meta?.addon === '1.0.29' &&
+    meta.type === 'all' && !meta.partial && !meta.abnormal && !meta.smoke &&
+    meta.loot_scan === LOOT_SCAN && meta.tier_channel === 'ej-link' &&
+    meta.dungeon_tier_channel === 'ej-link' && validRunId(meta.run_id);
+}
+
+// 71586 的手册随机档只采到减伤。只核实本版手册所见，不能推断额外奖励是否会触发。
+const NECKLACE_OBSERVED = {
+  lfr: [289, 76, 1309],
+  normal: [302, 83, 1518, 337, 56],
+  heroic: [315, 91, 1768, 367, 61],
+  mythic: [344, 107, 2466, 433, 73]
+};
+function tierIssues(items, meta) {
+  const seen = new Set();
+  const errors = [];
+  const valid = new Set(['lfr', 'normal', 'heroic', 'mythic']);
+  const legacy = items.length && !items.some(({item}) => item.effect_tiers || item.socket_tiers);
+  if (legacy) errors.push('缺少分档特效与插槽观察值，需要使用 1.0.29 及以上版本重新导出');
+  for (const {seg, instance, boss, item:it} of items) {
+    const key = [seg, instance, boss, it.id].join('/');
+    const fail = message => errors.push(key + ' ' + message);
+    if (!Number.isSafeInteger(it.id) || it.id < 1 || seen.has(key)) fail('物品 ID 缺失、非法或重复');
+    seen.add(key);
+    if (seg === '团本' && instance === NO_DIFF_INSTANCE.match) continue;
+    const levels = it.ilvl_tiers || {};
+    for (const tier of hashKeys(levels)) {
+      const ilvl = levels[tier];
+      const allowed = seg === '团本' ? valid.has(tier) : ['normal','heroic','mythic','timewalking'].includes(tier);
+      if (!allowed || !Number.isSafeInteger(ilvl) || ilvl < 1) fail(tier + ' 装等无效');
+      if (!legacy && typeof it.effect_tiers?.[tier] !== 'string') fail(tier + ' 未记录该档特效扫描结果');
+      if (!legacy && it.socket_tiers?.[tier] == null) fail(tier + ' 未记录该档插槽扫描结果');
+    }
+    for (const col of ['primary_tiers','secondary_tiers','stamina_tiers','socket_tiers','effect_tiers']) {
+      for (const tier of hashKeys(it[col])) {
+        if (!levels[tier]) fail(col + '.' + tier + ' 缺少同档装等');
+        const data = it[col][tier];
+        if (col === 'effect_tiers') continue;
+        const vals = col === 'primary_tiers' || col === 'secondary_tiers'
+          ? hashKeys(data).map(k=>data[k]) : [data];
+        const min = col === 'socket_tiers' ? 0 : 1;
+        if (!vals.length || vals.some(n=>!Number.isSafeInteger(n) || n < min)) fail(col + '.' + tier + ' 数值无效');
+      }
+    }
+    if (!legacy && levels.mythic) {
+      if ((it.effect || '') !== it.effect_tiers?.mythic) fail('史诗特效与展示文本不一致');
+      if (levels.mythic !== it.ilvl) fail('史诗装等与展示装等不一致');
+      for (const field of ['primary','secondary']) {
+        if (!isDeepStrictEqual(it[field+'_tiers']?.mythic, it[field+'_values'])) fail(field+' 史诗数值与展示值不一致');
+      }
+    }
+    if (it.id === 268265) {
+      const reviewed = isReviewedScan(meta);
+      if (reviewed && (seg !== '团本' || instance !== '烈毒之渊' || boss !== '乌拉特克' ||
+          it.name !== '亚基克星藏骨匣' || it.slot !== '颈部' || it.venomcurse !== '毒咒'))
+        fail('装备来源、名称、部位或毒咒与已核对手册不符');
+      for (const tier of valid) {
+        const stats = it.secondary_tiers?.[tier] || {};
+        const values = ['急速','全能','爆击','精通'].map(stat=>stats[stat]);
+        if (!values[0] || new Set(values).size !== 1 || !levels[tier]) fail(tier + ' 缺少同档四项等值副属性');
+        if (it.socket_tiers?.[tier] !== 2) fail(tier + ' 未核对到两个插槽');
+        const effect = typeof it.effect_tiers?.[tier] === 'string' ? it.effect_tiers[tier] : '';
+        if (reviewed) {
+          const [ilvl, value, stamina, up, down] = NECKLACE_OBSERVED[tier];
+          if (levels[tier] !== ilvl || values[0] !== value || hashKeys(stats).length !== 4 ||
+              it.stamina_tiers?.[tier] !== stamina) fail(tier + ' 装等、耐力或副属性与本版手册不符');
+          const reduction = '装备：在盘卷蛇岛与烈毒之渊中，受到致命剧毒的伤害降低7%。';
+          const bonus = tier === 'lfr' ? '' :
+            `装备：你的法术和技能有几率使你的一项随机次要属性提高${up}，但会使你的其他次要属性降低${down}，持续12秒。`;
+          if (effect.replace(/\s+/gu, '') !== reduction + bonus) fail(tier + ' 装备效果与本版手册不符');
+          continue;
+        }
+        if (!effect.includes('致命剧毒') || !/随机.{0,8}(次要|副)属性/.test(effect) ||
+            (effect.match(/装备[：:]/g) || []).length < 2) fail(tier + ' 缺少完整的两条装备说明');
+      }
+    }
+  }
+  return errors;
+}
+
+function diffScans(a,b) {
+  const index = rows=>new Map(rows.map(r=>[[r.seg,r.instance,r.boss,r.item.id].join('/'),r.item]));
+  const left = index(a), right = index(b);
+  const changes = [];
+  for (const key of new Set([...left.keys(), ...right.keys()])) {
+    const x=left.get(key), y=right.get(key);
+    if (!x || !y) changes.push(key + ' 只在一份导出中出现');
+    else for (const field of ['name','slot','type','ilvl_tiers','primary_tiers','secondary_tiers',
+      'effect_tiers','stamina_tiers','socket_tiers','venomcurse','iconID']) {
+      if (!isDeepStrictEqual(x[field],y[field])) changes.push(key + ' ' + field + ' 发生变化');
+    }
+  }
+  return changes;
+}
+
+
+// 插件使用 date("%Y%m%d-%H%M%S")。验证日历时间后才能直接按字典序比较。
+function validRunId(run) {
+  if (typeof run !== 'string' || !/^\d{8}-\d{6}$/.test(run)) return false;
+  const stamp = new Date(Date.UTC(+run.slice(0,4), +run.slice(4,6)-1, +run.slice(6,8),
+    +run.slice(9,11), +run.slice(11,13), +run.slice(13,15)));
+  return stamp.toISOString().slice(0,19).replace(/[-:]/g,'').replace('T','-') === run;
+}
+
+function readExport(file) {
+  return parseLua(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'));
+}
+
+// 与采样预检共用。/reload 也会重写旧数据，mtime 只用于展示。最新一跑即便
+// 中断也要留给下游核对，不向前回退。只保留选中的快照，不返回任何账号路径。
+function latestExport(retail) {
+  const root = path.join(retail,'WTF','Account');
+  let newest = '', latest = null, ambiguous = false, unreadable = 0;
+  for (const account of fs.readdirSync(root,{withFileTypes:true})) {
+    if (!account.isDirectory()) continue;
+    const file = path.join(root,account.name,'SavedVariables','WoWButlerExporter.lua');
+    try {
+      const {mtimeMs} = fs.statSync(file);
+      const env = readExport(file);
+      const run = env.WJDCDump?.meta?.run_id;
+      if (!validRunId(run)) { unreadable++; continue; }
+      if (run > newest) {
+        newest = run;
+        latest = {run,env,mtimeMs};
+        ambiguous = false;
+      } else if (run === newest) {
+        ambiguous = true;
+        latest = null;
+      }
+    } catch (e) { if (e.code !== 'ENOENT') unreadable++; }
+  }
+  return {latest,ambiguous,unreadable};
+}
+
 // ---------- 主流程 ----------
 function main() {
   const args = process.argv.slice(2);
@@ -168,7 +309,7 @@ function main() {
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--wow-dir') { wowDir = args[++i]; }
     else if (args[i] === '--help' || args[i] === '-h') {
-      console.log('用法：node scripts/validate-export.js [跑A文件 跑B文件] [--wow-dir <_retail_ 目录>]\n省略路径时自动扫描游戏目录 WTF/Account/*/SavedVariables/ 取最新 WoWButlerExporter.lua。\n给两个文件时按同会话连跑处理：V1 逐实例件数比对，其余判据跑在跑B 上。');
+      console.log('用法：node scripts/validate-export.js [跑A文件 跑B文件] [--wow-dir <_retail_ 目录>]\n省略路径时按 meta.run_id 选择最新导出，多个账号同为最新时请明确指定文件。\n给两个文件时按同会话连跑处理：V1 逐件比对，其余判据跑在跑B 上。');
       process.exit(0);
     } else posArgs.push(args[i]);
   }
@@ -176,23 +317,21 @@ function main() {
   const fileA = posArgs.length === 2 ? posArgs[0] : null;
 
   // 定位导出文件（主判文件=跑B/单文件/自动最新）
-  let file = posArgs.length === 2 ? posArgs[1] : posArgs[0];
-  if (!file) {
-    const accRoot = path.join(wowDir, 'WTF', 'Account');
-    let best = null;
-    let accs = [];
-    try { accs = fs.readdirSync(accRoot, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); }
-    catch { console.error(`❌ 找不到游戏目录：${accRoot}（可用 --wow-dir 或 WOW_RETAIL_DIR 指定）`); process.exit(2); }
-    for (const acc of accs) {
-      const f = path.join(accRoot, acc, 'SavedVariables', 'WoWButlerExporter.lua');
-      try { const st = fs.statSync(f); if (!best || st.mtimeMs > best.mtime) best = { f, mtime: st.mtimeMs, acc }; } catch { /* 无此文件 */ }
+  const file = posArgs.at(-1);
+  let env;
+  if (file) env = readExport(file);
+  else {
+    const {latest,ambiguous,unreadable} = latestExport(wowDir);
+    if (ambiguous) { console.error('❌ 多个账号的最新扫描编号相同，请明确指定导出文件。'); process.exit(2); }
+    if (unreadable) {
+      if (latest) console.error('可识别的最新扫描编号 ' + latest.run);
+      console.error('❌ 存在无法读取或扫描编号无效的导出，请核实后明确指定文件。');
+      process.exit(2);
     }
-    if (!best) { console.error(`❌ 各账号 SavedVariables 下均无 WoWButlerExporter.lua（扫描：${accs.join(', ') || '空'}）`); process.exit(2); }
-    file = best.f;
-    console.log(`[自动定位] 账号 ${best.acc}（${accs.length} 个账号中取最新）`);
+    if (!latest) { console.error('❌ 未找到 WoWButlerExporter.lua'); process.exit(2); }
+    env = latest.env;
+    console.log('[自动定位] 已按扫描编号读取最新导出。');
   }
-  const src = fs.readFileSync(file, 'utf8');
-  const env = parseLua(src);
   const dump = env.WJDCDump;
   if (!dump) { console.error('❌ 文件内无 WJDCDump 顶级表——不是有效的导出文件'); process.exit(2); }
   const meta = tget(dump, 'meta') || {};
@@ -201,7 +340,7 @@ function main() {
   console.log('========================================');
   console.log(' WoWButlerExporter 导出文件校验');
   console.log('========================================');
-  console.log(`文件：${file}`);
+  console.log('文件：' + (fileA ? '跑B' : file ? '指定导出' : 'WoWButlerExporter.lua'));
   console.log(`meta：addon=${meta.addon || '?'} run_id=${meta.run_id || '?'} time=${meta.time || '?'} type=${meta.type || '?'} client=${meta.client || '?'} build=${meta.build || '?'}`);
   console.log(`通道：tier_channel=${meta.tier_channel || '?'} dungeon_tier_channel=${meta.dungeon_tier_channel || '?'}`);
   const flags = [];
@@ -221,10 +360,12 @@ function main() {
   {
     const d = [`仓库 toc=${repoVer || '?'} / 游戏目录 toc=${gameVer || '(未安装或不可读)'} / 本文件 meta.addon=${meta.addon || '?'}`];
     let st = '✅';
-    if (repoVer && gameVer && repoVer !== gameVer) { st = '❌'; d.push(`游戏目录插件版本落后/超前于仓库——按门禁①喊停：先把仓库 addon/WoWButlerExporter 整目录复制到 ${path.join(wowDir, 'Interface', 'AddOns')} 并 /reload`); }
+    if (repoVer && gameVer && repoVer !== gameVer) { st = '❌'; d.push('游戏目录插件版本与仓库不同，请核实正式服 Interface/AddOns 中的插件并 /reload'); }
     else if (gameVer == null) { st = '❌'; d.push('游戏目录未检测到插件 toc——按门禁①喊停：先安装插件'); }
     if (meta.addon && repoVer && meta.addon !== repoVer) { st = '❌'; d.push(`本导出由插件 ${meta.addon} 产生，非当前仓库版 ${repoVer}——本文件不能作为新版判据的验收产物`); }
-    R('VER', st, '版本三方对照（仓库 toc / 游戏目录 toc / 导出 meta.addon）', d);
+    if (!validRunId(meta.run_id)) { st = '❌'; d.push('导出缺少有效的扫描编号'); }
+    if (meta.loot_scan !== LOOT_SCAN) { st = '❌'; d.push('缺少按难度合并物品的扫描标识 ' + LOOT_SCAN + '，需重新采样'); }
+    R('VER', st, '版本三方对照（仓库 toc / 游戏目录 toc / 导出 meta.addon）与扫描标识', d);
   }
 
   // ---- 角色档案导出短路（me 段与掉落段并存的混合文件不短路） ----
@@ -260,6 +401,12 @@ function main() {
     if (!anyKey) console.log('  未采集（旧版导出）——文件无 ilvl_tiers 键，不判定');
   }
 
+  const errors = tierIssues(items, meta);
+  for (const inst of instances) for (const boss of inst.bosses) {
+    if (boss.failed.length) errors.push(inst.name + '/' + boss.name + ' 仍有 ' + boss.failed.length + ' 件解析失败');
+  }
+  R('V18', errors.length ? '❌' : '✅', '按来源和物品 ID 核对各档数值、装等与特效，共 ' + errors.length + ' 项异常', errors.slice(0,20));
+  if (meta.partial) R('V18', '❌', '中断跑不能用作完整数据', []);
   // ---- V13（BUG-088）：断链留痕——中断跑 meta.partial 在场 / 完整跑无 partial 键 ----
   if (meta.partial) R('V13', '✅', '断链零留存：meta.partial 在场（中断跑产物留痕正确）', [`已扫实例 ${instances.length} 个已按段落表；注意：断链产物不可作验收全量`]);
   else R('V13', '✅', '断链零留存：完整跑无 partial 键', meta.smoke ? ['冒烟产物，partial 口径同适用'] : []);
@@ -275,9 +422,10 @@ function main() {
     if (!fileA) {
       R('V1', '⚠️', '双跑一致性：未提供跑A 文件，文件侧无法比对', ['用法：node scripts/validate-export.js 跑A.lua 跑B.lua（V16 行有 LastCounts 代理比对可参考）']);
     } else {
-      const dumpA = parseLua(fs.readFileSync(fileA, 'utf8')).WJDCDump;
-      if (!dumpA) R('V1', '❌', '双跑一致性：跑A 文件无 WJDCDump', [fileA]);
+      const dumpA = readExport(fileA).WJDCDump;
+      if (!dumpA) R('V1', '❌', '双跑一致性：跑A 文件无 WJDCDump');
       else if (tget(tget(dumpA, 'meta') || {}, 'smoke')) R('V1', '⚠️', '双跑一致性：跑A 为冒烟产物，不可与全量比对', []);
+      else if (dumpA.meta?.loot_scan !== LOOT_SCAN || !validRunId(dumpA.meta?.run_id)) R('V1','❌','跑A 缺少有效扫描编号或分档合并标识');
       else {
         const instA = iterInstances(dumpA);
         const mapA = {}, mapB = {};
@@ -288,9 +436,10 @@ function main() {
           const a = mapA[k], b = mapB[k];
           if (a !== b) diffs.push(`${k} 跑A=${a === undefined ? '缺席' : a} → 跑B=${b === undefined ? '缺席' : b}`);
         }
+        diffs.push(...diffScans(allItems(dumpA), items));
         const sumA = { r: instA.filter(x => x.seg === '团本').reduce((s, x) => s + x.items, 0), d: instA.filter(x => x.seg === '大秘境').reduce((s, x) => s + x.items, 0) };
-        const head = `跑A（${fileA}）：团本 ${sumA.r} / 大米 ${sumA.d}；跑B（本文件）：团本 ${raidTotal} / 大米 ${dungTotal}`;
-        R('V1', diffs.length ? '❌' : '✅', `双跑一致性：同实例件数${diffs.length ? `有 ${diffs.length} 处差异` : '全等'}（跑A vs 跑B）`, [head].concat(diffs));
+        const head = `跑A：团本 ${sumA.r} / 大米 ${sumA.d}；跑B（本文件）：团本 ${raidTotal} / 大米 ${dungTotal}`;
+        R('V1', diffs.length ? '❌' : '✅', `双跑一致性：同实例件数与逐件内容${diffs.length ? `有 ${diffs.length} 处差异` : '全等'}（跑A vs 跑B）`, [head].concat(diffs));
       }
     }
   }
@@ -349,7 +498,7 @@ function main() {
     R('V16', '⚠️', '冒烟门槛：快照 slot=15 为聊天框判据，文件侧不可判', ['需冒烟跑聊天框「难度档快照」行截图佐证']);
   } else {
     // ================= 全量产物：V1-V17 文件侧可判项 =================
-    // ---- V14（BUG-094）：大米 8 本全出件、合计 225± ----
+    // ---- V14（BUG-094）：大米 8 本全出件，按各档物品编号并集核对原始行 ----
     {
       const zeroD = dungInsts.filter(x => x.items === 0).map(x => x.name);
       const d1 = [`在场 ${dungInsts.length}/${EXPECT_DUNGEON_COUNT} 本，合计 ${dungTotal} 件（判据 ${DUNGEON_TOTAL.expect}±${DUNGEON_TOTAL.tol}）`];
@@ -360,16 +509,16 @@ function main() {
       const missing = EXPECT_DUNGEON_NAMES.filter(n => !dungInsts.some(x => String(x.name || '').includes(n)));
       const extra = dungInsts.filter(x => !EXPECT_DUNGEON_NAMES.some(n => String(x.name || '').includes(n))).map(x => x.name);
       if (missing.length || extra.length) { if (st === '✅') st = '⚠️'; d1.push(`期望名单偏差（S2 登记名单，仅提示）：缺 ${missing.join('、') || '无'}；多出 ${extra.join('、') || '无'}`); }
-      R('V14', st, 'BUG-094：大米 8 本全出件、合计 225±', d1);
+      R('V14', st, 'BUG-094：大米 8 本各有效档合并后均有掉落', d1);
       R('V14', '⚠️', 'BUG-094：钉档失败红字绝迹 / 旧本「改钉」快照注记为聊天框判据', ['文件侧旁证：dungeon_tier_channel=' + (meta.dungeon_tier_channel || '?') + '；大米带档件数 ' + items.filter(r => r.seg === '大秘境' && hasTiers(r.item)).length + '/' + dungTotal + '——需聊天框截图终判']);
     }
-    // ---- V15（BUG-094/095）：三团本在场 + skipped_instances 留痕 ----
+    // ---- V15（BUG-094/095）：S2 团本在场 + skipped_instances 留痕 ----
     {
       for (const e of EXPECT_RAIDS) {
         const inst = raidInsts.find(x => String(x.name || '').includes(e.match));
-        if (!inst) { R('V15', '❌', `三团本在场：${e.match}（${e.expect}±${e.tol}）`, ['实例缺席—— BUG-094 失踪特征现形']); continue; }
+        if (!inst) { R('V15', '❌', `S2 团本在场：${e.match}（${e.expect}±${e.tol}）`, ['实例缺席—— BUG-094 失踪特征现形']); continue; }
         const ok = Math.abs(inst.items - e.expect) <= e.tol;
-        R('V15', ok ? '✅' : '❌', `三团本在场：${inst.name} ${inst.items} 件（判据 ${e.expect}±${e.tol}）`, ok ? [] : [`件数越界：${inst.items} 不在 ${e.expect - e.tol}~${e.expect + e.tol}`]);
+        R('V15', ok ? '✅' : '❌', `S2 团本在场：${inst.name} ${inst.items} 件（判据 ${e.expect}±${e.tol}）`, ok ? [] : [`件数越界：${inst.items} 不在 ${e.expect - e.tol}~${e.expect + e.tol}`]);
       }
       // 1.0.22（BUG-097）：零件 BOSS 硬闸——任何 0 件 BOSS=097 特征（1 号位出件、2 号起全 0），硬判负
       {
@@ -431,13 +580,14 @@ function main() {
       const sample = byId(VENOM_SAMPLE_ID);
       if (!sample.length) {
         R('V17', '❌', `V17/V3：${VENOM_SAMPLE_ID}（觉醒恐牙胸甲）不在导出文件中`, ['样本件缺席，先查所属 BOSS/实例是否在场']);
-        R('V3', '❌', `V3：${VENOM_SAMPLE_ID} effect 逐字判据`, ['样本件缺席，无法判定']);
+        R('V3', '❌', `V3：${VENOM_SAMPLE_ID} effect 与该装备副属性核对`, ['样本件缺席，无法判定']);
       } else {
         const it = sample[0].item;
         const ven = tget(it, 'venomcurse');
         R('V17', isVenom(ven) ? '✅' : '❌', `V17：271876 venomcurse=毒咒 持续命中（${sample[0].instance}/${sample[0].boss}）`, [`实采 venomcurse=${JSON.stringify(ven ?? null)}`]);
         const eff = tget(it, 'effect');
-        R('V3', eff === VENOM_SAMPLE_EFFECT ? '✅' : '❌', 'V3：271876 effect 逐字命中（史诗档文本）', [eff === VENOM_SAMPLE_EFFECT ? '逐字一致' : `实采 effect=${JSON.stringify(eff ?? null)}`, `期望=${VENOM_SAMPLE_EFFECT}`].filter(Boolean));
+        const ok = VENOM_SAMPLE_EFFECT.test(String(eff || '').replace(/\s/g, '')) && it.secondary_tiers?.mythic?.['精通'] > 0;
+        R('V3', ok ? '✅' : '❌', '271876 史诗档副属性与特效均为精通', ok ? [] : ['复查精通与爆击是否错配']);
       }
       // 装备八件：逐件应中
       {
@@ -464,7 +614,7 @@ function main() {
         R('V3', dirty ? '❌' : (absent ? '⚠️' : '✅'), `V3：兑换物五件+flavor 干扰件（270165）不误标——干净 ${clean}/6（误标 ${dirty}、缺席 ${absent}）`, det);
       }
     }
-    // ---- V6：M+ 饰品 effect 24/24 ----
+    // ---- V6：M+ 饰品效果完整性 ----
     {
       const tr = items.filter(r => r.seg === '大秘境' && tget(r.item, 'slot') === '饰品');
       const ok = tr.filter(r => isNonEmptyStr(tget(r.item, 'effect')));
@@ -519,7 +669,7 @@ function main() {
 
   // ---------- 预判清单输出 ----------
   console.log('\n---------------- V 表预判清单（文件侧可判项，按编号排序） ----------------');
-  const ORDER = { VER: 0, V1: 1, V2: 2, V3: 3, V6: 6, V7: 7, V13: 13, V14: 14, V15: 15, V16: 16, V17: 17 };
+  const ORDER = { VER: 0, V1: 1, V2: 2, V3: 3, V6: 6, V7: 7, V13: 13, V14: 14, V15: 15, V16: 16, V17: 17, V18: 18 };
   const sorted = results.slice().sort((a, b) => (ORDER[a.id] ?? 99) - (ORDER[b.id] ?? 99));
   for (const r of sorted) {
     console.log(`${r.status} ${r.id}  ${r.title}`);
@@ -530,11 +680,18 @@ function main() {
   const nB = results.filter(r => r.status === '❌').length;
   console.log(`\n汇总：✅${nG} ⚠️${nW} ❌${nB}`);
   if (nB > 0) {
-    const acc = file.includes('SavedVariables') ? file.split(/[\\/]/).slice(-3, -2)[0] : '<账号>';
-    console.log(`报错栈取证：${path.join(wowDir, 'WTF', 'Account', acc, 'SavedVariables', '!BugGrabber.lua')}（BugSack 数据文件）`);
+    console.log('如需报错栈，请核对当前账号 SavedVariables 目录下的 !BugGrabber.lua。');
   }
   console.log('说明：⚠️ 项为文件侧无法终判项（聊天框红字/快照行/截图证据），不阻塞退出码；❌ 项为文件侧硬判负。');
   process.exit(nB > 0 ? 1 : 0);
 }
 
-main();
+module.exports = {parseLua, allItems, tierIssues, diffScans, latestExport, validRunId, LOOT_SCAN,
+  REVIEW_BUILD, REVIEW_ITEMS, REVIEW_LEVELS};
+if (require.main === module) {
+  try { main(); }
+  catch {
+    console.error('❌ 无法校验导出，请核实游戏目录（--wow-dir 或 WOW_RETAIL_DIR）、文件和数据格式。');
+    process.exitCode = 2;
+  }
+}

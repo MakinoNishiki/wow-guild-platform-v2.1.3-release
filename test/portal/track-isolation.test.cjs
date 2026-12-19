@@ -1,0 +1,147 @@
+'use strict';
+// No website or database access. Even requests to the nominal public domain
+// are answered from fixtures by the isolated browser context.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const script=fs.readFileSync(require.resolve('../../js/track.js'),'utf8');
+const {publicOrigin,publicPage}=require('../../js/track.js');
+const routes=require('../../js/publicSearchPages.js');
+
+function visit(url,{sink,beacon=true,prerendering=false,referrer=''}={}){
+  const log={beacons:[],requests:[],storage:0};
+  const listeners={};
+  const location=new URL(url);
+  const document={readyState:'complete',referrer,prerendering,addEventListener(key,cb){listeners[key]=cb;}};
+  const window={switchPage:name=>'switched '+name,__wbTrackTestSink:sink};
+  vm.runInNewContext(script,{
+    window,location,document,Blob,URL,URLSearchParams,
+    navigator:{sendBeacon(target,blob){log.beacons.push({target,blob});return beacon;}},
+    fetch:async(target,options)=>{log.requests.push({target,options});},
+    localStorage:{getItem:()=>{log.storage++;return 'test-browser';}}
+  });
+  return {window,location,log,activate(){document.prerendering=false;listeners.prerenderingchange?.();}};
+}
+
+test('本机、设计稿、预览域、未发布路径不写访客牌、不产生 PV 或操作请求',()=>{
+  for(const origin of ['http://localhost:5000','http://127.0.0.1:55791','http://[::1]:5000',
+    'https://trial.localhost','http://192.168.0.5:5000','https://preview.ddctl.com',
+    'https://wow.ddctl.com.test','https://wow.ddctl.com:5000','http://wow.ddctl.com','file://']){
+    for(const path of ['/','/blue-news/','/collection/','/trial/','/trading-post/','/data.html','/font-manager/']){
+      const {window,log}=visit(origin+path+'?utm_source=qq#/home');
+      assert.equal(window.switchPage('home'),'switched home');
+      window.WBTrack.pageView('index:trial',{entry:'trial_invite'});
+      window.WBTrack.event('collection_entry');
+      assert.deepEqual(log,{beacons:[],requests:[],storage:0},origin+path);
+    }
+  }
+  for(const path of ['/design-plans/req175-trial/','/review/','/collection/test.html','/preview/','/new-feature/']){
+    const {window,log}=visit(publicOrigin+path);
+    window.WBTrack.pageView('index:collection');
+    assert.equal(log.storage,0,path);
+  }
+});
+
+test('公开页面渠道、试炼邀请、SPA 切换与发送失败降级保持原口径',async()=>{
+  for(const route of Object.values(routes))assert(publicPage(new URL(route.path,publicOrigin)),route.path);
+  const {window,log}=visit(publicOrigin+'/trial/?utm_source=wechat&preview=1#s=warrior_arms&n=private',
+    {referrer:'https://bbs.nga.cn/thread.php?private=1'});
+  window.WBTrack.pageView('index:trial',{entry:'trial_invite'});
+  assert.equal(log.beacons.length,1);
+  assert.equal(log.beacons[0].target,'/api/track');
+  const message=JSON.parse(await log.beacons[0].blob.text());
+  assert.deepEqual(message,{event:'page_view',page:'index:trial',vid:'test-browser',uid:null,
+    ref_dom:'bbs.nga.cn',props:{utm_source:'wechat',entry:'trial_invite'}});
+  const home=visit(publicOrigin+'/?from=qq#/home',{referrer:'http://localhost:5000/',beacon:false});
+  for(const name of ['home','analytics','resources','site-admin'])home.window.switchPage(name);
+  home.window.WBTrack.event('collection_entry');
+  assert.deepEqual(home.log.requests.map(req=>JSON.parse(req.options.body).event),['page_view','collection_entry']);
+  assert.equal(JSON.parse(home.log.requests[0].options.body).ref_dom,null);
+  assert(home.log.requests.every(req=>req.target==='/api/track'&&req.options.keepalive));
+  for(const path of ['/blue-news/','/blue-news/retail/','/blue-news/forever/','/blue-news/post/'+'a'.repeat(32)+'/',
+    '/data.html','/decor.html'])assert.equal(visit(publicOrigin+path).log.beacons.length,1,path);
+});
+
+test('正式主壳内的预览和测试事件不留访客牌，返回首页继续正常收集',async()=>{
+  const {window,log}=visit(publicOrigin+'/#/home');
+  for(const [page,props] of [['index:test'],['index:preview'],['index:loot-preview'],
+    ['index:preview-tools'],['index:home',{test:'t54'}],['index:collection',{preview:true}]]){
+    window.WBTrack.pageView(page,props);
+    window.WBTrack.event('collection_item');
+  }
+  assert.equal(log.storage,0);
+  window.switchPage('home');
+  window.WBTrack.event('preview_open');
+  window.WBTrack.event('shop_visible',{test:'t55'});
+  window.WBTrack.event('shop_visible',{preview:'true'});
+  window.WBTrack.event('shop_visible');
+  window.WBTrack.pageView('index:trading-post');
+  window.WBTrack.event('shop_demo');
+  const events=await Promise.all(log.beacons.map(async b=>JSON.parse(await b.blob.text()).event));
+  assert.deepEqual(events,['page_view','shop_visible','page_view','shop_demo']);
+});
+
+test('浏览器预渲染等实际打开才记浏览，不把测试回调变成生产开关',()=>{
+  const events=[];
+  const {window,log,activate}=visit(publicOrigin+'/collection/',{sink:e=>events.push(e),prerendering:true});
+  window.WBTrack.pageView('index:collection');
+  window.WBTrack.event('collection_item');
+  assert.equal(log.storage,0);
+  activate();
+  assert.equal(log.beacons.length,1);
+  assert.equal(events.length,0);
+  for(const sink of [e=>events.push(e),()=>{throw Error('offline');},async()=>{throw Error('offline');}]){
+    const local=visit('http://127.0.0.1:55000/',{sink});
+    local.window.switchPage('home');
+    assert.equal(local.log.requests.length+local.log.beacons.length,0);
+  }
+  assert.equal(events.length,1);
+});
+
+test('Chrome 验证默认禁报、显式隔离和同域请求头', {
+  skip:process.env.WB_TRACK_ISOLATION_BROWSER!=='1'&&'设置 WB_TRACK_ISOLATION_BROWSER=1 运行隔离 Chrome'
+},async t=>{
+  const browser=await require('playwright').chromium.launch({channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({serviceWorkers:'block'});
+  const network=[],data=[];
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.pathname==='/api/track'){
+      network.push({origin:url.origin,headers:await req.allHeaders()});
+      return route.fulfill({status:204});
+    }
+    if(url.pathname==='/js/track.js')return route.fulfill({contentType:'text/javascript',body:script});
+    if(!req.isNavigationRequest())return route.abort();
+    const policy=url.searchParams.has('private')?'no-referrer':'strict-origin-when-cross-origin';
+    return route.fulfill({contentType:'text/html',headers:{'Referrer-Policy':policy},
+      body:'<!doctype html><script src="/js/track.js"></script><button onclick="WBTrack.pageView(\'index:collection\')">打开图鉴</button>'});
+  });
+  const p=await context.newPage();
+  for(const origin of ['http://127.0.0.1:55000','https://preview.ddctl.com',publicOrigin+'/design-plans']){
+    await p.goto(origin+'/collection/');
+    await p.click('button');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('wb_vid')),null);
+  }
+  await p.exposeFunction('__wbTrackTestSink',e=>data.push(e));
+  await p.goto('http://127.0.0.1:55000/collection/');
+  await p.click('button');
+  assert.equal(data.length,1);
+  assert.equal(network.length,0);
+  for(const suffix of ['?preview=1','?private=1']){
+    await p.goto(publicOrigin+'/collection/'+suffix);
+    await Promise.all([p.waitForResponse(publicOrigin+'/api/track'),p.click('button')]);
+  }
+  assert.equal(data.length,1);
+  assert.equal(network.length,2);
+  for(const row of network){
+    assert.equal(row.origin,publicOrigin);
+    // Routing can intercept the request before Chromium attaches transport headers.
+    if(row.headers['sec-fetch-site'])assert.equal(row.headers['sec-fetch-site'],'same-origin');
+    if(row.headers.origin)assert.equal(row.headers.origin,publicOrigin);
+  }
+  assert.equal(network[0].headers.referer,publicOrigin+'/collection/?preview=1');
+  assert.equal(network[1].headers.referer,undefined);
+  t.diagnostic('Chrome '+browser.version()+'，默认预览请求 0，隔离回调 1，同域采集 2，所有请求已拦截');
+});

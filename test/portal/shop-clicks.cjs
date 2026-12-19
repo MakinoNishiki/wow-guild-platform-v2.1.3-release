@@ -5,11 +5,12 @@ const assert = require('node:assert/strict');
 const {once} = require('node:events');
 module.exports = async function clicks(browser) {
   const events=[], errors=[];
-  const server = require('../../scripts/preview-req231.cjs').preview(data=>events.push(data));
+  const server = require('../../scripts/preview-req231.cjs').preview(()=>errors.push('预览不应联网报数'));
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   const origin='http://127.0.0.1:'+server.address().port;
   const page=await browser.newPage({viewport:{width:1366,height:880}});
+  await page.exposeFunction('__wbTrackTestSink',row=>events.push(row));
   page.setDefaultTimeout(14000);
   page.on('pageerror',e=>errors.push(e.message));
   await page.clock.setFixedTime(new Date('2026-12-15T07:00:00Z'));

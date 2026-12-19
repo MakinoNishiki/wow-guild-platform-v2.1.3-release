@@ -38,7 +38,8 @@ const releaseShopArchive = { version: 'v3.10.3', date: '2026-12-16' };
 const releaseTokenMarkets = { version: 'v3.11.0', date: '2026-12-18' };
 const releaseCollection = { version: 'v3.12.0', date: '2026-12-19' };
 const releaseDec19Fixes = { version: 'v3.12.1', date: '2026-12-19' };
-const APP_VERSION = releaseDec19Fixes.version;
+const releaseLootReview = { version: 'v3.12.2', date: '2026-12-19' };
+const APP_VERSION = releaseLootReview.version;
 
 let appData = {
   members: [],
@@ -7814,9 +7815,14 @@ function getItemIconId(name, raid, boss) {
         MasterData.getLoot(b.id).forEach(l => {
           if (l.icon_id == null || !/^\d+$/.test(String(l.icon_id))) return;
           const id = String(l.icon_id);
-          itemIconIdxCache.full.set(`${l.item_name}|${r.name}|${b.name}`, id);
-          if (!itemIconIdxCache.byName.has(l.item_name)) itemIconIdxCache.byName.set(l.item_name, id);
-          else if (itemIconIdxCache.byName.get(l.item_name) !== id) itemIconIdxCache.byName.set(l.item_name, '');
+          for (const label of [l.item_name, LootTaxonomy.priorLootName(l)]) {
+            if (!label) continue;
+            const full = `${label}|${r.name}|${b.name}`;
+            for (const [map, key] of [[itemIconIdxCache.full, full], [itemIconIdxCache.byName, label]]) {
+              if (!map.has(key)) map.set(key, id);
+              else if (map.get(key) !== id) map.set(key, '');
+            }
+          }
         });
       });
     });
@@ -9240,6 +9246,11 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug160-audit',...releaseLootReview,type:'feature',typeLabel:'新增功能',title:'副本掉落增加自动核对',summary:'按赛季、首领和物品编号检查属性、效果和图标。遇到差异交给维护人员复核。',details:[]},
+  {id:'bug159-icons',...releaseLootReview,type:'improve',typeLabel:'功能优化',title:'补齐两赛季的装备图标',summary:'优先读取站内图标。改过译名的装备仍能按原名查找，心愿单和分配记录保留原文。',details:[]},
+  {id:'bug160-numbers',...releaseLootReview,type:'fix',typeLabel:'修复BUG',title:'订正藏骨匣和大秘境装备属性',summary:'亚基克星藏骨匣显示四项副属性和两条装备效果。修正部分地下城装备误用基础数值的问题。',details:[]},
+  {id:'bug160-identity',...releaseLootReview,type:'refactor',typeLabel:'模块调整',title:'按来源和编号区分同名装备',summary:'合并同一首领下重复收录的光木引导匕首。不同编号的同名装备保留各自的数值。',details:[]},
+  {id:'bug162-stats',...releaseLootReview,type:'fix',typeLabel:'修复BUG',title:'访问统计分开排除预览和超管访问',summary:'已识别的预览不计入访问数据。勾选排除超管访问后，统一过滤网站超管和能唯一关联的匿名访问。注册人数仍按全站账号统计。',details:[]},
   {id:'bug161-exchange',...releaseDec19Fixes,type:'feature',typeLabel:'新增功能',title:'图鉴可查同款套装的兑换物',summary:'在装备获取途径中查看适用职业、兑换物和掉落首领，也可以用兑换物编号查找对应外观。',details:[]},
   {id:'bug161-routes',...releaseDec19Fixes,type:'improve',typeLabel:'功能优化',title:'装备外观默认显示获取途径',summary:'选中装备就能看到副本、首领和难度。切换配色时，同款外观和出处会一起更新。',details:[]},
   {id:'bug161-illusions',...releaseDec19Fixes,type:'fix',typeLabel:'修复BUG',title:'幻象卡片展开后保持对齐',summary:'获取条件直接显示在卡片上，点「查看编号」只切换底栏，其他卡片保持原位。',details:[]},
@@ -14978,7 +14989,7 @@ function getMasterLootItems() {
     MasterData.getBosses(raid.id).forEach(boss => {
       MasterData.getLoot(boss.id).forEach(l => {
         items.push({
-          id: l.id, name: l.item_name,
+          id: l.id, name: l.item_name, priorName: LootTaxonomy.priorLootName(l),
           raid: raid.name, raidName: raid.name, raidId: raid.id,
           boss: boss.name, bossId: boss.id, bossIndex: `${boss.boss_order}号`,
           armorType: l.item_type || '', slot: l.slot || '',
@@ -15074,7 +15085,7 @@ function renderItemDbList() {
   }
 
   let filtered = base.filter(item => {
-    if (search && !item.name.toLowerCase().includes(search) && !item.boss.toLowerCase().includes(search) && !item.redeemable?.some(piece => piece.item_name.toLowerCase().includes(search))) return false;
+    if (search && !item.name.toLowerCase().includes(search) && !item.priorName?.includes(search) && !item.boss.toLowerCase().includes(search) && !item.redeemable?.some(piece => piece.item_name.toLowerCase().includes(search))) return false;
     if (raidFilter && item.raid !== raidFilter) return false;
     if (bossFilter && item.boss !== bossFilter) return false;
     if (slotFilter && (item.tierToken?.slot || item.slot) !== slotFilter) return false;
@@ -15840,6 +15851,20 @@ function mdRenderLoot(panel) {
         ${mdActionBtns(`mdEditLootItem('${l.id}')`, `mdDeleteRow('boss_loot','${l.id}','${l.item_name}','')`)}
       </tr>`).join('')) : '<div style="color:var(--text-muted)">该团本暂无 BOSS，请先到「BOSS」区新增</div>'}`;
 }
+// BUG-160 旧表单没有分档编辑能力。未改动时省略这些字段，避免保存名称时
+// 把数据库 NULL 写成 []、重排绿字或用旧弹窗中的单档数值覆盖其他人已校准的结果。
+function mdPreserveLootTiers(row, payload) {
+  if (!row?.ilvl_tiers) return;
+  const changed = [];
+  for (const [key, label] of [['ilvl','物品等级'],['primary_stats','主属性'],['secondary_stats','副属性'],['effect','特效']]) {
+    if (key === 'effect' && !row.effect_tiers) continue;
+    const normalized = value => key.endsWith('_stats') ? JSON.stringify([...(value || [])].sort())
+      : String(value ?? '').replace(/\r\n/g, '\n');
+    if (normalized(payload[key]) !== normalized(row[key])) changed.push(label);
+    delete payload[key];
+  }
+  if (changed.length) throw new Error(changed.join('、') + '已按难度核对。请通过手册采集更新各档数据，其他信息仍可单独保存。');
+}
 function mdEditLootItem(id) {
   const row = id ? MasterData.getLoot(mdLootNav.bossId).find(l => l.id === id) : null;
   mdOpenEditor(id ? '编辑掉落' : '新增掉落', [
@@ -15876,6 +15901,7 @@ function mdEditLootItem(id) {
       throw new Error('ilvl 校验失败');
     }
     payload.ilvl = (out.ilvl === undefined) ? null : out.ilvl;
+    mdPreserveLootTiers(row, payload);
     if (id) await MasterData.mdUpdate('boss_loot', payload, `id=eq.${id}`);
     else await MasterData.mdInsert('boss_loot', { boss_id: mdLootNav.bossId, ...payload });
     await MasterData.refresh('boss_loot');
@@ -16031,6 +16057,7 @@ function mdEditDungeonLootItem(id) {
       throw new Error('ilvl 校验失败');
     }
     payload.ilvl = (out.ilvl === undefined) ? null : out.ilvl;
+    mdPreserveLootTiers(row, payload);
     if (id) await MasterData.mdUpdate('dungeon_loot', payload, `id=eq.${id}`);
     else await MasterData.mdInsert('dungeon_loot', {
       dungeon_id: mdDungeonLootNav.dungeonId,
@@ -16515,11 +16542,11 @@ function renderAnalytics(panel) {
       </span>
       <select id="anxGrain" class="form-select anx-select" aria-label="统计时间粒度" onchange="anxState.grain=this.value">${grainOpts}</select>
       <select id="anxPage" class="form-select anx-select" aria-label="统计页面" onchange="anxState.page=this.value">${pageOpts}</select>
-      <label><input type="checkbox" id="anxExcludeSelf" ${anxState.excludeSelf ? 'checked' : ''} ${anxState.loading ? 'disabled' : ''} onchange="anxState.excludeSelf=this.checked; anxQuery()"> 排除我的访问</label>
+      <label><input type="checkbox" id="anxExcludeSelf" ${anxState.excludeSelf ? 'checked' : ''} ${anxState.loading ? 'disabled' : ''} onchange="anxState.excludeSelf=this.checked; anxQuery()"> <span id="anxFilterLabel">排除我的访问</span></label>
       <button id="anxQueryBtn" class="btn btn-primary anx-query-btn" ${anxState.loading ? 'disabled' : ''} onclick="anxQuery()">${anxState.loading ? '查询中…' : '查询'}</button>
       <span id="anxInlineErr" class="anx-inline-err"></span>
     </div>
-    <p class="anx-count-note">勾选后，访问数据排除当前账号，以及能唯一关联到该账号或当前浏览器的匿名访问。共用浏览器上的匿名访问保留。换测试浏览器时，先用运营账号登录首页一次。UV 按账号或访客标识去重。</p>
+    <p class="anx-count-note" id="anxFilterHint"></p>
     <div class="anx-caption" role="status"><span id="anxApplied"></span><strong id="anxPending"></strong></div>
     <div id="anxBody"></div>`;
   panel.querySelector('.anx-controls').addEventListener('change', anxSyncCaption);
@@ -16563,11 +16590,25 @@ function anxSetRange(k) {
   anxSyncCaption();
 }
 
+// SQL 74 expands the old excludeSelf request to all admins. Use the last
+// successful response so an old service or a failed retry never overstates coverage.
+function anxHasAdminFilter(data) {
+  return typeof data?.exclude_admins === 'boolean' || Number.isSafeInteger(data?.excluded_preview_pv);
+}
+
 function anxSyncCaption() {
   const applied = document.getElementById('anxApplied');
   const pending = document.getElementById('anxPending');
   if (!applied || !pending) return;
   const q = anxState.data && anxState.applied;
+  const admins = anxHasAdminFilter(anxState.data);
+  const label = document.getElementById('anxFilterLabel');
+  const hint = document.getElementById('anxFilterHint');
+  if (label) label.textContent = admins ? '排除超管访问' : '排除我的访问';
+  if (hint) hint.textContent = !q ? '' : (admins
+    ? '已识别的预览访问始终排除。勾选后，再排除所有网站超管的访问，以及只关联一位超管的匿名访问。'
+    : '勾选后，排除当前账号及仅关联到该账号的匿名访问。') +
+    '共用浏览器的匿名访问保留。UV 按账号或访客标识去重。';
   applied.textContent = '';
   pending.textContent = '';
   if (!q) return;
@@ -16575,7 +16616,7 @@ function anxSyncCaption() {
   const dates = q.start === q.end ? q.start : q.start + ' 至 ' + q.end;
   const grain = {hour:'小时',day:'天',week:'周',month:'月'}[q.grain];
   applied.textContent = '当前结果 · ' + dates + (q.time ? ' ' + q.time : '') + '（北京时间） · ' +
-    page + ' · 按' + grain + ' · ' + (q.excludeSelf ? '已排除本人' : '含本人');
+    page + ' · 按' + grain + ' · ' + (q.excludeSelf ? '已排除' : '含') + (admins ? '超管' : '本人');
   const dirty = ['range','start','end','grain','page','excludeSelf'].some(key => q[key] !== anxState[key]);
   if (anxState.loading) pending.textContent = '查询中，仍显示上次结果';
   else if (anxState.error) pending.textContent = '查询失败，保留上次结果';
@@ -16644,9 +16685,9 @@ async function anxQuery() {
     const data = await resp.json();
     if (state !== anxState || !anxCanView()) return;
     if (!data?.cards) throw new Error('统计结果不完整');
-    if (excludeSelf && data.exclude_self !== true) {
+    if (excludeSelf && (data.exclude_admins ?? data.exclude_self) !== true) {
       state.data = null;
-      state.error = '当前服务尚未支持排除本人访问。取消勾选可查看原始统计。';
+      state.error = '当前服务尚未支持排除本人访问。取消勾选后可重新查询。';
       return;
     }
     anxState.data = data;
@@ -16671,6 +16712,18 @@ async function anxQuery() {
   }
 }
 
+function anxVisitCounts(d) {
+  const kept = d.cards.pv;
+  const excluded = d.excluded_pv;
+  if (!anxHasAdminFilter(d)) return d.exclude_self
+    ? `原始 ${kept + excluded} 次浏览，已排除本人 ${excluded} 次，保留 ${kept} 次。`
+    : '原始统计，包含运营自测。';
+  const previews = d.excluded_preview_pv;
+  if (![kept, excluded, previews].every(Number.isSafeInteger)) return '本次未返回完整的排除明细。';
+  const admin = (d.exclude_admins ?? d.exclude_self) ? `、超管 ${excluded} 次` : '';
+  return `共 ${kept + excluded + previews} 次浏览，已排除预览 ${previews} 次${admin}，保留 ${kept} 次。`;
+}
+
 // 四态分发：loading / 403 整块占位 / 错误条+重试 / 正常（空数据占位）
 function anxRenderBody() {
   const body = document.getElementById('anxBody');
@@ -16687,14 +16740,12 @@ function anxRenderBody() {
   const warning = anxState.error ? `<div class="anx-error-bar">⚠ ${anxEsc(anxState.error)} <button class="btn btn-secondary" onclick="anxQuery()">重试</button></div>` : '';
   const d = anxState.data;
   if (!d || !d.cards) { body.innerHTML = warning; return; }
-  const basis = warning + (d.exclude_self
-    ? `<p class="anx-count-note">原始 ${d.cards.pv + d.excluded_pv} 次浏览，已排除本人 ${d.excluded_pv} 次，保留 ${d.cards.pv} 次。</p>`
-    : '<p class="anx-count-note">原始统计，包含运营自测。</p>');
+  const basis = warning + `<p class="anx-count-note">${anxEsc(anxVisitCounts(d))}</p>`;
   const cards = `
     <div class="anx-cards">
       ${anxOverviewCardsHtml(d,anxState.appliedRange)}
     </div>
-    <p class="anx-count-note">注册人数按全站已验证邮箱的现有账号统计。新增按北京时间的账号创建日期归入所选时段，包含尚未加入公会的用户。页面筛选和「排除我的访问」仅影响访问数据。</p>`;
+    <p class="anx-count-note">注册人数按全站已验证邮箱的现有账号统计。新增按北京时间的账号创建日期归入所选时段，包含尚未加入公会的用户。页面筛选和访问排除均不影响注册人数。</p>`;
   if (!d.cards.pv && !d.events?.length) {
     body.innerHTML = basis + cards + '<div class="anx-state">该时间范围内暂无访问数据</div>' + anxPanelsHtml(d);
     anxBindShareLinks(body);

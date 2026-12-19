@@ -20,6 +20,7 @@ async function main(){
   try {
     const p=await browser.newPage({viewport:{width:1366,height:860},reducedMotion:'reduce'});
     const errors=[],events=[],wardrobePaths=new Set();
+    await p.exposeFunction('__wbTrackTestSink',row=>events.push(row));
     p.setDefaultTimeout(18000);
     p.on('pageerror',e=>errors.push(e.message));
     const media='?v=47d177ff23f6';
@@ -41,7 +42,7 @@ async function main(){
       const u=r.request().url();
       if(new URL(u).origin!==origin)return r.abort();
       if(u===origin+'/api/track') {
-        events.push(r.request().postDataJSON());
+        errors.push('预览不应联网报数');
         return r.fulfill({status:204});
       }
       if(fixture&&u===indexUrl) return r.fulfill({json:fixture});

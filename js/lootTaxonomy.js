@@ -143,6 +143,13 @@ window.LootTaxonomy = (function () {
     const value = quality ?? window.ItemQualityByName?.get(name);
     return /^(?:[0-7])$/.test(String(value)) ? ` data-item-quality="${value}"` : '';
   }
+  // BUG-160 旧名只用于检索和历史图标。必须同时匹配已核实的编号和新名称。
+  function priorLootName(row) {
+    if (String(row.official_item_id) === '273778' && row.item_name === '抛光的光木引导匕首') return '抛光的光木引导杖';
+    if (String(row.official_item_id) === '270170' && row.item_name === '维克苏尔的涌流腺体') return '维克斯胡尔的涌流腺体';
+    return '';
+  }
+
   function lootIconUrl(iconId, iconName) {
     const id = String(iconId ?? '');
     const name=String(iconName??'');
@@ -156,7 +163,7 @@ window.LootTaxonomy = (function () {
     slotCategoryOf, matchWeapon, matchArmor, matchSlot,
     DC_EXTRA_SLOTS, MISC_ITEM_TYPES, DC_SLOT_OPTIONS, DC_ITEM_TYPE_OPTIONS, // 任务书 #40：数据中心表单下拉词表
     VENOMCURSE_LABEL, // 任务书 #43
-    lootIconUrl, itemQualityAttr, tierPiecePresentation, tierTokenMatch, redeemableTierPieces,
+    lootIconUrl, priorLootName, itemQualityAttr, tierPiecePresentation, tierTokenMatch, redeemableTierPieces,
     CLASS_ARMOR, ARMOR_TOKEN_FAMILY // 任务书 #64（REQ-148）
   };
 })();

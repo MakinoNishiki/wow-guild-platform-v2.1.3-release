@@ -1,0 +1,65 @@
+name: Check public dungeon and raid loot
+on:
+  schedule:
+    # 07:40 Asia/Shanghai. Read-only, including when the desktop is offline.
+    - cron: '40 23 * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Deploy to production']
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+concurrency:
+  # A burst of deploys must not replace a pending daily check.
+  group: wow-public-loot-audit-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Use the release's own reference even when master has advanced.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/check-loot-release.cjs
+            /data/loot-checks-s2.json
+            /design-plans/loot-refresh/verify-audit.cjs
+      - name: Test the checker using only synthetic records and a mock RPC
+        run: node design-plans/loot-refresh/verify-audit.cjs --portable
+      - name: Compare public RPC with the reviewed journal index
+        shell: bash
+        env:
+          CHECKED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          report="$RUNNER_TEMP/loot-check.txt"
+          options=(--live)
+          if [[ "$GITHUB_EVENT_NAME" != workflow_run ]]; then options+=(--images); fi
+          for attempt in 1 2 3; do
+            if node scripts/check-loot-release.cjs "${options[@]}" >"$report" 2>&1; then result=0; else result=$?; fi
+            cat "$report"
+            # Differences need investigation. Only retry a failed lookup.
+            if [[ "$result" != 1 || "$attempt" == 3 ]]; then break; fi
+            sleep 12
+          done
+          case "$result" in
+            0) verdict='公开数据与基准一致' ;;
+            2) verdict='发现数据差异，请复核' ;;
+            *) verdict='检查未完成，请核对运行日志' ;;
+          esac
+          {
+            printf '### 副本掉落对账 · %s\n\n' "$verdict"
+            printf '基准提交 `%s`，尝试 %s 次。完整差异见任务日志。\n\n' "$CHECKED_SHA" "$attempt"
+            head -n 40 "$report" | sed 's/^/    /'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"

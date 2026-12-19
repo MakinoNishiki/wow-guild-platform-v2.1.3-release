@@ -288,7 +288,7 @@ prologue.querySelector('form').onsubmit = event => {
 };
 if (!reviewMode) {
   const tracking = document.createElement('script');
-  tracking.src = '/js/track.js';
+  tracking.src = '/js/track.js?v=20261219.254';
   const hasSharedResult = () => endings.has(new URLSearchParams(location.hash.slice(1)).get('s'));
   function recordLanding(invited) {
     const report = () => window.WBTrack?.pageView('index:trial', invited ? {entry:'trial_invite'} : {});

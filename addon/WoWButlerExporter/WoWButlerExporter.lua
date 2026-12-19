@@ -238,7 +238,8 @@
 --   无难度维（世界首领类）normal 单档路径不补（无 link 扫描，且该类掉落不入库）；
 --   基础行既有 ilvl 字段与 parseStatLines 本体零改动）
 -- ============================================================
-local ADDON_VERSION = "1.0.28"
+-- 1.0.29 BUG-160：按同首领各有效档的 ID 并集采集，分档记录多条特效、耐力和可见空槽。
+local ADDON_VERSION = "1.0.29"
 
 -- 12.1.5 兼容性适配（任务书 #77）：GetItemInfo 全局函数在 12.1.5 中被移除（调用即 attempt to call a nil value），
 -- C_Item.GetItemInfo 返回与旧 GetItemInfo 完全相同的 18 个值。优先 C_Item 命名空间，回退旧全局（向前/向后双兼容）。
@@ -314,7 +315,7 @@ local function addUnique(list, v)
 end
 
 -- 属性行解析（1.0.7 抽公共）："+1,234 爆击" → 名 + 数值（千分位逗号剥离）；
--- d.effect 字段缺省时跳过特效提取（四档重扫只取数值，不重复解析特效）；
+-- d.effect 字段缺省时跳过特效提取，基础扫描和分档扫描各自去重。
 -- d.venomcurse 同理（1.0.9）：缺省跳过毒咒标签识别
 -- 行首码剥离（1.0.9，REQ-088）：WoW 文本行内联码——开色码 |cffRRGGBB / 收色码 |r /
 -- 图标码 |T..|t；特效行首带码时 ^ 锚定失配致 effect 空串（同版本 3 件采到证明色码个体级）。
@@ -330,6 +331,28 @@ local function stripLineCodes(t)
   until t == prev
   t = t:gsub("%s*|[Rr]%s*$", "")            -- 行尾收色码 |r
   return t
+end
+
+-- 一条文本可能含多段说明或两行“装备”。按完整段落去重，保留说明换行。
+local function appendEffects(d, text)
+  local block
+  local function flush()
+    if not block then return end
+    local value = table.concat(block, "\n"):gsub("%s+$", "")
+    d.effects = d.effects or {}
+    addUnique(d.effects, value)
+    d.effect = table.concat(d.effects, "\n")
+  end
+  for line in (text:gsub("\r\n?", "\n") .. "\n"):gmatch("([^\n]*)\n") do
+    line = stripLineCodes(line)
+    if line:match("^装备：") or line:match("^使用：") or line:match("^装备:") or line:match("^使用:") then
+      flush()
+      block = {line}
+    elseif block then
+      block[#block + 1] = line
+    end
+  end
+  flush()
 end
 
 local function parseStatLines(lines, d)
@@ -349,8 +372,11 @@ local function parseStatLines(lines, d)
     local num, stat = plain:match("^%+([%d,]+)%s*(.+)$")
     if stat then
       stat = stat:gsub("%s", "")
+      if stat == "暴击" then stat = "爆击" end
       local v = num and tonumber((num:gsub(",", ""))) or nil  -- 括号截断 gsub 多返回值（1.0.6 修复：次返回值曾被当作 tonumber 的 base）
-      if PRIMARY[stat] then
+      if stat == "耐力" then
+        d.stamina = v
+      elseif PRIMARY[stat] then
         addUnique(d.primary, stat)
         if v then d.primary_values[stat] = v end
       elseif SECONDARY[stat] then
@@ -358,36 +384,35 @@ local function parseStatLines(lines, d)
         if v then d.secondary_values[stat] = v end
       end
     end
-    if d.effect == "" or d.venomcurse == "" then
-      if d.effect == "" then
-        d.effect = plain:match("^(装备：.+)$") or plain:match("^(使用：.+)$") or ""
-      end
-      -- 毒咒标签行（1.0.9，REQ-110③）：品质行下绿字独立行，剥色码后整行恰为「毒咒」
-      -- （1.0.16 E2/REQ-088 残差：容许行尾空白——真机全场零命中，精确等值疑似被尾随空白/残留码击穿）
-      -- 1.0.18（毒咒两行形态，1.0.17 双跑真机取证「史诗↵毒咒」）：跨行匹配——上一行剥码后
-      -- 以「史诗」收尾且与本行拼接恰成「史诗…毒咒」即判有（单行精确判定保留，判据不变）
-      -- 1.0.23（BUG-099，1.0.22 冒烟真机取证 run 20260815-005810）：12.1 以单串内嵌 \n 形态
-      -- 交付（疑似 dump 单元=「史诗↵毒咒」合一格，跨行拼接够不到）——加单串形态级
-      -- 1.0.24（BUG-099 快补，转义 dump 铁证）：单串=「史诗\n毒咒」纯 \n 零杂码（夹码假设
-      -- 证伪）；1.0.23 显式 \n 写法 od 实证正确（文件字节 5C 6E=标准转义）、LuaJIT 实证
-      -- 理论必中却真机未中——按顾问定向：模式不指名换行符，%s+ 通吃 \n/空格/混合形态
-      -- （免疫锚不变：^史诗 起锚+$ 收尾，名行以字续/flavor 以「。」收尾均不命中，在案）
-      -- 1.0.25（BUG-099 终修+取证一体，1.0.24 冒烟主体三连绿毒咒 0/8 仍红）：悖论闭合——
-      -- 非 %s 不可见字节实锤（U+00A0/U+200B/U+FEFF/U+3000，%s+ 对其失明）——按顾问定向
-      -- 模式改字节无关版 ^史诗.-毒咒%s*$：.- 吃掉任意夹杂字节，不管夹的是什么；免疫锚
-      -- 不变（^史诗 起锚+毒咒%s*$ 收尾，四类免疫回归 fengari 断言覆盖合成不可见字节串）；
-      -- hex dump 兜底随版带上——连字节无关版都不中=「史诗」「毒咒」字面本身非预期字码，
-      -- hex 截图一跑定死（最后一种可能）
-      -- 1.0.26（BUG-099 终修）：模式回归严格版 ^史诗%s*毒咒%s*$（1.0.25 .- 版退役——加固
-      -- 剥码后两段之间只剩 \n，%s* 足够且误伤面最小）；三级判定统一走加固串 vplain
-      if d.venomcurse == "" then
-        if vplain:match("^毒咒%s*$") then
-          d.venomcurse = "毒咒"
-        elseif vplain:match("^史诗%s*毒咒%s*$") then
-          d.venomcurse = "毒咒"
-        elseif prevVplain and (prevVplain .. vplain):match("史诗%s*毒咒%s*$") then
-          d.venomcurse = "毒咒"
-        end
+    if d.effect ~= nil then appendEffects(d, plain) end
+    for line in plain:gmatch("[^\r\n]+") do
+      if stripLineCodes(line):match("^棱彩插槽%s*$") then d.sockets = (d.sockets or 0) + 1 end
+    end
+    -- 毒咒标签行（1.0.9，REQ-110③）：品质行下绿字独立行，剥色码后整行恰为「毒咒」
+    -- （1.0.16 E2/REQ-088 残差：容许行尾空白——真机全场零命中，精确等值疑似被尾随空白/残留码击穿）
+    -- 1.0.18（毒咒两行形态，1.0.17 双跑真机取证「史诗↵毒咒」）：跨行匹配——上一行剥码后
+    -- 以「史诗」收尾且与本行拼接恰成「史诗…毒咒」即判有（单行精确判定保留，判据不变）
+    -- 1.0.23（BUG-099，1.0.22 冒烟真机取证 run 20260815-005810）：12.1 以单串内嵌 \n 形态
+    -- 交付（疑似 dump 单元=「史诗↵毒咒」合一格，跨行拼接够不到）——加单串形态级
+    -- 1.0.24（BUG-099 快补，转义 dump 铁证）：单串=「史诗\n毒咒」纯 \n 零杂码（夹码假设
+    -- 证伪）；1.0.23 显式 \n 写法 od 实证正确（文件字节 5C 6E=标准转义）、LuaJIT 实证
+    -- 理论必中却真机未中——按顾问定向：模式不指名换行符，%s+ 通吃 \n/空格/混合形态
+    -- （免疫锚不变：^史诗 起锚+$ 收尾，名行以字续/flavor 以「。」收尾均不命中，在案）
+    -- 1.0.25（BUG-099 终修+取证一体，1.0.24 冒烟主体三连绿毒咒 0/8 仍红）：悖论闭合——
+    -- 非 %s 不可见字节实锤（U+00A0/U+200B/U+FEFF/U+3000，%s+ 对其失明）——按顾问定向
+    -- 模式改字节无关版 ^史诗.-毒咒%s*$：.- 吃掉任意夹杂字节，不管夹的是什么；免疫锚
+    -- 不变（^史诗 起锚+毒咒%s*$ 收尾，四类免疫回归 fengari 断言覆盖合成不可见字节串）；
+    -- hex dump 兜底随版带上——连字节无关版都不中=「史诗」「毒咒」字面本身非预期字码，
+    -- hex 截图一跑定死（最后一种可能）
+    -- 1.0.26（BUG-099 终修）：模式回归严格版 ^史诗%s*毒咒%s*$（1.0.25 .- 版退役——加固
+    -- 剥码后两段之间只剩 \n，%s* 足够且误伤面最小）；三级判定统一走加固串 vplain
+    if d.venomcurse == "" then
+      if vplain:match("^毒咒%s*$") then
+        d.venomcurse = "毒咒"
+      elseif vplain:match("^史诗%s*毒咒%s*$") then
+        d.venomcurse = "毒咒"
+      elseif prevVplain and (prevVplain .. vplain):match("史诗%s*毒咒%s*$") then
+        d.venomcurse = "毒咒"
       end
     end
     prevVplain = vplain
@@ -400,7 +425,7 @@ local function parseItemDetail(itemID)
   if lines then parseStatLines(lines, d) end
   -- 双通道回退（1.0.10，REQ-088 真机报障）：SetItemByID 通道对 EJ 预览态装备可能缺特效/毒咒行
   -- （冒险手册预览与实物 tooltip 来源差异嫌疑面），回退 GetItemInfo 物品链接的 SetHyperlink 通道补扫；
-  -- 属性行两通道同值经 addUnique 去重，effect/venomcurse 首条命中守卫语义不变
+  -- 两通道按完整段落去重，基础通道的空槽不作为固定槽。
   if d.effect == "" or d.venomcurse == "" then
     local _, link = safeGetItemInfo(itemID)
     if link then
@@ -542,7 +567,7 @@ end
 local BOSS_ITEM_SANITY_MAX = 40
 
 -- BUG-095（1.0.18）：期望实例集口径（随赛季更替由运营/顾问更新；伪实例不计入大米数）
-local EXPECTED_INSTANCE_COUNT = { ["团本"] = 3, ["大秘境"] = 8 }
+local EXPECTED_INSTANCE_COUNT = { ["团本"] = 4, ["大秘境"] = 8 }
 
 -- BUG-095（1.0.22 重开）：件数量级闸——每实例件数低于下限即判异常（097 类「1 号位出件、
 -- 2 号起全 0」缺陷拦截：旧门只查在场/零件，烈毒 16 件照样放行覆写基线）。
@@ -551,7 +576,8 @@ local EXPECTED_INSTANCE_COUNT = { ["团本"] = 3, ["大秘境"] = 8 }
 -- 已知两本 52 推余 173/6≈29，估 25−10）——**六本数值待运营按 1.0.9 基线对账逐本校准**。
 -- 名称匹配=前缀包含（与 validator EXPECT_RAIDS 同口径）；未登记的实例不判（新本先观察）
 local EXPECTED_INSTANCE_FLOOR = {
-  ["团本"] = { { match = "至暗之夜", floor = 6 }, { match = "潮缚", floor = 11 }, { match = "烈毒之渊", floor = 110 } },
+  ["团本"] = { { match = "至暗之夜", floor = 28 }, { match = "潮缚", floor = 11 },
+               { match = "烈毒之渊", floor = 110 }, { match = "基希克斯破封", floor = 10 } },
   ["大秘境"] = {
     { match = "密谋小径", floor = 21 }, { match = "红玉新生法池", floor = 11 },
     { match = "毒牙祭坛", floor = 15 }, { match = "纳洛拉克的洞穴", floor = 15 },
@@ -659,10 +685,16 @@ local function whenLootListFresh(fn, attempt)
 end
 
 local function stripTiers(loot)
-  for _, it in ipairs(loot) do it.primary_tiers = nil it.secondary_tiers = nil it.ilvl_tiers = nil end  -- 1.0.27：ilvl_tiers 同抹（hardFail 抹档一致性）
+  for _, it in ipairs(loot) do
+    it.primary_tiers, it.secondary_tiers, it.ilvl_tiers = nil, nil, nil
+    it.effect_tiers, it.stamina_tiers, it.socket_tiers = nil, nil, nil
+    it.ilvl, it.primary_values, it.secondary_values = nil, nil, nil
+    it.effect = ""
+  end
 end
 
--- 逐 BOSS 难度档重扫（loot 行需带 li = GetLootInfoByIndex 序号，切档后按同序号重取该档 link）。
+-- 阶段一仅提供初始物品清单。按首领和 ID 归并有效档，单件属性只从该档同一 ID 的链接读取。
+local whenAllReady, readLootRecord, isItemDataReady
 -- 1.0.11（REQ-088 终案）：特效/毒咒同挂本难度上下文通道——平面通道（SetItemByID / 裸链接
 -- SetHyperlink）对 EJ 预览态装备天生缺特效/毒咒绿字段落（两轮 probe 实锤：271876 双通道
 -- 13 行全 dump 均无），只有带难度上下文的当档 link 才给全 tooltip。
@@ -674,7 +706,7 @@ end
 --   · 档位表参数化（团本 RAID_TIERS / 大米 DUNGEON_TIERS，REQ-118），opts.effectTier=特效读取档、
 --     opts.venomcurse=true 才扫毒咒（M+ 免毒咒判定）、opts.skipBadTier=true 时单档读回失败
 --     跳过该档继续余档（大米档因本而异），否则记 switchFail 并终止本 BOSS 余档（保留已采）。
--- 特效读 opts.effectTier 档、毒咒读史诗档判有；导出 effect 存特效档文本（非空才覆盖基础通道值）。
+-- 特效逐档采集，展示文本只取 opts.effectTier 档，不能残留基础模板值。
 -- 1.0.14（D4/BUG-090 跨难度错位根治 + D1 异步化）：
 --   · 序号对齐改 itemID 建索引——切档后枚举当档全列表建 map(itemID→info)，档间列表
 --     顺序/件数差异天然免疫（旧 li 同序号重取对错位只能守卫检测、不能纠正）；
@@ -686,14 +718,24 @@ end
 --   · 签名改异步 collectTiers(loot, tiers, opts, done)——扫描异常不再抛给调用方 pcall，
 --     记 stats.hardFail 交调用方按硬失败处置；opts.encounterID=当前 BOSS 的 encounterID
 --     （陈旧校验键，调用方逐 BOSS 注入）。
-local function collectTiers(loot, tiers, opts, done)
+local function collectTiers(loot, tiers, opts, done, discovery)
   opts = opts or {}
+  local known, discovered = {}, {}
+  for _, it in ipairs(loot) do it.effect = "" known[it.id] = true end
+  if discovery then
+    for _, id in ipairs(discovery.failed) do known[id] = true end
+  end
   local stats = { tiered = 0, scanned = 0, noLink = 0, absent = 0, scanFail = 0, noValue = 0,
-                  switchFail = nil, tierSkip = nil, staleSkip = nil, hardFail = nil }
+                  added = 0, switchFail = nil, tierSkip = nil, staleSkip = nil, hardFail = nil }
   local ti = 0
   local nextTier, scanTier
   local function finish()
     for _, it in ipairs(loot) do
+      -- 旧读取端仍读平面字段。和转换器一样，只展示同档装等、特效和属性。
+      local key = opts.effectTier
+      it.ilvl = it.ilvl_tiers and it.ilvl_tiers[key]
+      it.primary_values = it.ilvl and it.primary_tiers and it.primary_tiers[key]
+      it.secondary_values = it.ilvl and it.secondary_tiers and it.secondary_tiers[key]
       if it.primary_tiers or it.secondary_tiers then stats.tiered = stats.tiered + 1 end
     end
     done(stats)
@@ -707,18 +749,49 @@ local function collectTiers(loot, tiers, opts, done)
     if opts.encounterID then pcall(EJ_SelectEncounter, opts.encounterID) end
     whenLootListFresh(function() scanTier(tier, attempt + 1) end)
   end
-  local function scanTierBody(tier, attempt)
-    local map, total, staleHit = {}, 0, 0
+  local function scanTierBody(tier, attempt, warmed)
+    if discovery and discovery.aborted() then finish() return end
+    if EJ_GetDifficulty() ~= tier.id then
+      stats.switchFail = tier.key .. " 等待列表期间难度发生改变"
+      finish()
+      return
+    end
+    local map, total, staleHit, extra = {}, 0, 0, {}
     local li = 1
     while li <= 500 do  -- 档扫重取防呆：GetLootInfoByIndex 取到 nil 为止，500 封顶（单参语义依赖当前选中 BOSS）
       local okQ, info = pcall(C_EncounterJournal.GetLootInfoByIndex, li)
-      if not okQ or type(info) ~= "table" or not info.itemID then break end
+      if not okQ then error("读取掉落列表失败：" .. tostring(info)) end
+      if info == nil then break end
+      if type(info) ~= "table" or not info.itemID then error("掉落列表条目无物品编号") end
       total = total + 1
       if opts.encounterID and info.encounterID and info.encounterID ~= opts.encounterID then
         staleHit = staleHit + 1  -- 条目属于其他 BOSS = 上一选中态/旧难度列表残留
+      else
+        local id = info.itemID
+        -- 只有归属明确的本首领记录可以扩充清单，不按名称关联。
+        if discovery and not known[id] and not map[id] then
+          if not opts.encounterID or info.encounterID ~= opts.encounterID or type(id) ~= "number" or id <= 0 then
+            error("新增掉落无法确认首领或物品编号")
+          end
+          extra[#extra + 1] = { id = id }
+        end
+        if not map[id] or not map[id].link then map[id] = info end
       end
-      map[info.itemID] = info
       li = li + 1
+    end
+    if warmed then
+      -- 异步等缓存时列表可能再次重建。新发现的 ID 必须仍属本首领，
+      -- 且不能在等待过程中静默遗漏或替换其他新增 ID。
+      local changed = false
+      for id in pairs(warmed) do
+        if not map[id] or map[id].encounterID ~= opts.encounterID then changed = true end
+      end
+      for _, rec in ipairs(extra) do if not warmed[rec.id] then changed = true end end
+      if changed then
+        stats.switchFail = tier.key .. " 等待物品缓存期间掉落列表发生改变，请重跑"
+        finish()
+        return
+      end
     end
     if total > 0 and staleHit == total then
       -- 整表陈旧：重选+等重建重试至多 2 次，仍陈旧跳该档续扫（单档粒度，不跨 BOSS）
@@ -734,15 +807,46 @@ local function collectTiers(loot, tiers, opts, done)
       retryScanTier(tier, attempt)  -- 1.0.22：空表同为选中未生效窗形态，重选重试（旧直落 absent 全缺）
       return
     end
+    if #extra > 0 then
+      if #loot + #extra > BOSS_ITEM_SANITY_MAX then
+        stats.unionOverflow = #loot + #extra
+        finish()
+        return
+      end
+      if not warmed then
+        -- 只跨回调保留编号，预热后重新核对档位、首领和链接。
+        local waiting = {}
+        for _, rec in ipairs(extra) do waiting[rec.id] = true end
+        whenAllReady(extra, function()
+          if discovery.aborted() then finish() return end
+          whenLootListFresh(function() scanTier(tier, attempt, waiting) end)
+        end, discovery.aborted)
+        return
+      end
+      for _, rec in ipairs(extra) do
+        local id = rec.id
+        known[id], discovered[id] = true, true
+        local ok, row
+        if isItemDataReady(id) then ok, row = pcall(readLootRecord, id) end
+        if ok and row then
+          row.effect = ""
+          loot[#loot + 1] = row
+          stats.added = stats.added + 1
+        else
+          discovery.failed[#discovery.failed + 1] = id
+        end
+      end
+    end
     for _, it in ipairs(loot) do
       local info = map[it.id]
       if not info then
         stats.absent = stats.absent + 1          -- 当档列表无此件（该档不掉/列表数据缺）
-      elseif not info.link then
-        stats.noLink = stats.noLink + 1          -- 12.x 稀疏表缺 link 字段（数据源缺字段）
+      elseif type(info.link) ~= "string" or tonumber(info.link:match("item:(%d+)")) ~= it.id then
+        stats.noLink = stats.noLink + 1  -- 无链接或链接指向另一件物品，不借用其属性
+        if discovered[it.id] or info.link then stats.invalidLink = it.id end
       else
         local lines = scanLink(info.link)
-        if not lines then
+        if not lines or #lines == 0 then
           stats.scanFail = stats.scanFail + 1
         else
           stats.scanned = stats.scanned + 1
@@ -754,12 +858,26 @@ local function collectTiers(loot, tiers, opts, done)
           -- 不随档变、GetDetailedItemLevelInfo 已死（:936 在案），均不作档位装等源）。只加不改既有键
           -- （converter 天然兼容）；纯特效饰品等无静态值品类同采（交叉验证需覆盖饰品）
           for _, rawL in ipairs(lines) do
-            local iv = stripLineCodes(rawL):match("^物品等级%s*(%d+)%s*$")
+            local level = stripLineCodes(rawL):gsub("^物品等级%s*：%s*", "物品等级 ")
+            local iv = level:match("^物品等级%s*:?%s*(%d+)%s*$")
             if iv then
               it.ilvl_tiers = it.ilvl_tiers or {}
               it.ilvl_tiers[tier.key] = tonumber(iv)
               break
             end
+          end
+          -- 空字符串表示已读到该档装等但未发现特效。空槽仅记录观察值，
+          -- 固定槽仍依赖客户端和奖励树核验。
+          if it.ilvl_tiers and it.ilvl_tiers[tier.key] then
+            it.effect_tiers = it.effect_tiers or {}
+            it.effect_tiers[tier.key] = d.effect
+            if tier.key == opts.effectTier then it.effect = d.effect end
+            if d.stamina then
+              it.stamina_tiers = it.stamina_tiers or {}
+              it.stamina_tiers[tier.key] = d.stamina
+            end
+            it.socket_tiers = it.socket_tiers or {}
+            it.socket_tiers[tier.key] = d.sockets or 0
           end
           -- 只记有数值的档：无静态属性的品类（纯特效饰品/杂项）天然空档，计 noValue 单列
           if next(d.primary_values) then
@@ -772,9 +890,6 @@ local function collectTiers(loot, tiers, opts, done)
           end
           if not next(d.primary_values) and not next(d.secondary_values) then
             stats.noValue = stats.noValue + 1
-          end
-          if tier.key == opts.effectTier then
-            if d.effect ~= "" then it.effect = d.effect end                       -- 导出 effect 存特效档文本
           end
           -- 1.0.16（E2/REQ-088 残差）：毒咒读取点不再只锚史诗档——任一档 tooltip 出现即采
           -- （毒咒行=史诗难度独有终案在案，则其他档天然无此行，全档读为安全超集，
@@ -813,8 +928,8 @@ local function collectTiers(loot, tiers, opts, done)
     end
     nextTier()
   end
-  scanTier = function(tier, attempt)
-    local okS, eS = pcall(scanTierBody, tier, attempt)
+  scanTier = function(tier, attempt, warmed)
+    local okS, eS = pcall(scanTierBody, tier, attempt, warmed)
     if not okS then stats.hardFail = tostring(eS) finish() end  -- 硬失败：保留已采计数交调用方处置
   end
   nextTier = function()
@@ -838,6 +953,7 @@ local function collectTiers(loot, tiers, opts, done)
     local okGet, cur = pcall(EJ_GetDifficulty)
     if invalid or not okSet or not okGet or cur ~= tier.id then
       if opts.skipBadTier then
+        if discovery then stats.validTierFail = tier.key end
         stats.tierSkip = (stats.tierSkip and (stats.tierSkip .. ",") or "") .. tier.key  -- 大米档因本而异，跳过续扫
         nextTier()
       else
@@ -884,7 +1000,7 @@ end
 -- 占位/错位数据（31 件武器/护甲主属性缺损、3 件毒锻兑换物 type 被污染错标武器）。
 -- 就绪判据 = C_Item.IsItemDataCachedByID（API 缺位时回退 GetItemInfo 名称判存）；
 -- 未就绪件入延迟重试队列，由 Item:ContinueOnItemLoad 回调驱动补解析，绝不拿占位数据解析。
-local function isItemDataReady(itemID)
+isItemDataReady = function(itemID)
   if C_Item and type(C_Item.IsItemDataCachedByID) == "function" then
     local ok, cached = pcall(C_Item.IsItemDataCachedByID, itemID)
     if ok then return cached and true or false end
@@ -927,13 +1043,13 @@ end
 
 -- 1.0.12（BUG-085）：四档重扫就绪门——collectTiers 前对 loot 全件预热+逐件确认就绪；
 -- 0.5s 回退路径仍不就绪的件计 notReady 单列（不混入「无静态值」noValue）
-local function whenAllReady(loot, fn)
+whenAllReady = function(loot, fn, aborted)
   local notReady = 0
   local i = 0
   local function step()
     i = i + 1
     local it = loot[i]
-    if not it then fn(notReady) return end
+    if not it or (aborted and aborted()) then fn(notReady) return end
     if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, it.id) end
     whenItemReady(it.id, function()
       if not isItemDataReady(it.id) then notReady = notReady + 1 end
@@ -956,6 +1072,18 @@ local function getItemBasics(itemID)
   if not name or type(ilvl) ~= "number" or ilvl <= 0 then return nil end
   return { name = name, ilvl = ilvl, type = subType or "", slot = (equipLoc and _G[equipLoc]) or "",
            iconID = iconID }
+end
+
+-- 首档与后来发现的物品共用读取逻辑，不能借用其他同名物品的信息。
+readLootRecord = function(id)
+  local basics = getItemBasics(id)
+  if not basics then return nil end
+  local d = parseItemDetail(id)
+  local pv, sv = statValuesFromApi(id)
+  if not pv then pv, sv = d.primary_values, d.secondary_values end
+  return { id = id, name = basics.name, slot = basics.slot, type = basics.type,
+           ilvl = basics.ilvl, iconID = basics.iconID, primary = d.primary, secondary = d.secondary,
+           primary_values = pv, secondary_values = sv, effect = d.effect, venomcurse = d.venomcurse }
 end
 
 -- 1.0.11（BUG-082）：导出链路异步串行化——阶段一同步纯 EJ 枚举（实例/BOSS/掉落 itemID，
@@ -1028,7 +1156,7 @@ local function exportInstances(isRaid, label, tierOn, done, abortFlag, onProgres
   -- =第二参语义误读，2 号位起恒 nil 全灭）；串 BOSS 防护（096①）改数据驱动——逐件比对
   -- 稀疏表自带 encounterID：整表皆串=选中未生效，重选 encounter+过重建钩子重试（1.0.22 起
   -- 0 件重试同样先重选——旧重试原地空转，098 同根）；混杂串表件剔除不录+黄字计数；
-  -- 空掉落占位 BOSS 具名入 emptyBosses（BUG-095 重开：gating 违规源，堵 097 红字零违规洞）
+  -- 空掉落首领要在各档取并集后再判定，防止将史诗独有物品误判成空掉落。
   enumBossItems = function(iname, bosses, bname, encounterID, attempt, doneB)
     if aborted() then finalize() return end
     -- 掉落计数不依赖 EJ_GetNumLoot（12.x 已死）：按 index 递增取到 nil 为止
@@ -1060,17 +1188,9 @@ local function exportInstances(isRaid, label, tierOn, done, abortFlag, onProgres
       return
     end
     if #items == 0 then
-      -- 1.0.27（BUG-100）：伪实例（BUG-087 名表，段尾过滤）空占位不入 gating 违规源——
-      -- 1.0.26 定版真机现形：其 2 空 BOSS 占位误触发 095 拒写基线；红字取证打印照旧
       if not PSEUDO_INSTANCE_NAMES[iname] then
-        emptyBosses[#emptyBosses + 1] = tostring(iname) .. "·" .. tostring(bname)  -- BUG-095：空占位具名入 gating 违规源
-      end
-      if foreign > 0 then
-        err(string.format("%s · %s：BOSS『%s』枚举重试 3 次列表均滞留其他 BOSS（串表 %d 件次已拦截）——记空掉落占位（选中态未生效，请截图反馈顾问侧）",
+        msg(string.format("%s · %s：首领『%s』初始档重试 3 次仍为空（拦截其他首领 %d 件次），以各有效档合并结果为准",
           label, tostring(iname), tostring(bname), foreign))
-      else
-        err(string.format("%s · %s：BOSS『%s』枚举重试 3 次仍 0 件掉落——记空掉落占位（非正常默认，请截图反馈顾问侧）",
-          label, tostring(iname), tostring(bname)))
       end
     elseif foreign > 0 then
       msg(string.format("%s · %s：BOSS『%s』枚举剔除串表件 %d 件次（归属其他 BOSS，096① 防护）",
@@ -1164,12 +1284,13 @@ local function exportInstances(isRaid, label, tierOn, done, abortFlag, onProgres
       if PSEUDO_INSTANCE_NAMES[iname] then
         seenInstances[#seenInstances + 1] = { name = iname, items = 0, pseudo = true }
         msg(label .. " · " .. tostring(iname) .. "：伪实例过滤跳过（1.0.12 BUG-087）")
-      elseif totalItems == 0 then
+      elseif totalItems == 0 and not (tierOn and #validTiers > 0 and #bosses > 0) then
         seenInstances[#seenInstances + 1] = { name = iname, items = 0, skipped = true, reason = "全 BOSS 枚举重试后 0 件，判空跳过" }  -- BUG-095：判空跳过入台账，gating 点名+不计入覆写集
         err(string.format("%s · %s：全 BOSS 枚举重试后仍 0 件掉落，判空实例跳过——非正常默认（若非预期请截图反馈顾问侧）", label, tostring(iname)))
       else
-        seenInstances[#seenInstances + 1] = { name = iname, items = totalItems }
-        instances[#instances + 1] = { instanceID = instanceID, instance = iname, bosses = bosses,
+        local observation = { name = iname, items = totalItems }
+        seenInstances[#seenInstances + 1] = observation
+        instances[#instances + 1] = { instanceID = instanceID, instance = iname, bosses = bosses, observation = observation,
                                       validTiers = (#validTiers > 0) and validTiers or nil,
                                       noDiff = tierOn and (#validTiers == 0) or nil }  -- 1.0.21：有效档/无难度维随实例入阶段二
       end
@@ -1225,6 +1346,7 @@ local function exportInstances(isRaid, label, tierOn, done, abortFlag, onProgres
         out[#out + 1] = { instance = inst.instance, bosses = bossesOut }
         local cnt = 0
         for _, b2 in ipairs(bossesOut) do cnt = cnt + #b2.loot end
+        inst.observation.items = cnt
         msg(string.format("%s：%s（%d 个 BOSS，%d 件掉落）%s", label, inst.instance, #bossesOut, cnt,
           inst.noDiff and "（无难度维·normal 单档）" or ""))  -- 1.0.21：世界首领类实例注记
         if onProgress then pcall(onProgress, out) end  -- 1.0.13（D7）：每实例收尾即落表，断链零留存
@@ -1248,11 +1370,20 @@ local function exportInstances(isRaid, label, tierOn, done, abortFlag, onProgres
         k = k + 1
         local rec = b.items[k]
         if not rec then
-          -- BOSS 收尾：failed 红字报告（禁静默）+ 难度档重扫 + 登记
-          if #failed > 0 then
-            err(string.format("%s · %s：%d 件物品解析失败记 failed（1.0.12 就绪门重试后仍失败，导出链继续）", inst.instance, b.boss, #failed))
+          local function flagIncomplete(reason)
+            segmentAbnormal = true
+            sanityNotes[#sanityNotes + 1] = inst.instance .. "·" .. b.boss .. " " .. reason
           end
           local function finishBoss()
+            if #failed > 0 then
+              flagIncomplete("解析失败 " .. #failed .. " 件")
+              err(string.format("%s · %s：%d 件物品解析失败记 failed（就绪门重试后仍失败，导出链继续）", inst.instance, b.boss, #failed))
+            end
+            if #loot == 0 then
+              emptyBosses[#emptyBosses + 1] = inst.instance .. "·" .. b.boss
+              err(inst.instance .. " · " .. b.boss .. "：所有有效档合并后仍无掉落，请复查")
+            end
+            if instSelOK == false then flagIncomplete("实例选中异常") end
             bossesOut[#bossesOut + 1] = { boss = b.boss, loot = loot, failed = failed }
             nextBoss()
           end
@@ -1275,7 +1406,18 @@ local function exportInstances(isRaid, label, tierOn, done, abortFlag, onProgres
             -- 1.0.21：档表=本实例阶段一自适应探测产物（只扫有效档；无效档已快照注记「跳过档=key」）
             collectTiers(loot, inst.validTiers or tierSet, tierOpts, function(stats)
               if aborted() then finalize() return end
-              if stats.hardFail then
+              if stats.added > 0 then
+                msg(string.format("%s · %s：其余难度补采 %d 件不同编号的掉落", inst.instance, b.boss, stats.added))
+              end
+              if stats.staleSkip then flagIncomplete("掉落列表陈旧 " .. stats.staleSkip) end
+              if stats.validTierFail then flagIncomplete("有效档无法读取 " .. stats.validTierFail) end
+              if stats.invalidLink then flagIncomplete("物品链接缺失或错位 " .. stats.invalidLink) end
+              if stats.scanFail > 0 then flagIncomplete("提示信息读取失败 " .. stats.scanFail .. " 次") end
+              if stats.unionOverflow then
+                flagIncomplete("各档共 " .. stats.unionOverflow .. " 件，超过上限 " .. BOSS_ITEM_SANITY_MAX)
+                err(inst.instance .. " · " .. b.boss .. "：各档合并件数异常，已停止扫描此首领，请复查")
+              elseif stats.hardFail then
+                flagIncomplete("难度档采集报错")
                 -- 硬失败（扫描体抛错）：保留 strip（档值可能半身不遂）但先报已带档件数留证
                 local preT = 0
                 for _, it in ipairs(loot) do if it.primary_tiers or it.secondary_tiers then preT = preT + 1 end end
@@ -1284,6 +1426,7 @@ local function exportInstances(isRaid, label, tierOn, done, abortFlag, onProgres
                 stripTiers(loot)
                 bossNoTier = bossNoTier + 1
               elseif stats.switchFail then
+                flagIncomplete(stats.switchFail)
                 bossNoTier = bossNoTier + 1
                 err(string.format("%s · %s：切档读回失败（%s）——已采部分档值保留（%d 件带档），不再整 BOSS 回退（1.0.12；1.0.20 起附当前实例/IsValid/读回三要素）",
                   inst.instance, b.boss, stats.switchFail, stats.tiered))
@@ -1313,30 +1456,20 @@ local function exportInstances(isRaid, label, tierOn, done, abortFlag, onProgres
                   stats.noLink, stats.absent, notReady, stats.noValue))
               end
               finishBoss()
-            end)
-          end)
+            end, { failed = failed, aborted = aborted })
+          end, aborted)
           return
         end
         -- 就绪门（1.0.11）：冷缓存件入延迟重试队列，ContinueOnItemLoad 回调后才解析
         whenItemReady(rec.id, function()
-          local okP, eP = pcall(function()
-            local basics = getItemBasics(rec.id)
-            if basics then
-              local d = parseItemDetail(rec.id)
-              -- 数值：API 通道优先（整表采用），不可用/空表回退 tooltip 解析值（任务书 #28 WP1）
-              local pv, sv = statValuesFromApi(rec.id)
-              if not pv then pv, sv = d.primary_values, d.secondary_values end
-              loot[#loot + 1] = { id = rec.id, name = basics.name, slot = basics.slot,
-                                  type = basics.type, ilvl = basics.ilvl, iconID = basics.iconID,
-                                  primary = d.primary, secondary = d.secondary,
-                                  primary_values = pv, secondary_values = sv,
-                                  effect = d.effect, venomcurse = d.venomcurse }
-            else
-              failed[#failed + 1] = rec.id
+          if aborted() then finalize() return end
+          local okP, row = pcall(readLootRecord, rec.id)
+          if okP and row then
+            loot[#loot + 1] = row
+          else
+            if not okP then
+              err(string.format("%s · %s：物品 %s 解析报错（%s），记 failed", inst.instance, b.boss, tostring(rec.id), tostring(row)))
             end
-          end)
-          if not okP then
-            err(string.format("%s · %s：物品 %s 解析报错（%s），记 failed", inst.instance, b.boss, tostring(rec.id), tostring(eP)))
             failed[#failed + 1] = rec.id
           end
           stepItem()
@@ -1436,6 +1569,9 @@ local function doExport(kind)
     else
       err("大秘境难度档通道不可用，本次回退平面单档采集（特效/档值不产出）——请截图反馈顾问侧")
     end
+  end
+  if (tierOn and dungeonTierOn) or (kind == "raid" and tierOn) or (kind == "mplus" and dungeonTierOn) then
+    dump.meta.loot_scan = "tier-union-v1"
   end
   msg("开始导出（" .. kind .. "），数据量大请稍候……")
   msg("冷缓存物品将自动等待数据加载（1.0.11 起，无需 /reload 重跑补齐）；仍记 failed 的物品会红字单列")
@@ -1539,6 +1675,7 @@ local function doExport(kind)
         -- 1.0.22（重开）：⑥空掉落占位 BOSS 具名（097 现场 30 个空占位红字却零违规的洞）
         -- ⑦件数量级闸——每实例件数低于 EXPECTED_INSTANCE_FLOOR 下限即违规（097 类缺陷拦截）
         local violations = {}
+        if not dump.meta.loot_scan then violations[#violations + 1] = "未启用各有效难度物品合并采集" end
         local skippedReport = {}
         for _, grp in ipairs({ { "团本", dump.raids }, { "大秘境", dump.dungeons } }) do
           local segLabel, segOut = grp[1], grp[2]
@@ -1585,7 +1722,7 @@ local function doExport(kind)
             end
             if rep and rep.sanity then
               for _, n in ipairs(rep.sanity) do
-                violations[#violations + 1] = "BOSS 件数异常：" .. n
+                violations[#violations + 1] = "首领掉落采集异常：" .. n
               end
             end
             if rep and rep.emptyBosses and #rep.emptyBosses > 0 then

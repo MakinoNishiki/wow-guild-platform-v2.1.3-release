@@ -134,10 +134,11 @@ async function main() {
     // Put the synthetic dictionary in the same folder to challenge the route allowlist.
     fs.writeFileSync(path.join(dir,'client.json'),JSON.stringify(client));
     const events=[];
-    server=require('./preview-req231.cjs').preview(e=>events.push(e)).listen(0,'127.0.0.1');
+    server=require('./preview-req231.cjs').preview().listen(0,'127.0.0.1');
     await once(server,'listening');
     browser=await chromium.launch({channel:'chrome'});
     const page=await browser.newPage({viewport:{width:1366,height:850},timezoneId:'UTC',reducedMotion:'reduce'});
+    await page.exposeFunction('__wbTrackTestSink',row=>events.push(row));
     await check('http://127.0.0.1:'+server.address().port,page,events,dir);
   } finally {
     await browser?.close();
