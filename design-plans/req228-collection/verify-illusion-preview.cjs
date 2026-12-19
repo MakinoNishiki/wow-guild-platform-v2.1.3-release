@@ -163,8 +163,10 @@ async function check(browser){
   await page.selectOption('#fx-source','战利品');
   assert.equal(await cards.locator('strong').innerText(),'猫鼬');
   assert.equal(await tally('筛选幻象来源'),3);
+  assert.match(await page.innerText('.illusion .fx-origins'),/卡拉赞的莫罗斯/);
+  assert.equal(await tally('查看幻象来源'),0);
   await click('.illusion summary');
-  await click('.illusion[open] [data-preview="6"]');
+  await click('.illusion [data-preview="6"]');
   assert.equal(await tally('查看幻象来源'),1);
   assert.equal(await canvas.getAttribute('data-illusion'),'6');
   assert.equal(page.url(),url+'#/illusions/6');

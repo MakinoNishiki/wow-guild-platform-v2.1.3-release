@@ -5,6 +5,38 @@ const {chromium}=require('playwright');
 const url='http://127.0.0.1:'+Number(process.argv[2]||55759)+'/';
 const bySlot=slot=>'select[data-slot="'+slot+'"]';
 const ready='#wardrobe[data-state="ready"] .wr-model canvas';
+async function checkLayouts(p){
+  for(const width of [1366,1001,900,809,661,390,320]){
+    await p.setViewportSize({width,height:780});
+    for(let page=1;page<=5;page++){
+      if(page>1)await p.click('#fx-next');
+      const result=await p.evaluate(()=>{
+        const cards=[...document.querySelectorAll('.illusion:not([hidden])')];
+        const measure=()=>cards.map(card=>{
+          const box=card.getBoundingClientRect();
+          const bottom=card.querySelector('.fx-numbers').getBoundingClientRect();
+          return [box.width,box.height,box.left,box.top,bottom.top-box.top].map(Math.round);
+        });
+        const base=measure();
+        const press=i=>cards[i].querySelector('summary').click();
+        const same=()=>JSON.stringify(base)===JSON.stringify(measure());
+        press(0);
+        const single=same();
+        for(let i=1;i<cards.length;i++)press(i);
+        const all=same();
+        const widths=cards.every(card=>card.scrollWidth<=card.clientWidth&&
+          [...card.querySelectorAll('td,th,.fx-origins')].every(el=>el.scrollWidth<=el.clientWidth));
+        const count=cards.filter(c=>c.querySelector('table').offsetHeight>0).length;
+        cards.forEach((_,i)=>press(i));
+        return {count,single,all,widths,restored:same(),uniform:new Set(base.map(row=>[row[0],row[1],row[4]].join())).size,
+          fits:document.documentElement.scrollWidth<=innerWidth};
+      });
+      assert.deepEqual(result,{count:18,single:true,all:true,widths:true,restored:true,uniform:1,fits:true},width+'px page '+page);
+    }
+    await p.fill('#search','猫鼬');
+    await p.fill('#search','');
+  }
+}
 async function check(browser){
   const errors=[];
   const p=await browser.newPage({viewport:{width:809,height:909},reducedMotion:'reduce'});
@@ -75,7 +107,9 @@ async function check(browser){
   await p.waitForSelector('.illusion');
   assert.equal(await tally('预览失败'),1);
   assert.equal(await p.locator('.illusion').count(),90);
-  assert.equal(await p.locator('.illusion>div').count(),91);
+  assert.equal(await p.locator('.fx-origins p').count(),91);
+  assert.equal(await p.locator('.fx-numbers tbody tr').count(),91);
+  assert.equal(await tally('查看幻象来源'),0);
   assert(await p.isHidden('#kind'));
   const icons=await p.locator('.illusion img').evaluateAll(async imgs=>{
     for(const i of imgs)i.loading='eager';
@@ -89,12 +123,17 @@ async function check(browser){
     assert.equal(await p.locator('.illusion').count(),1);
     assert.equal(await p.innerText('.illusion strong'),'煞能腐蚀');
   }
-  await p.click('.illusion summary');
-  assert.equal(await p.locator('.illusion>div:visible').count(),2);
+  assert.equal(await p.locator('.fx-origins p:visible').count(),2);
+  assert.equal(await p.locator('.fx-numbers table:visible').count(),0);
+  await p.locator('.illusion summary').press('Enter');
+  assert.equal(await p.locator('.fx-numbers tbody tr:visible').count(),2);
   for(const id of ['220765','250776'])assert((await p.innerText('.illusion')).includes(id));
   // The details content becomes visible before the browser dispatches 'toggle'.
   await p.waitForFunction(()=>Number([...document.querySelectorAll('#events dt')]
     .find(t=>t.textContent==='查看幻象来源').nextElementSibling.textContent)>0);
+  assert.equal(await tally('查看幻象来源'),1);
+  await p.locator('.illusion summary').press('Space');
+  assert(await p.isHidden('.fx-numbers table'));
   assert.equal(await tally('查看幻象来源'),1);
   await search('莫罗斯');
   assert.equal(await p.innerText('.illusion strong'),'猫鼬');
@@ -104,10 +143,7 @@ async function check(browser){
   assert.equal(p.url(),url+'#/illusions');
   await p.reload();
   await p.waitForSelector('.illusion');
-  for(const width of [1366,900,809,390,320]){
-    await p.setViewportSize({width,height:780});
-    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+'px overflow');
-  }
+  await checkLayouts(p);
   await p.click('[data-scope="looks"]');
   assert.equal(await p.locator('.tile').count(),6);
   await p.close();

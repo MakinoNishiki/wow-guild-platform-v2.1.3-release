@@ -59,7 +59,11 @@ module.exports=async browser=>{
     await page.click('#tiles [data-item="281056"]');
     await page.waitForSelector('#model-actions');
     await page.click('#light');
+    await page.waitForSelector('#sources');
     await page.click('#locate');
+    assert(await page.isHidden('#sources'));
+    await page.click('#locate');
+    await page.waitForSelector('#sources');
     await search('private-query');
     await search('281056');
     failModel=true;
@@ -100,6 +104,8 @@ module.exports=async browser=>{
     await ready();
     await page.click('[data-exit]');
     await page.evaluate(()=>{window.WBTrack.event=()=>{throw Error('offline')}});
+    await page.click('#locate');
+    assert(await page.isHidden('#sources'));
     await page.click('#locate');
     await page.waitForSelector('#sources');
     await page.goto('about:blank');

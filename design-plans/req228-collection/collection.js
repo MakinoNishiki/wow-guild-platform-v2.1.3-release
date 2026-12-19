@@ -30,7 +30,8 @@ if($('#events'))for(const [key,label] of Object.entries(labels)){
 
 let data,item,current,scope='looks',mode='普通',controller,viewer;
 let lastModelKey;
-let expanded=false,reading=false,scrollYBefore=0,opening=false,lighting=true;
+let reading=false,scrollYBefore=0,opening=false,lighting=true;
+const collapsedItems=new WeakSet();
 const variations=row=>row.variants.filter(v=>v.appearance&&v.source);
 const defaultLook=(row,difficulty)=>variations(row).find(v=>v.difficulty===difficulty);
 const icon=row=>'icons/'+row.icon+'.webp';
@@ -68,8 +69,18 @@ document.addEventListener('visibilitychange',()=>stopCard?.());
 const parts=row=>row.slot&&!row.type.includes(row.slot)?row.type+' · '+row.slot:row.type;
 const message=text=>{$('#message').textContent=text;$('#message').hidden=!text};
 const contains=(text,query)=>String(text).toLowerCase().includes(query);
+// The encounter journal lists the token, not the resulting class piece.
+// Joined on the S2 drop catalogue's unlock[].id, checked against the client
+// tier IDs. Keep the token separate from the actual appearance source.
+const tierRoutes = new Map([
+  [271456,{raid:'烈毒之渊',boss:'双子毒牙',token:'毒铸雕像',id:270917,role:'战士'}],
+  [271513,{raid:'烈毒之渊',boss:'万毒邪祟者瓦什尼克',token:'毒咒圣像',id:270927,role:'潜行者'}],
+  [271493,{raid:'烈毒之渊',boss:'陵寝哨兵',token:'毒锻神像',id:270912,role:'猎人'}],
+  [271563,{raid:'烈毒之渊',boss:'斯索拉克',token:'毒织遗物',id:270918,role:'法师'}]
+]);
 function searchVariant(row,q){
-  return variations(row).find(v=>[v.appearance,v.source,...v.others.flatMap(x=>[x.name,x.id,x.source,x.boss,x.raid])]
+  return variations(row).find(v=>[v.appearance,v.source,...v.others.flatMap(x=>
+    [x.name,x.id,x.source,x.boss,x.raid,...Object.values(tierRoutes.get(x.id)||{})])]
     .filter(Boolean).some(text=>contains(text,q)));
 }
 function thumbnail(row,v,onlyPoster=false) {
@@ -160,37 +171,66 @@ function sourceType(row){
   return '其他';
 }
 const playable=row=>data.enhanced&&previewIds.includes(row.id);
+// Keep the full client line in the search index. Collapse repeated season names
+// only when every listed condition is the same achievement in consecutive seasons.
+function originText(row){
+  const s=row.source;
+  const seasons=s.match(/^成就：(.+?)第1赛季、\1第2赛季、\1第3赛季、\1第4赛季$/);
+  if(seasons)return '成就：'+seasons[1]+'第 1 至 4 赛季';
+  if((s==='节日'||s==='商贩')&&row.items.length)return s+' · '+row.items.map(item=>item.name).join('、');
+  return s.replace('专业：附魔 - ','附魔 · ');
+}
 function illusionCard(rows){
   const [first]=rows;
-  const card=el('details',null,'illusion');
-  card.classList.toggle('playable',!!playable(first));
-  const summary=el('summary',null);
-  summary.title='展开查看'+first.name+'的获取线索';
+  const card=el('article',null,'illusion');
+  const head=el('header',null);
   const img=el('img',null);
   img.src='illusions/'+first.icon+'.webp';img.alt='';img.width=44;img.height=44;img.loading='lazy';
   img.onerror=()=>{img.hidden=true};
   const title=el('span',null);
-  title.append(el('strong',first.name),el('small',playable(first)?'实装预览':rows.length>1?rows.length+' 条线索':sourceType(first)));
-  summary.append(img,title);card.append(summary);
-  for(const row of rows){
-    const section=el('div',null);
-    section.append(el('p',row.source));
-    for(const book of row.items){
-      const title=rows.length>1||!row.source.includes(book.name)?book.name+' · ':'';
-      section.append(el('p',title+'物品 ID '+book.id,'book'));
-    }
-    const ids=el('small',null);
-    ids.append(el('span','幻象 ID '+row.id),el('span','附魔 ID '+row.enchantId),el('span','视觉 ID '+row.visualId));
-    section.append(ids);
-    if(playable(row)){
-      const view=el('button','查看实装 ↑','link');
-      view.dataset.preview=row.id;
-      view.onclick=()=>fxPanel.choose(row.id,true);
-      section.append(view);
-    }
-    card.append(section);
+  title.append(el('strong',first.name),el('small',rows.length>1?rows.length+' 条来源':sourceType(first)));
+  head.append(img,title);
+  if(playable(first)){
+    const view=el('button','查看实装 ↑','link');
+    view.dataset.preview=first.id;
+    view.onclick=()=>fxPanel.choose(first.id,true);
+    head.append(view);
   }
-  card.ontoggle=()=>{if(card.open)count('illusion')};
+  card.append(head);
+  const origins=el('div',null,'fx-origins');
+  const details=el('details',null,'fx-numbers');
+  const summary=el('summary',null);
+  const books=rows.flatMap(r=>r.items);
+  const itemText=books.length===1?'物品 ID '+books[0].id:books.length?books.length+' 件学习物品':'幻象 ID '+first.id;
+  summary.append(el('span',itemText),el('span','查看编号'));
+  if(books.length)summary.firstElementChild.title=books.map(i=>i.name+' · 物品 ID '+i.id).join('\n');
+  const table=el('table',null);
+  table.setAttribute('aria-label',first.name+'的来源编号');
+  const headings=table.createTHead().insertRow();
+  for(const label of ['物品 ID','幻象 ID','附魔 ID','视觉 ID']){
+    const th=el('th',label);th.scope='col';headings.append(th);
+  }
+  const body=table.createTBody();
+  for(const [index,row] of rows.entries()){
+    const prefix=rows.length>1?(index+1)+'. ':'';
+    const text=originText(row);
+    const origin=el('p',prefix+text);
+    origin.title=row.source;
+    for(const book of row.items){
+      if(!text.includes(book.name)&&book.name!=='幻象：'+row.name)origin.append(el('small',book.name));
+    }
+    origins.append(origin);
+    const cells=body.insertRow();
+    for(const value of [row.items.map(i=>i.id).join('、')||'—',row.id,row.enchantId,row.visualId]){
+      cells.insertCell().textContent=value;
+    }
+    cells.title=row.items.map(i=>i.name).join('、')||row.source;
+  }
+  const label=()=>summary.setAttribute('aria-label',(details.open?'收起':'查看')+first.name+'的来源编号');
+  label();
+  details.ontoggle=()=>{label();if(details.open)count('illusion')};
+  details.append(summary,table);
+  card.append(origins,details);
   return card;
 }
 async function showIllusions(q){
@@ -399,24 +439,35 @@ function display(retrying=false){
 }
 function showSources() {
   const area=$('#sources'),v=current,row=item,others=v?.others||[];
-  const open=expanded&&!!v;
+  const open=!collapsedItems.has(row)&&!!v;
   $('#locate').hidden=!v;
   $('#locate').setAttribute('aria-expanded',String(open));
-  $('#locate').textContent=open?'收起来源':others.length?'来源与同款 ('+others.length+')':'获取来源';
+  $('#locate').textContent=open?'收起获取途径':'展开获取途径';
   area.hidden=!open;
   area.replaceChildren();
   if(!open) return;
-  area.append(el('b',data.raid+'　/　'+row.boss),el('p',v.difficulty+'难度 · 基础配色，装备升级后可能改变。'));
-  area.append(el('p','物品 ID '+row.id+'　外观 ID '+v.appearance+'　来源 ID '+v.source,'source-num'));
+  const title=el('h3','获取途径');
+  title.append(el('span',v.difficulty+'难度'));
+  const route=el('dl',null,'source-route');
+  for(const [label,value] of [['团队副本',data.raid],['掉落首领',row.boss]]){
+    route.append(el('dt',label),el('dd',value||'待核对'));
+  }
+  area.append(title,route);
   if(others.length){
-    area.append(el('b','同款外观'));
+    area.append(el('b','同款外观 · '+others.length+' 件'));
     for(const alt of others) {
-      const where=alt.raid&&alt.boss?alt.raid+' · '+alt.boss+' · '+v.difficulty:'获取途径待核对';
-      const line=el('p',alt.name+'（'+alt.id+'）');
-      line.append(el('br',null),el('span',where,'source-num'));
+      const token=tierRoutes.get(alt.id);
+      const origin=token||alt;
+      const where=origin.raid&&origin.boss?origin.raid+' · '+origin.boss+' · '+v.difficulty:'获取途径待核对';
+      const line=el('p',null,'source-alt');
+      line.append(el('span',alt.name+'（'+alt.id+'）'),el('span',where));
+      if(token)line.append(el('span',token.role+'用「'+token.token+'」兑换 · 物品 ID '+token.id,'source-token'));
       area.append(line);
     }
   }
+  const ids=el('p',null,'source-num');
+  for(const id of ['物品 ID '+row.id,'外观 ID '+v.appearance,'来源 ID '+v.source])ids.append(el('span',id));
+  area.append(ids);
 }
 function retryPreview(){
   // Rebuild images dropped by the error handlers, keeping the current source ID.
@@ -688,8 +739,9 @@ async function main(){
   $('#try').onclick=()=>tryOn();
   $('#light').onclick=toggleLight;
   $('#locate').onclick=()=>{
-    expanded=!expanded;
+    const expanded=collapsedItems.delete(item);
     if(expanded)count('source');
+    else collapsedItems.add(item);
     showSources();
     if(expanded) $('#sources').scrollIntoView({block:'nearest'});
   };

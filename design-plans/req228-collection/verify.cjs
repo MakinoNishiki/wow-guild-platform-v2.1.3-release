@@ -71,7 +71,13 @@ async function browse(browser) {
   const first=p.locator('#tiles .tile').first();
   await first.hover();await p.mouse.down();await p.mouse.up();await first.focus();
   assert(await first.evaluate(n=>n===document.activeElement));
+  assert(await p.isVisible('#sources'));
+  assert.equal(await tally(p,'展开来源'),0);
   await p.click('#locate');
+  assert(await p.isHidden('#sources'));
+  assert.equal(await tally(p,'展开来源'),0);
+  await p.click('#locate');
+  assert.equal(await tally(p,'展开来源'),1);
   let total=0;
   for(const row of looks) {
     await p.click(tile(row.id));
@@ -85,7 +91,13 @@ async function browse(browser) {
       assert.equal(await p.locator('.tile[aria-pressed=true] img').getAttribute('src'),file);
       assert.equal(await p.locator('#portrait').getAttribute('src'),file);
       const desc=await text(p,'#sources');
-      for(const field of [row.id,v.source,v.appearance,v.difficulty,...v.others.map(o=>o.name)]) assert(desc.includes(field));
+      assert(await p.isVisible('#sources'));
+      assert(!desc.includes('获取途径待核对'));
+      for (const other of v.others.filter(o=>!o.boss)) {
+        const route = {271456:'毒铸雕像',271513:'毒咒圣像',271493:'毒锻神像',271563:'毒织遗物'}[other.id];
+        assert(route && desc.includes('烈毒之渊') && desc.includes('「'+route+'」兑换'));
+      }
+      for(const field of [row.id,v.source,v.appearance,v.difficulty+'难度',row.boss,'基希克斯破封',...v.others.map(o=>o.name)]) assert(desc.includes(field));
       assert(p.url().endsWith('/'+row.id+'/'+v.source));
       assert(await p.locator('#try').isEnabled());
       if(full){
@@ -245,7 +257,7 @@ async function missing(browser) {
   await p.click(tile(281056));
   await p.waitForFunction(()=>document.querySelector('#model-note').textContent.includes('暂不可用'));
   assert.equal(await tally(p,'预览失败'),2);
-  await p.click('#locate');
+  assert(await p.isVisible('#sources'));
   assert.match(await text(p,'#sources'),/虚影尖塔/);
   await p.route('**/wardrobe/index.json*',r=>r.abort());
   await p.click('#try');await p.waitForSelector('#wardrobe[data-state="error"]');

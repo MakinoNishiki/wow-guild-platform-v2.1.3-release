@@ -9240,6 +9240,9 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug161-exchange',...releaseDec19Fixes,type:'feature',typeLabel:'新增功能',title:'图鉴可查同款套装的兑换物',summary:'在装备获取途径中查看适用职业、兑换物和掉落首领，也可以用兑换物编号查找对应外观。',details:[]},
+  {id:'bug161-routes',...releaseDec19Fixes,type:'improve',typeLabel:'功能优化',title:'装备外观默认显示获取途径',summary:'选中装备就能看到副本、首领和难度。切换配色时，同款外观和出处会一起更新。',details:[]},
+  {id:'bug161-illusions',...releaseDec19Fixes,type:'fix',typeLabel:'修复BUG',title:'幻象卡片展开后保持对齐',summary:'获取条件直接显示在卡片上，点「查看编号」只切换底栏，其他卡片保持原位。',details:[]},
   {id:'req226-home-tail',...releaseDec19Fixes,type:'refactor',typeLabel:'模块调整',title:'首页移除蓝帖下方的公会功能提示',summary:'考勤、装备分配、心愿单和团队统计仍可从顶部「公会大厅」进入。',details:[]},
   {id:'bug157-calendar-status',...releaseDec19Fixes,type:'fix',typeLabel:'修复BUG',title:'活动日历的状态文字与滚动条拉开间距',summary:'切换月份时，「进行中」「未开始」「已结束」保持在同一列，方便逐行查看。',details:[]},
   {id:'req228-library',...releaseCollection,type:'feature',typeLabel:'新增功能',title:'幻化图鉴开放首批装备和武器幻象',summary:'从首页进入图鉴，查看基希克斯破封的 6 件装备、24 种配色。可查 90 种幻象的来源，其中 4 种可以在汉娜之刃上对照。',details:[]},
