@@ -187,6 +187,30 @@ def forum_item(product, topic, post):
     return with_content(item, markup)
 
 
+def reviewed_floor(url, edition):
+    """Rebuild only the exact official post. Never take article text from a translation."""
+    match = re.fullmatch(re.escape(FORUM) + r'/t/([1-9]\d*)/([1-9]\d*)', url, re.ASCII)
+    if not match:
+        raise ValueError('invalid_floor_url')
+    topic_id, number = map(int, match.groups())
+    topic = json.loads(fetch(url + '.json'))
+    category = topic.get('category_id')
+    product = edition['product']
+    boards = {'forever': (346, 347, 348, 352), 'retail': (171, ptr.CATEGORY)}
+    if topic.get('id') != topic_id or category not in boards.get(product, ()):
+        raise ValueError('wrong_topic_or_category')
+    post = next((p for p in topic['post_stream']['posts']
+                 if p.get('topic_id') == topic_id and p.get('post_number') == number), None)
+    item = forum_item(product, topic, post) if post else None
+    if not item or item['url'] != url:
+        raise ValueError('no_visible_staff_post')
+    if category == ptr.CATEGORY:
+        item['stage'] = 'ptr'
+    if item['digest'] != edition['digest']:
+        raise ValueError('official_revision_changed')
+    return item
+
+
 def ptr_forum(db):
     return ptr.collect(db, fetch, FORUM, forum_item)
 

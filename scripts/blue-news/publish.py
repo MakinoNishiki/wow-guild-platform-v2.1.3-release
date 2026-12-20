@@ -7,10 +7,13 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import time
+from email.utils import parsedate_to_datetime
+from urllib.error import HTTPError
 from urllib import parse, request
 from urllib.parse import urlsplit
 
-from pilot import atomic, coverage_fields, run, snapshot_data
+from pilot import atomic, coverage_fields, reviewed_floor, run, snapshot_data
 from richtext import sanitize_article
 from translation import TranslationQueue, complete, reviewed_translation
 
@@ -90,6 +93,74 @@ def publish(items, seed, queue=None):
     return dict(synchronized=len(rows), held=held)
 
 
+def recover_reviewed(db, catalog, limit=6):
+    """Fill gaps in the private collector before taking the publication snapshot."""
+    db.execute('''CREATE TABLE IF NOT EXISTS review_retry (
+        url TEXT, digest TEXT, retry_at INTEGER, reason TEXT, PRIMARY KEY(url,digest))''')
+    now = int(time.time())
+    results = dict(recovered=[], pending=[])
+    # Rate limits apply to the forum, including requests for other floors.
+    pause = db.execute("SELECT max(retry_at) FROM review_retry WHERE reason='http_429'").fetchone()[0] or 0
+    retries = {(url, digest): (retry, reason) for url, digest, retry, reason in db.execute(
+        'SELECT url,digest,retry_at,reason FROM review_retry')}
+    attempts = 0
+    # Try unseen editions before retrying failed ones, then take the oldest failures first.
+    def priority(url):
+        return retries.get((url, catalog[url]['digest']), (0, ''))[0]
+    for url in sorted(reversed(catalog), key=priority):
+        edition = catalog[url]
+        key = (url, edition['digest'])
+        # An older reviewed version may still be in the history of a newer post.
+        if db.execute('SELECT 1 FROM revisions WHERE url=? AND digest=?', key).fetchone():
+            continue
+        failed = retries.get(key)
+        if failed and failed[0] > now:
+            reason = failed[1]
+        elif pause > now or attempts >= limit:
+            reason = 'forum_backoff' if pause > now else 'next_round'
+        else:
+            attempts += 1
+            retry = now + 900
+            try:
+                if not complete(edition.get('translation')):
+                    raise ValueError('incomplete_translation')
+                item = reviewed_floor(url, edition)
+                slug = hashlib.sha256(url.encode()).hexdigest()[:32]
+                # A rebuilt SQLite cache is not proof that the public article is absent.
+                remote = article_store({'slug':'eq.'+slug, 'select':'url,product,published,payload->>digest'})
+                if not isinstance(remote, list):
+                    raise ValueError('invalid_public_response')
+                if remote:
+                    old, = remote
+                    if old['published'] is not True:
+                        raise ValueError('withdrawn')
+                    if old['url'] != url or old['product'] != item['product']:
+                        raise ValueError('public_identity_mismatch')
+                    if old.get('digest') != item['digest'] and old.get('digest') not in edition.get('previousTranslations', {}):
+                        raise ValueError('unknown_public_revision')
+                last = db.execute('SELECT coalesce(max(seq),0) FROM revisions WHERE url=?', (url,)).fetchone()[0]
+                db.execute('INSERT INTO revisions(url,seq,digest,seen_at,payload) VALUES (?,?,?,?,?)',
+                           (url, last+1, item['digest'], now, json.dumps(item, ensure_ascii=False)))
+                db.execute('DELETE FROM review_retry WHERE url=?', (url,))
+                results['recovered'].append(dict(url=url, digest=item['digest']))
+                continue
+            except HTTPError as exc:
+                reason = 'http_' + str(exc.code)
+                if exc.code == 429:
+                    delay = exc.headers.get('Retry-After', '') if exc.headers else ''
+                    try:
+                        until = now + int(delay) if delay.isdigit() else int(parsedate_to_datetime(delay).timestamp())
+                        retry = max(retry, until)
+                    except (TypeError, ValueError, OverflowError):
+                        pass
+                    pause = retry
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+                reason = str(exc) if type(exc) is ValueError and re.fullmatch('[a-z_]+', str(exc)) else type(exc).__name__
+            db.execute('INSERT OR REPLACE INTO review_retry VALUES (?,?,?,?)', (*key, retry, reason))
+        results['pending'].append(dict(url=url, digest=key[1], reason=reason))
+    return results
+
+
 def backfill():
     # The publisher can run concurrently. Only update the exact still-untranslated revision.
     where = {'source':'eq.美服蓝帖', 'published':'is.true', 'payload->translation':'is.null'}
@@ -147,8 +218,18 @@ if __name__ == '__main__':
                 marker.touch()
         run(args.out, Path(os.environ.get('WOW_GAME_DIR','/nonexistent')), False)
         with sqlite3.connect(args.out/'pilot.sqlite3') as db:
+            catalog = json.loads(Path(__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
+            recovery = recover_reviewed(db, catalog)
+            db.commit()
             data = snapshot_data(db, json.loads((args.out/'npc-zhCN.json').read_text(encoding='utf8')))
-            report = publish(data['items'], False, TranslationQueue(db))
+            # Never merge a stale cached payload over a post that failed its freshness check.
+            blocked = {row['url'] for row in recovery['pending']}
+            report = publish([row for row in data['items'] if row['url'] not in blocked],
+                             False, TranslationQueue(db))
+            report['reviewed'] = recovery
+            report['held'].extend(recovery['pending'])
+            print('Reviewed editions:', len(recovery['recovered']), 'recovered,',
+                  len(recovery['pending']), 'pending', flush=True)
             report['finished'] = datetime.now(timezone.utc).isoformat()
             atomic(args.out/'publication-status.json', json.dumps(report, ensure_ascii=False, indent=2))
             if report['held']:

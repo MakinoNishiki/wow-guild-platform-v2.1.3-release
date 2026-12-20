@@ -1,5 +1,6 @@
 """Produce a balanced HTML fragment for the blue-post reader."""
 import html
+import re
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
@@ -31,6 +32,8 @@ class ArticleParser(HTMLParser):
         self.hidden = []
         self.stack = []
         self.parts = []
+        self.video = None
+        self.video_links = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -44,6 +47,10 @@ class ArticleParser(HTMLParser):
             return
         if tag in HIDDEN:
             self.hidden.append(tag)
+        elif not self.detail_only and tag == 'div' and 'youtube-onebox' in (attrs.get('class') or '').split():
+            self.video = (attrs.get('data-video-id') or '', attrs.get('data-video-title') or '')
+        elif tag == 'a' and self.video:
+            self.video_links.append(attrs.get('href'))
         elif tag == 'div' and self.detail_only:
             self.depth += 1
         elif tag == 'br':
@@ -89,9 +96,27 @@ class ArticleParser(HTMLParser):
             self.parts.append(html.escape(text, quote=False))
 
 
+def video_link(key, title):
+    return (f'<p><a href="https://www.youtube.com/watch?v={key}" target="_blank" '
+            f'rel="noopener noreferrer">{html.escape(title, quote=False)}</a></p>')
+
+
 def sanitize_article(markup, base_url, *, detail_only=False):
+    forum = not detail_only and base_url.startswith('https://us.forums.blizzard.com/en/wow/t/')
+    if forum:
+        # Preserve only our complete, fixed video link across translation and publication.
+        match = re.fullmatch(r'<p><a href="https://www\.youtube\.com/watch\?v=([\w-]{11})" '
+                             r'target="_blank" rel="noopener noreferrer">([^<>]+)</a></p>', markup, re.ASCII)
+        if match:
+            return video_link(match[1], html.unescape(match[2]))
     parser = ArticleParser(base_url, detail_only)
     parser.feed(markup)
     parser.close()
     parser.close_until()
-    return ''.join(parser.parts).strip()
+    body = ''.join(parser.parts).strip()
+    if forum and not body and parser.video:
+        key, title = parser.video
+        if (re.fullmatch(r'[A-Za-z0-9_-]{11}', key) and title.strip()
+                and parser.video_links == ['https://www.youtube.com/watch?v=' + key]):
+            return video_link(key, title.strip())
+    return body

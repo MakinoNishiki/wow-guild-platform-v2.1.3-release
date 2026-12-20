@@ -39,7 +39,8 @@ const releaseTokenMarkets = { version: 'v3.11.0', date: '2026-12-18' };
 const releaseCollection = { version: 'v3.12.0', date: '2026-12-19' };
 const releaseDec19Fixes = { version: 'v3.12.1', date: '2026-12-19' };
 const releaseLootReview = { version: 'v3.12.2', date: '2026-12-19' };
-const APP_VERSION = releaseLootReview.version;
+const releaseBlueRecovery = { version: 'v3.12.3', date: '2026-12-20' };
+const APP_VERSION = releaseBlueRecovery.version;
 
 let appData = {
   members: [],
@@ -9246,6 +9247,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug166-podcast',...releaseBlueRecovery,type:'feature',typeLabel:'新增功能',title:'蓝帖保留官方播客链接',summary:'原帖只有视频时，可从中英文节目标题打开原视频。',details:[]},
+  {id:'bug166-older',...releaseBlueRecovery,type:'improve',typeLabel:'功能优化',title:'补查长帖中的官方回复',summary:'按译稿对应的官方楼层复查，不再局限于最近主题和首尾楼层。',details:[]},
+  {id:'bug166-publish',...releaseBlueRecovery,type:'fix',typeLabel:'修复BUG',title:'修复部分旧蓝帖有译稿却未显示的问题',summary:'核实原文修订与服别后补收遗漏的官方回复，保留原有文章地址和讨论。',details:[]},
+  {id:'bug166-retry',...releaseBlueRecovery,type:'refactor',typeLabel:'模块调整',title:'按楼层记录补收结果',summary:'暂时无法读取的楼层单独重试，其他已核实的译稿继续发布。',details:[]},
   {id:'bug160-audit',...releaseLootReview,type:'feature',typeLabel:'新增功能',title:'副本掉落增加自动核对',summary:'按赛季、首领和物品编号检查属性、效果和图标。遇到差异交给维护人员复核。',details:[]},
   {id:'bug159-icons',...releaseLootReview,type:'improve',typeLabel:'功能优化',title:'补齐两赛季的装备图标',summary:'优先读取站内图标。改过译名的装备仍能按原名查找，心愿单和分配记录保留原文。',details:[]},
   {id:'bug160-numbers',...releaseLootReview,type:'fix',typeLabel:'修复BUG',title:'订正藏骨匣和大秘境装备属性',summary:'亚基克星藏骨匣显示四项副属性和两条装备效果。修正部分地下城装备误用基础数值的问题。',details:[]},
