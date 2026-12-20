@@ -1,0 +1,46 @@
+// Gallery only. Share immutable responses within the page. The room mutates
+// its picker, so it always receives a new copy of the menu and hand list.
+const jobs=new Map();
+function read(path) {
+  if(!jobs.has(path)){
+    const task=fetch('wardrobe/'+path,{priority:'high'}).then(async res=>{
+      if(!res.ok)throw Error('无法加载试穿资料 '+path);
+      const value=await res.json();
+      if(path==='quick/index.json'&&(!value?.items||value?.characters?.length!==52))throw Error('体型索引不完整');
+      if(path==='effects/index.json'&&Object.keys(value?.refs?.raid||{}).length!==939)throw Error('装备光效索引不完整');
+      return value;
+    });
+    jobs.set(path,task);
+    task.catch(()=>jobs.delete(path));
+  }
+  return jobs.get(path);
+}
+function menu(){return read('quick/index.json')}
+export function effects(){return read('effects/index.json')}
+async function body(id){
+  if(!/^\d+-[01]$/.test(id))throw Error('无效的角色体型');
+  const [index,full]=await Promise.all([menu(),read('quick/'+id+'.json')]);
+  const summary=index.characters.find(c=>c.id===id);
+  if(full?.id!==id||!full.equipment||!summary||summary.available.length!==Object.keys(full.equipment).length||
+     !summary.available.every(key=>full.equipment[key]&&index.items[key])){
+    jobs.delete('quick/'+id+'.json');
+    throw Error('角色装备与体型不匹配');
+  }
+  for(const [key,part] of Object.entries(full.equipment))part.slot=index.items[key].slot;
+  return full;
+}
+export async function garmentData(){
+  const [index,layers,human]=await Promise.all([menu(),effects(),body('1-0')]);
+  if(index.build!==layers.build)throw Error('装备特效索引不匹配');
+  return [index,layers,human];
+}
+export const roomData={
+  async index(){
+    const index=structuredClone(await menu());
+    for(const c of index.characters){
+      c.equipment=Object.fromEntries(c.available.map(id=>[id,true]));
+    }
+    return index;
+  },
+  effects:async()=>structuredClone(await effects()),body
+};

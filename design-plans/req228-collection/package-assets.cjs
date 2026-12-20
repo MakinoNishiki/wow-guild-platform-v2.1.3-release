@@ -14,7 +14,7 @@ const {gunzipSync}=require('node:zlib');
 const build='12.1.7.71423',modelBuild='12.1.7.71586';
 const shopSHA256='47d177ff23f64db69f1601af525e4637be66ec3688a12fac38fde2dd5ca0fc9b';
 const inventory='release-inventory.json';
-const allowed=/^(?:(?:catalog|illusions|illusion-preview)\.json|illusions\/fx-[1-9]\d{0,2}\.json|8280897\.webp|(?:icons|illusions)\/\d+\.webp|icons\/\d+\.png|models\/\d+(?:\.(?:glb|jpg)|-(?:lit|plain)\.jpg|-motion\.webp)|wardrobe\/(?:(?:effects\/)?index\.json|motion\/\d+-[01]\.bin|assets\/(?:a-[a-f0-9]{64}\.glb|\d+-[01](?:-\d+)?\.glb|(?:custom\/|effects\/)?t-\d+\.webp|custom\/\d+-[01]\.(?:json|glb)|effects\/\d+-\d+\.json)))$/;
+const allowed=/^(?:(?:catalog|illusions|illusion-preview)\.json|illusions\/first\.json|illusions\/fx-[1-9]\d{0,2}\.json|8280897\.webp|(?:icons|illusions)\/\d+\.webp|icons\/\d+\.png|models\/\d+(?:\.(?:glb|jpg)|-(?:lit|plain)\.jpg|-motion\.webp)|wardrobe\/(?:(?:effects\/)?index\.json|quick\/(?:(?:index|\d+-[01])\.json|idle\.bin)|motion\/\d+-[01]\.bin|assets\/(?:a-[a-f0-9]{64}\.glb|\d+-[01](?:-\d+)?\.glb|(?:custom\/|effects\/)?t-\d+\.webp|custom\/\d+-[01]\.(?:json|glb)|effects\/\d+-\d+\.json)))$/;
 const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 async function archiveDigest(archive){
   const hash=crypto.createHash('sha256');
@@ -110,7 +110,7 @@ async function comparePreview(dir,review){
   await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
   try {
     const origin='http://127.0.0.1:'+server.address().port;
-    const args=[path.join(__dirname,'../../scripts/verify-collection-public.cjs'),'--full','--media-only','--origin',origin,'--review',review];
+    const args=[path.join(__dirname,'../../scripts/verify-collection-public.cjs'),'--full','--split','--media-only','--origin',origin,'--review',review];
     const {stdout}=await require('node:util').promisify(execFile)(process.execPath,args,{windowsHide:true,timeout:180000});
     console.log(stdout.trim());
   } finally { server.close(); }
@@ -142,7 +142,7 @@ async function assemble(review){
       rows.set(url,{url,source:'shop',bytes:shopFile.bytes,sha256:shopFile.sha256});
       return;
     }
-    const data=generated?Buffer.from(JSON.stringify(generated)):read(regular(file));
+    const data=Buffer.isBuffer(generated)?generated:generated?Buffer.from(JSON.stringify(generated)):read(regular(file));
     assert(data.length,'Empty asset '+url);
     if(url.endsWith('.glb'))assert(data.toString('ascii',0,4)==='glTF'&&data.readUInt32LE(8)===data.length,url);
     if(url.endsWith('.webp'))assert(data.toString('ascii',8,12)==='WEBP',url);
@@ -158,14 +158,17 @@ async function assemble(review){
     add(url);
     return JSON.parse(read(resolve('/'+url)));
   }
-  function references(node,visit){
-    if(typeof node==='string'){visit(node);return}
-    if(node&&typeof node==='object')for(const value of Object.values(node))references(value,visit);
+  function references(node,visit,field){
+    if(typeof node==='string'){visit(node,field);return}
+    if(node&&typeof node==='object')for(const [key,value] of Object.entries(node))references(value,visit,key);
   }
   const index=require('./illusion-catalog.cjs').publicCatalog();
   add('wardrobe/index.json',wardrobe);
+  assert.equal(catalogData.quick,1,'Incomplete split wardrobe index');
+  for(const [url,bytes] of require('./quick-wardrobe.cjs').create(wardrobe,resolve))add(url,bytes);
   add('illusions.json',index);
   const visual=JSON.parse(await illusionPack());
+  for(const [url,json] of require('./quick-illusions.cjs').split(visual))add(url,json);
   assert(visual.build===modelBuild&&visual.weapon.id===2801&&visual.weapon.attachments.length===5);
   const candidates=index.illusions.filter(row=>row.models.length===1&&!row.kits.length);
   assert.equal(candidates.length,33);
@@ -245,6 +248,7 @@ async function assemble(review){
       assert(v.glb?hands.has(v.key):bodies.every(c=>c.equipment[v.key]),'Missing fitting '+v.key);
       fits+=bodies.length;
       add('models/'+v.key+'.jpg');
+      assert(effects.refs.raid[v.key],'Missing audit for appearance '+v.key);
       if(!row.expanded){
         assert(v.lit&&v.plain&&v.motion&&effects.refs.raid[v.key]);
         for(const suffix of ['-lit.jpg','-plain.jpg','-motion.webp'])add('models/'+v.key+suffix);
@@ -269,8 +273,8 @@ async function assemble(review){
     assert(meta.id===body.id&&meta.version===2&&meta.clips.stand,'Missing motion '+body.id);
   }
   const keys=new Set();
-  references(effects.refs,name=>{
-    if(/^\d+-\d+$/.test(name))keys.add(name);
+  references(effects.refs,(name,field)=>{
+    if(field==='key'&&/^\d+-\d+$/.test(name))keys.add(name);
     if(name.endsWith('.webp'))add('wardrobe/assets/effects/'+name);
   });
   for(const key of keys){

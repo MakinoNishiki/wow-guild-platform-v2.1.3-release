@@ -26,7 +26,7 @@ function verifiedRows(catalog,data){
   return rows.sort((a,b)=>a.id-b.id);
 }
 
-export function mountIllusions(catalog,track,requested,catalogBuild,onChange){
+export function mountIllusions(catalog,track,requested,catalogBuild,onChange,quick=false){
   const panel=$('#enchant'),choices=$('#fx-choices'),host=$('#fx-scene');
   const note=$('#fx-notice'),retry=$('#fx-retry'),toggle=$('#fx-toggle'),pause=$('#fx-pause');
   const controls=[...panel.querySelectorAll('.fx-control button')];
@@ -118,18 +118,18 @@ export function mountIllusions(catalog,track,requested,catalogBuild,onChange){
     if(!enabled){enabled=true;viewer.setEffects(true)}
     renderButtons();
     const button=reveal();
+    if(button)paint(button);
     if(jump){
       button.focus({preventScroll:true});
       panel.scrollIntoView({block:'start'});
     }
   }
-  async function paint(button){
+  function paint(button){
     const canvas=button.querySelector('canvas');
     if(!viewer||compact.matches||!canvas.hidden)return;
-    const scene=viewer;
     try{
-      await scene.prepare(+button.dataset.spell);
-      if(viewer===scene&&!compact.matches)canvas.hidden=!scene.paintPreview(+button.dataset.spell,canvas);
+      // Full-resolution downloads are reserved for selection, hover or focus.
+      canvas.hidden=!viewer.paintPreview(+button.dataset.spell,canvas);
     }
     catch{canvas.hidden=true} // A failed miniature still has its icon and name.
   }
@@ -210,7 +210,7 @@ export function mountIllusions(catalog,track,requested,catalogBuild,onChange){
     }
     try{
       const [data,{createIllusionViewer}]=await Promise.all([
-        fetch('illusion-preview.json',{signal}).then(response=>{
+        fetch(quick?'illusions/first.json':'illusion-preview.json',{signal}).then(response=>{
           if(!response.ok)throw Error('Missing illusion data');
           return response.json();
         }),

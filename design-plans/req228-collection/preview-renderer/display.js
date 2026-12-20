@@ -3,10 +3,10 @@
 import * as T from '/js/vendor/three-r180/three.module.js';
 import {GLTFLoader} from '/js/vendor/three-r180/GLTFLoader.js';
 import {OrbitControls} from '/js/vendor/three-r180/OrbitControls.js';
-import {makeEffects} from './wardrobe/effects.js?v=20261216.240';
+import {makeEffects} from './wardrobe/effects.js?v=20261220.268';
 import {fetchPreview} from './wardrobe/custom.js?v=20261216.240';
 
-async function resources(itemId,signal) {
+async function resources(itemId,signal,quick) {
   const cache=new Map();
   let model,effect;
   function read(url) {
@@ -28,12 +28,14 @@ async function resources(itemId,signal) {
     for(const task of cache.values())task.then(v=>v.close?.(),()=>{});
   }
   try {
+    const index=quick?import('./quick.js?v=20261220.268').then(m=>m.effects()):read('wardrobe/effects/index.json');
+    index.catch(()=>{});
     const src=await read('models/'+itemId+'.glb');
     model=(await new GLTFLoader().parseAsync(src,'')).scene;
     signal.throwIfAborted();
     let missing=false;
     try {
-      const {refs}=await read('wardrobe/effects/index.json');
+      const {refs}=await index;
       effect=await makeEffects({},[{id:itemId,point:1}],refs,
         path=>read('wardrobe/assets/'+path),signal,{mounts:[model]});
       effect?.bindMaterials?.();
@@ -43,8 +45,8 @@ async function resources(itemId,signal) {
   } catch(e) {release();throw e}
 }
 
-export async function createViewer({host,itemId,metadata,signal,onError,capture=false}) {
-  const {model,effect,missing,release}=await resources(itemId,signal);
+export async function createViewer({host,itemId,metadata,signal,onError,capture=false,quick=false}) {
+  const {model,effect,missing,release}=await resources(itemId,signal,quick);
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,100);
   const object=new T.Group(), pivot=new T.Group();
   const fixed=new T.Matrix4(),anchor={attachment:()=>fixed};

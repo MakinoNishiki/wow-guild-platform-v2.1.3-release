@@ -41,6 +41,7 @@ jobs:
             /design-plans/req219-tactics/roster-import.js
             /design-plans/req231-trading-post/shop.js
             /design-plans/req228-collection/analytics.js
+            /design-plans/req228-collection/quick-illusions.cjs
             /design-plans/loot-refresh/appearance.js
             /design-plans/req229-dressing-room/room.js
             /design-plans/req229-dressing-room/looks.js
@@ -54,7 +55,7 @@ jobs:
       # Assets are installed independently. Never switch the client if the
       # mounted catalogue or any of its lazy illusion bundles is still old.
       - name: Require the reviewed collection resources before changing the app
-        run: node scripts/verify-collection-public.cjs --media-only --all-effects
+        run: node scripts/verify-collection-public.cjs --media-only --all-effects --split
 
       - name: Configure SSH
         env:
@@ -93,7 +94,7 @@ jobs:
           exit 1
 
       - name: Verify public collection entry and independent assets
-        run: node scripts/verify-collection-public.cjs --all-effects
+        run: node scripts/verify-collection-public.cjs --all-effects --split
 
       - name: Verify public loot, wardrobe and upgrade assets
         run: |

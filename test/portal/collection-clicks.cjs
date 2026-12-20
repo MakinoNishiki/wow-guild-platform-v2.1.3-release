@@ -36,7 +36,7 @@ module.exports=async (browser,libraryEvents)=>{
       const file=path.resolve(root,url.pathname.slice(1));
       if(file.startsWith(root+path.sep)&&/\.(js|css|svg|ico|png)$/.test(file)&&fs.existsSync(file))return route.fulfill({path:file});
     }
-    if(fail&&url.pathname.endsWith('/illusion-preview.json')){
+    if(fail&&(url.pathname.endsWith('/illusion-preview.json')||url.pathname.endsWith('/illusions/first.json'))){
       fail=false;
       return route.fulfill({status:503});
     }

@@ -3,8 +3,8 @@
 import * as T from '/js/vendor/three-r180/three.module.js';
 import {fetchPreview} from './custom.js?v=20261216.240';
 
-async function animationData(id,signal) {
-  const response=await fetchPreview('wardrobe/motion/'+id+'.bin',signal);
+export async function animationData(id,signal,idle=false) {
+  const response=await fetchPreview(idle?'wardrobe/quick/idle.bin':'wardrobe/motion/'+id+'.bin',signal);
   if(!response.ok) throw Error('Missing character motion '+id);
   const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
   const bytes=await new Response(stream).arrayBuffer();
@@ -90,8 +90,8 @@ function sample(track,ms,out,other=null) {
   }
 }
 
-export async function createMotion(character,body,signal) {
-  const state=await animationData(character.id,signal);
+export async function createMotion(character,body,signal,pending=null) {
+  const state=await (pending||animationData(character.id,signal));
   signal?.throwIfAborted();
   const {data}=state;
   state.eyes=new Map(data.eyes.map(e=>[e[0],e]));

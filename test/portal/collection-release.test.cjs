@@ -12,9 +12,9 @@ const pack=process.env.WB_COLLECTION_PACK;
 const workflow=fs.readFileSync(path.join(root,'.github/workflows/deploy.yml'),'utf8').replaceAll('\r\n','\n');
 
 test('图鉴资源核对必须在应用部署前，页面与浏览器回读必须在部署后',()=>{
-  const before=workflow.indexOf('node scripts/verify-collection-public.cjs --media-only --all-effects');
+  const before=workflow.indexOf('node scripts/verify-collection-public.cjs --media-only --all-effects --split');
   const deploy=workflow.indexOf('      - name: Deploy\n');
-  const after=workflow.indexOf('node scripts/verify-collection-public.cjs --all-effects');
+  const after=workflow.indexOf('node scripts/verify-collection-public.cjs --all-effects --split');
   const browser=workflow.indexOf('node scripts/verify-collection-journey.cjs https://wow.ddctl.com/');
   assert(before>=0&&before<deploy&&deploy<after&&after<browser);
   assert(workflow.slice(after,browser).includes('needs: deploy-cn'));
@@ -32,6 +32,9 @@ test('图鉴发布拒绝样板清单、缺失的按需幻象和可解析的错�
       if(file==='catalog.json')stable++;
     }
     if(fault==='sample'&&file==='catalog.json')return res.end('{"items":[{},{},{},{},{},{}]}');
+    if(fault==='no-idle'&&file==='wardrobe/quick/idle.bin')return res.writeHead(404).end();
+    if(fault==='no-hero'&&file==='illusions/fx-2.json')return res.writeHead(404).end();
+    if(fault==='empty-light'&&file==='wardrobe/effects/index.json')return res.end('{"refs":{"raid":{}}}');
     if(file==='illusions/fx-80.json'){
       if(fault==='missing')return res.writeHead(404).end();
       if(fault==='changed'){
@@ -46,7 +49,7 @@ test('图鉴发布拒绝样板清单、缺失的按需幻象和可解析的错�
   await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
   t.after(()=>server.close());
   const run=()=>exec(process.execPath,[path.join(root,'scripts/verify-collection-public.cjs'),
-    '--origin','http://127.0.0.1:'+server.address().port,'--media-only','--all-effects'],
+    '--origin','http://127.0.0.1:'+server.address().port,'--media-only','--all-effects','--split'],
     {windowsHide:true,timeout:90000});
   fault='transient';
   const result=await run();
@@ -54,7 +57,8 @@ test('图鉴发布拒绝样板清单、缺失的按需幻象和可解析的错�
   assert.equal(stable,1);
   assert.match(result.stderr,/fx-80.json 传输异常 .*503/);
   for(const [name,reason] of [['sample',/catalog.json release mismatch/],
-    ['missing',/fx-80.json 404/],['changed',/unexpected illusion effect data/]]){
+    ['missing',/fx-80.json 404/],['changed',/unexpected illusion effect data/],
+    ['no-idle',/idle.bin 404/],['no-hero',/fx-2.json 404/],['empty-light',/effects\/index.json release mismatch/]]){
     fault=name;
     await assert.rejects(run(),error=>error.code===1&&reason.test(error.stderr),name);
   }

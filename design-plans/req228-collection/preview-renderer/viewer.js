@@ -1,7 +1,7 @@
 // On-demand retail preview. A single clock drives the avatar and optional light layers.
-import {createMotion} from './motion.js?v=20261216.240';
+import {createMotion,animationData} from './motion.js?v=20261220.268';
 import {fetchPreview,paintCustom,switchTexture} from './custom.js?v=20261216.240';
-import {makeEffects} from './effects.js?v=20261216.240';
+import {makeEffects} from './effects.js?v=20261220.268';
 import * as T from '/js/vendor/three-r180/three.module.js';
 import { GLTFLoader } from '/js/vendor/three-r180/GLTFLoader.js';
 import { OrbitControls } from '/js/vendor/three-r180/OrbitControls.js';
@@ -233,13 +233,17 @@ export function createFittingView(host,signal,onLost,state,crop=null) {
     const info=mounted.map(id=>({id,slot:character.equipment[id].slot})).concat(hands);
     const sections=custom?.sections||character.sections;
     const current=wardrobe.signal;
+    // Start the rig with its model. If the player changes body, recycle()
+    // cancels both transfers, including an unconsumed preparation.
+    const motion=rigTask?null:animationData(character.id,current,state.quick);
+    motion?.catch(()=>{});
     const [body,mounts,images,cape,maps]=await Promise.all([
       load(mesh),Promise.all(info.map(({id,point,slot})=>point!=null?load('hand/'+id+'.glb',slot):load(character.equipment[id].mesh))),
       Promise.all(layers.map(x=>load(x.file))),cloak?load(cloak):null,
       custom?paintCustom(custom,load):{}
     ]);
     if(token!==revision||signal.aborted) return;
-    if(!rigTask) rigTask=createMotion(character,body,current).catch(e=>{
+    if(!rigTask) rigTask=createMotion(character,body,current,motion).catch(e=>{
       if(!current.aborted) console.warn('动作载入失败',e);
       return null;
     });
@@ -251,7 +255,7 @@ export function createFittingView(host,signal,onLost,state,crop=null) {
     if(token!==revision||signal.aborted) {nextFX?.dispose();return}
     fx?.dispose();fx=nextFX;rig=nextRig;
     upright=!!custom?.upright;
-    if((!rig&&hands.length)||(upright&&!rig?.hasUpright)) throw Error('缺少角色动作数据');
+    if((!rig&&(state.quick||hands.length))||(upright&&!rig?.hasUpright)) throw Error('缺少角色动作数据');
     actions=rig?.getActions(upright)??[];
     if(rig&&!actions.some(a=>a.id===state.action)) state.action='stand';
     extras=mounts.map((root,i)=>({...info[i],root}));
@@ -314,7 +318,7 @@ export function createFittingView(host,signal,onLost,state,crop=null) {
     load.trimHands(hands);
     load.trimPortrait(custom?.layers||[]);
     loading=false;light();tick();
-    return {actions,fx:fx?.count??0,fxError:!fx};
+    return {actions,fx:fx?.count??0,fxError:!fx,unconfirmed:fx?.unconfirmed};
   }
   return {dress,view,light,snapshot,reframe:()=>frame(),update:()=>tick()};
 }

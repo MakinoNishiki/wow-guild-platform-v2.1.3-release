@@ -1,4 +1,5 @@
-import {mountIllusions} from './illusion-panel.js?v=20261220.267';
+import {roomData,effects as effectIndex} from './quick.js?v=20261220.268';
+import {mountIllusions} from './illusion-panel.js?v=20261220.268';
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
 function el(tag,content,cls) {
@@ -44,12 +45,46 @@ const poster=v=>
   'models/'+v.key+(lighting&&!v.cloth&&v.lit?'-lit':v.plain?'-plain':'')+'.jpg';
 const motionOK=matchMedia('(prefers-reduced-motion: no-preference)');
 let stopCard;
+// New season items reuse the same rig as the detail view. One renderer
+// at a time, only after deliberate hover and after the main preview is ready.
+function liveCard(row,v,box){
+  const link=navigator.connection;
+  if(!lighting||!viewer||link?.effectiveType?.includes('2g')||link?.downlink<2)return;
+  const stopLoad=new AbortController(),{signal}=stopLoad;
+  const host=el('span',null,'glimpse live-glimpse');
+  host.inert=true;
+  let scene;
+  const stop=()=>{
+    clearTimeout(timer);
+    stopLoad.abort();
+    scene?.destroy();
+    host.remove();
+    if(stopCard===stop)stopCard=null;
+  };
+  const timer=setTimeout(async()=>{
+    try{
+      const fx=(await effectIndex()).refs.raid?.[v.key];
+      const mats=fx?.materials||[fx?.material];
+      if(signal.aborted||!box.isConnected||(!fx?.layers&&!mats.some(m=>m?.emissive)))return;
+      const create=v.glb?(await import('./display.js?v=20261220.268')).createViewer:
+        (await import('./clothes.js?v=20261220.268')).garment;
+      if(signal.aborted||!box.isConnected)return;
+      box.append(host);
+      scene=await create({host,itemId:v.key,metadata:row,signal,onError:stop,quick:true});
+      if(signal.aborted||!host.isConnected||scene.missing||!scene.layers){stop();return}
+      host.classList.add('ready');
+      count('motion');
+    }catch{stop()}
+  },450);
+  stopCard=stop;
+}
 // Only request the hovered colour. Never keep a row of hidden animations playing.
 function playCard(tile){
   stopCard?.();
   if(!motionOK.matches||document.hidden||navigator.connection?.saveData)return;
   const row=data.items.find(r=>r.id===+tile.dataset.item);
   const v=defaultLook(row,mode),box=tile.querySelector('.thumb');
+  if(data.quick===1&&row.expanded&&box&&v)return liveCard(row,v,box);
   if(!v?.motion||!box||(!lighting&&!v.cloth))return;
   const motion=el('img',null,'glimpse');
   motion.alt='';
@@ -359,7 +394,7 @@ async function showIllusions(q){
   }
   if(data.enhanced&&!fxPanel){
     const catalog=illusions.flat().map(row=>({...row,caption:fullOrigin(row)}));
-    fxPanel=mountIllusions(catalog,count,fxTarget,data.build,previewChanged);
+    fxPanel=mountIllusions(catalog,count,fxTarget,data.build,previewChanged,data.quick===1);
   }
   const source=$('#fx-source').value;
   const matches=illusions.filter(group=>group.some(row=>
@@ -674,22 +709,20 @@ async function draw(row,v,signal,retrying){
   };
   let imported=false;
   try {
-    const createViewer=v.glb?(await import('./display.js?v=20261220.267')).createViewer:
-      (await import('./clothes.js?v=20261220.267')).garment;
+    const createViewer=v.glb?(await import('./display.js?v=20261220.268')).createViewer:
+      (await import('./clothes.js?v=20261220.268')).garment;
     imported=true;
     if(signal.aborted)return;
-    const next=await createViewer({host:$('#model'),itemId:v.key,metadata:row,signal,onError:fail});
+    const next=await createViewer({host:$('#model'),itemId:v.key,metadata:row,quick:data.quick===1,signal,onError:fail});
     if(signal.aborted){next.destroy();return}
     viewer=next;
     rendered=true;
     pic.hidden=true;tools.hidden=false;
-    if(row.expanded){
-      note.textContent='拖动旋转 · 滚轮缩放';
-    }else if(data.enhanced){
+    if(data.enhanced){
       const toggle=$('#light');
-      toggle.hidden=!!v.cloth;
+      toggle.hidden=!next.layers;
       toggle.disabled=next.missing||!next.layers;
-      if(next.missing||(!v.cloth&&!next.layers))failed('光效载入失败，可查看原始外观');
+      if(next.missing||(!row.expanded&&!v.cloth&&!next.layers))failed('光效载入失败，可查看原始外观');
       else applyLight();
     }else note.textContent='拖动旋转 · 滚轮缩放 · 未含光效';
     if(!reported && lastModelKey!==v.key){lastModelKey=v.key;count('model')}
@@ -712,8 +745,14 @@ function applyLight(){
   viewer?.setEffects(enabled);
   btn.setAttribute('aria-pressed',String(enabled));
   btn.textContent=enabled?'光效开':'光效关';
-  const label=current.cloth?(item.slot==='胸部'?'材质反射 · 无自发光':'原始材质 · 无自发光'):
-    !enabled?'原始材质':item.slot==='手部'?'护手纹路微光（预览增强）':'客户端光效贴图';
+  let label='原始材质';
+  if(btn.disabled){
+    if(viewer?.unconfirmed)label='当前体型光效待核实';
+    else if(item.expanded)label='未收录独立光效';
+    else if(current.cloth)label=(item.slot==='胸部'?'材质反射':'原始材质')+' · 无自发光';
+  }else if(enabled){
+    label=item.expanded?'装备光效（预览增强）':item.slot==='手部'?'护手纹路微光（预览增强）':'客户端光效贴图';
+  }
   $('#model-note').textContent=label+' · 拖动旋转 · 滚轮缩放';
 }
 function toggleLight(){
@@ -767,14 +806,15 @@ function outfitSources(room) {
 async function tryOn(code=null,gear=null,originButton=null){
   const selected=gear||current;
   if(!selected||(!gear&&!selected.tryOn)||opening) return;
+  stopCard?.();
   opening=true;$('#try').disabled=true;
   try{
     const [{openRoom},{attachWardrobeSearch}]=await Promise.all([
-      import('./wardrobe/room.js?v=20261220.267'),import('./wardrobe-search.js?v=20261220.267')
+      import('./wardrobe/room.js?v=20261220.268'),import('./wardrobe-search.js?v=20261220.268')
     ]);
     if(scope!=='looks'||(gear?originButton&&!originButton.isConnected:current!==selected||$('#detail').hidden))return;
     const previous=location.href;
-    openRoom(selected.key,gear?gear.name:item.name,gear?'商栈':(item.raid||data.raid)+' · '+selected.difficulty,code,count);
+    openRoom(selected.key,gear?gear.name:item.name,gear?'商栈':(item.raid||data.raid)+' · '+selected.difficulty,code,count,data.quick===1?roomData:null);
     const room=$('#wardrobe');
     if(gear)history.replaceState(history.state,'','#/try/'+gear.id);
     room.addEventListener('close',()=>{

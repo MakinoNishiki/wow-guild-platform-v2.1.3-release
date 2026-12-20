@@ -5,13 +5,15 @@ const fs=require('node:fs'), path=require('node:path');
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 function prepare(local, original, forRelease=false) {
   const root=path.join(local,'loot-refresh'),posters=path.join(root,'appearance','gallery');
-  const routes=require('../loot-refresh/appearance.routes.cjs')(root,null,forRelease?graph=>graph:null);
+  let graph;
+  // Extend the preview handler's own map so quick and full views use the
+  // identical graph and compression rules. No duplicate wardrobe load.
+  const open=require('../loot-refresh/appearance.routes.cjs');
+  const routes=forRelease?null:open(root,null,null,g=>{graph=g});
+  if(forRelease)graph=open(root,null,g=>g);
   function index(url) {
-    if(forRelease)return JSON.parse(routes.json.get(url));
-    let answer;
-    routes({method:'GET',headers:{}},{setHeader(){},writeHead(){},end(body){answer=JSON.parse(body)}},url);
-    if(!answer)throw Error('Missing appearance data '+url);
-    return answer;
+    if(!graph.json.has(url))throw Error('Missing appearance data '+url);
+    return JSON.parse(graph.json.get(url));
   }
   const data=original();
   const menu=index('/appearance.json');
@@ -57,23 +59,26 @@ function prepare(local, original, forRelease=false) {
   data.seasons=['S2','S1'];
   data.raid='副本装备外观';
   data.gearBuild='12.1.7.71535';
+  data.quick=1;
+  const wardrobe=index('/collection/wardrobe/index.json');
+  const effects=index('/collection/wardrobe/effects/index.json');
+  require('./season-fx.cjs').merge(local,menu,effects,graph);
+  const files=new Map(icons);
+  const resolve=url=>files.get(url)||graph.assets.get('/collection'+url);
   function updatePosters(){
     for(const row of data.items)if(row.expanded)for(const v of row.variants)
       v.poster=fs.existsSync(path.join(posters,v.key+'.jpg'));
   }
   if(forRelease){
     updatePosters();
-    const files=new Map(icons);
     for(const row of data.items)if(row.expanded)for(const v of row.variants)
       files.set('/models/'+v.key+'.jpg',path.join(posters,v.key+'.jpg'));
-    return {
-      data,
-      wardrobe:index('/collection/wardrobe/index.json'),
-      effects:index('/collection/wardrobe/effects/index.json'),
-      resolve:url=>files.get(url)||routes.assets.get('/collection'+url)
-    };
+    return {data,wardrobe,effects,resolve};
   }
+  const quick=require('./quick-wardrobe.cjs').create(wardrobe,resolve);
+  for(const [url,body] of quick)graph.json.set('/collection/'+url,body);
   return function serve(req,res,url,headers){
+    if(quick.has(url.slice(1)))return routes(req,res,'/collection'+url);
     if(url==='/catalog.json'){
       updatePosters();
       res.writeHead(200,headers).end(JSON.stringify(data));

@@ -7,7 +7,13 @@ if(!isMainThread){
   require('./illusion-input.cjs').loadIllusions().then(result=>parentPort.postMessage(result));
   return;
 }
-let packRequest;
+let packRequest,splitPack;
+async function previewPart(url,id){
+  if(url==='/illusion-preview.json')return illusionPack();
+  if(!splitPack)splitPack=require('./quick-illusions.cjs').split(JSON.parse(await illusionPack()));
+  const part=splitPack.get(url.slice(1));
+  return part?JSON.stringify(part):illusionPack(id);
+}
 async function illusionPack(id){
   if(!packRequest)packRequest=new Promise((resolve,reject)=>{
     const worker=new Worker(__filename);
@@ -27,7 +33,7 @@ const port=Number(process.argv[2]||55759);
 const enhanced=require.main!==module||port!==55758;
 const base=process.env.REQ228_BASE||path.join(local,'req231-expansion','candidate-4inhfv');
 const files=new Map();
-for(const f of ['index.html','collection.css','collection.js','wardrobe-search.js','wardrobe-search.css','illusions.json',
+for(const f of ['index.html','collection.css','collection.js','quick.js','wardrobe-search.js','wardrobe-search.css','illusions.json',
   'illusion-panel.js','illusion-panel.css','illusion-viewer.js','illusion-geometry.js','illusion-surface.js']) {
   files.set('/'+f,path.join(__dirname,f));
 }
@@ -150,11 +156,11 @@ http.createServer((req,res)=>{
     'Content-Security-Policy':"default-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"};
   if(seasons?.(req,res,url,headers))return;
   const effect=/^\/illusions\/fx-([1-9]\d{0,2})\.json$/.exec(url);
-  if(enhanced&&(url==='/illusion-preview.json'||effect)){
+  if(enhanced&&(url==='/illusion-preview.json'||url==='/illusions/first.json'||effect)){
     if((req.headers.origin&&req.headers.origin!=='http://'+req.headers.host)||
       (req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return res.writeHead(403).end();
     headers['Cross-Origin-Resource-Policy']='same-origin';
-    illusionPack(effect?.[1]).then(body=>body?res.writeHead(200,headers).end(body):res.writeHead(404).end()).catch(error=>{
+    previewPart(url,effect?.[1]).then(body=>body?res.writeHead(200,headers).end(body):res.writeHead(404).end()).catch(error=>{
       console.error('Illusion preview:',error.message);
       res.writeHead(503,headers).end('{}');
     });

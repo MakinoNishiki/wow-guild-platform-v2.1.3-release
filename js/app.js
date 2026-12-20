@@ -43,7 +43,8 @@ const releaseBlueRecovery = { version: 'v3.12.3', date: '2026-12-20' };
 const releaseLootUpgrades = { version: 'v3.14.0', date: '2026-12-20' };
 const releaseHomeCards = { version: 'v3.14.1', date: '2026-12-20' };
 const releaseGallery = { version: 'v3.14.2', date: '2026-12-20' };
-const APP_VERSION = releaseGallery.version;
+const releaseGalleryLight = { version: 'v3.14.3', date: '2026-12-20' };
+const APP_VERSION = releaseGalleryLight.version;
 
 let appData = {
   members: [],
@@ -9252,6 +9253,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug168-gear',...releaseGalleryLight,type:'fix',typeLabel:'修复BUG',title:'补回两季装备的局部光效',summary:'能确认光效的装备可在详情和角色试穿里开关对比。当前体型看不清效果时会标注待核实。',details:[]},
+  {id:'bug168-load',...releaseGalleryLight,type:'improve',typeLabel:'功能优化',title:'加快装备和附魔幻象首开',summary:'单件预览先读取当前体型和待机动作，试衣间仍能切换种族和动作。幻象按选择加载，失败可以重试。',details:[]},
+  {id:'bug168-scope',...releaseGalleryLight,type:'refactor',typeLabel:'模块调整',title:'区分装备本身的光效与附魔幻象',summary:'装备详情只显示该外观可核实的光效，未收录时保留原始材质。附魔幻象仍可在汉娜之刃上独立对照。',details:[]},
+  {id:'bug168-hover',...releaseGalleryLight,type:'feature',typeLabel:'新增功能',title:'在清单上预览更多装备光效',summary:'在支持光效的卡片上停留可预览效果。省流量或减少动态效果时保留静态封面。',details:[]},
   {id:'bug167-gallery',...releaseGallery,type:'fix',typeLabel:'修复BUG',title:'修复首页打开旧版幻化图鉴的问题',summary:'从首页功能卡或资料库进入，均可浏览两个赛季的副本装备，并在汉娜之刃上切换 83 款通用幻象。',details:[]},
   {id:'req228-library-links',...releaseGallery,type:'refactor',typeLabel:'模块调整',title:'从图鉴互查相关资料',summary:'幻化图鉴可前往副本掉落、套装一览和历期商栈。',details:[]},
   {id:'req228-page-size',...releaseGallery,type:'feature',typeLabel:'新增功能',title:'图鉴可直达指定页',summary:'装备和幻象可按结果数量选择每页 10、20、50 或 100 条，浏览器记住选择。',details:[]},

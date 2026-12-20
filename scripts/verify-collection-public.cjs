@@ -8,7 +8,7 @@ const {parseArgs} = require('node:util');
 
 const {values: options} = parseArgs({options:{
   origin:{type:'string',default:'https://wow.ddctl.com'},
-  full:{type:'boolean'}, 'media-only':{type:'boolean'},
+  full:{type:'boolean'}, split:{type:'boolean'}, 'media-only':{type:'boolean'},
   review:{type:'string'}, 'all-effects':{type:'boolean'}
 }});
 const origin = new URL(options.origin);
@@ -39,8 +39,16 @@ const samples = {
   'wardrobe/assets/a-000000670eaa523a5bee19a776263159884ab25fbc14c581e59a0822f52dd0ff.glb':'000000670eaa523a5bee19a776263159884ab25fbc14c581e59a0822f52dd0ff',
   'wardrobe/motion/37-0.bin':'02d050fa081fcbbd128f8b19d14a9a84a2615b99f7857c8e01e08c1369795bf2'
 };
-// Overseas runners share the origin's bandwidth. Retry only a transient
-// transfer of this file. Never retry or forgive a bad content digest.
+// Opt-in until the split pack is released. A rollback must still pass the
+// previous checks, but cannot silently pass the candidate check or vice versa.
+if(options.split)Object.assign(samples,{
+  'catalog.json':'998be5bd0dff138439c5221f264aa536fd90980011e463712d827c385fd91587',
+  'wardrobe/effects/index.json':'1b06a2596b6ef97bcdf65859c25de00b9372de472295a317b9929a6fb59acf56',
+  'wardrobe/quick/index.json':'02bc5a7972e6ecd4d396494021207959a3ebbfe112234d9575b867b1b2048547',
+  'wardrobe/quick/idle.bin':'a82a822125f4a971ce85a0f4f0e10e527497820f99c416a5c28446e1118a3dd9',
+  'illusions/first.json':'2d4b73bc90d39ca84c5b5f214fdb5f8fe497d455ddd3e4ffddd3744afcaf7d83'
+});
+// Retry transient transport failures only. Never forgive a bad content digest.
 async function download(url,file) {
   const name=file||'/collection/';
   for(let attempt=1;attempt<=3;attempt++){
@@ -164,7 +172,43 @@ async function checkIllusions(catalog,index,preview,files) {
     assert.equal(kit?.kitId||0,head.kitId);
     if(kit) assert(kit.textureIds.every(n=>textures[n]),head.name);
   });
-  console.log('汉娜之刃 83 种通用幻象，33 种首屏与 50 种按需索引匹配，已校验 '+deferred.length+' 份按需文件');
+  console.log('汉娜之刃 83 种通用幻象，33 种单模型与 50 种复合索引匹配，已校验 '+deferred.length+' 份按需文件');
+}
+
+async function checkSplit(catalog,wardrobe,effects,preview,files){
+  assert.equal(catalog.quick,1);
+  const quick=await json('wardrobe/quick/index.json');
+  assert.equal(quick.characters.length,52);
+  assert.deepEqual(quick.items,wardrobe.items);
+  const bodies=wardrobe.characters.filter((c,i)=>options.full||i===0||c.id==='1-0');
+  await each(bodies,async c=>{
+    const header=quick.characters.find(h=>h.id===c.id);
+    assert.deepEqual(header.available,Object.keys(c.equipment).map(Number));
+    assert.deepEqual(await json('wardrobe/quick/'+c.id+'.json'),c);
+  });
+  const small=require('../design-plans/req228-collection/quick-illusions.cjs').split(preview);
+  await each([...small.keys()].filter(url=>allFX||url.endsWith('/first.json')),async url=>{
+    assert.deepEqual(await json(url),small.get(url),url);
+  });
+  const layers=new Set(),images=new Set();
+  const audited=catalog.items.flatMap(item=>item.variants.map(v=>{
+    const fx=effects.refs.raid[v.key];
+    assert(fx,'Missing audit '+v.key);
+    for(const rows of Object.values(fx.layers||{}))for(const {key} of rows)layers.add(key);
+    const mats=fx.materials||[fx.material].filter(Boolean);
+    for(const m of mats)for(const image of [m.env,m.emissive])if(image)images.add(image);
+    return !!fx.layers||mats.some(m=>m.emissive);
+  }));
+  assert.equal(audited.filter(Boolean).length,457);
+  if(options.full){
+    await each([...layers],async key=>{
+      const list=await json('wardrobe/assets/effects/'+key+'.json');
+      assert(list.length);
+      for(const layer of list)for(const img of layer.images)images.add(img.file);
+    });
+    for(const name of images)files.add('wardrobe/assets/effects/'+name);
+  }
+  console.log('已核对拆分数据、939 种装备配色和 457 种光效记录',bodies.length,'个体型');
 }
 
 async function checkApp() {
@@ -184,7 +228,7 @@ async function checkApp() {
   const version = html.match(/src="collection\.js\?v=([0-9.]+)"/)?.[1];
   assert(version && html.includes('src="analytics.js?v='+version+'"'));
   await each(['collection.js','analytics.js','collection.css','illusion-panel.js','illusion-panel.css','illusion-viewer.js',
-    'illusion-geometry.js','illusion-surface.js','wardrobe/room.js','wardrobe/looks.js','wardrobe/game.js','wardrobe-search.js','clothes.js'],async file=>{
+    'illusion-geometry.js','illusion-surface.js','wardrobe/room.js','wardrobe/looks.js','wardrobe/game.js','wardrobe-search.js','clothes.js',...(options.split?['quick.js','display.js','wardrobe/motion.js','wardrobe/viewer.js','wardrobe/effects.js']:[])],async file=>{
     const code = (await read(file+'?v='+version)).toString();
     assert(code.length>200,file);
     scripts.set(file,code);
@@ -216,6 +260,7 @@ async function test() {
     assert.equal(digest(JSON.stringify(shards)),'0191313f8e16522d63a14f8c199eb2d874fc1ff504c93599101a850a53b49c94','unexpected illusion effect data');
     if(review)console.log('预览与发布目录的 '+hashes.size+' 份索引和特效包逐一一致');
   }
+  if(options.split)await checkSplit(catalog,wardrobe,effects,preview,files);
   const media = Object.keys(samples).filter(f=>!f.endsWith('.json'));
   if(options.full) media.push(...files);
   await each(new Set(media),read);

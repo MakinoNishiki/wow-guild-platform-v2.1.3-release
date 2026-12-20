@@ -41,8 +41,8 @@ async function equipment(page) {
 
 // Compare actual browser screenshots, including the WebGL compositor. Do not
 // patch the renderer, inject a substitute canvas or write captures into Git.
-async function compareFrames(page, frames) {
-  return page.evaluate(async images => {
+async function compareFrames(page, frames, inset=0) {
+  return page.evaluate(async ({images,inset}) => {
     const pixels = await Promise.all(images.map(async data => {
       const img = new Image();
       img.src = 'data:image/png;base64,'+data;
@@ -52,7 +52,8 @@ async function compareFrames(page, frames) {
       canvas.height = img.height;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0);
-      return ctx.getImageData(0, 0, img.width, img.height).data;
+      // Equipment controls and changing subtitles overlap the canvas.
+      return ctx.getImageData(0, inset, img.width, img.height-2*inset).data;
     }));
     return pixels.slice(1).map(other => {
       if (other.length!==pixels[0].length) throw Error('附魔开关改变了画布尺寸');
@@ -64,7 +65,29 @@ async function compareFrames(page, frames) {
       }
       return n;
     });
-  }, frames.map(png => png.toString('base64')));
+  }, {images:frames.map(png => png.toString('base64')),inset});
+}
+
+async function seasonalEquipment(page) {
+  // Both seasons must reach the actual drawing surface, even if an old
+  // sample catalogue or a proxy still serves HTTP 200 with a valid image.
+  for(const [item,source] of [[273793,308597],[249313,296089]]){
+    const url = new URL(page.url());
+    url.hash='/item/'+item+'/'+source;
+    await page.goto(url.href);
+    await page.waitForFunction(id=>document.querySelector('#item-number')?.textContent==='物品 ID '+id,item);
+    const canvas=page.locator('#model canvas');
+    await page.waitForSelector('#light:visible,#retry-model:visible');
+    assert(await page.isVisible('#light'),item+' '+await page.innerText('#model-note'));
+    const on=await canvas.screenshot();
+    await page.click('#light');
+    const off=await canvas.screenshot();
+    await page.click('#light');
+    const restored=await canvas.screenshot();
+    const [changed,drift]=await compareFrames(page,[on,off,restored],54);
+    assert(changed>32&&drift<changed/10,item+' 光效缺失或无法复原 '+changed+'/'+drift);
+    console.log('PASS',item,'装备光效开关和复原',changed,drift);
+  }
 }
 
 async function illusions(page) {
@@ -148,6 +171,7 @@ async function main() {
     await entry.click();
     await page.waitForURL(url=>url.origin===base.origin && url.pathname==='/collection/');
     await equipment(page);
+    await seasonalEquipment(page);
     await illusions(page);
     await page.click('#collection-home');
     await page.waitForURL(home);

@@ -1,4 +1,4 @@
-import {createFittingView} from './wardrobe/viewer.js?v=20261217.2';
+import {createFittingView} from './wardrobe/viewer.js?v=20261220.268';
 import {fetchPreview} from './wardrobe/custom.js?v=20261216.240';
 
 // Same character and materials as the wardrobe, with a per-slot camera target.
@@ -22,17 +22,17 @@ function read(){
   })).catch(e=>{data=null;throw e});
   return data;
 }
-export async function garment({host,itemId,metadata,signal,onError,capture=false}){
-  const [index,effects]=await read();
+export async function garment({host,itemId,metadata,signal,onError,capture=false,quick=false}){
+  const [index,effects,human]=await (quick?import('./quick.js?v=20261220.268').then(m=>m.garmentData()):read());
   signal.throwIfAborted();
-  const body=index.characters.find(c=>c.id==='1-0');
+  const body=human||index.characters.find(c=>c.id==='1-0');
   const slot=metadata.slot;
   const ids=[itemId];
   if(slot!=='胸部')ids.push(index.defaults.shirt);
   if(slot!=='腿部')ids.push(index.defaults.pants);
   ids.sort((a,b)=>index.items[a].layer-index.items[b].layer);
   const mq=matchMedia('(prefers-reduced-motion: reduce)');
-  const state={action:'stand',play:false,fx:true,time:0,light:'dusk',stow:false};
+  const state={quick,action:'stand',play:false,fx:true,time:0,light:'dusk',stow:false};
   const stop=new AbortController();
   signal.addEventListener('abort',()=>stop.abort(),{once:true});
   const robe=slot==='胸部'&&body.equipment[itemId].shapes?.some(x=>x>1301&&x<1400);
@@ -51,6 +51,6 @@ export async function garment({host,itemId,metadata,signal,onError,capture=false
     update();
     return {destroy:()=>stop.abort(),reset:()=>view.view('reset'),zoom:n=>view.view(n<1?'in':'out'),
       setEffects(value){state.fx=value;update()},
-      pose(t){state.time=t;view.update()},layers:output.fx,missing:output.fxError};
+      pose(t){state.time=t;view.update()},layers:output.fx,missing:output.fxError,unconfirmed:output.unconfirmed};
   }catch(e){stop.abort();throw e}
 }

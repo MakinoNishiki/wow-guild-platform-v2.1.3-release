@@ -65,10 +65,18 @@ const trimEmission=`
 
 // Modify a material only for the current selection. Do not detach a mesh or
 // transform it twice. This preserves skin weights, rigid hooks and hand poses.
+// Preserve hue and bright texels. Raise low-contrast emissive details only
+// within the authored mask. Near-black compression noise stays black.
+const softEmission=`
+  vec3 glow = texture2D(raidDetail,vMapUv).rgb;
+  float level = max(glow.r,max(glow.g,glow.b));
+  float boost = 1.0 + 4.0 * (1.0-level) / (1.0 + 7.0*level);
+  totalEmissiveRadiance += raidPower*raidPulse*glow*boost*smoothstep(.001,.006,level);
+`;
 function decorate(material,maps,power,pulse,restore){
   const old=material.onBeforeCompile,oldKey=material.customProgramCacheKey;
   const additions=Object.keys(maps);
-  if(!additions.length||!material.map)return;
+  if(!additions.length||!material.map)return false;
   const glue=additions.map(name=>'uniform sampler2D '+name+';').join('\n');
   material.customProgramCacheKey=()=>oldKey.call(material)+'-raid-'+additions.join('.');
   material.onBeforeCompile=function(shader,renderer){
@@ -78,24 +86,46 @@ function decorate(material,maps,power,pulse,restore){
     shader.fragmentShader=glue+'\nuniform float raidPower,raidPulse;\n'+shader.fragmentShader
       .replace('#include <emissivemap_fragment>',['#include <emissivemap_fragment>',
         maps.raidTrim?trimEmission:'',
+        maps.raidDetail?softEmission:'',
         maps.raidEmission?'totalEmissiveRadiance += raidPower*raidPulse*texture2D(raidEmission,vMapUv).rgb;':''
       ].join('\n'))
       .replace('#include <opaque_fragment>',(maps.raidEnv?reflection+'\n':'')+'#include <opaque_fragment>');
   };
   material.needsUpdate=true;
   restore.push(()=>{material.onBeforeCompile=old;material.customProgramCacheKey=oldKey;material.needsUpdate=true});
+  return true;
 }
+// BUG-168. A shared atlas can contain emissive texels exclusively outside
+// one piece's UVs. At 480×325 and 640×410 on the default 1-0 mannequin
+// these 7 items showed no reliable detail even across angles. Recheck the
+// exact appearance keys on the next export. Never infer other races from 1-0.
+const unconfirmedHuman=new Set([
+  1296172,1296173,1296174,1296175, // 虚侵踢靴
+  1296164,1296165,1296166,1296167, // 寄生虫践踏靴
+  1296080,1296081,1296082,1296083, // 光血护胫
+  1296064,1296065,1296066,1296067, // 余烬之子护手
+  1304357,1304358,1304359,1304360, // 内克扎莉的御魂长靴
+  1304509,1304510,1304511,1304512, // 鳞魔战靴
+  1307732,1307733,1307734,1307735  // 觉醒恐牙胸甲
+]);
+const darkTrims=new Set([1311827,1311828,1311829,1311830,
+  1304421,1304422,1304423,1304424,1304429,1304430,1304431,1304432]);
 export async function makeEffects(character,entries,refs,load,signal,context){
   const raid=refs?.raid;
   if(!raid||!context)return accessoryLayers(character,entries,refs,load,signal);
   const combined={...refs},files=new Set(),seen=new Set();
-  for(const {id} of entries){
+  const materials=entries.map(({id})=>{
     const info=raid[id];
-    if(!info)continue;
+    if(!info||character.id==='1-0'&&unconfirmedHuman.has(+id))return [];
     if(info.layers)combined[id]=info.layers;
-    if(info.material?.emissive)files.add(info.material.emissive);
-    if(info.material?.env)files.add(info.material.env);
-  }
+    const list=(info.materials||(info.material?[info.material]:[]))
+      .filter(mat=>!mat.bodies||mat.bodies.includes(character.id));
+    for(const mat of list){
+      if(mat.emissive)files.add(mat.emissive);
+      if(mat.env)files.add(mat.env);
+    }
+    return list;
+  });
   const raw=new Map();
   await Promise.all([...files].map(async file=>raw.set(file,await load('effects/'+file))));
   if(signal.aborted)return;
@@ -106,31 +136,39 @@ export async function makeEffects(character,entries,refs,load,signal,context){
     if(!textures.has(file))textures.set(file,texture(raw.get(file),linear));
     return textures.get(file);
   }
-  function paint(o,maps,pulse={value:1}){
-    if(!o.isMesh||seen.has(o.material))return;
-    seen.add(o.material);decorate(o.material,maps,power,pulse,restore);
+  let painted=0;
+  function paint(o,maps,pulse){
+    if(seen.has(o.material)||!decorate(o.material,maps,power,pulse,restore))return;
+    seen.add(o.material);
+    if(maps.raidTrim||maps.raidEmission||maps.raidDetail)painted++;
   }
   return {
     root:base.root,
+    unconfirmed:character.id==='1-0'&&entries.some(({id})=>unconfirmedHuman.has(+id)),
     fitHeld:()=>context.body?handFraming(entries,context,raid):null,
-    count:base.count+entries.filter(e=>!!raid[e.id]?.material?.emissive).length,
+    get count(){return base.count+painted},
     bindMaterials(){
       if(context.body){
         const reset=applyFit(context.body,context.sections,character,context.selection);
         if(reset)restore.push(reset);
       }
-      entries.forEach(({id},i)=>{
-        const mat=raid[id]?.material;
-        if(!mat)return;
+      entries.forEach(({id},i)=>materials[i].forEach(mat=>{
         const maps={},pulse={value:1};
         if(mat.emissive){
-          if(raid[id].slot==='手部') maps.raidTrim=get(mat.emissive,true);
+          if(darkTrims.has(+id)) maps.raidTrim=get(mat.emissive,true);
+          else if(!Number.isInteger(raid[id].tier))maps.raidDetail=get(mat.emissive,false);
           else maps.raidEmission=get(mat.emissive,false);
         }
         if(mat.env) maps.raidEnv=get(mat.env,true);
         tracks.push({pulse,alpha:mat.alpha});
-        context.mounts[i].traverse(o=>paint(o,maps,pulse));
-      });
+        // Indices refer to the exported mesh order, excluding group nodes.
+        let index=0;
+        context.mounts[i].traverse(o=>{
+          if(!o.isMesh)return;
+          if(!mat.parts||mat.parts.includes(index))paint(o,maps,pulse);
+          index++;
+        });
+      }));
     },
     dispose(){
       for(const fn of restore)fn();

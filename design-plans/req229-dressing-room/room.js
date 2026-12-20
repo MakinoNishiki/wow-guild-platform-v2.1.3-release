@@ -1,7 +1,7 @@
 import {slots,unpackLook,setupLooks} from './looks.js?v=20261216.240';
 import {handFits,twoHanded,setHandSources} from './game.js?v=20261216.240';
 import {fetchPreview,readCustom,resolveCustom} from './custom.js?v=20261216.240';
-import {createFittingView} from './viewer.js?v=20261216.240';
+import {createFittingView} from './viewer.js?v=20261220.268';
 
 let previousCharacter;
 const option=(v,t)=>new Option(t,String(v));
@@ -47,7 +47,7 @@ const bodyName=c=>c.name+'（体型 '+(c.sex+1)+'）';
 const blockedText=(who,slot)=>who+'暂不支持这'+(slot==='整套'?'套搭配':'款'+slot+'外观');
 const unavailable='当前搭配暂无可试穿的体型。';
 
-export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
+export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{},profiles=null) {
   let tried=false;
   if(document.querySelector('#wardrobe[open]')) return;
   const node=document.createElement('dialog');
@@ -157,7 +157,7 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
         if(!res.ok) throw Error('暂时无法读取资源。');
         return res.json();
       };
-      const [index,assets]=await Promise.all([data||read('index.json'),extension||read('effects/index.json')]);
+      const [index,assets]=await Promise.all([data||(profiles?profiles.index():read('index.json')),extension||(profiles?profiles.effects():read('effects/index.json'))]);
       if(signal.aborted) return;
       if(!index?.characters?.length||!index?.items||!index?.offers?.length||assets.build!==index.build) throw Error('Missing wardrobe index');
       extension=assets;
@@ -258,7 +258,7 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
     if(!index.characters.some(c=>!blocked(c,outfit)&&!hiddenSingle(c,outfit))) throw Error(unavailable);
     data=index;
     character=data.characters.find(c=>c.id===previousCharacter)||data.characters[0];
-    for(const c of data.characters) for(const [id,part] of Object.entries(c.equipment)) part.slot=data.items[id].slot;
+    if(!profiles)for(const c of data.characters) for(const [id,part] of Object.entries(c.equipment)) part.slot=data.items[id].slot;
     const races=new Map(data.characters.map(c=>[c.raceId,c.name]));
     for(const [id,name] of races) race.add(option(id,name));
     race.value=character.raceId;
@@ -530,13 +530,13 @@ export function openRoom(itemId,title,sourceName,sharedCode=null,track=()=>{}) {
     one('[data-photo]').disabled=true;
     try {
       const requested=styles.get(body.id);
-      const next=await customize(body,requested);
+      const [next,model]=await Promise.all([customize(body,requested),profiles?profiles.body(body.id):body]);
       if(current!==revision)return;
       if(!next&&requested)throw Error('外貌资源暂不可用');
       if(custom?.mesh!==next?.mesh||selected!==requested||!custom) {
         custom=next;selected=requested;appearance();
       }
-      const details=await view.dress(body,choice.sort((a,b)=>data.items[a].layer-data.items[b].layer),next,hands,extension.refs);
+      const details=await view.dress(model,choice.sort((a,b)=>data.items[a].layer-data.items[b].layer),next,hands,extension.refs);
       if(current!==revision)return;
       animation(details);previousCharacter=body.id;
       if(!tried&&selectedGear.背部&&Object.keys(selectedGear).length===1) view.view('back');

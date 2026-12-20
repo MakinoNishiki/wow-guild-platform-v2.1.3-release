@@ -224,4 +224,5 @@ async function run() {
   save('index.json',{build:BUILD,refs,materials});
   console.log('Checked models',models.size,'effect files',[...emitted.values()].filter(Boolean).length,'textures',names.size);
 }
-run().catch(error=>{console.error(error);process.exitCode=1});
+module.exports={surface,track};
+if(require.main===module)run().catch(error=>{console.error(error);process.exitCode=1});

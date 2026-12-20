@@ -103,7 +103,7 @@ function multiRace(dir,{assets,json,menu,catalog,scope}){
   json.set(wardrobe+'index.json',Buffer.from(JSON.stringify(index)));
   return true;
 }
-module.exports=(external,scope=null,inventory=null)=>{
+module.exports=(external,scope=null,inventory=null,extendPreview=null)=>{
   const assets=new Map(),json=new Map();
   const menu=[];
   const extra=path.join(external,'appearance');
@@ -199,6 +199,7 @@ module.exports=(external,scope=null,inventory=null)=>{
   // A packer may request the whole verified graph. The D1 checks above still
   // apply whenever a season scope was supplied. Never expose this map via HTTP.
   if(inventory)return inventory({assets,json});
+  if(extendPreview)extendPreview({assets,json});
   for(const file of ['appearance.html','appearance.viewer.js','appearance.viewer.css','appearance.js','appearance.css'])assets.set(api+file,path.join(__dirname,file));
   for(const file of ['css/main.css',...['three.module','three.core','GLTFLoader','OrbitControls','BufferGeometryUtils'].map(name=>'js/vendor/three-r180/'+name+'.js')]){
     assets.set('/'+file,path.join(repo,file));
