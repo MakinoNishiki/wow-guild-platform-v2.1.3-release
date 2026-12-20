@@ -37,6 +37,7 @@ jobs:
             /docs/开发规范.md
             /js/*.js
             /js/auth-email/view.js
+            /guides/metrics.js
             /font-manager/font-install-panel.js
             /design-plans/req219-tactics/roster-import.js
             /design-plans/req231-trading-post/shop.js

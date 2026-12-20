@@ -24,12 +24,22 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
   const clients = ['js/app.js','js/auth-email/view.js','js/blueNews.js','js/decorData.js','js/homeTools.js','js/homeLayout.js','js/wbTerms.js',
     'js/personAttendance.js','js/portalHome.js','js/tradingPostHome.js','js/raidReview.js','js/homeCalendar.js','js/wowToken.js',
     'js/track.js','js/lootExplorer.js','font-manager/font-install-panel.js','design-plans/req219-tactics/roster-import.js',
-    'design-plans/req228-collection/analytics.js',
+    'design-plans/req228-collection/analytics.js','guides/metrics.js',
     'design-plans/req231-trading-post/shop.js','design-plans/req229-dressing-room/room.js',
     'design-plans/req229-dressing-room/looks.js'];
   const sent = new Set();
   for(const file of clients) {
     const src=read(file);
+    if (file==='guides/metrics.js') {
+      assert.match(src,/WBTrack\?\.event\(events\[action\]\[0\],\{\}\)/,'攻略事件须只发送动作名');
+      const defs=[...src.matchAll(/:\s*\['(guide_[a-z_]+)','([^']+)'\]/g)];
+      assert.equal(defs.length,50,'攻略动作表覆盖不全');
+      for(const [,key,label] of defs) {
+        assert.ok(labels[1].includes(key+":'"+label+"'"),'攻略动作和看板名称不一致 '+key);
+        assert.ok(!sent.has(key),'攻略动作名重复 '+key);
+        sent.add(key);
+      }
+    }
     if (file==='js/lootExplorer.js') {
       // 试衣间和外观子页复用商栈控件，只有经父页面映射的动作进入掉落统计。
       assert.match(src,/LootAppearance\??\.mount\([^;]*,\s*track\s*\)/,'掉落试穿须传入掉落页统计入口');

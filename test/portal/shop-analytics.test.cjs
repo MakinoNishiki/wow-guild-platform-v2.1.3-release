@@ -294,7 +294,7 @@ async function checkLootdrop(t,{browser,page,db,replay,query,top},fitting=false)
   t.diagnostic(title+' '+(port?'浏览器记录':'合成请求')+'，'+Object.keys(labels).length+' 类操作共 '+count+' 次，'+pv+' PV、1 UV，接收、写入、页面筛选、统计面板及事件榜一致');
 }
 
-test('商栈、活动日历、时光徽章、幻化图鉴和副本掉落经 SQL 33、70、69、74 到网站管理，兼容本人筛选和超管、预览排除',
+test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉落经 SQL 33、70、69、74 到网站管理，兼容本人筛选和超管、预览排除',
   {skip:!process.env.WB_PGLITE_PATH && '设置 WB_PGLITE_PATH 运行内存数据库和浏览器验证'},async t=>{
   const {PGlite} = require(process.env.WB_PGLITE_PATH);
   const db = new PGlite();
@@ -403,11 +403,13 @@ test('商栈、活动日历、时光徽章、幻化图鉴和副本掉落经 SQL 
   async function replay(live) {
     api=routes(localSummary); // independent test visitors with fresh in-memory rate counters
     await db.exec('TRUNCATE analytics_events');
-    const captured=await collect(live);
+    // 大型回放跨多个独立访客批次，每批沿用生产上限。
+    const captured=[];
+    for(let i=0;i<live.length;i+=50)captured.push(...await collect(live.slice(i,i+50)));
     assert.equal(captured.length,live.length);
     for (const row of captured) {
-      await db.query('INSERT INTO analytics_events(event,page,vid,props) VALUES($1,$2,$3,$4)',
-        [row.event,row.page,row.vid,JSON.stringify(row.props)]);
+      await db.query('INSERT INTO analytics_events(event,page,uid,vid,props) VALUES($1,$2,$3,$4,$5)',
+        [row.event,row.page,row.uid,row.vid,JSON.stringify(row.props)]);
     }
     return captured;
   }
@@ -498,6 +500,7 @@ test('商栈、活动日历、时光徽章、幻化图鉴和副本掉落经 SQL 
     if(process.env.WB_SHOP_SCREEN) await panel.screenshot({path:process.env.WB_SHOP_SCREEN});
   }
   await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
+  await require('./guide-analytics.cjs')({t,read,registered,termActions,page,db,query,replay,collect,top});
   {
     const port=process.env.WB_NEWS_FILTER_PORT;
     const news=port ? await require('./news-filter-clicks.cjs')(browser,'http://127.0.0.1:'+port) : eventRows(newsActions);

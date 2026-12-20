@@ -67,7 +67,7 @@ test('本机、设计稿、预览域、未发布路径不写访客牌、不产�
   for(const origin of ['http://localhost:5000','http://127.0.0.1:55791','http://[::1]:5000',
     'https://trial.localhost','http://192.168.0.5:5000','https://preview.ddctl.com',
     'https://wow.ddctl.com.test','https://wow.ddctl.com:5000','http://wow.ddctl.com','file://']){
-    for(const path of ['/','/blue-news/','/collection/','/trial/','/trading-post/','/data.html','/font-manager/']){
+    for(const path of ['/','/blue-news/','/guides/','/collection/','/trial/','/trading-post/','/data.html','/font-manager/']){
       const {window,log}=visit(origin+path+'?utm_source=qq#/home');
       assert.equal(window.switchPage('home'),'switched home');
       window.WBTrack.pageView('index:trial',{entry:'trial_invite'});
@@ -75,11 +75,34 @@ test('本机、设计稿、预览域、未发布路径不写访客牌、不产�
       assert.deepEqual(log,{beacons:[],requests:[],storage:0},origin+path);
     }
   }
-  for(const path of ['/design-plans/req175-trial/','/review/','/collection/test.html','/preview/','/new-feature/']){
+  for(const path of ['/design-plans/req175-trial/','/review/','/collection/test.html','/guides/preview/','/guides/offline.js','/preview/','/new-feature/']){
     const {window,log}=visit(publicOrigin+path);
     window.WBTrack.pageView('index:collection');
     assert.equal(log.storage,0,path);
   }
+});
+
+test('职业攻略页面只由路由记浏览，专区、首页、词条双向入口按页面隔离，均无附加参数',async()=>{
+  for(const path of ['/guides/','/guides/index.html']){
+    const {window,log}=visit(publicOrigin+path+'#post/private');
+    assert.equal(log.beacons.length,0);
+    window.WBTrack.pageView('index:guides',{draft:'private'});
+    window.WBTrack.event('guide_search',{query:'private'});
+    window.WBTrack.event('terms_card',{text:'private'});
+    window.WBTrack.event('guide_read',{preview:true});
+    window.WBTrack.event('terms_guide');
+    window.WBTrack.event('home_guides_entry');
+    const sent=await Promise.all(log.beacons.map(async b=>JSON.parse(await b.blob.text())));
+    assert.deepEqual(sent.map(r=>[r.page,r.event,r.props]),
+      ['page_view','guide_search','terms_card'].map(event=>['index:guides',event,{}]));
+  }
+  const {window,log}=visit(publicOrigin+'/#/home');
+  window.WBTrack.event('guide_read');
+  window.WBTrack.event('home_terms_tab',{keyword:'private'});
+  window.WBTrack.event('home_guides_post',{article:'private'});
+  const sent=await Promise.all(log.beacons.map(async b=>JSON.parse(await b.blob.text())));
+  assert.deepEqual(sent.map(r=>[r.page,r.event,r.props]),
+    ['home_terms_tab','home_guides_post'].map(event=>['index:home',event,{}]));
 });
 
 test('公开页面渠道、试炼邀请、SPA 切换与发送失败降级保持原口径',async()=>{

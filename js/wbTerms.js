@@ -44,6 +44,7 @@
   }
 
   let active;
+  window.addEventListener('pagehide',()=>active?.());
   function mount(anchor,result,{surface}={}) {
     if(result?.status!=='ok'||!route(result.entry?.href)||anchor.closest('a,button,code,pre,.wt-mark'))return ()=>{};
     const {entry,change}=result;
@@ -184,6 +185,49 @@
   if(document.querySelector('[data-wt-detail]'))track('detail');
   if(document.querySelector('[data-wt-change]'))track('change');
   document.querySelectorAll('[data-wt-source]').forEach(a=>a.addEventListener('click',()=>track('source')));
+  const guides=document.querySelector('[data-wt-guides]');
+  if(guides){
+    let reading;
+    const articlePath=/^\/guides\/#post\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/ref\/[a-zA-Z0-9_-]{1,64}\/[1-9]\d{0,9}$/;
+    async function refresh(){
+      reading?.abort();
+      reading=new AbortController();
+      const {signal}=reading;
+      try{
+        const {items}=await request('guides/'+guides.dataset.wtGuides,{signal,cache:'no-store'});
+        if(signal.aborted)return;
+        const list=node('ul');
+        for(const {title,href,change} of items){
+          if(!articlePath.test(href))continue;
+          const item=node('li'),link=node('a',title);
+          link.href=href;
+          link.onclick=()=>track('guide');
+          item.append(link);
+          if(change){
+            const note=node('small','引用调整前的数值 · '+change.delta);
+            if(route(change.href,true)){
+              const source=node('a','查看调整蓝帖');
+              source.href=change.href;
+              source.onclick=()=>track('source');
+              note.append('　',source);
+            }
+            item.append(note);
+          }
+          list.append(item);
+        }
+        guides.replaceChildren(list.children.length?list:node('small','暂时没有公开攻略引用这条资料。'));
+      }catch{
+        if(signal.aborted)return;
+        const retry=node('button','重新查找');
+        retry.onclick=refresh;
+        guides.replaceChildren(node('small','暂时无法读取攻略。'),retry);
+      }
+    }
+    // A withdrawn or superseded post must not persist on a restored detail page.
+    window.addEventListener('pagehide',()=>{reading?.abort();guides.replaceChildren()});
+    window.addEventListener('pageshow',e=>{if(e.persisted)refresh()});
+    refresh();
+  }
   const input=document.getElementById('wt-query');
   if(!input)return;
   const box=document.getElementById('wt-results');

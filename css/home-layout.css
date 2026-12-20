@@ -1,17 +1,33 @@
 #stackHead{display:flex;align-items:center;gap:12px;color:#b3c0d1;margin:16px auto 10px;max-width:960px}
 #stackHead strong{margin-right:auto;font:700 18px var(--ws-book,serif);color:#f6f8fb}
-#stackHead button,#homeTerms a{font-size:13px;color:#ffc75b;text-decoration:none}
+#stackHead button,#homeReading a{font-size:13px;color:#ffc75b;text-decoration:none}
 #stackHead button{background:none;border:none;cursor:pointer;font-family:inherit;padding:4px}
-#stackHead button:hover,#homeTerms a:hover{text-decoration:underline}
-#homeTerms{padding:15px 18px 17px;border:1px solid #323e48;background:#1b222c;border-radius:8px;max-width:960px;margin:16px auto}
-#homeTerms{container-type:inline-size}
-#homeTerms .wbRow{display:flex;gap:12px;align-items:center;margin:0 0 11px}
-#homeTerms h2{font:700 18px/1.6 var(--ws-book,serif);color:#f3f6fa;margin:0 auto 0 0}
-#homeTerms .wbStory{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;background:linear-gradient(98deg,#121a25 34%,#121a25d9 55%,#18222b11),var(--spec) no-repeat right -34cqi top 31% / 95% auto;padding:8px 14px;border:1px solid #354454;border-radius:6px;min-height:75px;margin-top:8px}
-#homeTerms .wbStory:hover{border-color:#ba9753;text-decoration:none}
-#homeTerms .wbStory b{font-size:15px;color:#eff5ff;text-shadow:0 1px 3px #050810}
-#homeTerms .wbStory small{font-size:12px;color:#bacadc}
-#homeTerms .wbStory em{color:#ffd382;font-style:normal}
+#stackHead button:hover,#homeReading a:hover{text-decoration:underline}
+#homeReading{padding:15px 18px 17px;border:1px solid #323e48;background:#1b222c;border-radius:8px;max-width:960px;margin:16px auto}
+#homeReading{container-type:inline-size}
+#homeReading .reading-head{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;margin:0 0 11px}
+#homeReading [role=tablist],#homeReading .reading-actions:not([hidden]){display:flex;align-items:center;gap:14px}
+#homeReading [hidden]{display:none!important}
+#homeReading [role=tab]{appearance:none;background:none;color:#a9b8cb;border:0;padding:0;cursor:pointer;font:700 16px/29px var(--ws-book,serif);position:relative}
+#homeReading [role=tab][aria-selected=true]{font-size:18px;color:#f8f3e7}
+#homeReading [role=tab][aria-selected=true]::after{content:"";position:absolute;left:0;bottom:-4px;width:100%;height:2px;background:#f2c163}
+#homeReading [role=tab]:hover{color:#ffd77e}
+#homeReading :is(a,button):focus-visible{outline:2px solid #ffc75b;outline-offset:3px;border-radius:3px}
+#homeReading #homeTerms .wbStory:first-child{margin-top:0}
+#homeReading #homeGuideLinks a:first-child{color:#cbd6e6}
+@container(max-width:365px){
+ #homeReading [role=tablist],#homeReading .reading-actions:not([hidden]){gap:10px}
+ #homeReading [role=tab]{font-size:14px}
+ #homeReading [role=tab][aria-selected=true]{font-size:16px}
+ #homeReading a{font-size:12px}
+}
+@container(max-width:285px){#homeReading .reading-head{gap:10px}#homeReading .reading-actions{margin-left:auto}}
+
+#homeReading .wbStory{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;background:linear-gradient(98deg,#121a25 34%,#121a25d9 55%,#18222b11),var(--spec) no-repeat right -34cqi top 31% / 95% auto;padding:8px 14px;border:1px solid #354454;border-radius:6px;min-height:75px;margin-top:8px}
+#homeReading .wbStory:hover{border-color:#ba9753;text-decoration:none}
+#homeReading .wbStory b{font-size:15px;color:#eff5ff;text-shadow:0 1px 3px #050810}
+#homeReading .wbStory small{font-size:12px;color:#bacadc}
+#homeReading .wbStory em{color:#ffd382;font-style:normal}
 
 #wbExpandNews{display:none}
 @media(min-width:1050px){
@@ -44,7 +60,7 @@
 #homeHeadlines .headline{height:43px!important;display:grid!important;gap:9px!important;grid-template-columns:auto minmax(0,1fr) 41px 94px!important}
 #homeHeadlines .headline strong{font-size:14px!important;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 #homeHeadlines small{font-size:11px}#homeHeadlines .news-stats{font-size:11px}
-#homeTerms{grid-area:terms}
+#homeReading{grid-area:terms}
 #homeTradingPost{grid-area:shop;align-self:start!important;margin-block:0!important}
 #homeTradingPost .tp-shelf{display:block!important}
 #homeTradingPost .tp-reward{min-height:151px;padding:18px}
@@ -70,8 +86,8 @@
 #homeModules .home-entry-desc{max-width:93%;overflow:hidden;text-overflow:ellipsis}
 #page-home.active:has(#homeCampaigns[hidden]) .home-hero{grid-column:1/-1}
 }
-@media(max-width:1049px){#page-home.active{display:flex!important;flex-direction:column}#page-home.active>*{width:100%}#homeNews{order:1}#homeTerms{order:2}#homeTradingPost{order:3}}
-@media(max-width:650px){#stackHead{gap:6px}#stackHead strong{font-size:16px}#homeTerms{padding:10px}#homeTerms .wbStory b{font-size:14px}}
+@media(max-width:1049px){#page-home.active{display:flex!important;flex-direction:column}#page-home.active>*{width:100%}#homeNews{order:1}#homeReading{order:2}#homeTradingPost{order:3}}
+@media(max-width:650px){#stackHead{gap:6px}#stackHead strong{font-size:16px}#homeReading{padding:10px}#homeReading .wbStory b{font-size:14px}}
 
 @media(min-width:1050px){
  /* Price and trigger share a row. Keep the chart anchored to its native details element. */

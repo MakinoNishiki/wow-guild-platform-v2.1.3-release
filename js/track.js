@@ -13,7 +13,7 @@
     if (url.origin !== publicOrigin) return false;
     var path = url.pathname;
     return /^\/(?:index\.html|decor\.html|data\.html|housing-decor|rankings)?$/.test(path) ||
-      /^\/(?:trial|raid-planner|font-manager|collection|trading-post)\/(?:index\.html)?$/.test(path) ||
+      /^\/(?:trial|raid-planner|font-manager|collection|trading-post|guides)\/(?:index\.html)?$/.test(path) ||
       /^\/library\/terms\/(?:(?:spell|set_effect|encounter|item)\/[A-Za-z0-9_.-]+\/)?$/.test(path) ||
       /^\/blue-news\/(?:(?:retail|forever|post\/[a-f0-9]{32})\/)?$/.test(path);
   }
@@ -37,8 +37,17 @@
         [true, "true", "t54", "t55"].includes(props.test)));
   }
 
+  // 端上和接收端共用。true 只记次数，false 拒绝跨页，其他事件走原有规则。
+  function guideAndTermAction(page, event) {
+    if (/^home_guides_/.test(event) || event === "home_terms_tab") return page === "index:home";
+    if (/^guide_/.test(event)) return page === "index:guides";
+    if (event === "terms_guide") return page === "index:terms";
+    if (/^terms_/.test(event)) return ["index:terms","index:blue-news","index:guides"].includes(page);
+    if (event !== "page_view" && (page === "index:guides" || page === "index:terms")) return false;
+  }
+
   if (typeof window === "undefined") {
-    module.exports = {publicOrigin:publicOrigin, publicPage:publicPage, sourceDomain:sourceDomain, previewEvent:previewEvent};
+    module.exports = {publicOrigin:publicOrigin, publicPage:publicPage, sourceDomain:sourceDomain, previewEvent:previewEvent, guideAndTermAction:guideAndTermAction};
     return;
   }
 
@@ -79,6 +88,7 @@
   function derivePage() {
     var p = location.pathname || "";
     if (p.startsWith("/library/terms/")) return "index:terms";
+    if (p.startsWith("/guides/")) return "index:guides";
     if (p.startsWith("/collection/")) return "index:collection";
     if (p.startsWith("/trading-post/")) return "index:trading-post";
     if (p.startsWith("/blue-news/")) return "index:blue-news";
@@ -147,6 +157,7 @@
       currentPage = pageKey || currentPage || derivePage();
       preview = previewEvent(currentPage, "page_view", props);
       if (preview) return;
+      if (currentPage === "index:guides") props = {}; // 只保留下方白名单推广渠道。
       var params = new URLSearchParams(location.search);
       var source = params.get('utm_source') || params.get('from');
       if (['nga', 'qq', 'wechat', 'bilibili'].includes(source)) {
@@ -214,6 +225,9 @@
       try {
         var page = currentPage || derivePage();
         if (document.prerendering || preview || previewEvent(page, name, props)) return;
+        var scoped = guideAndTermAction(page, name);
+        if (scoped === false) return;
+        if (scoped) props = {};
         // 与接收端一致。先识别预览标记，再丢弃掉落和升级测算的全部参数。
         if (/^lootdrop_/.test(name)) {
           if (page !== "index:lootdrop") return;

@@ -1,5 +1,6 @@
 'use strict';
-// Offline regression. Use --browser for local Chromium. No production traffic.
+// Offline regression. Use --browser for local Chromium, --guides for the
+// isolated REQ-178 PostgreSQL fixture (WB_PGLITE_PATH). No production traffic.
 const assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),http=require('node:http');
 const root=path.resolve(__dirname,'..');
@@ -90,6 +91,111 @@ async function browser(origin) {
     console.log('PASS two source pages, keyboard, hover, mobile, 51 refs, cleanup, failure retry, 7 event types');
   }finally{await b.close()}
 }
+async function checkProjection(){
+  const {publicGuides}=require('../lib/terms/guides.cjs');
+  const guideId='00000000-0000-4000-8000-000000000001',href='/guides/#post/'+guideId;
+  const make=(...refs)=>({guideId,href,title:'A',versionId:'4',
+    references:refs.map((ref,i)=>({ref,key:'r'+i,blockId:'p1'}))});
+  const bad=make(...['edition','branch','version','id','type','revision','variant'].map(k=>({...current.ref,[k]:'x'})));
+  const calls=[];
+  const write=async(method,url,args)=>{
+    calls.push(args.p_input.offset);
+    assert.equal(method,'POST');assert.equal(url,'/rest/v1/rpc/guide_command');
+    assert.equal(args.p_actor,null);assert.equal(args.p_action,'references');
+    const rows=args.p_input.offset?[make(current.ref,old.ref),make(current.ref,old.ref)]:Array(100).fill(bad);
+    return {status:200,body:{rows}};
+  };
+  const expected={title:'A',href:href+'/ref/r1/4',change:resolve([old.ref]).items[0].change};
+  assert.deepEqual(await publicGuides(write,current.ref),{items:[expected]});assert.deepEqual(calls,[0,100]);
+  assert.deepEqual(await publicGuides(write,skill.ref),{items:[]});
+  const invalid=make(old.ref);invalid.references[0].key='../test';
+  assert.deepEqual(await publicGuides(async()=>({status:200,body:{rows:[invalid,bad,make(current.ref),
+    {...make(old.ref),href:'https://example.org'}]}}),old.ref),{items:[]});
+  await assert.rejects(publicGuides(async()=>({status:503}),current.ref));
+  console.log('PASS public projection paging, duplicates, identity, revision direction, failure');
+}
+async function guideJourney(){
+  const {create}=require('../test/guides/preview.cjs');
+  const t=await create({sharedRoot:root});
+  const id=require('node:crypto').randomUUID();
+  const url=term=>t.origin+term.href.replace('/library/terms/','/api/terms/guides/');
+  async function lookup(term){
+    const r=await fetch(url(term));assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');
+    return (await r.json()).items;
+  }
+  let revision=0,chrome;
+  async function commit(op,fields={}){
+    const role=['approve','publish','withdraw'].includes(op)?'staff':'author';
+    const {data,status}=await t.api(role,op,{id,revision,...fields});
+    assert.equal(status,200,op+' '+JSON.stringify(data));revision=data.revision;
+  }
+  const doc=(title,ref)=>({title,cls:'死亡骑士',spec:'冰霜',specId:251,origin:'original',blocks:[
+    ...Array.from({length:40},(_,i)=>({id:'p'+i,tag:'p',children:['仅隔离测试正文 '+i]})),
+    {id:'b1',tag:'p',children:[{tag:'ref',key:'r_1',text:'凛风冲击',ref},' 和 ',{tag:'ref',key:'r-2',text:'凛风冲击',ref}]},
+    ...Array.from({length:20},(_,i)=>({id:'s'+i,tag:'p',children:['下文 '+i]}))
+  ]});
+  const approve=()=>commit('approve',{checks:[true,true,true],evidence:'private-evidence'});
+  try{
+    await commit('save',{doc:doc('测试 <标题>',old.ref)});
+    assert.deepEqual(await lookup(old),[]);
+    await commit('submit');await approve();assert.deepEqual(await lookup(current),[]);
+    await commit('publish');
+    const href='/guides/#post/'+id+'/ref/r_1/'+revision;
+    const hit={title:'测试 <标题>',href,change:resolve([old.ref]).items[0].change};
+    assert.deepEqual(await lookup(current),[hit]);assert.deepEqual(await lookup(old),[hit]);assert.deepEqual(await lookup(skill),[]);
+    if(process.argv.includes('--browser')){
+      chrome=await require('playwright-core').chromium.launch({channel:'chrome'});
+      const p=await chrome.newPage({viewport:{width:1240,height:720}});
+      p.setDefaultTimeout(6000);
+      const errors=[],events=[];
+      p.on('pageerror',e=>errors.push(e.message));
+      await p.route('**/*',r=>r.request().url().startsWith(t.origin+'/')?r.continue():r.abort());
+      await p.exposeFunction('takeEvent',(...args)=>events.push(args));
+      await p.addInitScript(()=>{localStorage.testRole='guest';document.addEventListener('DOMContentLoaded',()=>{
+        window.WBTrack.event=window.takeEvent;
+      })});
+      await p.route('**/api/terms/guides/**',r=>r.fulfill({status:503}),{times:1});
+      await p.goto(t.origin+current.href);
+      await p.getByText('重新查找').click();
+      const link=p.locator('.wt-guides li > a');
+      await link.waitFor();assert.equal(await link.innerText(),hit.title);
+      assert.match(await p.innerText('.wt-guides'),/50% → 30%/);
+      await link.click();await p.waitForURL(t.origin+href);
+      const mark=p.locator('.wt-cited.wt-updated');await mark.waitFor();
+      assert.equal(await mark.getAttribute('data-ref'),'r_1');
+      const box=await mark.boundingBox();assert.ok(box.y>0&&box.y<720);
+      await mark.focus();await p.keyboard.press('Enter');await p.keyboard.press('Enter');
+      await p.waitForURL(t.origin+old.href);await link.waitFor();
+      await p.goBack();await p.locator('.post .wt-mark').first().waitFor();
+      await p.waitForFunction(()=>window.scrollY>600);
+      await p.evaluate(()=>scrollTo(0,0));await p.goForward();await link.waitFor();
+      await p.goBack();await p.locator('.post .wt-mark').first().waitFor();
+      await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      assert.equal(await p.evaluate(()=>scrollY),0);
+      await p.goto(t.origin+href.split('/ref/')[0]);await p.locator('.post').waitFor();
+      assert.equal(await p.locator('.wt-cited').count(),0);
+      assert.deepEqual(events.filter(a=>a[0]==='terms_guide'),[['terms_guide']]);
+      assert.deepEqual(errors,[]);
+      console.log('PASS public reference link, exact anchor, retry, guest reading, back/forward including y=0, terms_guide once');
+    }
+    await commit('revise');await commit('save',{doc:doc('修订稿',skill.ref)});
+    await commit('submit');assert.deepEqual(await lookup(old),[hit]);assert.deepEqual(await lookup(skill),[]);
+    await approve();assert.deepEqual(await lookup(current),[hit]);await commit('publish');
+    assert.deepEqual(await lookup(current),[]);assert.deepEqual(await lookup(old),[]);
+    const latest=await lookup(skill);assert.equal(latest.length,1);assert.ok(!latest[0].change);
+    if(chrome){
+      const p=chrome.contexts()[0].pages()[0];
+      await p.goto(t.origin+href);await p.getByText('攻略已更新，已打开最新公开版。').waitFor();
+      assert.equal(await p.locator('.wt-cited').count(),0);
+    }
+    await t.db.query("update guide_posts set expires_at=now()-interval '1 hour'");
+    assert.deepEqual(await lookup(skill),[]);
+    await t.db.query("update guide_posts set expires_at=null");
+    assert.deepEqual(await lookup(skill),latest);
+    await commit('withdraw');assert.deepEqual(await lookup(skill),[]);
+    console.log('PASS real isolated SQL draft, approval, publish, revision, expiry, withdrawal and affected-only old citations');
+  }finally{await chrome?.close();await t.close()}
+}
 async function run(){
   const origin='http://127.0.0.1:'+server.address().port;
   for(const [i,url] of urls.entries()){
@@ -119,6 +225,8 @@ async function run(){
     assert.ok((await row.text()).includes(item.summary));
   }
   console.log('PASS 4 entries, 7 revisions, both source translations and API checks');
+  await checkProjection();
   if(process.argv.includes('--browser'))await browser(origin);
+  if(process.argv.includes('--guides'))await guideJourney();
 }
 server.listen(0,'127.0.0.1',()=>run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{server.close();server.closeAllConnections()}));

@@ -45,7 +45,8 @@ const releaseHomeCards = { version: 'v3.14.1', date: '2026-12-20' };
 const releaseGallery = { version: 'v3.14.2', date: '2026-12-20' };
 const releaseGalleryLight = { version: 'v3.14.3', date: '2026-12-20' };
 const releaseHomeLayout = { version: 'v3.15.0', date: '2026-12-21' };
-const APP_VERSION = releaseHomeLayout.version;
+const releaseGuides = { version:'v3.16.0', date:'2026-12-21' };
+const APP_VERSION = releaseGuides.version;
 
 let appData = {
   members: [],
@@ -1741,7 +1742,7 @@ async function handleLogin() {
     // 检查是否有公会
     const guilds = window.CloudSync.getUserGuilds();
     showAuthError(''); // 成功路径清除瞬时状态，视图随后切换
-    if (returnToBluePost()) return;
+    if (returnToPublicEntry()) return;
     if (guilds.length === 0) {
       // 任务书 #59 WP1：登录无公会不再强制公会表单——进登录态壳，团队 tab 落引导卡；
       // 当前 hash 有效则尊重（D2 组单登录往返），无 hash 默认 '#/home'
@@ -1792,7 +1793,7 @@ async function handleRegister() {
     showAuthError('');
     // 任务书 #56：REQ-141 WP3 埋点（事件名见 docs/开发规范.md 埋点纪律章）
     if (window.WBTrack) WBTrack.event('user_register');
-    if (returnToBluePost()) return;
+    if (returnToPublicEntry()) return;
     iaEnterShell();
     updateCloudUI();
     updatePermissionUI();
@@ -2970,11 +2971,21 @@ function iaOpenAuth() {
 
 // 任务书 #59 WP2 需求 5：?auth=login 唤醒参数（方案单未登录保存/新建跳主站，decorData.js 跳出点带参）——
 // 游客自动弹登录浮层、已登录忽略；处理后 history.replaceState 抹掉 query（保留 hash），避免刷新反复弹
-let bluePostReturn = null;
-function returnToBluePost() {
-  if (!bluePostReturn) return false;
-  const path = bluePostReturn;
-  bluePostReturn = null;
+// 只接受本站的已知文章、专区和编辑路径，不解析任意跳转地址。
+function validPublicReturn(path) {
+  if (typeof path !== 'string' || path.length > 190 || /[\s\\%]/.test(path)) return false;
+  if (/^\/blue-news\/post\/[a-f0-9]{32}\/(?:#comments)?$/.test(path)) return true;
+  if (!path.startsWith('/guides/')) return false;
+  const target = path.slice('/guides/'.length);
+  if (/^(?:#(?:editor|mine|drafts|guides(?:\/(?:c-)?[1-9]\d{0,3})?|search|review|author\/[1-9]\d{0,14}))?$/.test(target)) return true;
+  return /^#(?:post|editor|inspect)\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(target) ||
+    /^#post\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/ref\/[A-Za-z0-9_-]{1,64}\/[1-9]\d{0,9}$/.test(target);
+}
+let publicEntryReturn = null;
+function returnToPublicEntry() {
+  if (!publicEntryReturn) return false;
+  const path = publicEntryReturn;
+  publicEntryReturn = null;
   location.replace(path);
   return true;
 }
@@ -2983,8 +2994,8 @@ function iaAuthWakeCheck() {
     const params = new URLSearchParams(location.search);
     if (params.get('auth') !== 'login') return;
     const path = params.get('returnTo');
-    if (/^\/blue-news\/post\/[a-f0-9]{32}\/(?:#comments)?$/.test(path)) bluePostReturn = path;
-    if (iaIsLoggedIn() && returnToBluePost()) return;
+    publicEntryReturn = validPublicReturn(path) ? path : null;
+    if (iaIsLoggedIn() && returnToPublicEntry()) return;
     if (!iaIsLoggedIn()) iaOpenAuth();
     history.replaceState(null, '', location.pathname + location.hash);
   } catch (e) { /* 静默 */ }
@@ -9254,6 +9265,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req178-guides',...releaseGuides,type:'feature',typeLabel:'新增功能',title:'职业攻略专区',summary:'按职业与专精找攻略，保存草稿、送交审阅，给喜欢的内容点赞、收藏或留言。',details:[]},
+  {id:'req178-reference',...releaseGuides,type:'improve',typeLabel:'功能优化',title:'从攻略查词条，从词条回到攻略',summary:'查看技能与套装的适用版本，沿引用找到相应段落。',details:[]},
+  {id:'req178-login',...releaseGuides,type:'fix',typeLabel:'修复BUG',title:'从攻略登录后回到原页面',summary:'登录后可继续阅读指定文章、打开草稿箱或回到编辑页。',details:[]},
+  {id:'req178-home',...releaseGuides,type:'refactor',typeLabel:'模块调整',title:'首页增加职业攻略页签',summary:'在官方蓝帖旁切换职业攻略和技能词条，保留本月商栈和常用工具。',details:[]},
   {id:'req242-home',...releaseHomeLayout,type:'feature',typeLabel:'新增功能',title:'把常用工具放在首页',summary:'从全部工具挑选常用项、调整顺序。选择保留在这台设备的当前浏览器中，随时可以恢复默认。',details:[]},
   {id:'req225-filters',...releaseHomeLayout,type:'improve',typeLabel:'功能优化',title:'在首页按服别和时间查蓝帖',summary:'直接筛选正式服、无限服和 PTR，也可以从筛选结果进入完整列表。',details:[]},
   {id:'req242-token',...releaseHomeLayout,type:'fix',typeLabel:'修复BUG',title:'移开遮挡徽章插画的按钮',summary:'桌面双栏下，“看走势”跟在金价旁边。',details:[]},
@@ -16580,7 +16595,7 @@ function renderAnalytics(panel) {
   // 保留旧页面键，单页签选项使用统计服务的 index: 前缀。
   const pageOpts = [['all', '全部'], ['index', '主站'], ['decor', '家宅公示'], ['data', '掉落公示'],
     ['index:home', '主站·首页'], ['index:trading-post', '主站·商栈'], ['index:collection', '主站·幻化图鉴'],
-    ['index:blue-news', '主站·官方蓝帖'], ['index:terms', '主站·技能与套装词条'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
+    ['index:blue-news', '主站·官方蓝帖'], ['index:terms', '主站·技能与套装词条'], ['index:guides', '主站·职业攻略'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
     ['index:attendance', '主站·考勤记录'], ['index:loot', '主站·装备分配'], ['index:wishlist', '主站·心愿单'],
     ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·更新日志'],
     ['index:datacenter', '主站·数据中心'], ['index:lootdrop', '主站·副本掉落'], ['index:decor', '主站·家宅图鉴'],

@@ -23,4 +23,8 @@ test('发布前检查覆盖登记、上报、接收及中文展示，任何一�
     assert.throws(()=>verify(file=>file==='js/lootExplorer.js'
       ? read(file).replaceAll(action,'unregistered_'+action) : read(file)));
   }
+  for(const marker of ['guide_search','攻略搜索','event(events[action][0]']){
+    assert.throws(()=>verify(file=>file==='guides/metrics.js'
+      ? read(file).replace(marker,'unregistered') : read(file)),marker);
+  }
 });

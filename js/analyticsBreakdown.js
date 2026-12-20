@@ -1,5 +1,24 @@
 // 全站访问统计与本地交互稿共用的只读排行和来源明细。
 const ANX_EVENT_LABEL = {
+  guide_job:'攻略选择职业', guide_spec:'攻略进入专精',
+  guide_filter:'攻略筛选', guide_search:'攻略搜索', guide_empty:'攻略搜索无结果',
+  guide_suggest:'攻略选择联想', guide_recommend:'攻略查看推荐', guide_open_rec:'攻略打开推荐',
+  guide_interest:'攻略保存兴趣', guide_read:'攻略有效阅读', guide_video:'攻略视频加载请求',
+  guide_like:'攻略点赞', guide_unlike:'攻略取消点赞', guide_save:'攻略收藏或移动',
+  guide_remove:'攻略移出收藏', guide_folder:'攻略删除收藏夹', guide_comment:'攻略发表评论',
+  guide_uncomment:'攻略删除评论', guide_history:'攻略删除历史', guide_format:'攻略排版',
+  guide_frame:'攻略调整取景', guide_card:'攻略插入卡片', guide_outlink:'攻略打开链接',
+  guide_parse:'攻略读取摘要', guide_parse_fail:'攻略摘要读取失败', guide_declare:'攻略内容声明',
+  guide_invalid:'攻略声明不全', guide_create:'攻略创建草稿', guide_draft:'攻略手动保存',
+  guide_auto:'攻略自动同步', guide_restore:'攻略恢复草稿', guide_image:'攻略插入图片',
+  guide_cover:'攻略更换封面', guide_insert:'攻略插入内容', guide_preview:'攻略切换发布位',
+  guide_submit:'攻略提交审核', guide_discard:'攻略删除草稿', guide_approve:'攻略审核通过',
+  guide_reject:'攻略退回补充', guide_publish:'攻略发布', guide_revise:'攻略修订',
+  guide_withdraw:'攻略撤回', guide_reference:'攻略选择引用', guide_conflict:'攻略草稿冲突',
+  guide_failure:'攻略写入失败', guide_composer:'攻略打开编辑器', guide_reading:'攻略打开我的阅读',
+  guide_drafts:'攻略查看草稿箱', guide_review:'攻略查看审阅池', guide_post:'攻略打开正文',
+  home_guides_entry:'首页打开全部攻略', home_guides_post:'首页打开攻略正文', home_guides_write:'首页写攻略',
+  home_guides_tab:'首页切换至职业攻略', home_terms_tab:'首页切换至技能与套装', terms_guide:'从词条查看关联攻略',
   news_home_product:'首页蓝帖切换服别', news_home_ptr:'首页蓝帖切换 PTR',
   news_home_days:'首页蓝帖切换时间', news_home_reset:'首页蓝帖清除筛选',
   news_home_all:'首页打开全部蓝帖', news_home_matches:'首页查看匹配蓝帖',
@@ -73,6 +92,7 @@ function anxEsc(s) {
 }
 
 const ANX_TAB_LABEL = {
+  guides:'职业攻略',
   'trading-post':'商栈',
   collection:'幻化图鉴', terms:'技能与套装词条',
   'raid-review':'团本复盘',
@@ -229,7 +249,7 @@ function anxBreakdownPanelsHtml(d, state) {
             <select class="form-select" aria-label="推广页面" data-share-path>
               <option value="/">首页</option><option value="/raid-planner/">战术规划器</option><option value="/font-manager/">字体管理器</option>
               <option value="/housing-decor">家宅图鉴</option><option value="/rankings">排行榜</option>
-              <option value="/collection/">幻化图鉴</option>
+              <option value="/collection/">幻化图鉴</option><option value="/guides/">职业攻略</option>
             </select></div>
           <input class="form-input" aria-label="推广链接" readonly data-share-url value="https://wow.ddctl.com/?utm_source=qq">
           <button type="button" class="btn btn-secondary" data-copy-share>复制链接</button>
@@ -246,7 +266,8 @@ function anxBreakdownPanelsHtml(d, state) {
         ${anxTableHtml(['事件', '次数'], events)}
         <p class="anx-count-note">应用出战名单和应用字体的成功次数从本版上线后开始记录。</p>
       </div>${anxBannerPanelHtml(d.banners)}${anxShopPanelHtml(d, state.applied?.page)}${anxCollectionPanelHtml(d, state.applied?.page)}
-      ${anxLootdropPanelHtml(d, state.applied?.page)}${anxHomeAndTermsHtml(d, state.applied?.page)}`;
+      ${anxLootdropPanelHtml(d, state.applied?.page)}${anxHomeAndTermsHtml(d, state.applied?.page)}
+      ${anxGuidePanelHtml(d, state.applied?.page)}`;
 }
 
 function anxActivityPanelHtml(d, page, {key, title, summary, context, entry, actions, note}) {
@@ -272,9 +293,13 @@ function anxActivityPanelHtml(d, page, {key, title, summary, context, entry, act
   </section>`;
 }
 
+function anxTermActions() {
+  return Object.fromEntries(Object.entries(ANX_EVENT_LABEL).filter(([k]) => k.startsWith('terms_') && k !== 'terms_guide'));
+}
+
 function anxHomeAndTermsHtml(d, page) {
   const labels = prefix => Object.fromEntries(Object.entries(ANX_EVENT_LABEL).filter(([k]) => k.startsWith(prefix)));
-  const terms = labels('terms_');
+  const terms = anxTermActions();
   return anxActivityPanelHtml(d, page, {
     key:'index:home', title:'首页常用工具', summary:'首页',
     actions:{...labels('home_tools_'),home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖',home_terms_entry:'进入词条'},
@@ -285,8 +310,41 @@ function anxHomeAndTermsHtml(d, page) {
     note:()=> '手动筛选按操作次数统计，自动刷新不计。'
   }) + anxActivityPanelHtml(d, page, {
     key:'index:terms',title:'技能与套装词条',summary:'词条页',actions:terms,
-    note:()=> page==='index:terms'?'只显示词条页内操作。':'浏览量仅统计词条页，操作还包含蓝帖中的引用卡。'
+    note:()=> page==='index:terms'?'只显示词条页内操作。':'浏览量仅统计词条页，操作还包含蓝帖和攻略中的词条引用。'
   });
+}
+
+function anxGuidePanelHtml(d, page) {
+  const key = 'index:guides';
+  const entry = anxActivityPanelHtml(d, page, {
+    key:'index:terms', title:'职业攻略入口',
+    context:page==='index:home' ? '首页的页签切换和攻略入口点击。'
+      : page==='index:terms' ? '从词条查看关联攻略。' : '首页的页签切换、攻略入口点击及词条内的关联攻略点击。',
+    entry:{home_guides_tab:'切到职业攻略',home_terms_tab:'切到技能与套装',home_guides_entry:'全部攻略',
+      home_guides_post:'打开攻略正文',home_guides_write:'写攻略'},
+    actions:{terms_guide:'查看关联攻略'},
+    note:()=> '仅统计主动点击。打开攻略后的阅读情况见职业攻略统计。'
+  });
+  const section = (title, keys, context, note) => anxActivityPanelHtml(d, page, {
+    key, title, summary:'攻略页', context, note:()=>note,
+    actions:Object.fromEntries(keys.split(' ').map(k=>'guide_'+k).map(k=>[k,ANX_EVENT_LABEL[k].slice(2)]))
+  });
+  return entry + section('职业攻略',
+    'job spec filter search empty suggest recommend open_rec post read video outlink',
+    null, '浏览量包括攻略列表、正文和工作区。视频仅计加载请求。')
+    + section('攻略互动',
+      'reading interest like unlike save remove folder comment uncomment history',
+      '读者的个人偏好和文章互动。', '收藏和移入其他收藏夹合并计次，取消操作单独统计。')
+    + section('攻略创作',
+      'composer format frame card parse parse_fail declare invalid image cover insert preview reference',
+      '从打开编辑器到准备投稿。', '只统计操作次数，不记录作者输入的内容、图片或链接。')
+    + section('投稿与审核',
+      'drafts create draft auto restore discard submit review approve reject publish revise withdraw conflict failure',
+      '草稿保存、投稿和审核操作。', '自动同步与手动保存分别统计。')
+    + (page===key ? anxActivityPanelHtml(d, page, {
+      key, title:'攻略引用', context:'在职业攻略内查看技能与套装词条。', actions:anxTermActions(),
+      note:()=> '只显示攻略页内的词条操作。'
+    }) : '');
 }
 
 function anxLootdropPanelHtml(d, page) {

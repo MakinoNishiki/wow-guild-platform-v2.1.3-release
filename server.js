@@ -408,6 +408,18 @@ function isJsonRequest(req) {
 // ------------------------------------------------------------
 const trackPolicy = require('./js/track.js');
 const TRACK_EVENTS = [
+  "guide_job", "guide_spec", "guide_filter", "guide_search",
+  "guide_empty", "guide_suggest", "guide_recommend", "guide_open_rec", "guide_interest",
+  "guide_read", "guide_video", "guide_like", "guide_unlike", "guide_save",
+  "guide_remove", "guide_folder", "guide_comment", "guide_uncomment", "guide_history",
+  "guide_format", "guide_frame", "guide_card", "guide_outlink", "guide_parse",
+  "guide_parse_fail", "guide_declare", "guide_invalid", "guide_create", "guide_draft",
+  "guide_auto", "guide_restore", "guide_image", "guide_cover", "guide_insert",
+  "guide_preview", "guide_submit", "guide_discard", "guide_approve", "guide_reject",
+  "guide_publish", "guide_revise", "guide_withdraw", "guide_reference", "guide_conflict",
+  "guide_failure", "guide_composer", "guide_reading", "guide_drafts", "guide_review",
+  "guide_post", "home_guides_entry", "home_guides_post", "home_guides_write", "home_guides_tab",
+  "home_terms_tab", "terms_guide",
   "news_home_product", "news_home_ptr", "news_home_days", "news_home_reset", "news_home_all", "news_home_matches", "news_home_article", "news_home_empty", "news_home_error", "news_home_retry", "news_archive_product", "news_archive_source", "news_archive_stage", "news_archive_days", "news_archive_reset", "news_archive_page", "news_archive_empty", "home_tools_open", "home_tools_click", "home_tools_edit", "home_tools_save", "home_tools_reset", "home_terms_entry", "home_news_expand", "home_news_collapse", "terms_search", "terms_resolve", "terms_card", "terms_detail", "terms_change", "terms_source", "terms_error",
   "page_view", "user_register", "guild_create", "guild_join", "attendance_save", "loot_assign", "wishlist_add", "smart_import",
   "decor_plan_add", "decor_plan_save", "decor_plan_export_text",
@@ -1712,7 +1724,14 @@ const handlePortal = createPortalRoutes({
   root:process.env.WB_PORTAL_RESOURCE_ROOT || process.env.WB_RESOURCE_ROOT || '',legacyRoot:process.env.WB_RESOURCE_LEGACY_ROOT || '',
 });
 const handleTradingPost = require('./lib/trading-post/routes.cjs').createTradingPostRoutes({root:ROOT});
-const handleTerms = require('./lib/terms/routes.cjs').createTermRoutes(ROOT);
+// Public spec artwork and access-controlled uploads live outside the checkout.
+const guideRoot = process.env.WB_PORTAL_RESOURCE_ROOT;
+const handleGuides = require('./lib/guides/routes.cjs')({
+  mediaRoot:process.env.WB_GUIDE_MEDIA_ROOT || (guideRoot && path.join(guideRoot, 'guides', 'media')),
+  artRoot:process.env.WB_GUIDE_ART_ROOT || (guideRoot && path.join(guideRoot, 'guides', 'art')),
+  auth:verifyTokenCached,write:supabaseRestWrite,body:readBody,signingKey:getServiceRoleKey,serveFile
+});
+const handleTerms = require('./lib/terms/routes.cjs').createTermRoutes(ROOT,{write:supabaseRestWrite});
 const handleCollection = require('./lib/collection/routes.cjs').createCollectionRoutes(ROOT);
 const handleLootAppearance = require('./lib/lootAppearance.cjs').createLootAppearanceRoutes(ROOT, handleCollection);
 const handleBlueNews = require('./lib/blue-news/routes.cjs')({
@@ -1832,6 +1851,7 @@ const server = http.createServer(async (req, res) => {
   if (await handleResources(req, res, corsHeaders, urlPath)) return;
   if (await handlePortal(req, res, corsHeaders, urlPath)) return;
   if (handleTradingPost(req, res, urlPath)) return;
+  if (await handleGuides(req, res, corsHeaders, urlPath)) return;
   if (await handleTerms(req, res, urlPath)) return;
   if (handleCollection(req, res, urlPath)) return;
   if (handleLootAppearance(req, res, urlPath)) return;
@@ -1983,10 +2003,9 @@ const server = http.createServer(async (req, res) => {
           if(body.page !== 'index:blue-news') return;
           props = {};
         }
-        if (body.event.startsWith('terms_')) {
-          if(!['index:terms','index:blue-news'].includes(body.page)) return;
-          props = {};
-        } else if(body.page === 'index:terms' && body.event !== 'page_view') return;
+        const scoped = trackPolicy.guideAndTermAction(body.page, body.event);
+        if (scoped === false) return;
+        if (scoped) props = {};
         if (body.event === 'library_entry') {
           if (!body.page.startsWith('index:') || body.page === 'index:collection') return;
           props = {};
