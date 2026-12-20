@@ -61,9 +61,9 @@ async function run() {
     assert.ok(frames.some(([hover,n])=>!hover && n>0 && n<1));
     assert.deepEqual(await personal.boundingBox(),bounds);
     pass('首页持续选中，个人档案金线进出均经过中间亮度，标签尺寸与位置不变');
-    for (const key of ['team','personal','house','lootdrop']) await tab(key).hover();
+    for (const key of ['team','personal','house']) await tab(key).hover();
     await page.mouse.move(20,130);
-    for (const key of ['team','personal','house','lootdrop']) await settled(key,0);
+    for (const key of ['team','personal','house']) await settled(key,0);
     await tab('home').focus();
     await page.keyboard.press('Tab');
     await settled('team',1);

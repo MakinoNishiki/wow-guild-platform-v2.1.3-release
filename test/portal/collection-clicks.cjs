@@ -26,6 +26,7 @@ module.exports=async browser=>{
       errors.push('图鉴隔离测试不应向 HTTP 接收器发请求');
       return route.fulfill({status:204});
     }
+    if(url.pathname==='/api/portal/home')return route.fulfill({json:{modules:['drops','collection'],banners:[]}});
     if(url.pathname.startsWith('/api/'))return route.fulfill({json:{}});
     if(url.pathname==='/')return route.fulfill({path:path.join(root,'index.html')});
     if(!page.url().startsWith(origin+'/collection/')&&/^\/(?:js|css|assets)\//.test(url.pathname)){

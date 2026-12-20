@@ -414,6 +414,42 @@ test('商栈、活动日历、时光徽章、幻化图鉴和副本掉落经 SQL 
   const sampleKind = filename => filename ? '浏览器记录' : '合成请求';
   t.diagnostic('时光徽章面板'+sampleKind(file)+'、卡片及来源'+sampleKind(cardFile)+
     '，展开、面板切服、切时段、卡片切服、来源点击 '+expected.join('/')+'，首页 1 PV、1 UV');
+  if(process.env.WB_HOME_CARDS_PORT) {
+    const root='http://127.0.0.1:'+process.env.WB_HOME_CARDS_PORT;
+    const visitor=await browser.newPage();
+    await visitor.route('**/*',route=>{
+      const url=new URL(route.request().url());
+      if(url.origin!==root || url.pathname==='/api/track')return route.abort();
+      if(url.pathname==='/api/portal/home')return route.fulfill({json:{modules:['drops','ranks'],banners:[]}});
+      if(url.pathname.startsWith('/api/cn-leaderboards/'))return route.fulfill({status:503});
+      return route.continue();
+    });
+    const rows=[];
+    await visitor.exposeFunction('__wbTrackTestSink',row=>rows.push(row));
+    await visitor.goto(root+'/#/home');
+    await visitor.click('[data-home-module=drops]');
+    await visitor.waitForSelector('#dpx-sources');
+    await visitor.click('[data-ia-tab=home]');
+    await visitor.click('[data-home-module=ranks]');
+    await visitor.waitForSelector('#page-rankings.active');
+    await visitor.route(root+'/collection/',route=>route.fulfill({contentType:'text/html',body:'<title>图鉴</title>'}));
+    await visitor.click('[data-ia-tab=home]');
+    await visitor.click('#iaLibraryLink');
+    await visitor.waitForURL(root+'/collection/');
+    await visitor.close();
+    const expectedCards=[['home_drops_click','点击首页副本掉落卡'],['home_rankings_click','点击首页排行榜卡'],['library_entry','从顶栏打开资料库']];
+    const cards=rows.filter(r=>expectedCards.some(([event])=>event===r.event));
+    assert.deepEqual(cards.map(r=>r.event),expectedCards.map(([event])=>event));
+    assert.ok(!rows.some(r=>r.event==='tab_click' && ['rankings','lootdrop'].includes(r.props?.key)));
+    assert.deepEqual(await collect(cards.map(row=>({...row,page:'index:collection'}))),[]);
+    const captured=await replay(cards.map(row=>({...row,props:{extra:'discard'}})));
+    assert.ok(captured.every(row=>row.page===home&&!Object.keys(row.props).length));
+    await query('index');
+    for(const [event,label] of expectedCards) {
+      assert.deepEqual(await top.locator('tr:has(span[title="'+event+'"])').locator('td').allTextContents(),[label,'1']);
+    }
+    t.diagnostic('首页副本掉落、排行榜和顶栏资料库浏览器点击各 1 次，未混计页签。接收、隔离数据库和中文事件榜回读一致。');
+  }
   if (process.env.WB_TRADING_POST_ROOT) {
     const live=await require('./shop-clicks.cjs')(browser);
     const captured=await replay(live);

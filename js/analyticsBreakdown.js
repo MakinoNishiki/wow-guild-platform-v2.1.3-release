@@ -16,6 +16,7 @@ const ANX_EVENT_LABEL = {
   lootdrop_slot_search:'掉落试衣间按部位搜索', lootdrop_slot_empty:'掉落试衣间搜索无结果',
   lootdrop_slot_pick:'掉落试衣间更换装备', lootdrop_model_fail:'掉落详情模型加载失败',
   lootdrop_try_fail:'掉落试衣间试穿失败',
+  library_entry:'从顶栏打开资料库', home_drops_click:'点击首页副本掉落卡', home_rankings_click:'点击首页排行榜卡',
   collection_entry:'点击首页幻化图鉴入口', collection_scope:'切换幻化图鉴栏目',
   collection_filter:'筛选幻化部位', collection_search:'图鉴搜索有结果',
   collection_empty:'图鉴搜索无结果', collection_item:'选择幻化装备',

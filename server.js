@@ -421,6 +421,7 @@ const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join"
   "lootdrop_model", "lootdrop_model_color", "lootdrop_try_on", "lootdrop_body",
   "lootdrop_look_save", "lootdrop_look_share", "lootdrop_look_receive", "lootdrop_look_import",
   "lootdrop_slot_search", "lootdrop_slot_empty", "lootdrop_slot_pick", "lootdrop_model_fail", "lootdrop_try_fail",
+  "library_entry", "home_drops_click", "home_rankings_click",
   "collection_entry", "collection_scope", "collection_filter", "collection_search",
   "collection_empty", "collection_item", "collection_dye", "collection_model",
   "collection_source", "collection_light", "collection_illusion", "collection_illusion_ready",
@@ -1957,6 +1958,14 @@ const server = http.createServer(async (req, res) => {
         if (body.event.startsWith('lootdrop_')) {
           if (body.page !== 'index:lootdrop') return;
           props = {}; // 副本掉落只统计动作，不保存搜索词、装备或筛选值。
+        }
+        if (body.event === 'home_drops_click' || body.event === 'home_rankings_click') {
+          if (body.page !== 'index:home') return;
+          props = {};
+        }
+        if (body.event === 'library_entry') {
+          if (!body.page.startsWith('index:') || body.page === 'index:collection') return;
+          props = {};
         }
         if (body.event.startsWith('collection_')) {
           if (body.page !== (body.event === 'collection_entry' ? 'index:home' : 'index:collection')) return;

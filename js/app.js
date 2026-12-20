@@ -41,7 +41,8 @@ const releaseDec19Fixes = { version: 'v3.12.1', date: '2026-12-19' };
 const releaseLootReview = { version: 'v3.12.2', date: '2026-12-19' };
 const releaseBlueRecovery = { version: 'v3.12.3', date: '2026-12-20' };
 const releaseLootUpgrades = { version: 'v3.14.0', date: '2026-12-20' };
-const APP_VERSION = releaseLootUpgrades.version;
+const releaseHomeCards = { version: 'v3.14.1', date: '2026-12-20' };
+const APP_VERSION = releaseHomeCards.version;
 
 let appData = {
   members: [],
@@ -9250,6 +9251,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req228-home-card',...releaseHomeCards,type:'feature',typeLabel:'新增功能',title:'首页可直接打开幻化图鉴',summary:'在首页查看装备外观、试穿和武器幻象。网站管理可调整卡片位置或撤下。',details:[]},
+  {id:'req226-card-art',...releaseHomeCards,type:'improve',typeLabel:'功能优化',title:'首页功能卡换上高清主题背景',summary:'战斗手记、宝箱和奖杯等插画从卡片右侧渐隐。时光徽章为切服、价格和走势留出阅读空间。',details:[]},
+  {id:'req226-card-wrap',...releaseHomeCards,type:'fix',typeLabel:'修复BUG',title:'修正功能卡窄屏排版',summary:'卡片数量为奇数时，末行均分剩余宽度。说明文字与操作箭头分开。',details:[]},
+  {id:'req226-library',...releaseHomeCards,type:'refactor',typeLabel:'模块调整',title:'调整首页与顶部导航',summary:'从首页功能卡进入副本掉落和排行榜，顶部资料库直达幻化图鉴。原有链接仍然可用。',details:[]},
   ...(window.WBLootUpgrades ? [
     {id:'req237-bonus',...releaseLootUpgrades,type:'feature',typeLabel:'新增功能',title:'对比团本首领掉落、R 币和宝库',summary:'英雄团本额外投掷和宝库按神话 1/6 起算。选择晋升目标，可查看用完毒液石后的装等、属性和特效。',details:[]},
     {id:'req237-delta',...releaseLootUpgrades,type:'improve',typeLabel:'功能优化',title:'看清升级带来的收益和代价',summary:'展开升级明细，对比当前与目标的主副属性、耐力和特效数值。毒咒增加的扣减也会标明。',details:[]},

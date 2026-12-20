@@ -4,6 +4,27 @@
   const modules = document.getElementById('homeModules');
   // The HTML catalog is not the operator's selection. Wait for the first snapshot.
   modules.hidden = true;
+  document.getElementById('iaLibraryLink')?.addEventListener('click', event => {
+    if (!event.defaultPrevented) {
+      try { window.WBTrack?.event('library_entry'); } catch { /* Preserve the link when tracking is offline. */ }
+    }
+  });
+  // Keep native links for modifier keys. These card actions are not top-level tab clicks.
+  modules.addEventListener('click', event => {
+    const card = event.target.closest('a[data-home-module]');
+    if (!card || card.hidden || modules.hidden || event.defaultPrevented) return;
+    const key = card.dataset.homeModule;
+    if (key !== 'drops' && key !== 'ranks') return;
+    try {
+      if (key === 'drops') window.WBTrack?.event('home_drops_click');
+      else window.WBTrack?.event('home_rankings_click');
+    } catch { /* Tracking must not block navigation. */ }
+    if (window.iaPlainClick?.(event) && typeof iaSetHash === 'function') {
+      event.preventDefault();
+      iaSetHash(key === 'drops' ? '#/lootdrop' : '#/rankings');
+      iaApplyRoute();
+    }
+  });
   const retryModules = document.createElement('button');
   retryModules.className = 'btn btn-sm';
   retryModules.textContent = '重新读取首页功能卡';

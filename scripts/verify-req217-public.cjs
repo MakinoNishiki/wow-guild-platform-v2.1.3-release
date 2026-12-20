@@ -44,7 +44,7 @@ async function verify() {
       }
     }
     const page = await browser.newPage();
-    await page.route('**/api/portal/home', route => route.fulfill({json:{modules:['fonts','planner','drops','news','trial'],banners:[]}}));
+    await page.route('**/api/portal/home', route => route.fulfill({json:{modules:['fonts','planner','drops','news','trial','ranks'],banners:[]}}));
     // Chrome 不向自动化工具暴露 Blob beacon 的消息体，在浏览器中读取隔离测试事件。
     await page.addInitScript(() => {
       window.testVisits = [];
@@ -68,20 +68,21 @@ async function verify() {
     await page.reload();
     await verifyHeading(page, headings.home);
     await page.locator('#homeModules').waitFor();
-    for (const key of ['trial','fonts','planner','drops','news']) {
+    for (const key of ['trial','fonts','planner','drops','news','ranks']) {
       assert.ok(await page.locator('#homeModules a[data-home-module="'+key+'"]').isVisible(), key);
     }
     await page.locator('#feedbackBtn').click();
     await page.getByRole('img', {name:'魔兽管家用户群 QQ 群二维码'}).waitFor();
     await page.locator('#feedbackBtn').click();
-    await page.locator('[data-ia-tab="lootdrop"]').click();
+    await page.locator('#homeModules [data-home-module="drops"]').click();
     await verifyHeading(page, '副本掉落');
     await page.locator('[data-ia-tab="personal"]').click();
     await verifyHeading(page, '个人档案');
     await page.goto(origin + '/#/house/decor');
     await page.waitForURL(origin + pages.decor.path);
     await verifyHeading(page, headings.decor);
-    await page.locator('[data-ia-tab="rankings"]').click();
+    await page.locator('[data-ia-tab="home"]').click();
+    await page.locator('#homeModules [data-home-module="ranks"]').click();
     await page.waitForURL(origin + pages.rankings.path);
     await verifyHeading(page, headings.rankings);
     await page.locator('#rbPvp').click();
@@ -90,9 +91,13 @@ async function verify() {
     await page.goBack();
     await page.waitForURL(origin + pages.rankings.path);
     await page.goBack();
+    await page.waitForURL(origin + '/#/home');
+    await page.goBack();
     await page.waitForURL(origin + pages.decor.path);
     assert.ok(await page.locator('#page-decor.page.active').isVisible());
     await verifyHeading(page, headings.decor);
+    await page.goForward();
+    await page.waitForURL(origin + '/#/home');
     await page.goForward();
     await page.waitForURL(origin + pages.rankings.path);
     assert.ok(await page.locator('#page-rankings.page.active').isVisible());

@@ -111,10 +111,16 @@ async function run(port) {
       return fetch(gallery+'catalog.json',{redirect:'error',signal:AbortSignal.timeout(2500)})
         .then(r => r.json()).then(json).catch(() => json({items:[]}));
     }
+    if (url.startsWith('/assets/home-cards/')) {
+      const version = /^\/assets\/home-cards\/(v[12])\/features\.webp$/.exec(url)?.[1];
+      if (!version || !process.env.LOCALAPPDATA) return res.writeHead(404).end();
+      const file = path.join(process.env.LOCALAPPDATA,'WoWButler','releases','home-cards',version,'features.webp');
+      return fs.readFile(file,(err,data)=>err ? res.writeHead(404).end() : send('image/webp',data));
+    }
     if (url === '/api/supabase-config') return json({url:origin+'/fixture',anonKey:'local-preview'});
     // The shell primes these unrelated pages even on a direct loot link.
     if (url === '/api/auth-email-config') return json({enabled:false});
-    if (url === '/api/portal/home') return json({modules:['lootdrop','trial'],banners:[]});
+    if (url === '/api/portal/home') return json({modules:['review','drops','collection','fonts','token','ranks'],banners:[]});
     if (url === '/api/blue-news/latest') return json({items:[]});
     if (/^\/trading-post\/(models|data\/\d{4}-\d{2})\.json$/.test(url)) return json({});
     if (url.startsWith(prefix)) return json(snapshot.get(url.slice(prefix.length)) || []);

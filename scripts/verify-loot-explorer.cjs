@@ -248,7 +248,7 @@ async function verifyArt() {
     assert.ok(previousY>0);
     await p.evaluate(()=>window.iaSwitchTab('home'));
     await q('#page-home.active').waitFor();
-    await q('[data-ia-tab="lootdrop"]').click();
+    await q('#homeModules [data-home-module="drops"]').click();
     await p.waitForFunction(y=>Math.abs(scrollY-y)<2,previousY);
     assert.equal(await q('#dpx-slot').inputValue(),'饰品');
     assert.equal(await q('#dpx-rewards [data-choice=level]').inputValue(),'8');
