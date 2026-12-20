@@ -17,7 +17,7 @@ jobs:
   deploy-cn:
     name: Deploy wow.ddctl.com (CN)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
 
     steps:
       - name: Read release checks and public clients
@@ -54,13 +54,7 @@ jobs:
       # Assets are installed independently. Never switch the client if the
       # mounted catalogue or any of its lazy illusion bundles is still old.
       - name: Require the reviewed collection resources before changing the app
-        run: |
-          for attempt in 1 2 3; do
-            if node scripts/verify-collection-public.cjs --media-only --all-effects; then exit 0; fi
-            if [ "$attempt" != "3" ]; then sleep 10; fi
-          done
-          echo "::error::The gallery assets differ from the reviewed release. App deployment stopped."
-          exit 1
+        run: node scripts/verify-collection-public.cjs --media-only --all-effects
 
       - name: Configure SSH
         env:
@@ -99,12 +93,7 @@ jobs:
           exit 1
 
       - name: Verify public collection entry and independent assets
-        run: |
-          for attempt in 1 2 3; do
-            if node scripts/verify-collection-public.cjs --all-effects; then exit 0; fi
-            if [ "$attempt" != "3" ]; then sleep 10; fi
-          done
-          exit 1
+        run: node scripts/verify-collection-public.cjs --all-effects
 
       - name: Verify public loot, wardrobe and upgrade assets
         run: |
@@ -118,7 +107,7 @@ jobs:
     name: Check the live gallery from the homepage
     needs: deploy-cn
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:

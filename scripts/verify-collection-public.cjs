@@ -39,12 +39,33 @@ const samples = {
   'wardrobe/assets/a-000000670eaa523a5bee19a776263159884ab25fbc14c581e59a0822f52dd0ff.glb':'000000670eaa523a5bee19a776263159884ab25fbc14c581e59a0822f52dd0ff',
   'wardrobe/motion/37-0.bin':'02d050fa081fcbbd128f8b19d14a9a84a2615b99f7857c8e01e08c1369795bf2'
 };
+// Overseas runners share the origin's bandwidth. Retry only a transient
+// transfer of this file. Never retry or forgive a bad content digest.
+async function download(url,file) {
+  const name=file||'/collection/';
+  for(let attempt=1;attempt<=3;attempt++){
+    try {
+      const resp=await fetch(url,{redirect:'error',headers:{'Cache-Control':'no-cache'},
+        signal:AbortSignal.timeout(150000)});
+      if(resp.status!==200){
+        await resp.body?.cancel();
+        if([408,429,502,503,504].includes(resp.status))throw Error('HTTP '+resp.status);
+        assert.fail(name+' '+resp.status);
+      }
+      return {resp,data:Buffer.from(await resp.arrayBuffer())};
+    } catch(error) {
+      if(error.code==='ERR_ASSERTION')throw error;
+      const message=name+' 传输异常 ('+attempt+'/3) '+(error.cause?.code||error.name)+' '+error.message;
+      if(attempt===3)throw new Error(message,{cause:error});
+      console.warn(message);
+      await new Promise(resolve=>setTimeout(resolve,attempt*1500));
+    }
+  }
+}
 async function read(file) {
   const url = new URL(file,base);
   assert.equal(url.origin,origin.origin);
-  const resp = await fetch(url,{redirect:'error',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(35000)});
-  assert.equal(resp.status,200,file+' '+resp.status);
-  const data = Buffer.from(await resp.arrayBuffer());
+  const {resp,data}=await download(url,file);
   assert(data.length,file+' empty');
   if(samples[file]) assert.equal(digest(data),samples[file],file+' release mismatch');
   if(file.endsWith('.json')){

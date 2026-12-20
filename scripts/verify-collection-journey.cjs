@@ -28,7 +28,8 @@ async function equipment(page) {
   }
   await page.fill('#search', '193714');
   await page.click('#tiles [data-item="193714"]');
-  await page.waitForSelector('#model-actions');
+  await page.waitForSelector('#model-actions:not([hidden]), #retry-model:not([hidden])');
+  assert(await page.locator('#model-actions').isVisible(),await page.innerText('#model-note'));
   assert.match(await page.innerText('#sources'), /茂林古树/);
   await page.click('#try');
   await page.waitForSelector('#wardrobe[data-state="ready"] .wr-model canvas');
@@ -68,7 +69,7 @@ async function compareFrames(page, frames) {
 
 async function illusions(page) {
   const bundle = page.waitForResponse(r =>
-    new URL(r.url()).pathname==='/collection/illusions/fx-80.json', {timeout:90000});
+    new URL(r.url()).pathname==='/collection/illusions/fx-80.json', {timeout:page.url().startsWith('https:')?180000:90000});
   // The picker may preload thumbnails. Register the listener before opening it.
   const select = async () => {
     await page.click('[data-scope="illusions"]');
@@ -119,11 +120,19 @@ async function main() {
     });
     const page = await context.newPage();
     const errors = [];
-    page.setDefaultTimeout(45000);
+    page.on('requestfailed', req=>{
+      const url=new URL(req.url());
+      if(req.failure()?.errorText!=='net::ERR_ABORTED' && url.origin===base.origin && url.pathname.startsWith('/collection/'))
+        console.warn('请求中断',url.pathname,req.failure()?.errorText);
+    });
+    page.setDefaultTimeout(base.protocol==='https:'?150000:45000);
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => {
       const path = new URL(response.url()).pathname;
-      if (path.startsWith('/collection/') && response.status()>=400) errors.push(response.status()+' '+path);
+      if (path.startsWith('/collection/') && response.status()>=400) {
+        errors.push(response.status()+' '+path);
+        console.error('资源读取失败',response.status(),path);
+      }
     });
     const home = base.origin+'/#/home';
     const settings=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/portal/home');

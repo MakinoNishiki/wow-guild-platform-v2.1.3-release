@@ -24,9 +24,13 @@ test('图鉴发布拒绝样板清单、缺失的按需幻象和可解析的错�
   skip:!pack&&'设置 WB_COLLECTION_PACK 运行本机资源故障回归'
 },async t=>{
   const serve=require('../../scripts/preview-collection-public.cjs')(pack);
-  let fault='';
+  let fault='', requests=0, stable=0;
   const server=http.createServer((req,res)=>{
     const file=req.url.slice('/collection/'.length);
+    if(fault==='transient'){
+      if(file==='illusions/fx-80.json'&&++requests===1)return res.writeHead(503).end();
+      if(file==='catalog.json')stable++;
+    }
     if(fault==='sample'&&file==='catalog.json')return res.end('{"items":[{},{},{},{},{},{}]}');
     if(file==='illusions/fx-80.json'){
       if(fault==='missing')return res.writeHead(404).end();
@@ -44,7 +48,11 @@ test('图鉴发布拒绝样板清单、缺失的按需幻象和可解析的错�
   const run=()=>exec(process.execPath,[path.join(root,'scripts/verify-collection-public.cjs'),
     '--origin','http://127.0.0.1:'+server.address().port,'--media-only','--all-effects'],
     {windowsHide:true,timeout:90000});
-  await run();
+  fault='transient';
+  const result=await run();
+  assert.equal(requests,2);
+  assert.equal(stable,1);
+  assert.match(result.stderr,/fx-80.json 传输异常 .*503/);
   for(const [name,reason] of [['sample',/catalog.json release mismatch/],
     ['missing',/fx-80.json 404/],['changed',/unexpected illusion effect data/]]){
     fault=name;
