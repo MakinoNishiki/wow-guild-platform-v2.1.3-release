@@ -407,7 +407,9 @@ function isJsonRequest(req) {
 // 红线：明文 IP 永不落库（仅 ip_h 日盐 hash）；埋点静默兜底，恒 204。
 // ------------------------------------------------------------
 const trackPolicy = require('./js/track.js');
-const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join", "attendance_save", "loot_assign", "wishlist_add", "smart_import",
+const TRACK_EVENTS = [
+  "news_home_product", "news_home_ptr", "news_home_days", "news_home_reset", "news_home_all", "news_home_matches", "news_home_article", "news_home_empty", "news_home_error", "news_home_retry", "news_archive_product", "news_archive_source", "news_archive_stage", "news_archive_days", "news_archive_reset", "news_archive_page", "news_archive_empty", "home_tools_open", "home_tools_click", "home_tools_edit", "home_tools_save", "home_tools_reset", "home_terms_entry", "home_news_expand", "home_news_collapse", "terms_search", "terms_resolve", "terms_card", "terms_detail", "terms_change", "terms_source", "terms_error",
+  "page_view", "user_register", "guild_create", "guild_join", "attendance_save", "loot_assign", "wishlist_add", "smart_import",
   "decor_plan_add", "decor_plan_save", "decor_plan_export_text",
   "decor_plan_create", "decor_plan_switch", "decor_plan_export_image",
   "tab_click", "font_apply_success", "raid_roster_apply", "home_banner_click", "home_banner_visible", "blue_news_interaction",
@@ -620,20 +622,25 @@ async function getGuildRoleCached(guildId, userId) {
 }
 
 // service_role REST 查询（仅鉴权模块内部使用）
-function supabaseRestGet(restPath) {
+function supabaseRestGet(restPath, {countExact = false} = {}) {
   // 任务书 #17 M5：鉴权内部 GET 幂等，超时/ECONNRESET 允许重试 1 次
   // （M1 之后每次请求本来就是新连接，直接重发即可）。
   // POST/PATCH/DELETE 一律禁止自动重试——上游可能已落库，自动重试 = 制造重复数据。
   const attempt = (retried) =>
     new Promise((resolve) => {
-      proxyToSupabase("GET", restPath, {}, null, (result) => {
+      proxyToSupabase("GET", restPath, countExact ? {prefer:"count=exact"} : {}, null, (result) => {
         if (!retried && (result.errCode === "ETIMEDOUT" || result.errCode === "ECONNRESET")) {
           resolve(attempt(true));
           return;
         }
         let body = null;
         try { body = JSON.parse(result.body); } catch { body = null; }
-        resolve({ status: result.statusCode, body });
+        const reply = { status: result.statusCode, body };
+        if (countExact) {
+          const match = /\/(\d+)$/.exec(result.headers?.["content-range"] || "");
+          if (match && Number.isSafeInteger(Number(match[1]))) reply.total = Number(match[1]);
+        }
+        resolve(reply);
       });
     });
   return attempt(false);
@@ -1705,6 +1712,7 @@ const handlePortal = createPortalRoutes({
   root:process.env.WB_PORTAL_RESOURCE_ROOT || process.env.WB_RESOURCE_ROOT || '',legacyRoot:process.env.WB_RESOURCE_LEGACY_ROOT || '',
 });
 const handleTradingPost = require('./lib/trading-post/routes.cjs').createTradingPostRoutes({root:ROOT});
+const handleTerms = require('./lib/terms/routes.cjs').createTermRoutes(ROOT);
 const handleCollection = require('./lib/collection/routes.cjs').createCollectionRoutes(ROOT);
 const handleLootAppearance = require('./lib/lootAppearance.cjs').createLootAppearanceRoutes(ROOT, handleCollection);
 const handleBlueNews = require('./lib/blue-news/routes.cjs')({
@@ -1824,6 +1832,7 @@ const server = http.createServer(async (req, res) => {
   if (await handleResources(req, res, corsHeaders, urlPath)) return;
   if (await handlePortal(req, res, corsHeaders, urlPath)) return;
   if (handleTradingPost(req, res, urlPath)) return;
+  if (await handleTerms(req, res, urlPath)) return;
   if (handleCollection(req, res, urlPath)) return;
   if (handleLootAppearance(req, res, urlPath)) return;
   if (await handleBlueNews(req, res, corsHeaders, urlPath)) return;
@@ -1965,6 +1974,19 @@ const server = http.createServer(async (req, res) => {
           if (body.page !== 'index:home') return;
           props = {};
         }
+        if (body.event.startsWith('home_tools_') || body.event.startsWith('news_home_') ||
+            ['home_terms_entry','home_news_expand','home_news_collapse'].includes(body.event)) {
+          if(body.page !== 'index:home') return;
+          props = {};
+        }
+        if (body.event.startsWith('news_archive_')) {
+          if(body.page !== 'index:blue-news') return;
+          props = {};
+        }
+        if (body.event.startsWith('terms_')) {
+          if(!['index:terms','index:blue-news'].includes(body.page)) return;
+          props = {};
+        } else if(body.page === 'index:terms' && body.event !== 'page_view') return;
         if (body.event === 'library_entry') {
           if (!body.page.startsWith('index:') || body.page === 'index:collection') return;
           props = {};

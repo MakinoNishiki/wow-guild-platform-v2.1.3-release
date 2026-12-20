@@ -14,6 +14,7 @@
     var path = url.pathname;
     return /^\/(?:index\.html|decor\.html|data\.html|housing-decor|rankings)?$/.test(path) ||
       /^\/(?:trial|raid-planner|font-manager|collection|trading-post)\/(?:index\.html)?$/.test(path) ||
+      /^\/library\/terms\/(?:(?:spell|set_effect|encounter|item)\/[A-Za-z0-9_.-]+\/)?$/.test(path) ||
       /^\/blue-news\/(?:(?:retail|forever|post\/[a-f0-9]{32})\/)?$/.test(path);
   }
 
@@ -77,6 +78,7 @@
   // ---- page 推导：按外壳 pathname ----
   function derivePage() {
     var p = location.pathname || "";
+    if (p.startsWith("/library/terms/")) return "index:terms";
     if (p.startsWith("/collection/")) return "index:collection";
     if (p.startsWith("/trading-post/")) return "index:trading-post";
     if (p.startsWith("/blue-news/")) return "index:blue-news";
@@ -197,7 +199,7 @@
       if (!e.defaultPrevented && entry.getAttribute('href') === '/collection/' &&
           (currentPage || derivePage()) === 'index:home') window.WBTrack?.event('collection_entry');
     });
-    if (p === "decor" || p === "data" || p === "index:blue-news") reportPageView();
+    if (p === "decor" || p === "data" || p === "index:blue-news" || p === "index:terms") reportPageView();
   }
 
   if (document.readyState === "loading") {

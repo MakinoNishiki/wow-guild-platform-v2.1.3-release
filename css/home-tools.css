@@ -1,0 +1,71 @@
+/* REQ-242 · The shared modal stack controls visibility and order. */
+html:has(#wbHomeToolsModal.show){overflow:hidden}
+#wbHomeToolsModal{align-items:center}
+#wbHomeToolsModal .wb-tools{
+  width:min(640px,calc(100vw - 24px));max-width:none;height:auto;max-height:calc(100dvh - 32px);
+  margin:auto;padding:20px 22px;border:1px solid var(--border-color);border-radius:8px;
+  background:var(--bg-secondary);box-shadow:var(--shadow);color:var(--text-primary);
+  font:inherit;font-size:14px;line-height:1.45;overflow:hidden
+}
+.wb-tools header,.wb-tools footer,.wb-tools label,.wbt-order li{display:flex;align-items:center;gap:10px}
+.wb-tools header{flex-shrink:0;justify-content:space-between}
+.wb-tools h2{font-size:18px;color:var(--gold)}
+.wb-tools h3{font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:10px}
+.wb-tools p,.wb-tools small,.wb-tools [role=status]{font-size:13px;color:var(--text-secondary)}
+.wb-tools p{margin:4px 0 16px}
+.wb-tools button:not(.btn),.wbt-directory a{
+  padding:0;border:0;background:transparent;color:inherit;font:inherit;
+  text-decoration:none;cursor:pointer;min-height:32px;min-width:32px;border-radius:5px
+}
+.wb-tools :is(button,a,input):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wb-tools header button:not(.btn){font-size:23px;line-height:1;color:var(--text-secondary)}
+.wb-tools button:not(.btn):hover:enabled{background:var(--bg-card);color:var(--gold)}
+.wb-tools button:disabled,.wb-tools label:has(:disabled){opacity:.45;cursor:not-allowed}
+.wbt-directory,.wbt-columns{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-height:0;
+  overflow-y:auto;overscroll-behavior:contain;padding:4px;margin:-4px
+}
+.wb-tools .wbt-directory :is(a,button:not(.btn)){
+  display:grid;align-items:center;grid-template-columns:24px minmax(0,1fr) auto;text-align:left;
+  gap:12px;padding:14px;background:var(--bg-card);border:1px solid var(--border-color);
+  font-size:15px;font-weight:600;border-radius:7px
+}
+.wb-tools .wbt-directory :is(a,button:not(.btn)):hover{border-color:var(--gold-dark);color:var(--gold)}
+.wbt-directory{margin-top:14px;grid-auto-rows:max-content}
+.wb-tools :is(button:not(.btn),a):active{transform:translateY(1px)}
+.wb-tools .wbt-directory a:active{background:var(--bg-primary)}
+.wbt-directory small{display:block;font-weight:400;font-size:12px;margin-top:4px}
+.wbt-directory i{font-style:normal;color:var(--gold)}
+.wbt-columns{grid-template-columns:2fr 3fr;gap:0;border-top:1px solid var(--border-color);padding-top:16px}
+.wbt-columns section+section{border-left:1px solid var(--border-color);padding-left:22px}
+.wbt-options{padding-right:16px}
+.wbt-options label{min-height:36px;cursor:pointer;border-radius:5px;padding-inline:5px}
+.wbt-options label:hover{background:var(--bg-card)}
+.wbt-options label:active{background:var(--bg-primary)}
+.wb-tools .wbt-options label:has(:focus-visible){outline:2px solid var(--gold)}
+.wb-tools .wbt-options input:focus-visible{outline:none}
+.wbt-options input{width:16px;height:16px;accent-color:var(--gold);cursor:inherit}
+.wbt-options img{width:19px;height:19px}
+.wbt-order{list-style:none;padding:0;margin:0}
+.wbt-order li{
+  background:var(--bg-card);border:1px solid var(--border-color);border-radius:6px;
+  padding:4px 6px 4px 12px;gap:5px;margin-bottom:6px
+}
+.wbt-order span{width:20px;color:var(--gold);font-variant-numeric:tabular-nums}
+.wbt-order strong{flex:1;font-weight:500}
+.wb-tools .wbt-order button:not(.btn){background:var(--bg-secondary);font-size:17px}
+.wb-tools footer{flex-shrink:0;border-top:1px solid var(--border-color);margin-top:16px;padding-top:14px}
+.wb-tools [role=status]{margin-right:auto;font-variant-numeric:tabular-nums}
+.wb-tools footer button[data-default]{color:var(--gold)}
+.wb-tools footer .btn{min-height:36px;min-width:74px}
+@media(max-width:580px){
+  #wbHomeToolsModal .wb-tools{padding:14px}
+  .wbt-directory,.wbt-columns{grid-template-columns:1fr}
+  .wbt-columns section+section{border-left:none;padding:14px 0 0;margin-top:10px;border-top:1px solid var(--border-color)}
+  .wbt-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0}
+  .wbt-options label{padding:0;gap:6px;font-size:13px;min-height:42px}
+  .wbt-options img{display:none}
+  .wb-tools footer{gap:8px;flex-wrap:wrap}
+  .wb-tools footer .btn{min-width:56px;padding-inline:10px}
+  .wb-tools [role=status]{font-size:12px}
+}

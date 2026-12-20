@@ -18,8 +18,9 @@ const facets = [
   {product:'forever',source:'美服蓝帖',stage:'standard',total:1}
 ];
 
-async function visit(url,get) {
-  const handler=news({get:async path=>({status:200,body:await get(new URL(path,'http://localhost'))})});
+async function visit(url,get,total) {
+  const handler=news({get:async (path,options)=>({status:200,body:await get(new URL(path,'http://localhost')),
+    total:options?.countExact?total:undefined})});
   const res={writeHead(status){this.status=status;},end(body){this.body=body;}};
   await handler({method:'GET',url},res,{},new URL(url,'http://localhost').pathname);
   return res;
@@ -33,6 +34,7 @@ test('PTR 可独立及与版本、来源组合筛选，分页链接保留已选�
     ['/blue-news/?stage=unexpected',null]]) {
     const res=await visit(path,u=>{
       if(u.pathname.endsWith('/blue_news_facets'))return facets;
+      if(u.searchParams.get('select')==='slug,product,source,stage,published_at')return [];
       assert.equal(u.searchParams.get('stage'),stageQuery);
       if(path.includes('page=2')){
         assert.equal(u.searchParams.get('product'),'eq.retail');
@@ -67,11 +69,24 @@ test('首页按发布时间展示最近 15 条公开蓝帖，数量不足时全�
       assert.equal(url.pathname, '/rest/v1/blue_news_feed');
       assert.equal(url.searchParams.get('order'), 'published_at.desc,slug.asc');
       return feed.slice(0, Number(url.searchParams.get('limit')));
-    });
+    },available);
     assert.equal(response.status, 200);
+    assert.equal(JSON.parse(response.body).total,available);
     assert.deepEqual(JSON.parse(response.body).items.map(item => item.href),
       feed.slice(0, 15).map(item => '/blue-news/post/' + item.slug + '/'));
   }
+});
+
+test('蓝帖正文单独加载词条，列表和错误页无词条依赖',async()=>{
+  const detail=await visit('/blue-news/post/'+article.slug+'/',()=>[{...article,coverage_topic:null}]);
+  assert.equal(detail.status,200);
+  assert.match(detail.body,/<link rel="stylesheet" href="\/css\/wb-terms\.css\?v=[\d.]+">/);
+  assert.match(detail.body,/\/js\/track\.js\?v=[\d.]+[^]*<script defer src="\/js\/wbTerms\.js\?v=[\d.]+"><\/script>/);
+  const archive=await visit('/blue-news/',()=>[]);
+  const missing=await visit('/blue-news/post/'+article.slug+'/',()=>[]);
+  assert.equal(archive.status,200);
+  assert.equal(missing.status,404);
+  for(const page of [archive,missing])assert.doesNotMatch(page.body,/wb-terms\.css|wbTerms\.js/);
 });
 
 test('详情只从已公开文章中联查已确认的同产品、同主题报道，显示各自日期',async()=>{

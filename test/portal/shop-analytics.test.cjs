@@ -12,6 +12,17 @@ const root = path.resolve(__dirname, '../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const admin = crypto.randomUUID();
 const home = 'index:home', shop = 'index:trading-post';
+const archive = 'index:blue-news', terms = 'index:terms';
+const homeTools = ['home_tools_open','home_tools_click','home_tools_edit','home_tools_save',
+  'home_tools_reset','home_terms_entry','home_news_expand','home_news_collapse'];
+const termActions = ['terms_search','terms_resolve','terms_card','terms_detail','terms_change','terms_source','terms_error'];
+const newsActions = ['news_home_product','news_home_ptr','news_home_days','news_home_reset','news_home_all',
+  'news_home_matches','news_home_article','news_home_empty','news_home_error','news_home_retry',
+  'news_archive_product','news_archive_source','news_archive_stage','news_archive_days',
+  'news_archive_reset','news_archive_page','news_archive_empty'];
+const pagesFor = event => event.startsWith('terms_') ? [terms,archive] :
+  event.startsWith('news_archive_') ? [archive] : [home];
+const eventRows = names => names.flatMap(event => pagesFor(event).map(page => ({event,page,props:{},vid:'reader'})));
 const lootdrop = 'index:lootdrop';
 const lootLabels = {
   lootdrop_search:'搜索有结果', lootdrop_empty:'搜索无结果',
@@ -108,6 +119,19 @@ async function collect(payloads) {
   await new Promise(resolve=>setImmediate(resolve));
   return rows;
 }
+
+test('双栏首页、蓝帖、词条限制事件所属页面，不保留关键词、工具偏好或文章参数',async()=>{
+  const names = [...homeTools,...termActions,...newsActions];
+  const expected = eventRows(names);
+  const props = {query:'discard',slug:'discard',order:['discard'],id:49184,ref:'discard'};
+  const rows = await collect(expected.map(row=>({...row,props})));
+  assert.deepEqual(rows.map(({event,page,props,vid})=>({event,page,props,vid})),expected);
+  const invalid = names.flatMap(event=>[shop,home,archive,terms]
+    .filter(page=>!pagesFor(event).includes(page)).map(page=>({page,event,props})));
+  invalid.push({event:'terms_unknown',page:terms},{event:'home_tools_unknown',page:home},
+    {event:'news_archive_unknown',page:archive});
+  assert.deepEqual(await collect(invalid),[]);
+});
 
 test('时光徽章只收首页、四服和五个数字时段，丢弃报价、自由文本、错页和非法参数', async ()=>{
   assert.deepEqual(tokenMarkets,['wow_mainline','wow_classic','wow_classictrr','wow_classicann']);
@@ -474,6 +498,48 @@ test('商栈、活动日历、时光徽章、幻化图鉴和副本掉落经 SQL 
     if(process.env.WB_SHOP_SCREEN) await panel.screenshot({path:process.env.WB_SHOP_SCREEN});
   }
   await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
+  {
+    const port=process.env.WB_NEWS_FILTER_PORT;
+    const news=port ? await require('./news-filter-clicks.cjs')(browser,'http://127.0.0.1:'+port) : eventRows(newsActions);
+    const filename=process.env.WB_REQ242_EVENTS;
+    const supplied=filename ? JSON.parse(fs.readFileSync(filename,'utf8'))
+      .filter(r=>homeTools.includes(r.event)||termActions.includes(r.event)) : [];
+    const toolsPort=process.env.WB_HOME_TOOLS_PORT;
+    if(toolsPort) supplied.push(...await require('./home-tools-clicks.cjs')(browser,'http://127.0.0.1:'+toolsPort));
+    const missing=filename ? [] : eventRows([...homeTools,...termActions])
+      .filter(r=>!supplied.some(s=>s.page===r.page&&s.event===r.event));
+    const actions=[...news,...supplied,...missing];
+    assert.deepEqual([...new Set(news.map(row=>row.event))].sort(),newsActions.slice().sort());
+    assert.ok(actions.every(r=>pagesFor(r.event).includes(r.page)&&!Object.keys(r.props).length));
+    const captured=await replay(actions);
+    const stored=await db.query('SELECT event,page,props FROM analytics_events ORDER BY id');
+    assert.deepEqual(stored.rows,captured.map(({event,page,props})=>({event,page,props})));
+    const labels=vm.runInNewContext(read('js/analyticsBreakdown.js')+'\nANX_EVENT_LABEL');
+    const events=[...newsActions,...homeTools,...termActions];
+    assert.deepEqual([...new Set(actions.map(r=>r.event))].sort(),events.slice().sort());
+    for(const event of events)assert.match(labels[event]||'',/[\u4e00-\u9fff]/,event);
+    for(const filter of [home,archive,terms,'index','all']){
+      await query(filter);
+      const shown=await top.locator('tr:has(span[title])').evaluateAll(rows=>rows.map(row=>[
+        row.querySelector('span[title]').title,...Array.from(row.cells,cell=>cell.innerText)]));
+      const global=['index','all'].includes(filter);
+      const expected=events.filter(event=>global||pagesFor(event).includes(filter)).map(event=>[event,labels[event],
+        String(actions.filter(r=>r.event===event&&(global||r.page===filter)).length)]);
+      assert.deepEqual(shown.sort(),expected.filter(row=>row[2]!=='0').sort(),filter);
+      const cards=page.locator('section:is([aria-label="首页常用工具统计"],[aria-label="官方蓝帖筛选统计"],[aria-label="技能与套装词条统计"])');
+      const details=await cards.locator('dt[title]').evaluateAll(nodes=>nodes.map(n=>[n.title,n.nextElementSibling.innerText]));
+      assert.deepEqual(details.sort(),expected.map(([,label,n])=>[label,n]).sort(),filter+' 专项看板');
+      if(filter==='all'){
+        for(const width of [1366,390]){
+          await page.setViewportSize({width,height:900});
+          assert.ok(await cards.evaluateAll(list=>list.length===3&&list.every(el=>el.scrollWidth<=el.clientWidth+1)),width+'px');
+        }
+        await page.setViewportSize({width:1440,height:900});
+      }
+    }
+    t.diagnostic('蓝帖 '+news.length+' 次'+(port?'浏览器操作':'合成请求')+'，首页工具和词条 '+supplied.length+
+      ' 次浏览器记录、'+missing.length+' 次合成请求。32 类事件经接收、隔离库、按页筛选与中文事件榜回读。');
+  }
   {
     const libraryEvents=[];
     const live=galleryPort ? await require('./collection-clicks.cjs')(browser,libraryEvents)

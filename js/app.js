@@ -44,7 +44,8 @@ const releaseLootUpgrades = { version: 'v3.14.0', date: '2026-12-20' };
 const releaseHomeCards = { version: 'v3.14.1', date: '2026-12-20' };
 const releaseGallery = { version: 'v3.14.2', date: '2026-12-20' };
 const releaseGalleryLight = { version: 'v3.14.3', date: '2026-12-20' };
-const APP_VERSION = releaseGalleryLight.version;
+const releaseHomeLayout = { version: 'v3.15.0', date: '2026-12-21' };
+const APP_VERSION = releaseHomeLayout.version;
 
 let appData = {
   members: [],
@@ -9253,6 +9254,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req242-home',...releaseHomeLayout,type:'feature',typeLabel:'新增功能',title:'把常用工具放在首页',summary:'从全部工具挑选常用项、调整顺序。选择保留在这台设备的当前浏览器中，随时可以恢复默认。',details:[]},
+  {id:'req225-filters',...releaseHomeLayout,type:'improve',typeLabel:'功能优化',title:'在首页按服别和时间查蓝帖',summary:'直接筛选正式服、无限服和 PTR，也可以从筛选结果进入完整列表。',details:[]},
+  {id:'req242-token',...releaseHomeLayout,type:'fix',typeLabel:'修复BUG',title:'移开遮挡徽章插画的按钮',summary:'桌面双栏下，“看走势”跟在金价旁边。',details:[]},
+  {id:'req200-terms',...releaseHomeLayout,type:'refactor',typeLabel:'模块调整',title:'分开看技能和套装效果',summary:'从资料库查看凛风冲击技能与 PTR 套装回响的区别，沿词条对照两次蓝帖中的数值。',details:[]},
   {id:'bug168-gear',...releaseGalleryLight,type:'fix',typeLabel:'修复BUG',title:'补回两季装备的局部光效',summary:'能确认光效的装备可在详情和角色试穿里开关对比。当前体型看不清效果时会标注待核实。',details:[]},
   {id:'bug168-load',...releaseGalleryLight,type:'improve',typeLabel:'功能优化',title:'加快装备和附魔幻象首开',summary:'单件预览先读取当前体型和待机动作，试衣间仍能切换种族和动作。幻象按选择加载，失败可以重试。',details:[]},
   {id:'bug168-scope',...releaseGalleryLight,type:'refactor',typeLabel:'模块调整',title:'区分装备本身的光效与附魔幻象',summary:'装备详情只显示该外观可核实的光效，未收录时保留原始材质。附魔幻象仍可在汉娜之刃上独立对照。',details:[]},
@@ -16575,7 +16580,7 @@ function renderAnalytics(panel) {
   // 保留旧页面键，单页签选项使用统计服务的 index: 前缀。
   const pageOpts = [['all', '全部'], ['index', '主站'], ['decor', '家宅公示'], ['data', '掉落公示'],
     ['index:home', '主站·首页'], ['index:trading-post', '主站·商栈'], ['index:collection', '主站·幻化图鉴'],
-    ['index:blue-news', '主站·官方蓝帖'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
+    ['index:blue-news', '主站·官方蓝帖'], ['index:terms', '主站·技能与套装词条'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
     ['index:attendance', '主站·考勤记录'], ['index:loot', '主站·装备分配'], ['index:wishlist', '主站·心愿单'],
     ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·更新日志'],
     ['index:datacenter', '主站·数据中心'], ['index:lootdrop', '主站·副本掉落'], ['index:decor', '主站·家宅图鉴'],

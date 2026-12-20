@@ -1,5 +1,19 @@
 // 全站访问统计与本地交互稿共用的只读排行和来源明细。
 const ANX_EVENT_LABEL = {
+  news_home_product:'首页蓝帖切换服别', news_home_ptr:'首页蓝帖切换 PTR',
+  news_home_days:'首页蓝帖切换时间', news_home_reset:'首页蓝帖清除筛选',
+  news_home_all:'首页打开全部蓝帖', news_home_matches:'首页查看匹配蓝帖',
+  news_home_article:'首页打开蓝帖正文', news_home_empty:'首页蓝帖筛选无结果',
+  news_home_error:'首页蓝帖筛选失败', news_home_retry:'首页蓝帖重新读取',
+  news_archive_product:'蓝帖列表切换服别', news_archive_source:'蓝帖列表切换来源',
+  news_archive_stage:'蓝帖列表切换内容类型', news_archive_days:'蓝帖列表切换时间',
+  news_archive_reset:'蓝帖列表清除筛选', news_archive_page:'蓝帖列表翻页',
+  news_archive_empty:'蓝帖列表无结果',
+  home_tools_open:'打开全部工具', home_tools_click:'从全部工具进入', home_tools_edit:'调整首页工具',
+  home_tools_save:'保存首页工具', home_tools_reset:'恢复默认工具', home_terms_entry:'从首页进入词条',
+  home_news_expand:'展开首页蓝帖', home_news_collapse:'收起首页蓝帖',
+  terms_search:'检索词条', terms_resolve:'解析词条', terms_card:'打开词条卡片', terms_detail:'查看词条详情',
+  terms_change:'查看词条变更', terms_source:'查看词条来源', terms_error:'词条读取失败',
   lootdrop_search:'掉落搜索有结果', lootdrop_empty:'掉落搜索无结果',
   lootdrop_season:'切换掉落赛季', lootdrop_source:'切换掉落来源',
   lootdrop_instance:'选择掉落副本', lootdrop_filter:'筛选掉落装备',
@@ -60,7 +74,7 @@ function anxEsc(s) {
 
 const ANX_TAB_LABEL = {
   'trading-post':'商栈',
-  collection:'幻化图鉴',
+  collection:'幻化图鉴', terms:'技能与套装词条',
   'raid-review':'团本复盘',
   personal:'个人生涯', characters:'我的角色', guild:'公会战报', 'guild-settings':'公会资料', 'guild-permissions':'成员权限', 'blue-news':'官方蓝帖',
   dashboard: '仪表盘', members: '成员管理', attendance: '考勤记录', loot: '装备分配',
@@ -232,7 +246,7 @@ function anxBreakdownPanelsHtml(d, state) {
         ${anxTableHtml(['事件', '次数'], events)}
         <p class="anx-count-note">应用出战名单和应用字体的成功次数从本版上线后开始记录。</p>
       </div>${anxBannerPanelHtml(d.banners)}${anxShopPanelHtml(d, state.applied?.page)}${anxCollectionPanelHtml(d, state.applied?.page)}
-      ${anxLootdropPanelHtml(d, state.applied?.page)}`;
+      ${anxLootdropPanelHtml(d, state.applied?.page)}${anxHomeAndTermsHtml(d, state.applied?.page)}`;
 }
 
 function anxActivityPanelHtml(d, page, {key, title, summary, context, entry, actions, note}) {
@@ -245,7 +259,7 @@ function anxActivityPanelHtml(d, page, {key, title, summary, context, entry, act
   const count = n => Number.isSafeInteger(n) && n >= 0 ? n.toLocaleString('zh-CN') : '暂不可用';
   const views = d.pages?.find(row => row.page === key);
   const visible = {...(home && entry), ...(inside && actions)};
-  const traffic = !inside ? '仅显示'+Object.values(entry).join('和')+'。' : !Array.isArray(d.pages)
+  const traffic = !inside ? (Object.keys(entry).length>3?'仅显示首页蓝帖操作。':'仅显示'+Object.values(entry).join('和')+'。') : !Array.isArray(d.pages)
     ? title+'浏览量和访客数暂不可用。'
     : `${summary} <strong>${count(views ? views.pv : 0)} PV</strong> · <strong>${count(views ? views.uv : 0)} UV</strong>`;
   return `<section class="card anx-panel" aria-label="${title}统计" tabindex="0">
@@ -256,6 +270,23 @@ function anxActivityPanelHtml(d, page, {key, title, summary, context, entry, act
       : '<p class="anx-count-note">'+title+'操作次数暂不可用。</p>'}
     <p class="anx-count-note">${inside ? note(home) : '选择“全部”或“主站”可同时查看'+title+'内的访问和操作。'}</p>
   </section>`;
+}
+
+function anxHomeAndTermsHtml(d, page) {
+  const labels = prefix => Object.fromEntries(Object.entries(ANX_EVENT_LABEL).filter(([k]) => k.startsWith(prefix)));
+  const terms = labels('terms_');
+  return anxActivityPanelHtml(d, page, {
+    key:'index:home', title:'首页常用工具', summary:'首页',
+    actions:{...labels('home_tools_'),home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖',home_terms_entry:'进入词条'},
+    note:()=> '调整只在当前浏览器保存。保存和还原按成功回读次数统计。'
+  }) + anxActivityPanelHtml(d, page, {
+    key:'index:blue-news', title:'官方蓝帖筛选', summary:'蓝帖列表和正文',
+    entry:labels('news_home_'), actions:{...labels('news_archive_'),...(page==='index:blue-news'?terms:{})},
+    note:()=> '手动筛选按操作次数统计，自动刷新不计。'
+  }) + anxActivityPanelHtml(d, page, {
+    key:'index:terms',title:'技能与套装词条',summary:'词条页',actions:terms,
+    note:()=> page==='index:terms'?'只显示词条页内操作。':'浏览量仅统计词条页，操作还包含蓝帖中的引用卡。'
+  });
 }
 
 function anxLootdropPanelHtml(d, page) {

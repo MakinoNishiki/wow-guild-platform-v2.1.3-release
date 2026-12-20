@@ -8,6 +8,22 @@
   if (!slug) {
     const top = document.querySelector('.bn-top');
     if (!top) return;
+    function newsEvent(name) {
+      try { window.WBTrack?.event(name); } catch { /* Filtering uses normal links. */ }
+    }
+    if (document.body.dataset.bnEmpty === '1') newsEvent('news_archive_empty');
+    document.addEventListener('click', event => {
+      const link = event.target.closest('a[data-bn-filter]');
+      if (!link || link.hasAttribute('aria-current') || event.defaultPrevented) return;
+      switch (link.dataset.bnFilter) {
+        case 'product': newsEvent('news_archive_product'); break;
+        case 'source': newsEvent('news_archive_source'); break;
+        case 'stage': newsEvent('news_archive_stage'); break;
+        case 'days': newsEvent('news_archive_days'); break;
+        case 'reset': newsEvent('news_archive_reset'); break;
+        case 'page': newsEvent('news_archive_page'); break;
+      }
+    });
     function updateTop(){ top.hidden = scrollY < innerHeight * 0.7; }
     top.onclick = () => {window.scrollTo(0,0);document.querySelector('h1').tabIndex=-1;document.querySelector('h1').focus({preventScroll:true});};
     addEventListener('scroll',updateTop,{passive:true});updateTop();
@@ -21,11 +37,13 @@
     },{threshold:0.5});
     for(const el of document.querySelectorAll('[data-item]')){
       const link=el.querySelector('h2 a');
-      observer.observe(el);link.addEventListener('click',()=>{
+      observer.observe(el);link.addEventListener('click',e=>{
+        if(e.defaultPrevented)return;
         track('open',el.dataset.product);
         const origin={slug:el.dataset.item,path:currentListPath,y:scrollY};
         history.replaceState({...history.state,bnDeparture:origin},'');
-        try{sessionStorage.setItem('bn.list-return',JSON.stringify(origin));}catch{}
+        const sameTab=!(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey);
+        try{sessionStorage.setItem('bn.list-return',JSON.stringify({...origin,clickedAt:sameTab?Date.now():0}));}catch{}
       });
     }
     function refreshRead(){
@@ -70,7 +88,12 @@
   try{localStorage.setItem(readPrefix+slug,'1');}catch{}
   try{
     const saved=JSON.parse(sessionStorage.getItem('bn.list-return'));
-    const fromList=saved&&document.referrer===location.origin+saved.path;
+    // A privacy setting can suppress even a same-origin referrer. Accept only the
+    // recently clicked article in this tab, and consume the hint on first load.
+    const age=Date.now()-saved?.clickedAt;
+    const justClicked=saved?.slug===slug&&age>=0&&age<60000;
+    const fromList=saved&&(document.referrer===location.origin+saved.path||(!document.referrer&&justClicked));
+    if(saved?.clickedAt)sessionStorage.setItem('bn.list-return',JSON.stringify({...saved,clickedAt:0}));
     const afterLogin=sessionStorage.getItem('bn.login-draft')===slug;
     const last=history.state?.bnOrigin||((fromList||afterLogin)?saved:null);
     if(last?.slug===slug&&/^\/blue-news\/(?:(?:retail|forever)\/)?(?:\?[\w=&%-]*)?$/.test(last.path)){

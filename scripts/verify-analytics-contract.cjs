@@ -21,7 +21,7 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
     assert.deepEqual(names.sort(),accepted.sort(),key+'与服务端接收清单不一致');
   }
   // Scan literal names in the public clients. Dynamic names still need scenario tests.
-  const clients = ['js/app.js','js/auth-email/view.js','js/blueNews.js','js/decorData.js',
+  const clients = ['js/app.js','js/auth-email/view.js','js/blueNews.js','js/decorData.js','js/homeTools.js','js/homeLayout.js','js/wbTerms.js',
     'js/personAttendance.js','js/portalHome.js','js/tradingPostHome.js','js/raidReview.js','js/homeCalendar.js','js/wowToken.js',
     'js/track.js','js/lootExplorer.js','font-manager/font-install-panel.js','design-plans/req219-tactics/roster-import.js',
     'design-plans/req228-collection/analytics.js',
@@ -39,7 +39,7 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
         sent.add('lootdrop_'+action);
       }
     }
-    for(const [,kind,event] of src.matchAll(/(WBTrack\??\.event\(|\btrack\(|\bevent:)\s*['"]([a-z][a-z0-9_]*)['"]\s*(?=[,)}])/g)) {
+    for(const [,kind,event] of src.matchAll(/(WBTrack\??\.event\(|\btrack\(|\bnewsEvent\(|\bevent:)\s*['"]([a-z][a-z0-9_]*)['"]\s*(?=[,)}])/g)) {
       if (kind==='track(' && file==='js/blueNews.js') continue; // action in blue_news_interaction
       const prefix = kind==='track(' && src.match(/WBTrack\??\.event\(['"](\w+)['"]\s*\+/);
       const name = prefix ? prefix[1]+event : event;

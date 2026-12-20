@@ -111,6 +111,7 @@
   let currentModules;
   function drawModules(configured) {
     currentModules = configured;
+    configured = window.WBHomeTools?.resolve(configured) || configured;
     const keys = configured.filter(key => key !== 'replay');
     const planner = keys.indexOf('planner');
     if (window.MasterData?.isSuperadmin()) keys.splice(planner < 0 ? keys.length : planner + 1, 0, 'replay');
@@ -171,25 +172,126 @@
     }
     row.append(stats); return row;
   }
-  async function loadNews() {
+  const products = [...document.querySelectorAll('#homeNews .news-products button')];
+  const ptr = document.getElementById('homeNewsPtr');
+  const days = document.getElementById('homeNewsDays');
+  const summary = document.getElementById('homeNewsSummary');
+  const status = document.getElementById('homeNewsStatus');
+  const matches = document.getElementById('homeNewsMatches');
+  const reset = document.getElementById('homeNewsReset');
+  const saved = history.state?.homeNews;
+  const filters = {
+    product: products.some(b => b.dataset.product === saved?.product) ? saved.product : '',
+    ptr: saved?.ptr === true,
+    days: [...days.options].some(o => o.value === saved?.days) ? saved.days : ''
+  };
+  let newsRequest = 0;
+  function showSelection() {
+    for (const b of products) b.setAttribute('aria-pressed', String(b.dataset.product === filters.product));
+    ptr.checked = filters.ptr;
+    days.value = filters.days;
+    summary.hidden = !filters.product && !filters.ptr && !filters.days;
+  }
+  function selectNews() {
+    showSelection();
+    try { history.replaceState({...history.state, homeNews:filters}, ''); } catch { /* Optional back-navigation state. */ }
+    readNews(true);
+  }
+  for (const button of products) button.onclick = () => {
+    if (filters.product === button.dataset.product) return;
+    filters.product = button.dataset.product;
+    newsEvent('news_home_product');
+    selectNews();
+  };
+  ptr.onchange = () => {
+    filters.ptr = ptr.checked;
+    newsEvent('news_home_ptr');
+    selectNews();
+  };
+  days.onchange = () => {
+    filters.days = days.value;
+    newsEvent('news_home_days');
+    selectNews();
+  };
+  reset.onclick = () => {
+    Object.assign(filters,{product:'',ptr:false,days:''});
+    newsEvent('news_home_reset');
+    selectNews();
+    products[0].focus({preventScroll:true});
+  };
+  document.getElementById('homeNewsAll').addEventListener('click', () => newsEvent('news_home_all'));
+  matches.addEventListener('click', () => newsEvent('news_home_matches'));
+  headlines.addEventListener('click', e => {
+    if (e.target.closest('.headline')) newsEvent('news_home_article');
+  });
+  function newsEvent(name) {
+    try { window.WBTrack?.event(name); } catch { /* Keep the news usable offline. */ }
+  }
+  showSelection();
+  function readNews(manual = false) {
+    if (!manual && newsPending) return newsPending;
+    // A new selection supersedes both a background refresh and an older manual request.
+    const request = ++newsRequest;
+    newsPending = loadNews(request, manual).finally(() => {
+      if (request !== newsRequest) return;
+      newsPending = null;
+      headlines.removeAttribute('aria-busy');
+      headlines.style.minHeight = '';
+    });
+    return newsPending;
+  }
+  async function loadNews(request, manual) {
+    const params = new URLSearchParams();
+    if (filters.ptr) params.set('stage','ptr');
+    if (filters.days) params.set('days',filters.days);
+    const archive = '/blue-news/' + (filters.product ? filters.product+'/' : '') + (params.size ? '?'+params : '');
+    if (filters.product) params.set('product',filters.product);
+    const url = '/api/blue-news/latest' + (params.size ? '?'+params : '');
+    if (manual) {
+      newsRender = null;
+      headlines.style.minHeight = headlines.offsetHeight+'px';
+      headlines.setAttribute('aria-busy','true');
+      headlines.replaceChildren(node('div','正在读取蓝帖…','news-empty'));
+      matches.hidden = true;
+      status.textContent = '';
+    }
     try {
-      const data = await json('/api/blue-news/latest');
-      const signature = JSON.stringify(data.items);
+      const data = await json(url);
+      if (request !== newsRequest) return;
+      const signature = JSON.stringify([url,data.total,data.items]);
       if (signature === newsRender) return;
-      newsRender = signature;
-      headlines.replaceChildren(...data.items.map(headline));
-      if (!data.items.length) headlines.append(node('p','暂无已发布蓝帖。'));
-    } catch {
-      if (!headlines.querySelector('.headline')) {
-        const retry = node('button','重新读取','btn btn-sm'); retry.onclick = loadNews;
-        headlines.replaceChildren(node('p','暂时无法读取蓝帖。'), retry);
+      if (!Array.isArray(data.items) || (params.size && (!Number.isSafeInteger(data.total) ||
+          data.items.length !== Math.min(15, data.total)))) throw Error('蓝帖列表不完整');
+      const rows = data.items.map(headline);
+      headlines.replaceChildren(...rows);
+      matches.hidden = !params.size || !rows.length;
+      if (params.size) {
+        matches.href = archive;
+        status.textContent = data.total > rows.length ? '共 '+data.total+' 篇，首页提供最新 '+rows.length+' 篇' : '共 '+data.total+' 篇';
       }
+      if (!rows.length) {
+        headlines.append(node('div',params.size ? '当前条件下暂无蓝帖，试试放宽筛选范围。' : '暂无已发布蓝帖。','news-empty'));
+        if (manual && params.size) newsEvent('news_home_empty');
+      }
+      newsRender = signature;
+    } catch {
+      if (request !== newsRequest || newsRender) return;
+      const message = node('div','暂时无法读取蓝帖。','news-empty');
+      const retry = node('button','重新读取','btn btn-sm');
+      retry.onclick = () => {
+        newsEvent('news_home_retry');
+        days.focus({preventScroll:true});
+        readNews(true);
+      };
+      message.append(retry);
+      headlines.replaceChildren(message);
+      if (manual) newsEvent('news_home_error');
     }
   }
   function refresh() {
     if (!visible()) return;
     if (!campaignsPending) campaignsPending = loadCampaigns().finally(() => { campaignsPending = null; });
-    if (!newsPending) newsPending = loadNews().finally(() => { newsPending = null; });
+    readNews();
     return Promise.all([campaignsPending,newsPending]);
   }
   function pageChanged() {

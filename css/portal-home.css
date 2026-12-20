@@ -106,6 +106,46 @@
   .headline .news-stats{grid-column:3;justify-self:end}
 }
 
+
+/* 蓝帖常用筛选与完整归档保持同一行，来源筛选留在归档。 */
+#homeNews .headline-title{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 20px;margin-bottom:10px}
+#homeNews .news-filters,#homeNews .news-products,#homeNews .news-ptr,#homeNewsSummary{display:flex;align-items:center}
+#homeNews .news-filters{gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary)}
+#homeNews .news-products{gap:4px}
+#homeNews button,#homeNews select{font:inherit;color:inherit;cursor:pointer}
+#homeNews .news-products button,#homeNewsDays{background:var(--bg-secondary);border:1px solid var(--border-color);padding:0 10px;min-height:30px;border-radius:5px}
+#homeNews .news-products button[aria-pressed=true]{background:rgb(240 192 96 / 11%);color:var(--gold);border-color:#b78c43;font-weight:600}
+#homeNews .news-products button:hover,#homeNewsDays:hover{border-color:var(--gold);color:var(--gold)}
+#homeNews .news-ptr{gap:6px;min-height:32px;cursor:pointer}
+#homeNews .news-ptr:has(:checked),#homeNews .news-ptr:hover,#homeNews .news-filters select:has(option:not([value=""]):checked){color:var(--gold)}
+#homeNews .news-ptr input{accent-color:var(--gold);width:15px;height:15px;margin:0;cursor:pointer}
+#homeNewsDays{margin-left:auto;color-scheme:dark}
+#homeNewsDays option{background:var(--bg-card);color:var(--text-primary)}
+#homeNews a:not(.headline){text-decoration:none;font-size:13px;color:var(--gold);white-space:nowrap}
+#homeNews a:not(.headline):hover,#homeNewsReset:hover{text-decoration:underline;text-underline-offset:3px}
+#homeNewsSummary{flex-wrap:wrap;gap:4px 16px;margin-bottom:6px;color:var(--text-secondary);font-size:13px;min-height:30px}
+#homeNewsSummary[hidden],#homeNewsMatches[hidden]{display:none}
+#homeNewsReset{margin-left:auto;min-height:30px;background:none;padding:0 2px;border:0}
+#homeNewsReset:hover{color:var(--text-primary)}
+#homeHeadlines .news-empty{border-top:1px solid var(--border-color);padding:22px 0 10px;display:flex;align-items:center;justify-content:center;gap:12px;color:var(--text-secondary);font-size:14px}
+@media(max-width:780px){
+  #homeNews .headline-title{grid-template-columns:1fr auto}
+  #homeNewsAll{grid-area:1/2}
+  #homeNews .news-filters{grid-column:1/-1}
+}
+@media(max-width:560px){
+  #homeNews{padding:14px}
+  #homeNews .news-filters{gap:6px 10px}
+  #homeNews .news-products button,#homeNewsDays{min-height:36px;padding-inline:7px}
+  #homeNews .news-ptr{min-height:36px}
+  #homeNewsSummary{gap:2px 8px}
+}
+@media(max-width:435px){
+  #homeNews .news-products{flex:1 0 100%}
+  #homeNews .news-products button{flex:1}
+  #homeNewsSummary:has(a:not([hidden])) #homeNewsStatus{width:100%}
+}
+
 /* 保留原列数，最后一行均分余宽，五卡时形成上三下二。 */
 #homeModules{--row-columns:var(--entry-columns,2);--card-gap:12px;display:flex;flex-wrap:wrap;gap:var(--card-gap)}
 #homeModules .home-entry-card{

@@ -9,32 +9,34 @@
 <title>魔兽管家｜魔兽世界玩家的冒险手册与公会大厅</title>
 <meta name="description" content="魔兽管家是魔兽世界玩家的工具站和公会大厅。查副本掉落、排团队战术、管理装备心愿单，也能看官方蓝帖、查时光徽章价格、逛家宅和体验职业与专精测试。">
 <link rel="canonical" href="https://wow.ddctl.com/">
-<!-- 静态资源版本号：20261220.1308（任务书 #22 WP3-②：凡改动 js/css 的 commit 必须同步递增此处与所有 ?v= 查询串，见 docs/开发规范.md 第五章） -->
+<!-- 静态资源版本号：20261221.1（任务书 #22 WP3-②：凡改动 js/css 的 commit 必须同步递增此处与所有 ?v= 查询串，见 docs/开发规范.md 第五章） -->
 <link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon-16.png">
-<link rel="stylesheet" href="css/main.css?v=20261220.1308">
-<link rel="stylesheet" href="css/resource-admin.css?v=20261220.1308">
-<link rel="stylesheet" href="css/portal-home.css?v=20261220.1308">
-<link rel="stylesheet" href="css/trading-post-home.css?v=20261220.1308">
-<link rel="stylesheet" href="css/home-calendar.css?v=20261220.1308">
-<link rel="stylesheet" href="css/raid-review.css?v=20261220.1308">
-<link rel="stylesheet" href="css/portal-admin.css?v=20261220.1308">
-<link rel="stylesheet" href="css/data-public.css?v=20261220.1308"><!-- 分配卡片和旧版掉落 -->
-<link rel="stylesheet" href="css/loot-explorer.css?v=20261220.1308">
-<link rel="stylesheet" href="css/housing-community.css?v=20261220.1308">
-<link rel="stylesheet" href="css/housing-furniture.css?v=20261220.1308">
-<link rel="stylesheet" href="css/guild-battle-editor.css?v=20261220.1308">
-<link rel="stylesheet" href="css/decor-public.css?v=20261220.1308"><!-- 任务书 #51：家宅图鉴（选择器全 .dh- 前缀，零泄漏，双壳共用） -->
-<link rel="stylesheet" href="css/decor-model.css?v=20261220.1308">
-<script src="assets/vendor/supabase-js-2.js?v=20261220.1308"></script>
-<link rel="stylesheet" href="css/guild-battle-public.css?v=20261220.1308">
-<link rel="stylesheet" href="css/workspaces.css?v=20261220.1308">
-<link rel="stylesheet" href="css/guild-intro.css?v=20261220.1308">
-<link rel="stylesheet" href="css/tab-indicators.css?v=20261220.1308">
-<link rel="stylesheet" href="css/cn-leaderboards.css?v=20261220.1308">
-<link rel="stylesheet" href="css/guild-roles.css?v=20261220.1308">
-<link rel="stylesheet" href="/loot-appearance/appearance.css?v=20261220.1308">
-<script src="/loot-appearance/appearance.js?v=20261220.1308"></script>
+<link rel="stylesheet" href="css/main.css?v=20261221.1">
+<link rel="stylesheet" href="css/resource-admin.css?v=20261221.1">
+<link rel="stylesheet" href="css/portal-home.css?v=20261221.1">
+<link rel="stylesheet" href="css/trading-post-home.css?v=20261221.1">
+<link rel="stylesheet" href="css/home-calendar.css?v=20261221.1">
+<link rel="stylesheet" href="css/raid-review.css?v=20261221.1">
+<link rel="stylesheet" href="css/portal-admin.css?v=20261221.1">
+<link rel="stylesheet" href="css/data-public.css?v=20261221.1"><!-- 分配卡片和旧版掉落 -->
+<link rel="stylesheet" href="css/loot-explorer.css?v=20261221.1">
+<link rel="stylesheet" href="css/housing-community.css?v=20261221.1">
+<link rel="stylesheet" href="css/housing-furniture.css?v=20261221.1">
+<link rel="stylesheet" href="css/guild-battle-editor.css?v=20261221.1">
+<link rel="stylesheet" href="css/decor-public.css?v=20261221.1"><!-- 任务书 #51：家宅图鉴（选择器全 .dh- 前缀，零泄漏，双壳共用） -->
+<link rel="stylesheet" href="css/decor-model.css?v=20261221.1">
+<script src="assets/vendor/supabase-js-2.js?v=20261221.1"></script>
+<link rel="stylesheet" href="css/guild-battle-public.css?v=20261221.1">
+<link rel="stylesheet" href="css/workspaces.css?v=20261221.1">
+<link rel="stylesheet" href="css/guild-intro.css?v=20261221.1">
+<link rel="stylesheet" href="css/tab-indicators.css?v=20261221.1">
+<link rel="stylesheet" href="css/cn-leaderboards.css?v=20261221.1">
+<link rel="stylesheet" href="css/guild-roles.css?v=20261221.1">
+<link rel="stylesheet" href="/loot-appearance/appearance.css?v=20261221.1">
+<script src="/loot-appearance/appearance.js?v=20261221.1"></script>
+<link rel="stylesheet" href="css/home-layout.css?v=20261221.1">
+<link rel="stylesheet" href="css/home-tools.css?v=20261221.1">
 </head>
 <body>
 
@@ -238,18 +240,19 @@
             <p>休团时，读官方蓝帖、看时光徽章价格，挑一款游戏字体，或去家宅图鉴挑家具。想换个专精？从《雾中的车辙》开始一次职业测试。</p>
           </div>
         </div>
+        <div id="stackHead"><strong>常用工具</strong><button type="button" id="wbArrange">调整首页</button><button type="button" id="wbAll">全部工具 →</button></div>
         <div class="home-entry-grid" id="homeModules" aria-label="首页功能">
           <a class="home-entry-card" data-home-module="trial" href="/trial/">
             <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/wishlist.svg" alt="">职业与专精测试 <span class="home-chip-free">免登录</span><span class="home-entry-arrow" aria-hidden="true">→</span></div>
-            <div class="home-entry-desc">经历六幕冒险，探索适合你的专精。</div>
+            <div class="home-entry-desc">经历六幕冒险，探索适合的专精</div>
           </a>
           <a class="home-entry-card" data-home-module="fonts" href="/font-manager/">
             <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/font-manager.svg" alt="">字体管理器<span class="home-entry-arrow" aria-hidden="true">→</span></div>
-            <div class="home-entry-desc"><span>试读游戏字体</span> <span>检查角色名缺字</span></div>
+            <div class="home-entry-desc">试读字体，检查角色名缺字</div>
           </a>
           <a class="home-entry-card" data-home-module="planner" href="/raid-planner/">
             <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/decor-plan.svg" alt="">战术规划器<span class="home-entry-arrow" aria-hidden="true">→</span></div>
-            <div class="home-entry-desc">导入出战阵容，调整团队站位和技能分配。</div>
+            <div class="home-entry-desc">安排团队站位和技能分配</div>
           </a>
           <a class="home-entry-card" data-home-module="replay" hidden href="/replay.html">
             <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/reports.svg" alt="">灭团研究所 <span class="home-chip-free">超管内测</span><span class="home-entry-arrow" aria-hidden="true">→</span></div>
@@ -257,15 +260,15 @@
           </a>
           <a class="home-entry-card" data-home-module="review" href="/#/raid-review" hidden>
             <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/raid-review.svg" alt="">团本复盘<span class="home-entry-arrow" aria-hidden="true">→</span></div>
-            <div class="home-entry-desc"><span>登录查看阵亡记录</span> <span>机制仅限史诗乌拉特克</span></div>
+            <div class="home-entry-desc">登录查看史诗乌拉特克阵亡记录</div>
           </a>
           <a class="home-entry-card" data-home-module="drops" href="/#/lootdrop">
             <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/lootdrop.svg" alt="">副本掉落<span class="home-entry-arrow" aria-hidden="true">→</span></div>
-            <div class="home-entry-desc"><span>查团本和大秘境掉落</span> <span>对比套装与属性</span></div>
+            <div class="home-entry-desc">对比装备属性、套装和升级</div>
           </a>
           <a class="home-entry-card" data-home-module="collection" id="homeCollectionLink" href="/collection/" hidden>
             <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/characters.svg" alt="">幻化图鉴<span class="home-entry-arrow" aria-hidden="true">→</span></div>
-            <div class="home-entry-desc"><span>跨种族试穿装备</span> <span>预览武器幻象</span></div>
+            <div class="home-entry-desc">跨种族试穿，预览武器幻象</div>
           </a>
           <div class="home-entry-card portal-token-card" data-home-module="token">
         <section class="home-token" aria-labelledby="homeTokenTitle">
@@ -276,7 +279,7 @@
           </div>
         </section>
             <details class="token-menu" id="tokenMenu">
-              <summary>查看详细走势</summary>
+              <summary>看走势</summary>
               <div class="token-menu-body"><button class="token-sheet-close" type="button">收起走势</button></div>
             </details>
           </div>
@@ -290,19 +293,50 @@
           </a>
           <a class="home-entry-card" data-home-module="ranks" href="/rankings" hidden>
             <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/reports.svg" alt="">排行榜<span class="home-entry-arrow" aria-hidden="true">→</span></div>
-            <div class="home-entry-desc"><span>查看团本名人堂</span> <span>大秘境和 PvP 排名</span></div>
+            <div class="home-entry-desc">查看团本、大秘境与 PvP 排名</div>
           </a>
         </div>
+        <section id="homeNews" aria-labelledby="blueNewsTitle">
+          <div class="headline-title">
+            <h2 id="blueNewsTitle">官方蓝帖</h2>
+            <div class="news-filters" role="group" aria-label="筛选官方蓝帖">
+              <div class="news-products" role="group" aria-label="客户端版本">
+                <button type="button" data-product="" aria-pressed="true">全部</button>
+                <button type="button" data-product="retail" aria-pressed="false">正式服</button>
+                <button type="button" data-product="forever" aria-pressed="false">无限服</button>
+              </div>
+              <label class="news-ptr"><input id="homeNewsPtr" type="checkbox">只看 PTR</label>
+              <select id="homeNewsDays" aria-label="发布时间（北京时间）">
+                <option value="">不限时间</option>
+                <option value="1">今天</option>
+                <option value="3">近 3 天</option>
+                <option value="7">近 7 天</option>
+                <option value="30">近 30 天</option>
+              </select>
+            </div>
+            <a id="homeNewsAll" href="/blue-news/">全部蓝帖 →</a>
+          </div>
+          <div id="homeNewsSummary" hidden>
+            <span role="status" id="homeNewsStatus"></span>
+            <a id="homeNewsMatches" hidden>查看筛选结果 →</a>
+            <button type="button" id="homeNewsReset">清除筛选</button>
+          </div>
+          <div id="homeHeadlines" aria-live="polite">正在读取蓝帖…</div>
+          <button type="button" id="wbExpandNews" aria-controls="homeHeadlines" aria-expanded="false" hidden></button>
+        </section>
+        <section id="homeTerms" aria-labelledby="homeTermsTitle">
+          <div class="wbRow"><h2 id="homeTermsTitle">技能与套装</h2><a href="/library/terms/">全部词条 →</a></div>
+          <a class="wbStory" href="/library/terms/spell/49184/" style="--spec:url('/assets/loot-art/v1/608210.png')"><small>冰霜死亡骑士　·　<em>正式服技能</em></small><b>凛风冲击</b></a>
+          <a class="wbStory" href="/library/terms/set_effect/midnight-s3-251-4-echo/" style="--spec:url('/assets/loot-art/v1/4742927.png')"><small>冰霜死亡骑士　·　<em>12.2 PTR 四件套</em></small><b>凛风冲击的虚空回响</b></a>
+          <a class="wbStory" href="/library/terms/set_effect/midnight-s3-102-4-damage/" style="--spec:url('/assets/loot-art/v1/7570502.png')"><small>平衡德鲁伊　·　<em>12.2 PTR 四件套</em></small><b>虚空之火的增伤与回能</b></a>
+        </section>
         <section id="homeTradingPost" aria-labelledby="homeTradingPostTitle">
           <div class="tp-heading">
             <h2 id="homeTradingPostTitle">本月商栈</h2>
             <a href="/trading-post/" data-shop-entry="all">查看全部</a>
           </div>
         </section>
-        <section id="homeNews" aria-labelledby="blueNewsTitle">
-          <div class="headline-title"><h2 id="blueNewsTitle">官方蓝帖</h2><a href="/blue-news/">全部蓝帖 →</a></div>
-          <div id="homeHeadlines" aria-live="polite">正在读取蓝帖…</div>
-        </section>
+
       </div>
 
       <!-- 仪表盘 -->
@@ -2146,7 +2180,7 @@
         <!-- 左侧筛选 -->
         <div class="item-db-filters">
           <input type="text" class="item-db-search" id="itemDbSearch" placeholder="搜索装备名称..." oninput="renderItemDbList()">
-          
+
           <div class="item-db-filter-group">
             <div class="item-db-filter-label">所属团本</div>
             <select class="item-db-filter-select" id="itemDbRaidFilter" onchange="updateItemDbBossFilter(); renderItemDbList();">
@@ -2157,14 +2191,14 @@
               <option value="mire">孢陨幽境</option>
             </select>
           </div>
-          
+
           <div class="item-db-filter-group">
             <div class="item-db-filter-label">首领掉落</div>
             <select class="item-db-filter-select" id="itemDbBossFilter" onchange="renderItemDbList()" disabled>
               <option value="">全部首领</option>
             </select>
           </div>
-          
+
           <div class="item-db-filter-group">
             <div class="item-db-filter-label">装备部位</div>
             <!-- 任务书 #31（REQ-097）：部位 12 项对齐公示页词汇（js/lootTaxonomy.js SLOT_OPTIONS），
@@ -2210,7 +2244,7 @@
               <option value="盾牌">盾牌</option>
             </select>
           </div>
-          
+
           <div class="item-db-filter-group">
             <div class="item-db-filter-label">副属性</div>
             <select class="item-db-filter-select" id="itemDbStatFilter" onchange="renderItemDbList()">
@@ -2222,7 +2256,7 @@
             </select>
           </div>
         </div>
-        
+
         <!-- 右侧装备列表 -->
         <div class="item-db-list">
           <div class="item-db-count" id="itemDbCount">共 0 件装备</div>
@@ -2641,36 +2675,36 @@
   </div>
 </div>
 
-<script src="js/auth-email/service.js?v=20261220.1308"></script>
-<script src="js/cloud.js?v=20261220.1308"></script>
-<script src="js/auth-email/view.js?v=20261220.1308"></script>
+<script src="js/auth-email/service.js?v=20261221.1"></script>
+<script src="js/cloud.js?v=20261221.1"></script>
+<script src="js/auth-email/view.js?v=20261221.1"></script>
 <!-- 任务书 #14：主数据层（快照兜底 + 加载层），须在 app.js 之前 -->
-<script src="js/masterDataSnapshot.js?v=20261220.1308"></script>
-<script src="js/masterData.js?v=20261220.1308"></script>
+<script src="js/masterDataSnapshot.js?v=20261221.1"></script>
+<script src="js/masterData.js?v=20261221.1"></script>
 <!-- 任务书 #22 WP2：职业/专精/职责图标集中映射（全站唯一取图处） -->
-<script src="js/iconMap.js?v=20261220.1308"></script>
+<script src="js/iconMap.js?v=20261221.1"></script>
 <!-- 任务书 #31（REQ-097）：装备分类词表单一真源（公示页 chips / picker 过滤 / BUG-057 回填三处消费，须在 dataPublic.js 与 app.js 之前） -->
-<script src="js/itemQualityData.js?v=20261220.1308"></script>
-<script src="js/lootTaxonomy.js?v=20261220.1308"></script>
+<script src="js/itemQualityData.js?v=20261221.1"></script>
+<script src="js/lootTaxonomy.js?v=20261221.1"></script>
 <!-- 任务书 #28 WP5：副本掉落渲染层（双壳同源；无 data-public-body 不自动启动，由 app.js 懒挂载，须在 app.js 之前） -->
-<script src="js/lootUpgradeStats.js?v=20261220.1308"></script>
-<script src="js/lootUpgradeEffects.js?v=20261220.1308"></script>
-<script src="js/lootUpgrades.js?v=20261220.1308"></script>
-<script src="js/lootRewards.js?v=20261220.1308"></script>
-<script src="js/lootExplorer.js?v=20261220.1308"></script>
-<script src="js/dataPublic.js?v=20261220.1308"></script>
+<script src="js/lootUpgradeStats.js?v=20261221.1"></script>
+<script src="js/lootUpgradeEffects.js?v=20261221.1"></script>
+<script src="js/lootUpgrades.js?v=20261221.1"></script>
+<script src="js/lootRewards.js?v=20261221.1"></script>
+<script src="js/lootExplorer.js?v=20261221.1"></script>
+<script src="js/dataPublic.js?v=20261221.1"></script>
 <!-- 任务书 #51（REQ-137 一期）：家宅图鉴词表单一真源（价格/分类/尺寸/来源词表，须在 decorData.js 之前） -->
-<script src="js/decorDict.js?v=20261220.1308"></script>
+<script src="js/decorDict.js?v=20261221.1"></script>
 <!-- 任务书 #51：家宅图鉴数据层+渲染层（双壳同源；无 data-decor-body 不自动启动，由 app.js 懒挂载，须在 app.js 之前） -->
-<script src="js/decorIntroducedPatches.js?v=20261220.1308"></script>
-<script src="js/decorEffectIds.js?v=20261220.1308"></script>
-<script src="js/decorUseFacts.js?v=20261220.1308"></script>
-<script src="js/decorFacts.js?v=20261220.1308"></script>
-<script src="js/decorEngagement.js?v=20261220.1308"></script>
-<script src="js/decorModelManifest.js?v=20261220.1308"></script>
-<script src="js/resourceCatalog.js?v=20261220.1308"></script>
-<script src="js/decorModelPreview.js?v=20261220.1308"></script>
-<script src="js/decorData.js?v=20261220.1308"></script>
+<script src="js/decorIntroducedPatches.js?v=20261221.1"></script>
+<script src="js/decorEffectIds.js?v=20261221.1"></script>
+<script src="js/decorUseFacts.js?v=20261221.1"></script>
+<script src="js/decorFacts.js?v=20261221.1"></script>
+<script src="js/decorEngagement.js?v=20261221.1"></script>
+<script src="js/decorModelManifest.js?v=20261221.1"></script>
+<script src="js/resourceCatalog.js?v=20261221.1"></script>
+<script src="js/decorModelPreview.js?v=20261221.1"></script>
+<script src="js/decorData.js?v=20261221.1"></script>
 <div id="housingBuildEditor" class="modal-overlay">
   <section class="modal" role="dialog" aria-modal="true" aria-labelledby="hbEditorTitle">
     <div class="modal-header"><h2 class="modal-title" id="hbEditorTitle">创建作品</h2><button type="button" class="modal-close" aria-label="关闭" onclick="requestCloseModal('housingBuildEditor')">×</button></div>
@@ -2714,11 +2748,11 @@
     </div>
   </section>
 </div>
-<script src="js/housingCommunity.js?v=20261220.1308"></script>
-<script src="js/housingBuildFurniture.js?v=20261220.1308"></script>
-<script src="js/housingBuildTags.js?v=20261220.1308"></script>
-<script src="js/housingBuilds.js?v=20261220.1308"></script>
-<script src="js/lootEvidence.js?v=20261220.1308"></script>
+<script src="js/housingCommunity.js?v=20261221.1"></script>
+<script src="js/housingBuildFurniture.js?v=20261221.1"></script>
+<script src="js/housingBuildTags.js?v=20261221.1"></script>
+<script src="js/housingBuilds.js?v=20261221.1"></script>
+<script src="js/lootEvidence.js?v=20261221.1"></script>
 <template id="tokenTrendTemplate">
   <div class="token-markets" role="group" aria-label="服务器版本">
     <button type="button" data-market="wow_mainline" aria-pressed="true">正式服</button>
@@ -2753,33 +2787,35 @@
     <div class="token-coverage" data-value="coverage"></div>
   </div>
 </template>
-<script src="js/wowTokenTrend.js?v=20261220.1308"></script>
-<script src="js/wowToken.js?v=20261220.1308"></script>
-<script src="js/guildBattlePublic.js?v=20261220.1308"></script>
-<script src="js/guildIntroEditor.js?v=20261220.1308"></script>
-<script src="js/guildRecruitment.js?v=20261220.1308"></script>
-<script src="js/personalArchive.js?v=20261220.1308"></script>
-<script src="js/workspaces.js?v=20261220.1308"></script>
-<script src="js/cnLeaderboards.js?v=20261220.1308"></script>
-<script src="js/guildRoles.js?v=20261220.1308"></script>
-<script src="js/guildBattleEditor.js?v=20261220.1308"></script>
-<script src="js/analyticsBreakdown.js?v=20261220.1308"></script>
-<script src="js/publicSearchPages.js?v=20261220.1308"></script>
-<script src="js/resourceAdmin.js?v=20261220.1308"></script>
-<script src="js/portalModulePicker.js?v=20261220.1308"></script>
-<script src="js/portalAdmin.js?v=20261220.1308"></script>
-<script src="js/portalHome.js?v=20261220.1308"></script>
-<script src="js/tradingPostPicks.js?v=20261220.1308"></script>
-<script src="js/tradingPostHome.js?v=20261220.1308"></script>
-<script src="js/homeCalendarDates.js?v=20261220.1308"></script>
-<script src="js/homeCalendarFlag.js?v=20261220.1308"></script>
-<script src="js/homeCalendar.js?v=20261220.1308"></script>
-<script src="js/raidReviewEvidence.js?v=20261220.1308"></script>
-<script src="js/raidReview.js?v=20261220.1308"></script>
-<script src="js/app.js?v=20261220.1308"></script>
-<script src="js/lootWorkflow.js?v=20261220.1308"></script>
-<script src="js/personAttendance.js?v=20261220.1308"></script>
-<script src="js/lootDetails.js?v=20261220.1308"></script>
-<script src="js/track.js?v=20261220.1308"></script><!-- 任务书 #54 WP1：全站埋点采集层（REQ-141，零依赖静默兜底） -->
+<script src="js/wowTokenTrend.js?v=20261221.1"></script>
+<script src="js/wowToken.js?v=20261221.1"></script>
+<script src="js/guildBattlePublic.js?v=20261221.1"></script>
+<script src="js/guildIntroEditor.js?v=20261221.1"></script>
+<script src="js/guildRecruitment.js?v=20261221.1"></script>
+<script src="js/personalArchive.js?v=20261221.1"></script>
+<script src="js/workspaces.js?v=20261221.1"></script>
+<script src="js/cnLeaderboards.js?v=20261221.1"></script>
+<script src="js/guildRoles.js?v=20261221.1"></script>
+<script src="js/guildBattleEditor.js?v=20261221.1"></script>
+<script src="js/analyticsBreakdown.js?v=20261221.1"></script>
+<script src="js/publicSearchPages.js?v=20261221.1"></script>
+<script src="js/resourceAdmin.js?v=20261221.1"></script>
+<script src="js/portalModulePicker.js?v=20261221.1"></script>
+<script src="js/portalAdmin.js?v=20261221.1"></script>
+<script src="js/homeTools.js?v=20261221.1"></script>
+<script src="js/portalHome.js?v=20261221.1"></script>
+<script src="js/homeLayout.js?v=20261221.1"></script>
+<script src="js/tradingPostPicks.js?v=20261221.1"></script>
+<script src="js/tradingPostHome.js?v=20261221.1"></script>
+<script src="js/homeCalendarDates.js?v=20261221.1"></script>
+<script src="js/homeCalendarFlag.js?v=20261221.1"></script>
+<script src="js/homeCalendar.js?v=20261221.1"></script>
+<script src="js/raidReviewEvidence.js?v=20261221.1"></script>
+<script src="js/raidReview.js?v=20261221.1"></script>
+<script src="js/app.js?v=20261221.1"></script>
+<script src="js/lootWorkflow.js?v=20261221.1"></script>
+<script src="js/personAttendance.js?v=20261221.1"></script>
+<script src="js/lootDetails.js?v=20261221.1"></script>
+<script src="js/track.js?v=20261221.1"></script><!-- 任务书 #54 WP1：全站埋点采集层（REQ-141，零依赖静默兜底） -->
 </body>
 </html>
