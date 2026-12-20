@@ -1,0 +1,14 @@
+# BUG-160 C 批。使用 scripts/package-loot-art.cjs 的独立版本目录，清单不对外提供。
+@wb_loot_art {
+    method GET HEAD
+    path_regexp wb_loot_art ^/assets/loot-art/v1/[1-9][0-9]*[.]png$
+}
+handle @wb_loot_art {
+    uri strip_prefix /assets/loot-art/v1
+    root * /srv/wowbutler-resources/loot-art/12.1.7.71535-6ea3af86565d
+    header {
+        X-Content-Type-Options nosniff
+        Cache-Control "public, max-age=3600, must-revalidate"
+    }
+    file_server
+}

@@ -42,6 +42,7 @@
   let root = document;
   const $ = id => root.querySelector(`#${id}`);
   let main = null; // boot() 首行解析（此时 root 已定）
+  let explorer = null;
 
   const state = {
     url: '', anon: '',
@@ -208,6 +209,7 @@
   async function reloadData() {
     await loadData();
     renderSeasonOptions();
+    if (explorer) return explorer.refresh();
     renderFitFilters();
     renderCategory();
     renderSourceChips();
@@ -239,6 +241,20 @@
 
     // 赛季下拉：默认 is_current，无 is_current 取最新
     renderSeasonOptions();
+    // BUG-160 同一数据入口，查询和套装共用原词表、职业规则与折叠记忆。
+    if (root !== document && window.WBLootExplorer && window.WBLootRewards &&
+        new URLSearchParams(location.search).get('lootView') !== 'classic') {
+      try {
+        explorer = window.WBLootExplorer.mount({
+          host: main, state, esc, matchesFit, renderTierSets, bindTierFilters, toggleCollapse,
+          categories: CAT_CHIPS, getCollapsed
+        });
+        return;
+      } catch (error) {
+        console.warn('[lootdrop] 新版查询初始化失败，保留原版浏览', error);
+        root.classList.remove('dp-exploring');
+      }
+    }
     renderFitFilters();
     $('dpSeasonSelect').onchange = e => { state.seasonId = e.target.value; resetFilters(); renderSourceChips(); render(); };
 
@@ -527,10 +543,10 @@
     };
   }
 
-  function matchesFit(item) {
-    if (!fitClassId) return true;
-    const cls = state.classes.find(row => row.id === fitClassId);
-    const specs = state.specs.filter(row => row.class_id === fitClassId && (!fitSpecId || row.id === fitSpecId));
+  function matchesFit(item, classId = fitClassId, specId = fitSpecId) {
+    if (!classId) return true;
+    const cls = state.classes.find(row => row.id === classId);
+    const specs = state.specs.filter(row => row.class_id === classId && (!specId || row.id === specId));
     if (!cls) return true;
     const className = { '潜行者': '盗贼', '萨满祭司': '萨满' }[cls.name_zh] || cls.name_zh;
     const armor = LootTaxonomy.CLASS_ARMOR[className];
@@ -1032,6 +1048,7 @@
   }
 
   function render(enterAnim) {
+    if (explorer) return explorer.renderSets();
     // 一级区块级折叠（团本/大秘境两大区块，默认展开，sessionStorage 记忆）
     const collapsed = getCollapsed();
     const flat = isFlatMode(); // WP6 F3：内容类筛选任一激活 → 全局平铺（无池标题无分组）
@@ -1147,6 +1164,7 @@
     },
     activate() {
       if (!started || !main || !main.getClientRects().length) return;
+      explorer?.activate();
       if (window.__dpLootDirty) {
         if (reloading) return;
         reloading = true;
@@ -1159,8 +1177,9 @@
           .finally(() => { reloading = false; });
         return;
       }
-      measureEffectCards();
+      if (!explorer) measureEffectCards();
     },
+    leave() { explorer?.leave(); },
   };
   if (document.body.classList.contains('data-public-body')) window.DPLootDrop.mount(document);
 })();

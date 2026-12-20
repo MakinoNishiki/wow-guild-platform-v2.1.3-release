@@ -48,7 +48,13 @@ module.exports=async config=>{
   await page.evaluate(()=>{window.__originalLoot=MasterData.getLoot;MasterData.getLoot=id=>window.__originalLoot(id).map(l=>l.item_name==='剧毒悔恨束带'?{...l,effect:'装备：这是验证长特效完整显示与内部滚动的文字。'.repeat(80)}:l);});await trigger.hover();await popup.locator('.dp-item').waitFor();check('长特效完整渲染且可内部滚动',await popup.evaluate(e=>e.scrollHeight>e.clientHeight&&e.getBoundingClientRect().bottom<=innerHeight)&&(await popup.locator('.dp-item-effect-preview').innerText()).length>1000);await popup.hover();await page.mouse.wheel(0,450);check('浮层内部滚动不关闭',await popup.isVisible());await page.screenshot({path:out+'/long-effect.png',animations:'disabled'});
   await page.evaluate(()=>{MasterData.getLoot=id=>{const rows=window.__originalLoot(id);return rows.concat(rows.filter(l=>l.item_name==='剧毒悔恨束带').map(l=>({...l,id:l.id+'-duplicate'})));};});await unknown.hover();await trigger.hover();await page.waitForFunction(()=>document.querySelector('#lootDetailPopover')?.textContent.includes('多个匹配'));check('多候选明确提示不猜属性',!await popup.locator('.dp-item').count());await page.evaluate(()=>MasterData.getLoot=window.__originalLoot);
   await unknown.hover();await trigger.hover();await popup.locator('.dp-item').waitFor();await page.goto('http://127.0.0.1:18779/#/team/members');check('切页关闭详情',!await popup.isVisible());
-  await page.goto('http://127.0.0.1:18779/#/lootdrop');await page.locator('#page-lootdrop .dp-item').first().waitFor();check('副本掉落原卡片仍正常渲染',await page.locator('#page-lootdrop .dp-item-name').count()>0);await page.screenshot({path:out+'/lootdrop-regression.png',animations:'disabled'});
+  await page.goto('http://127.0.0.1:18779/#/lootdrop');
+  await page.locator('#dpx-rows [data-uid]').first().waitFor();
+  check('副本掉落装备清单正常渲染',await page.locator('#dpx-rows .item-name strong').count()>0);
+  await page.screenshot({path:out+'/lootdrop-regression.png',animations:'disabled'});
+  await page.goto('http://127.0.0.1:18779/?lootView=classic#/lootdrop');
+  await page.locator('#page-lootdrop .dp-item').first().waitFor();
+  check('副本掉落原卡片仍正常渲染',await page.locator('#page-lootdrop .dp-item-name').count()>0);
   check('无浏览器脚本错误',errors.length===0);
   fs.writeFileSync(out+'/verification.json',JSON.stringify({checks,errors,environment:'Real Chrome + isolated Supabase; synthetic business records; actual isolated game dictionary; external image requests blocked'},null,2));
  }catch(e){if(page)await page.screenshot({path:out+'/failure.png',animations:'disabled'}).catch(()=>{});throw e;}finally{

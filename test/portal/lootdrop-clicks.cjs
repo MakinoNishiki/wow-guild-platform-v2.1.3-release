@@ -1,0 +1,154 @@
+'use strict';
+// Run against scripts/preview-loot-explorer.cjs. Only loopback reads and
+// fixture RPCs are allowed. Neither the clipboard nor any HTTP collector is used.
+const assert = require('node:assert/strict');
+module.exports = async (browser, port) => {
+  const origin = 'http://127.0.0.1:' + Number(port);
+  const page = await browser.newPage({viewport:{width:1440,height:960}, serviceWorkers:'block'});
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.setDefaultTimeout(7000);
+  await page.context().route('**/*', route => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.pathname === '/api/track') errors.push('隔离测试不能发送统计请求');
+    if (url.origin !== origin) return route.abort();
+    // 图鉴作为独立页面，即使其载入失败也应算一次有效出站点击。
+    if (url.pathname === '/collection/') return route.fulfill({status:503,contentType:'text/html',body:'offline'});
+    if (req.method() === 'GET' || (req.method() === 'POST' && url.pathname === '/fixture/rest/v1/rpc/get_public_loot_detail')) return route.continue();
+    return route.abort();
+  });
+  await page.addInitScript(() => {
+    window.__lootEvents = [];
+    window.__wbTrackTestSink = row => {
+      if (window.blockTracking) throw Error('tracking offline');
+      window.__lootEvents.push(row);
+    };
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{
+      if (window.blockCopy) throw Error('copy denied');
+      window.savedCode = text;
+    }}});
+  });
+  try {
+    await page.goto(origin+'/#/lootdrop');
+    const expected = ['page_view'];
+    const check = async (...names) => {
+      expected.push(...names.map(n=>'lootdrop_'+n));
+      assert.deepEqual(await page.evaluate(()=>window.__lootEvents.map(e=>e.event)), expected);
+    };
+    const items = page.locator('#dpx-rows [data-uid]');
+    const tab = key => page.locator('#dpx-sources [data-source="'+key+'"]');
+    const choose = (key,value) => page.selectOption('#dpx-rewards [data-choice="'+key+'"]',value);
+    await items.first().waitFor();
+    await check();
+    await tab('raid').click();
+    await check();
+    const detail = items.nth(1);
+    const itemId = await detail.getAttribute('data-id');
+    await detail.click();
+    await detail.click();
+    await check('detail');
+    await page.evaluate(()=>{ window.blockCopy=true; });
+    await page.click('#dpx-copy');
+    assert.match(await page.innerText('#dpx-copy'),/手动复制/);
+    await check();
+    await page.evaluate(()=>{ window.blockCopy=false; });
+    await page.click('#dpx-copy');
+    assert.equal(await page.evaluate(()=>window.savedCode),itemId);
+    await check('copy');
+    await choose('difficulty','heroic');
+    await choose('difficulty','heroic');
+    await check('difficulty');
+    await page.click('#dpx-instances [data-instance="烈毒之渊"]');
+    await check('instance');
+    const search = page.locator('#dpx-search');
+    await search.fill('268265');
+    await search.press('Enter');
+    await search.press('Enter');
+    assert.equal(await items.count(),1);
+    await check('search');
+    const appearance = page.locator('#dpx-appearance');
+    assert.ok(await appearance.isHidden());
+    // 英雄藏骨匣起始 4/6。仅主动调整计次，收起、选择相同档位、换装备不多报。
+    const upgrade = page.locator('#dpx-upgrade');
+    const rank = page.locator('#dpx-upgrade-rank');
+    const target = page.locator('#dpx-upgrade-target');
+    assert.equal(await upgrade.evaluate(el=>el.open),false);
+    await upgrade.locator('summary').click();
+    await rank.waitFor();
+    assert.equal(await rank.inputValue(),'4');
+    assert.equal(await target.inputValue(),'6');
+    // 原生 details 的 toggle 在状态变更后异步派发。
+    await page.waitForFunction(()=>window.__lootEvents.some(row=>row.event==='lootdrop_upgrade_open'));
+    await check('upgrade_open');
+    await rank.selectOption('5');
+    await rank.selectOption('5');
+    await check('upgrade_rank');
+    await rank.selectOption('4');
+    await check('upgrade_rank');
+    await target.selectOption('5');
+    await target.selectOption('5');
+    assert.equal(await target.inputValue(),'5');
+    await check('upgrade_target');
+    await upgrade.locator('summary').click();
+    assert.equal(await upgrade.evaluate(el=>el.open),false);
+    await check();
+    await choose('raidReward','roll');
+    await choose('raidReward','roll');
+    await check('reward');
+    assert.equal(await rank.inputValue(),'1');
+    await upgrade.locator('summary').click();
+    await page.waitForFunction(()=>window.__lootEvents.filter(row=>row.event==='lootdrop_upgrade_open').length===2);
+    await check('upgrade_open');
+    await target.selectOption('stone');
+    await target.selectOption('stone');
+    assert.match(await page.locator('#dpx-stats').innerText(),/目标 341/);
+    await check('upgrade_target');
+    await choose('raidReward','vault');
+    await choose('raidReward','drop');
+    await check('reward','reward');
+    await search.fill('281056');
+    await search.press('Enter');
+    await appearance.waitFor();
+    await check('search');
+    assert.equal(await appearance.getAttribute('target'),'_blank');
+    const path = '/collection/#/item/281056/311706';
+    assert.equal(await appearance.getAttribute('href'),path);
+    const [popup] = await Promise.all([page.waitForEvent('popup'),appearance.click()]);
+    assert.equal(popup.url(),origin+path);
+    await popup.close();
+    await check('appearance');
+    await search.fill('99999999');
+    await page.waitForFunction(()=>window.__lootEvents.some(row=>row.event==='lootdrop_empty'));
+    assert.equal(await items.count(),0);
+    await check('empty');
+    await page.click('#dpx-reset');
+    await check('filter');
+    await tab('dungeon').click();
+    await tab('dungeon').click();
+    await check('source');
+    await choose('level','heroic');
+    await choose('level','heroic');
+    assert.equal(await page.locator('#dpx-rewards [data-choice="reward"]').count(),0);
+    await check('level');
+    await choose('level','8');
+    await choose('level','8');
+    await choose('reward','vault');
+    await choose('reward','vault');
+    await check('level','reward');
+    await tab('sets').click();
+    await tab('sets').click();
+    await check('sets');
+    const season = await page.locator('#dpx-season option').filter({hasText:'S1'}).getAttribute('value');
+    await page.selectOption('#dpx-season',season);
+    await page.selectOption('#dpx-season',season);
+    await check('season');
+    await page.evaluate(()=>{ window.blockTracking=true; });
+    await tab('raid').click();
+    assert.ok(await items.count()>0,'上报失败不能阻塞查看掉落');
+    await check();
+    assert.deepEqual(errors,[]);
+    return page.evaluate(()=>window.__lootEvents);
+  } finally {
+    await page.close();
+  }
+};

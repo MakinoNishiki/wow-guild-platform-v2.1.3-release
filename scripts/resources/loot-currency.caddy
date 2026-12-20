@@ -1,0 +1,14 @@
+# REQ-237. No directory index, manifest, new IDs or write methods.
+@wb_loot_currency {
+    method GET HEAD
+    path_regexp wb_loot_currency ^/assets/loot-currency/v1/(3418|344[2-6]|280562|gold)[.]png$
+}
+handle @wb_loot_currency {
+    uri strip_prefix /assets/loot-currency/v1
+    root * /srv/wowbutler-resources/loot-currency/12.1.7.71586-6a2b64ec764b
+    header {
+        X-Content-Type-Options nosniff
+        Cache-Control "public, max-age=3600, must-revalidate"
+    }
+    file_server
+}

@@ -414,6 +414,13 @@ const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join"
   "raid_review_entry", "raid_review_loaded", "raid_review_fight", "raid_review_copy",
   "shop_visible", "shop_entry", "shop_month", "shop_detail", "shop_model", "shop_demo",
   "shop_try", "shop_body", "shop_save", "shop_share", "shop_receive", "shop_import",
+  "lootdrop_search", "lootdrop_empty", "lootdrop_season", "lootdrop_source",
+  "lootdrop_instance", "lootdrop_filter", "lootdrop_sets", "lootdrop_detail",
+  "lootdrop_copy", "lootdrop_difficulty", "lootdrop_level", "lootdrop_reward", "lootdrop_appearance",
+  "lootdrop_upgrade_open", "lootdrop_upgrade_rank", "lootdrop_upgrade_target",
+  "lootdrop_model", "lootdrop_model_color", "lootdrop_try_on", "lootdrop_body",
+  "lootdrop_look_save", "lootdrop_look_share", "lootdrop_look_receive", "lootdrop_look_import",
+  "lootdrop_slot_search", "lootdrop_slot_empty", "lootdrop_slot_pick", "lootdrop_model_fail", "lootdrop_try_fail",
   "collection_entry", "collection_scope", "collection_filter", "collection_search",
   "collection_empty", "collection_item", "collection_dye", "collection_model",
   "collection_source", "collection_light", "collection_illusion", "collection_illusion_ready",
@@ -1696,6 +1703,7 @@ const handlePortal = createPortalRoutes({
 });
 const handleTradingPost = require('./lib/trading-post/routes.cjs').createTradingPostRoutes({root:ROOT});
 const handleCollection = require('./lib/collection/routes.cjs').createCollectionRoutes(ROOT);
+const handleLootAppearance = require('./lib/lootAppearance.cjs').createLootAppearanceRoutes(ROOT, handleCollection);
 const handleBlueNews = require('./lib/blue-news/routes.cjs')({
   auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody,signingKey:getServiceRoleKey,origin:searchOrigin,
 });
@@ -1814,6 +1822,7 @@ const server = http.createServer(async (req, res) => {
   if (await handlePortal(req, res, corsHeaders, urlPath)) return;
   if (handleTradingPost(req, res, urlPath)) return;
   if (handleCollection(req, res, urlPath)) return;
+  if (handleLootAppearance(req, res, urlPath)) return;
   if (await handleBlueNews(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingSupplies(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingCommunity(req, res, corsHeaders, urlPath)) return;
@@ -1944,6 +1953,10 @@ const server = http.createServer(async (req, res) => {
             if (!tokenHours.includes(hours)) return;
             props = {market, hours};
           }
+        }
+        if (body.event.startsWith('lootdrop_')) {
+          if (body.page !== 'index:lootdrop') return;
+          props = {}; // 副本掉落只统计动作，不保存搜索词、装备或筛选值。
         }
         if (body.event.startsWith('collection_')) {
           if (body.page !== (body.event === 'collection_entry' ? 'index:home' : 'index:collection')) return;

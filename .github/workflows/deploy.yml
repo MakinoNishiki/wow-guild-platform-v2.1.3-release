@@ -28,6 +28,7 @@ jobs:
           sparse-checkout: |
             /scripts/verify-analytics-contract.cjs
             /scripts/verify-collection-public.cjs
+            /scripts/verify-loot-public.cjs
             /scripts/verify-trading-post-public.cjs
             /lib/trading-post/monthly.cjs
             /lib/trading-post/release.cjs
@@ -40,6 +41,7 @@ jobs:
             /design-plans/req219-tactics/roster-import.js
             /design-plans/req231-trading-post/shop.js
             /design-plans/req228-collection/analytics.js
+            /design-plans/loot-refresh/appearance.js
             /design-plans/req229-dressing-room/room.js
             /design-plans/req229-dressing-room/looks.js
 
@@ -89,6 +91,14 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             if node scripts/verify-collection-public.cjs; then exit 0; fi
+            if [ "$attempt" != "3" ]; then sleep 10; fi
+          done
+          exit 1
+
+      - name: Verify public loot, wardrobe and upgrade assets
+        run: |
+          for attempt in 1 2 3; do
+            if node scripts/verify-loot-public.cjs; then exit 0; fi
             if [ "$attempt" != "3" ]; then sleep 10; fi
           done
           exit 1

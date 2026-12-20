@@ -9,11 +9,12 @@ const script=fs.readFileSync(require.resolve('../../js/track.js'),'utf8');
 const {publicOrigin,publicPage}=require('../../js/track.js');
 const routes=require('../../js/publicSearchPages.js');
 
-function visit(url,{sink,beacon=true,prerendering=false,referrer=''}={}){
+function visit(url,{sink,beacon=true,prerendering=false,referrer='',activePage}={}){
   const log={beacons:[],requests:[],storage:0};
   const listeners={};
   const location=new URL(url);
-  const document={readyState:'complete',referrer,prerendering,addEventListener(key,cb){listeners[key]=cb;}};
+  const document={readyState:'complete',referrer,prerendering,addEventListener(key,cb){listeners[key]=cb;},
+    getElementById:id=>activePage&&id==='page-'+activePage?{classList:{contains:name=>name==='active'}}:null};
   const window={switchPage:name=>'switched '+name,__wbTrackTestSink:sink};
   vm.runInNewContext(script,{
     window,location,document,Blob,URL,URLSearchParams,
@@ -23,6 +24,44 @@ function visit(url,{sink,beacon=true,prerendering=false,referrer=''}={}){
   });
   return {window,location,log,activate(){document.prerendering=false;listeners.prerenderingchange?.();}};
 }
+
+test('副本掉落直达时，无论路由和采集谁先完成都只记一次正确页面的浏览',()=>{
+  for(const hash of ['#/lootdrop','#/team/lootdrop']){
+    for(const activePage of [undefined,'lootdrop']){
+      const events=[];
+      const {window,log}=visit('http://127.0.0.1:55000/'+hash,{activePage,sink:event=>events.push(event)});
+      if (!activePage) {
+        assert.equal(events.length,0,'未切入不能仅按地址记浏览');
+        window.switchPage('lootdrop');
+      }
+      window.WBTrack.event('lootdrop_search');
+      assert.deepEqual(events.map(e=>[e.event,e.page]),[['page_view','index:lootdrop'],['lootdrop_search','index:lootdrop']]);
+      assert.equal(log.requests.length+log.beacons.length,0);
+    }
+  }
+});
+
+test('升级测算只发副本掉落动作，不传物品和等级，过滤参数前先排除预览',async()=>{
+  const names=['lootdrop_upgrade_open','lootdrop_upgrade_rank','lootdrop_upgrade_target'];
+  const props={item:268265,rank:4,target:5,cost:15,balance:50};
+  for(const path of ['/#/lootdrop','/#/team/lootdrop']){
+    const {window,log}=visit(publicOrigin+path);
+    for(const name of names){
+      window.WBTrack.event(name,{...props,preview:true});
+      window.WBTrack.event(name,{...props,test:'t55'});
+      window.WBTrack.event(name,props);
+    }
+    const sent=await Promise.all(log.beacons.map(async b=>JSON.parse(await b.blob.text())));
+    assert.deepEqual(sent.map(r=>[r.page,r.event,r.props]),names.map(name=>['index:lootdrop',name,{}]));
+    window.switchPage('home');
+    const before=log.beacons.length;
+    for(const name of names)window.WBTrack.event(name,props);
+    assert.equal(log.beacons.length,before);
+  }
+  const local=visit('http://127.0.0.1:55884/#/lootdrop');
+  for(const name of names)local.window.WBTrack.event(name,props);
+  assert.deepEqual(local.log,{beacons:[],requests:[],storage:0});
+});
 
 test('本机、设计稿、预览域、未发布路径不写访客牌、不产生 PV 或操作请求',()=>{
   for(const origin of ['http://localhost:5000','http://127.0.0.1:55791','http://[::1]:5000',

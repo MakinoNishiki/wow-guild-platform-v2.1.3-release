@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>装备外观 · 魔兽管家</title>
+  <link rel="icon" type="image/png" href="/assets/brand/favicon-32.png">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="shop.css">
+  <link rel="stylesheet" href="wardrobe/room.css">
+  <link rel="stylesheet" href="wardrobe-search.css">
+  <link rel="stylesheet" href="appearance.viewer.css">
+  <script type="module" src="appearance.viewer.js"></script>
+</head>
+<body>
+  <div id="ap-host"></div>
+  <div id="ap-status" role="status">正在读取外观…</div>
+  <button type="button" id="ap-retry" hidden>重新加载</button>
+  <div id="ap-tools" hidden>
+    <button type="button" data-zoom="0.85" aria-label="放大">＋</button>
+    <button type="button" data-zoom="1.18" aria-label="缩小">−</button>
+    <button type="button" id="ap-reset">复位</button>
+  </div>
+  <span id="ap-hint" hidden>拖动旋转 · 滚轮缩放</span>
+</body>
+</html>

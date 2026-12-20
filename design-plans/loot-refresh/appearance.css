@@ -1,0 +1,44 @@
+#appearance { margin:8px 0 14px; scroll-margin-block:12px }
+.ap-actions,.ap-actions button,.ap-tone { display:flex; align-items:center; gap:8px }
+.ap-actions button {
+  flex:1; justify-content:center; height:36px; font-size:13px; font-weight:600;
+  border-radius:6px; background:var(--surface); border:1px solid #43505e;
+}
+.ap-actions button:hover,.ap-actions button[aria-expanded=true] { color:var(--gold); border-color:var(--gold) }
+.ap-actions button:active { background:#3c3627 }
+.ap-actions [data-fit] { color:var(--gold); background:#28251f; border-color:#6b5530 }
+#ap-model { margin-top:10px; border-radius:var(--radius); overflow:hidden; border:1px solid var(--line) }
+.ap-tone { justify-content:space-between; padding:6px 10px; background:var(--surface); font-size:12px; color:var(--soft) }
+.ap-tone select { height:30px; padding:0 6px; color:var(--text); border-color:#536274; flex:none }
+.ap-note { font-size:12px; color:var(--soft) }
+.ap-view { height:clamp(235px,32vh,315px); background:#101822 }
+.ap-view iframe,.ap-closet iframe { display:block; width:100%; height:100%; border:0 }
+dialog.ap-closet {
+  position:fixed; inset:0; background:transparent; border:0; padding:0; margin:0;
+  width:100vw; height:100dvh; max-width:none; max-height:none; overflow:hidden;
+}
+.ap-closet > button { position:absolute; right:16px; top:16px; padding:8px 12px; background:var(--surface); border:1px solid var(--line); border-radius:6px }
+/* The loot page resets button styles inside its detail panel. */
+#page-lootdrop .dp-explorer #appearance .ap-actions button {
+  border:1px solid #475869; border-radius:6px; font-size:13px; font-weight:600;
+  background:var(--base); min-height:38px; padding:0 6px;
+}
+#page-lootdrop .dp-explorer #appearance .ap-actions [data-fit] {
+  background:#30291f; border-color:#896c37; color:var(--gold);
+}
+#page-lootdrop .dp-explorer #appearance .ap-actions :is(button:hover,button[aria-expanded=true]) {
+  border-color:var(--gold); color:var(--gold);
+}
+#page-lootdrop .dp-explorer #appearance .ap-tone select {
+  height:32px; padding:0 6px; border-color:#536274;
+}
+/* Keep the name visible when a long effect forces the preview below the fold. */
+#page-lootdrop .dp-explorer #dpx-desktop #dpx-info:has(#ap-model:not([hidden])) .cover {
+  position:sticky; top:0; z-index:1; min-height:60px; padding-block:8px; background:var(--base);
+}
+#page-lootdrop .dp-explorer #dpx-desktop #dpx-info:has(#ap-model:not([hidden])) .cover .icon {
+  width:40px; height:40px;
+}
+#page-lootdrop .dp-explorer #dpx-desktop .ap-view { height:clamp(218px,calc(100dvh - 655px),315px) }
+dialog.ap-closet { --surface:var(--bg-card); --line:var(--border-color); color:var(--text-primary); }
+body:has(dialog.ap-closet[open]) { overflow:hidden }

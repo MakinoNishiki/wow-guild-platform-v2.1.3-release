@@ -1,0 +1,51 @@
+'use strict';
+// Read-only. Sample the application and all three independent loot asset groups.
+const assert = require('node:assert/strict');
+const sha = data=>require('node:crypto').createHash('sha256').update(data).digest('hex');
+const samples = {
+  "/assets/loot-art/v1/608210.png": "406243a241752d7c34f50564ebb090149071803f05aeebd6d280174e5ce60ff7",
+  "/assets/loot-art/v1/8039535.png": "1c40a8acf4ced5707ce0e901103f606d76b6dd9651bcd3fc5d138da10a70d5ca",
+  "/assets/loot-art/v1/8280898.png": "d0d5e3a75841faed56dfe9b753b8c7b774fc219a458c2bafbf6fab7f84cf0e17",
+  "/assets/loot-currency/v1/280562.png": "ed2265dda0c27161e6d3f8bc7809ac1ed12d5fbb7f6bb7136ee7d6f8649fdcb1",
+  "/assets/loot-currency/v1/3418.png": "e4a158c47abee96792f8d2d73fcc7c4158bab84c17a2c15d3af8c812081dbb70",
+  "/assets/loot-currency/v1/3442.png": "8f0c22d2a45db2cf737842e2cae95b834f20f3a1cea5f9d9e711bd5115bc2fce",
+  "/assets/loot-currency/v1/3443.png": "9f0b1ea87a9ca70e56a466e60f0080720f20bd10ca965e26fe986c64fdb54dae",
+  "/assets/loot-currency/v1/3444.png": "7de4f2f56b5ee3972bab14181ec9e7b998b85aaf2eb1d0e941c09c3303d206d4",
+  "/assets/loot-currency/v1/3445.png": "2b2e950425ae02f25c81a99b19230275dc92696b41469e3a9fb515076bb56d7e",
+  "/assets/loot-currency/v1/3446.png": "0d2d32f98edc262c72e58720dd30a0db95b96fb8833bdaa416ac2561d31d5a45",
+  "/assets/loot-currency/v1/gold.png": "8124e075bcfc524226c23c6fbd7c032baa104b5a971b06307c01de5d57eb6209",
+  "/loot-appearance/appearance.json": "71c14454945537a423a3d5738b8e9c4c7c676373ba553476569dc7754e67dd5c",
+  "/loot-appearance/gear.json": "c401d4fb48433f77a8f907292cb1baa253edf888819f8387380aff093cae3d0b",
+  "/loot-appearance/mannequin/1-0.json": "9b5eac7a13523bfbfa23a84a0ded6d1c058971f8e686a403ddf1555a60d2c5a3",
+  "/loot-appearance/models/1304329.glb": "7f23e51b0bd52916318659f60de864cdcceab63f5473d8e27b484a0aa244ab1a",
+  "/loot-appearance/wardrobe/assets/a-000000670eaa523a5bee19a776263159884ab25fbc14c581e59a0822f52dd0ff.glb": "000000670eaa523a5bee19a776263159884ab25fbc14c581e59a0822f52dd0ff",
+  "/loot-appearance/wardrobe/assets/custom/35-1.glb": "f9d78036a59f8d05fb035d6b477cb0d2002cc9e622ab805d432eb25f6a5fccd9",
+  "/loot-appearance/wardrobe/effects/index.json": "f30c86cb123beed49dc47903b6cce768aacb0d607aab6a752d8fd1baf4bffbd2",
+  "/loot-appearance/wardrobe/index.json": "5d784286dd439018ea5c5b4c1fe39287cb4a22cd9f4c0512e686afee994b8396",
+  "/loot-appearance/wardrobe/motion/1-0.bin": "b2f788752228e79e6d6212eef151c0b7a61c17822311bf43f6c4a09740839afc"
+};
+async function get(path) {
+  const r=await fetch('https://wow.ddctl.com'+path,{redirect:'error',signal:AbortSignal.timeout(35000)});
+  assert.equal(r.status,200,path+' '+r.status);
+  const bytes=Buffer.from(await r.arrayBuffer());
+  if(samples[path])assert.equal(sha(bytes),samples[path],path);
+  return bytes;
+}
+async function verify(){
+  const paths=Object.keys(samples);
+  const worker=async()=>{while(paths.length)await get(paths.shift());};
+  await Promise.all([worker(),worker(),worker()]);
+  console.log('掉落配图、八种货币、试衣间索引、动作和模型校验通过');
+  if(process.argv.includes('--media-only'))return;
+  const html=(await get('/')).toString();
+  for(const file of ['js/lootUpgrades.js','js/lootUpgradeStats.js','js/lootUpgradeEffects.js','js/lootRewards.js',
+    'js/lootExplorer.js','css/loot-explorer.css','/loot-appearance/appearance.js','/loot-appearance/appearance.css']){
+    assert.ok(html.includes('"'+file+'?v='),file);
+    assert.ok((await get('/'+file.replace(/^\//,''))).length>300,file);
+  }
+  assert.match((await get('/loot-appearance/appearance.html')).toString(),/appearance\.viewer\.js/);
+  assert.match((await get('/loot-appearance/wardrobe/looks.js')).toString(),/wb\.loot\.wardrobe\.v1/);
+  assert.match((await get('/loot-appearance/wardrobe/game.js')).toString(),/13,15,17,21,26/);
+  console.log('正式主壳和试穿脚本已接通');
+}
+verify().catch(e=>{console.error(e);process.exitCode=1;});

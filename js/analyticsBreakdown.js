@@ -1,5 +1,21 @@
 // 全站访问统计与本地交互稿共用的只读排行和来源明细。
 const ANX_EVENT_LABEL = {
+  lootdrop_search:'掉落搜索有结果', lootdrop_empty:'掉落搜索无结果',
+  lootdrop_season:'切换掉落赛季', lootdrop_source:'切换掉落来源',
+  lootdrop_instance:'选择掉落副本', lootdrop_filter:'筛选掉落装备',
+  lootdrop_sets:'查看套装一览', lootdrop_detail:'查看掉落装备详情',
+  lootdrop_copy:'复制掉落物品编号', lootdrop_difficulty:'切换团本难度',
+  lootdrop_level:'切换地下城难度或钥石层数', lootdrop_reward:'切换团本或地下城奖励档位',
+  lootdrop_appearance:'点击掉落详情中的查看外观',
+  lootdrop_upgrade_open:'展开装备升级明细', lootdrop_upgrade_rank:'调整升级测算的当前等级',
+  lootdrop_upgrade_target:'调整升级测算的目标等级',
+  lootdrop_model:'掉落详情加载 3D 外观', lootdrop_model_color:'切换掉落外观配色',
+  lootdrop_try_on:'掉落试衣间试穿', lootdrop_body:'掉落试衣间切换种族或体型',
+  lootdrop_look_save:'掉落试衣间保存搭配', lootdrop_look_share:'掉落试衣间复制搭配链接或代码',
+  lootdrop_look_receive:'掉落试衣间应用分享', lootdrop_look_import:'掉落试衣间手动导入',
+  lootdrop_slot_search:'掉落试衣间按部位搜索', lootdrop_slot_empty:'掉落试衣间搜索无结果',
+  lootdrop_slot_pick:'掉落试衣间更换装备', lootdrop_model_fail:'掉落详情模型加载失败',
+  lootdrop_try_fail:'掉落试衣间试穿失败',
   collection_entry:'点击首页幻化图鉴入口', collection_scope:'切换幻化图鉴栏目',
   collection_filter:'筛选幻化部位', collection_search:'图鉴搜索有结果',
   collection_empty:'图鉴搜索无结果', collection_item:'选择幻化装备',
@@ -210,13 +226,14 @@ function anxBreakdownPanelsHtml(d, state) {
         <div class="anx-panel-title">事件 TOP</div>
         ${anxTableHtml(['事件', '次数'], events)}
         <p class="anx-count-note">应用出战名单和应用字体的成功次数从本版上线后开始记录。</p>
-      </div>${anxBannerPanelHtml(d.banners)}${anxShopPanelHtml(d, state.applied?.page)}${anxCollectionPanelHtml(d, state.applied?.page)}`;
+      </div>${anxBannerPanelHtml(d.banners)}${anxShopPanelHtml(d, state.applied?.page)}${anxCollectionPanelHtml(d, state.applied?.page)}
+      ${anxLootdropPanelHtml(d, state.applied?.page)}`;
 }
 
-function anxActivityPanelHtml(d, page, {key, title, summary, entry, actions, note}) {
+function anxActivityPanelHtml(d, page, {key, title, summary, context, entry, actions, note}) {
   // 只展示已查询的页面范围。筛掉的另一端并不代表零次。
   const both = page === 'all' || page === 'index';
-  const home = both || page === 'index:home';
+  const home = !!entry && (both || page === 'index:home');
   const inside = both || page === key;
   if (!home && !inside) return '';
   const counts = new Map((d.events || []).map(row => [row.event, row.cnt]));
@@ -228,12 +245,41 @@ function anxActivityPanelHtml(d, page, {key, title, summary, entry, actions, not
     : `${summary} <strong>${count(views ? views.pv : 0)} PV</strong> · <strong>${count(views ? views.uv : 0)} UV</strong>`;
   return `<section class="card anx-panel" aria-label="${title}统计" tabindex="0">
     <h3 class="anx-panel-title">${title}统计</h3>
-    <p class="anx-invite-line">${traffic}</p>
-    ${Array.isArray(d.events) ? '<dl class="anx-shop-counts" aria-label="操作次数">'+Object.entries(visible).map(([event,label]) =>
+    <p class="anx-invite-line">${context || traffic}</p>
+    ${Array.isArray(d.events) ? '<dl class="anx-shop-counts' + (key === 'index:lootdrop' ? ' anx-loot-counts' : '') + '" aria-label="操作次数">'+Object.entries(visible).map(([event,label]) =>
       `<div><dt title="${ANX_EVENT_LABEL[event]}">${label}</dt><dd>${count(counts.has(event) ? counts.get(event) : 0)}</dd></div>`).join('')+'</dl>'
       : '<p class="anx-count-note">'+title+'操作次数暂不可用。</p>'}
     <p class="anx-count-note">${inside ? note(home) : '选择“全部”或“主站”可同时查看'+title+'内的访问和操作。'}</p>
   </section>`;
+}
+
+function anxLootdropPanelHtml(d, page) {
+  return anxActivityPanelHtml(d, page, {
+    key:'index:lootdrop', title:'副本掉落', summary:'打开副本掉落',
+    actions:{
+      lootdrop_search:'搜索有结果', lootdrop_empty:'搜索无结果',
+      lootdrop_detail:'查看装备详情', lootdrop_copy:'复制物品编号',
+      lootdrop_difficulty:'切换团本难度', lootdrop_level:'切换地下城档位',
+      lootdrop_reward:'切换奖励档位', lootdrop_sets:'查看套装一览',
+      lootdrop_season:'切换赛季', lootdrop_source:'切换来源',
+      lootdrop_instance:'选择副本', lootdrop_filter:'筛选装备',
+      lootdrop_appearance:'前往图鉴', lootdrop_upgrade_open:'展开升级明细',
+      lootdrop_upgrade_rank:'调整当前等级', lootdrop_upgrade_target:'调整目标等级'
+    },
+    note:()=>'操作仅统计新版。「前往图鉴」按点击计，不增加本页浏览量。'
+  }) + anxActivityPanelHtml(d, page, {
+    key:'index:lootdrop', title:'掉落试穿', context:'仅统计副本掉落详情内的 3D 预览和试衣间操作。',
+    actions:{
+      lootdrop_model:'加载 3D', lootdrop_model_color:'切换配色',
+      lootdrop_try_on:'角色试穿', lootdrop_body:'切换种族或体型',
+      lootdrop_slot_search:'按部位搜索', lootdrop_slot_empty:'搜索无结果',
+      lootdrop_slot_pick:'更换装备', lootdrop_look_save:'保存搭配',
+      lootdrop_look_share:'复制分享', lootdrop_look_receive:'应用分享',
+      lootdrop_look_import:'手动导入', lootdrop_model_fail:'模型加载失败',
+      lootdrop_try_fail:'试穿失败'
+    },
+    note:()=>'操作按次，失败单列。复制成功不代表已发送。'
+  });
 }
 
 function anxShopPanelHtml(d, page) {

@@ -40,7 +40,8 @@ const releaseCollection = { version: 'v3.12.0', date: '2026-12-19' };
 const releaseDec19Fixes = { version: 'v3.12.1', date: '2026-12-19' };
 const releaseLootReview = { version: 'v3.12.2', date: '2026-12-19' };
 const releaseBlueRecovery = { version: 'v3.12.3', date: '2026-12-20' };
-const APP_VERSION = releaseBlueRecovery.version;
+const releaseLootUpgrades = { version: 'v3.14.0', date: '2026-12-20' };
+const APP_VERSION = releaseLootUpgrades.version;
 
 let appData = {
   members: [],
@@ -2515,6 +2516,7 @@ function updatePageHeading(activePage, title) {
 }
 
 function switchPage(pageName, routeHash) {
+  if (pageName !== 'lootdrop' && document.getElementById('page-lootdrop')?.classList.contains('active')) window.DPLootDrop?.leave?.();
   if (pageName === 'site-admin' && !window.MasterData?.isSuperadmin()) pageName = 'home';
   if (pageName !== 'site-admin' && document.getElementById('page-site-admin').classList.contains('active')) window.PortalAdmin?.unmount();
   if (pageName === 'resources' && !window.ResourceAdmin?.canView()) pageName = 'home';
@@ -3040,6 +3042,7 @@ function isModalFormDirty(modalId) {
 
 // 各弹窗"有未保存内容"判定；未登记的弹窗遮罩点击/ESC 直接关闭（维持现状）
 const modalDirtyChecks = {
+  'dpx-sheet': () => false, // 只读掉落详情，选档即时生效
   portalCampaignModal: () => !!window.PortalAdmin?.isDirty(),
   resourceEditorModal: () => !!window.ResourceAdmin?.isDirty(),
   guildRolesModal: () => GuildRoles.dirty(),
@@ -9247,6 +9250,26 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  ...(window.WBLootUpgrades ? [
+    {id:'req237-bonus',...releaseLootUpgrades,type:'feature',typeLabel:'新增功能',title:'对比团本首领掉落、R 币和宝库',summary:'英雄团本额外投掷和宝库按神话 1/6 起算。选择晋升目标，可查看用完毒液石后的装等、属性和特效。',details:[]},
+    {id:'req237-delta',...releaseLootUpgrades,type:'improve',typeLabel:'功能优化',title:'看清升级带来的收益和代价',summary:'展开升级明细，对比当前与目标的主副属性、耐力和特效数值。毒咒增加的扣减也会标明。',details:[]},
+    {id:'req237-fx',...releaseLootUpgrades,type:'fix',typeLabel:'修复BUG',title:'切换目标时同步更新装备特效',summary:'保留原难度的触发条件和持续时间。无法核实的数值只提供原档参考。',details:[]},
+    {id:'req237-currency',...releaseLootUpgrades,type:'refactor',typeLabel:'模块调整',title:'按用途区分额外投掷和升级消耗',summary:'晦暗虚空核心单列，五种纹章、金币、晋升毒液石显示对应图标和数量。',details:[]},
+    {id:'req237-cost',...releaseLootUpgrades,type:'feature',typeLabel:'新增功能',title:'查看装备升满需要多少纹章和金币',summary:'至暗之夜第 2 赛季的掉落详情新增升级明细。可按已有等级和目标等级查看逐级装等与基础费用。',details:[]},
+    {id:'req237-limit',...releaseLootUpgrades,type:'improve',typeLabel:'功能优化',title:'在装备清单直接看装等上限',summary:'可晋升的装备在详情单列 10 枚晋升毒液石的效果。固定 344 的装备直接标明上限。',details:[]},
+    {id:'req237-track',...releaseLootUpgrades,type:'fix',typeLabel:'修复BUG',title:'区分相同装等的不同升级路线',summary:'按难度、钥石层数和奖励来源核对档位。尾王兑换物单列兑换后估算，避免误算为固定 344。',details:[]},
+    {id:'req237-dungeon',...releaseLootUpgrades,type:'refactor',typeLabel:'模块调整',title:'地下城可切换到英雄难度',summary:'英雄难度与史诗 0 读取冒险指南。选择钥石层数后，可在通关和宝库之间切换。',details:[]}
+  ] : []),
+  ...(window.LootAppearance ? [
+    {id:'req228-loot-view',...releaseLootUpgrades,type:'feature',typeLabel:'新增功能',title:'在团本掉落里看 3D、试穿装备',summary:'当季三个团本的 77 件装备支持查看外观和角色试穿。可按部位搜索名称或物品编号，保存和分享搭配。',details:[]},
+    {id:'req228-loot-color',...releaseLootUpgrades,type:'improve',typeLabel:'功能优化',title:'外观跟随团本难度',summary:'展开 3D 后可以单独比较配色，右侧属性保留原难度。只有一种配色的装备标为基础外观。',details:[]},
+    {id:'req228-loot-slots',...releaseLootUpgrades,type:'fix',typeLabel:'修复BUG',title:'区分同款斧头的主副手限制',summary:'阿曼穆索仅限主手，强血者的仪式切肉斧也可放入副手。机械侏儒不能展示的手套、护腕和鞋靴会标灰并说明。',details:[]},
+    {id:'req228-loot-looks',...releaseLootUpgrades,type:'refactor',typeLabel:'模块调整',title:'副本试穿的搭配单独保存',summary:'同一浏览器和站点内，可从商栈或幻化图鉴检查并导入搭配。重新保存不会覆盖原记录。',details:[]}
+  ] : []),
+  {id:'bug160-rewards',...releaseLootUpgrades,type:'feature',typeLabel:'新增功能',title:'按难度和钥石层数查装备',summary:'切换团本难度，或分别查看地下城手册、通关奖励和宏伟宝库。推算属性与手册实测分开标注。',details:[]},
+  {id:'bug160-query',...releaseLootUpgrades,type:'improve',typeLabel:'功能优化',title:'按物品编号、名称或首领搜索掉落',summary:'在列表旁查看装备详情，复制物品编号，比较属性高低和装等差值。返回列表保留筛选。',details:[]},
+  {id:'bug160-bars',...releaseLootUpgrades,type:'fix',typeLabel:'修复BUG',title:'对齐同值属性条，显示固定插槽',summary:'同一件装备的副属性从同一位置起算。只有一项最高时才标星，缺少数值时保留属性名称。',details:[]},
+  {id:'bug160-sets',...releaseLootUpgrades,type:'refactor',typeLabel:'模块调整',title:'套装一览移至掉落页顶部',summary:'可直接切到本赛季套装，按职业、专精和职责查看。返回副本列表后可继续之前的查询。',details:[]},
   {id:'bug166-podcast',...releaseBlueRecovery,type:'feature',typeLabel:'新增功能',title:'蓝帖保留官方播客链接',summary:'原帖只有视频时，可从中英文节目标题打开原视频。',details:[]},
   {id:'bug166-older',...releaseBlueRecovery,type:'improve',typeLabel:'功能优化',title:'补查长帖中的官方回复',summary:'按译稿对应的官方楼层复查，不再局限于最近主题和首尾楼层。',details:[]},
   {id:'bug166-publish',...releaseBlueRecovery,type:'fix',typeLabel:'修复BUG',title:'修复部分旧蓝帖有译稿却未显示的问题',summary:'核实原文修订与服别后补收遗漏的官方回复，保留原有文章地址和讨论。',details:[]},

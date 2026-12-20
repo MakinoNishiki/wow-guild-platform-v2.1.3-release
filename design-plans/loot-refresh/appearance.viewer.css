@@ -1,0 +1,16 @@
+html,body { width:100%; height:100%; min-width:0; margin:0; overflow:hidden; background:transparent }
+[hidden] { display:none !important }
+#ap-host { position:absolute; inset:0; background:radial-gradient(ellipse at center,#324a62,#15202d) }
+#ap-host canvas { display:block; width:100%; height:100%; touch-action:none }
+#ap-tools { position:absolute; top:8px; right:8px; display:flex; gap:5px }
+#ap-tools button,#ap-retry {
+  color:var(--text-primary); border:1px solid #536274; border-radius:5px; min-width:29px; height:29px;
+  padding:0 7px; font-size:12px; background:#101822e6; cursor:pointer;
+}
+#ap-tools button:hover,#ap-retry:hover { color:var(--gold); border-color:var(--gold) }
+#ap-tools button:active,#ap-retry:active { background:#393527 }
+#ap-status,#ap-retry { position:absolute; top:47%; left:50%; transform:translate(-50%,-50%); font-size:13px; white-space:nowrap }
+#ap-retry { top:calc(47% + 34px) }
+#ap-hint { position:absolute; bottom:8px; left:8px; color:#d5e2ed; background:#0e1722da; font-size:12px; border-radius:4px; padding:2px 6px; pointer-events:none }
+.ap-legacy { margin-bottom:10px; font-size:13px }
+.ap-legacy summary { color:var(--gold); cursor:pointer }

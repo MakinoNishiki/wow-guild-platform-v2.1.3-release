@@ -1,0 +1,30 @@
+# WB_LOOT_APPEARANCE D1. Assets only. JSON must always match the approved loadout.
+@wb_loot_transfer {
+    method GET
+    path_regexp wb_loot_transfer ^/loot-appearance/.*[.](json|js|css|html|glb)$
+    not header Range *
+}
+encode @wb_loot_transfer gzip {
+    match {
+        status 200
+    }
+}
+@wb_loot_appearance {
+    method GET HEAD
+    path_regexp wb_loot_appearance ^/loot-appearance/((appearance|gear|mannequin/[0-9]+-[01])[.]json|models/[0-9]+([.](glb|jpg)|-(lit|plain)[.]jpg|-motion[.]webp)|wardrobe/((effects/)?index[.]json|motion/[0-9]+-[01][.]bin|assets/(([0-9]+-[01](-[0-9]+)?|a-[a-f0-9]{64})[.]glb|(custom/|effects/)?t-[0-9]+[.]webp|custom/[0-9]+-[01][.](json|glb)|effects/[0-9]+-[0-9]+[.]json)))$
+}
+handle @wb_loot_appearance {
+    uri strip_prefix /loot-appearance
+    root * /srv/wowbutler-resources/loot-appearance-71586-d1/public
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+    @wb_loot_media not path *.json
+    header @wb_loot_media Cache-Control "public, max-age=300, must-revalidate"
+    @wb_loot_json path *.json
+    header @wb_loot_json Cache-Control "no-store"
+    @wb_loot_glb path *.glb
+    header @wb_loot_glb Content-Type model/gltf-binary
+    file_server
+}

@@ -88,6 +88,7 @@
     if (m) return "index:" + (m[1] === "plan" ? "decor-plan" : m[1]);
     m = h.match(/^#\/team\/([a-z-]+)$/);
     if (m) return "index:" + m[1];
+    if (h === "#/lootdrop") return "index:lootdrop";
     if (h === "#/home") return "index:home";
     if (h === "#/team" || h === "#/team/") return "index:team-guide";
     return "index:home";
@@ -182,10 +183,15 @@
 
   function boot() {
     wrapSwitchPage();
+    var p = derivePage();
+    // 直达副本掉落时，云端初始化有时早于采集脚本。只补已经切入、包装器未捕获的首条浏览。
+    if (!currentPage && p === "index:lootdrop" &&
+        document.getElementById?.("page-lootdrop")?.classList?.contains("active")) {
+      reportPageView(p);
+    }
     // 任务书 #59 WP3（同上授权勘定）：index 壳不发 boot 缺省 PV——WP1 起落地必经 iaApplyRoute→switchPage，
     // 由包装器按实际落地页签上报（#/home 首条即 index:home，不再虚报 index:dashboard）；
     // decor/data 壳（含 WP3 重定向壳）无 switchPage，维持 boot 自动 PV（旧口径 decor/data 不断）
-    var p = derivePage();
     var entry = document.getElementById?.('homeCollectionLink');
     if (entry) entry.addEventListener('click', function (e) {
       if (!e.defaultPrevented && entry.getAttribute('href') === '/collection/' &&
@@ -204,10 +210,16 @@
   window.WBTrack = {
     event: function (name, props) {
       try {
-        if (document.prerendering || preview || previewEvent(currentPage || derivePage(), name, props)) return;
+        var page = currentPage || derivePage();
+        if (document.prerendering || preview || previewEvent(page, name, props)) return;
+        // 与接收端一致。先识别预览标记，再丢弃掉落和升级测算的全部参数。
+        if (/^lootdrop_/.test(name)) {
+          if (page !== "index:lootdrop") return;
+          props = {};
+        }
         send({
           event: name,
-          page: currentPage || derivePage(),
+          page: page,
           uid: window.__wbUid || null,
           vid: getVid(),
           ref_dom: getRefDom(),

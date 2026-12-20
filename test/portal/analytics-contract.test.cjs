@@ -17,4 +17,10 @@ test('发布前检查覆盖登记、上报、接收及中文展示，任何一�
   for(const changed of ['docs/开发规范.md','server.js','js/analyticsBreakdown.js','design-plans/req229-dressing-room/looks.js']){
     assert.throws(()=>verify(file=>file===changed ? read(file).replaceAll('shop_share','unregistered_share') : read(file)));
   }
+  assert.throws(()=>verify(file=>file==='design-plans/loot-refresh/appearance.js'
+    ? read(file).replaceAll('look_share','unknown_share') : read(file)));
+  for(const action of ['upgrade_open','upgrade_rank','upgrade_target']){
+    assert.throws(()=>verify(file=>file==='js/lootExplorer.js'
+      ? read(file).replaceAll(action,'unregistered_'+action) : read(file)));
+  }
 });

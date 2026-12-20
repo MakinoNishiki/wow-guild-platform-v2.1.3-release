@@ -4740,6 +4740,11 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 .anx-invite-line strong { color:var(--text-primary); margin-inline-end:6px; }
 .anx-shop-counts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; font-size:12px; margin:0; }
 .anx-shop-counts > div { display:flex; justify-content:space-between; gap:6px; padding:5px 0; line-height:18px; border-bottom:1px solid var(--border-color); }
+@media (min-width:421px) {
+  .anx-loot-counts > div { padding-block:4px; }
+  /* 升级测算接入后，掉落查询有八行。保留 320px 等高卡片和底部说明。 */
+  .anx-loot-counts:has(> :nth-child(15)) > div { padding-block:2px 3px; }
+}
 .anx-shop-counts dt { color:var(--text-secondary); }
 .anx-shop-counts dd { margin:0; font-variant-numeric:tabular-nums; font-weight:600; }
 .anx-shop-counts + .anx-count-note { margin:8px 0 0; }

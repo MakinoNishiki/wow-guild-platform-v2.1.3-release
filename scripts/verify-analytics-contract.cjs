@@ -23,13 +23,22 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
   // Scan literal names in the public clients. Dynamic names still need scenario tests.
   const clients = ['js/app.js','js/auth-email/view.js','js/blueNews.js','js/decorData.js',
     'js/personAttendance.js','js/portalHome.js','js/tradingPostHome.js','js/raidReview.js','js/homeCalendar.js','js/wowToken.js',
-    'js/track.js','font-manager/font-install-panel.js','design-plans/req219-tactics/roster-import.js',
+    'js/track.js','js/lootExplorer.js','font-manager/font-install-panel.js','design-plans/req219-tactics/roster-import.js',
     'design-plans/req228-collection/analytics.js',
     'design-plans/req231-trading-post/shop.js','design-plans/req229-dressing-room/room.js',
     'design-plans/req229-dressing-room/looks.js'];
   const sent = new Set();
   for(const file of clients) {
     const src=read(file);
+    if (file==='js/lootExplorer.js') {
+      // 试衣间和外观子页复用商栈控件，只有经父页面映射的动作进入掉落统计。
+      assert.match(src,/LootAppearance\??\.mount\([^;]*,\s*track\s*\)/,'掉落试穿须传入掉落页统计入口');
+      const events=read('design-plans/loot-refresh/appearance.js').match(/const\s+events\s*=\s*\{([^}]+)\}/);
+      assert.ok(events,'缺少掉落试穿动作映射');
+      for(const [,action] of events[1].matchAll(/:\s*['"]([a-z][a-z0-9_]*)['"]/g)) {
+        sent.add('lootdrop_'+action);
+      }
+    }
     for(const [,kind,event] of src.matchAll(/(WBTrack\??\.event\(|\btrack\(|\bevent:)\s*['"]([a-z][a-z0-9_]*)['"]\s*(?=[,)}])/g)) {
       if (kind==='track(' && file==='js/blueNews.js') continue; // action in blue_news_interaction
       const prefix = kind==='track(' && src.match(/WBTrack\??\.event\(['"](\w+)['"]\s*\+/);

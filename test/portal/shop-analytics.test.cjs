@@ -12,6 +12,23 @@ const root = path.resolve(__dirname, '../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const admin = crypto.randomUUID();
 const home = 'index:home', shop = 'index:trading-post';
+const lootdrop = 'index:lootdrop';
+const lootLabels = {
+  lootdrop_search:'搜索有结果', lootdrop_empty:'搜索无结果',
+  lootdrop_detail:'查看装备详情', lootdrop_copy:'复制物品编号',
+  lootdrop_difficulty:'切换团本难度', lootdrop_level:'切换地下城档位',
+  lootdrop_reward:'切换奖励档位', lootdrop_sets:'查看套装一览',
+  lootdrop_season:'切换赛季', lootdrop_source:'切换来源',
+  lootdrop_instance:'选择副本', lootdrop_filter:'筛选装备', lootdrop_appearance:'前往图鉴',
+  lootdrop_upgrade_open:'展开升级明细', lootdrop_upgrade_rank:'调整当前等级', lootdrop_upgrade_target:'调整目标等级'
+};
+const fittingLabels = {
+  lootdrop_model:'加载 3D', lootdrop_model_color:'切换配色',
+  lootdrop_try_on:'角色试穿', lootdrop_body:'切换种族或体型',
+  lootdrop_slot_search:'按部位搜索', lootdrop_slot_empty:'搜索无结果', lootdrop_slot_pick:'更换装备',
+  lootdrop_look_save:'保存搭配', lootdrop_look_share:'复制分享', lootdrop_look_receive:'应用分享',
+  lootdrop_look_import:'手动导入', lootdrop_model_fail:'模型加载失败', lootdrop_try_fail:'试穿失败'
+};
 const actions = ['shop_month','shop_detail','shop_model','shop_demo','shop_try','shop_body','shop_save','shop_share','shop_receive','shop_import'];
 const calendar = ['calendar_open','calendar_month'];
 const tokenPanelEvents = [
@@ -183,7 +200,73 @@ test('幻化图鉴只收对应页面的登记事件，丢弃搜索词、搭配�
   assert.deepEqual(await collect(valid.map(row=>({...row,page:row.page===home?page:home}))),[]);
 });
 
-test('商栈、活动日历、时光徽章和幻化图鉴经 SQL 33、70、69、74 到网站管理，兼容本人筛选和超管、预览排除',
+test('副本掉落只收主站对应页面的动作，不存搜索词、筛选、装备或角色信息',async()=>{
+  const props = {query:'discard-me',item:268265,level:8,character:'discard-me',look:'WB1.private',
+    rank:4,target:5,cost:15,balance:50};
+  const valid = Object.keys({...lootLabels,...fittingLabels}).map(event=>({page:lootdrop,event,props:{}}));
+  const rows = await collect(valid.map(v=>({...v,props})));
+  assert.deepEqual(rows.map(({event,page,props})=>({event,page,props})),valid);
+  for(const page of [home,'data','index:collection',shop]){
+    assert.deepEqual(await collect(valid.map(v=>({...v,page}))),[]);
+  }
+  assert.deepEqual(await collect([
+    ...valid.map(v=>({...v,props:{preview:true}})),
+    {page:lootdrop,event:'lootdrop_unknown'}, {...valid[0],props:{query:'x'.repeat(2048)}}
+  ]),[]);
+});
+
+async function checkLootdrop(t,{browser,page,db,replay,query,top},fitting=false) {
+  // 两个预览均只读本机，试穿含一次打开分享的独立页面浏览。
+  const {WB_LOOT_PORT,WB_LOOT_D1_PORT}=process.env;
+  const port = fitting ? WB_LOOT_D1_PORT : WB_LOOT_PORT;
+  const labels = fitting ? fittingLabels : lootLabels;
+  const title = fitting ? '掉落试穿' : '副本掉落';
+  const other = fitting ? '副本掉落' : '掉落试穿';
+  const capture = fitting ? require('./lootdrop-try-clicks.cjs') : require('./lootdrop-clicks.cjs');
+  const clicks = port ? await capture(browser,port) :
+    ['page_view',...Object.keys(labels),...(fitting?['page_view','lootdrop_try_on']:['lootdrop_detail'])]
+      .map(event=>({event,page:lootdrop,vid:'reader',props:{}}));
+  const allowed = fitting ? {...lootLabels,...fittingLabels} : lootLabels;
+  assert.ok(clicks.every(r=>r.page===lootdrop && (r.event==='page_view'||Object.hasOwn(allowed,r.event))));
+  assert.ok(clicks.every(r=>r.vid && !Object.keys(r.props).length));
+  const pv = fitting ? 2 : 1;
+  assert.equal(clicks.filter(r=>r.event==='page_view').length,pv,'查询、切档、详情及试穿不可重复计浏览');
+  await replay(clicks);
+  const stored = await db.query('SELECT event,page,props FROM analytics_events ORDER BY id');
+  assert.deepEqual(stored.rows,clicks.map(({event,page,props})=>({event,page,props})));
+  const info=page.getByRole('region',{name:title+'统计'});
+  const companion=page.getByRole('region',{name:other+'统计'});
+  for(const filter of ['all','index',lootdrop]){
+    await query(filter);
+    assert.match(await (fitting?companion:info).innerText(),new RegExp(pv+' PV.*1 UV'));
+    assert.doesNotMatch(await (fitting?info:companion).innerText(),/PV|UV/);
+    if(!fitting) assert.ok((await companion.locator('dd').allTextContents()).every(n=>n==='0'));
+    const values=new Map(await info.locator('dl > div').evaluateAll(nodes=>nodes.map(n=>[n.querySelector('dt').textContent,n.querySelector('dd').textContent])));
+    assert.equal(values.size,Object.keys(labels).length);
+    for(const [event,label] of Object.entries(labels)){
+      const total=clicks.filter(r=>r.event===event).length;
+      assert.ok(total>0,'缺少操作 '+event);
+      assert.equal(values.get(label),String(total),label);
+      const row=top.locator('tr:has(span[title="'+event+'"])');
+      assert.equal(await row.locator('td').last().innerText(),String(total),event);
+    }
+  }
+  for(const width of [1366,1920,390]){
+    await page.setViewportSize({width,height:900});
+    assert.ok(await info.evaluate(el=>el.clientWidth>0 && el.scrollWidth<=el.clientWidth && (innerWidth<420||el.scrollHeight<=el.clientHeight)),width+'px');
+  }
+  await page.setViewportSize({width:1440,height:900});
+  const screenshot = fitting ? process.env.WB_LOOT_D1_SCREEN : process.env.WB_LOOT_SCREEN;
+  if (screenshot) await info.screenshot({path:screenshot});
+  for (const filter of [home,shop,'data','index:collection']){
+    await query(filter);
+    assert.equal(await info.count(),0);
+  }
+  const count = clicks.filter(r=>Object.hasOwn(labels,r.event)).length;
+  t.diagnostic(title+' '+(port?'浏览器记录':'合成请求')+'，'+Object.keys(labels).length+' 类操作共 '+count+' 次，'+pv+' PV、1 UV，接收、写入、页面筛选、统计面板及事件榜一致');
+}
+
+test('商栈、活动日历、时光徽章、幻化图鉴和副本掉落经 SQL 33、70、69、74 到网站管理，兼容本人筛选和超管、预览排除',
   {skip:!process.env.WB_PGLITE_PATH && '设置 WB_PGLITE_PATH 运行内存数据库和浏览器验证'},async t=>{
   const {PGlite} = require(process.env.WB_PGLITE_PATH);
   const db = new PGlite();
@@ -211,7 +294,7 @@ test('商栈、活动日历、时光徽章和幻化图鉴经 SQL 33、70、69、
   assert.equal((await api(summary,{})).status,401);
   assert.equal((await api(summary,{},'Bearer member')).status,403);
   const browser = await require('playwright').chromium.launch({channel:'chrome',headless:true,
-    args:process.env.WB_COLLECTION_PORT?['--enable-unsafe-swiftshader','--use-angle=swiftshader']:[]});
+    args:process.env.WB_COLLECTION_PORT||process.env.WB_LOOT_D1_PORT?['--enable-unsafe-swiftshader','--use-angle=swiftshader']:[]});
   t.after(()=>browser.close());
   const page = await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}});
   page.setDefaultTimeout(7000);
@@ -379,6 +462,8 @@ test('商栈、活动日历、时光徽章和幻化图鉴经 SQL 33、70、69、
   }
   // Upgrade in place, retaining the current filter state and the old RPC signature.
   await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
+  await checkLootdrop(t,{browser,page,db,replay,query,top});
+  await checkLootdrop(t,{browser,page,db,replay,query,top},true);
   await db.exec('TRUNCATE analytics_events');
   const second = crypto.randomUUID();
   await db.query(`INSERT INTO auth.users(id,created_at,email_confirmed_at,raw_app_meta_data)
