@@ -11,6 +11,14 @@
         break;
       case 'scope': window.WBTrack?.event('collection_scope'); break;
       case 'filter': window.WBTrack?.event('collection_filter'); break;
+      case 'season': window.WBTrack?.event('collection_season'); break;
+      case 'instance': window.WBTrack?.event('collection_instance'); break;
+      case 'page': window.WBTrack?.event('collection_page'); break;
+      case 'page_size': window.WBTrack?.event('collection_page_size'); break;
+      case 'library_drops': window.WBTrack?.event('library_drops'); break;
+      case 'library_sets': window.WBTrack?.event('library_sets'); break;
+      case 'library_shop': window.WBTrack?.event('library_shop'); break;
+      case 'home': window.WBTrack?.event('collection_home'); break;
       case 'search': window.WBTrack?.event('collection_search'); break;
       case 'empty': window.WBTrack?.event('collection_empty'); break;
       case 'item': window.WBTrack?.event('collection_item'); break;

@@ -77,7 +77,7 @@
     let instance = target?.instance_name || '';
     let selected = target ? source + '-' + target.id : '';
     let requestedTarget = target && link.get('target');
-    let rows = [], filtered = [], inSets = false;
+    let rows = [], filtered = [], inSets = !target && link.get('view') === 'sets';
     let collection;
     let searchTimer, previousSearch = '', savedTop = null, active = true;
     const icon = (url, label) => '<span class="icon">' +

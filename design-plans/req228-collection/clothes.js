@@ -3,6 +3,11 @@ import {fetchPreview} from './wardrobe/custom.js?v=20261216.240';
 
 // Same character and materials as the wardrobe, with a per-slot camera target.
 const frames={
+  '肩部':{center:.76,height:.74,angle:1.18},
+  '背部':{center:.51,height:1,angle:-1.45},
+  '腰部':{center:.445,height:.59,angle:1.44},
+  '脚部':{center:.18,height:.50,angle:1.22},
+  '腕部':{center:.5,height:.55,angle:1.08},
   '头部':{center:.86,height:.41,angle:1.33},
   '胸部':{center:.697,height:.44,angle:1.4},
   '手部':{center:.51,height:.52,angle:1.19},
@@ -30,7 +35,8 @@ export async function garment({host,itemId,metadata,signal,onError,capture=false
   const state={action:'stand',play:false,fx:true,time:0,light:'dusk',stow:false};
   const stop=new AbortController();
   signal.addEventListener('abort',()=>stop.abort(),{once:true});
-  const view=createFittingView(host,stop.signal,onError,state,frames[slot]);
+  const robe=slot==='胸部'&&body.equipment[itemId].shapes?.some(x=>x>1301&&x<1400);
+  const view=createFittingView(host,stop.signal,onError,state,robe?{center:.50,height:1.03,angle:1.36}:frames[slot]);
   try{
     const output=await view.dress(body,ids,null,[],effects.refs);
     signal.throwIfAborted();

@@ -31,7 +31,7 @@ async function checkLayouts(p){
         return {count,single,all,widths,restored:same(),uniform:new Set(base.map(row=>[row[0],row[1],row[4]].join())).size,
           fits:document.documentElement.scrollWidth<=innerWidth};
       });
-      assert.deepEqual(result,{count:18,single:true,all:true,widths:true,restored:true,uniform:1,fits:true},width+'px page '+page);
+      assert.deepEqual(result,{count:page===5?3:20,single:true,all:true,widths:true,restored:true,uniform:1,fits:true},width+'px page '+page);
     }
     await p.fill('#search','猫鼬');
     await p.fill('#search','');
@@ -106,9 +106,23 @@ async function check(browser){
   await p.click('#illusions button');
   await p.waitForSelector('.illusion');
   assert.equal(await tally('预览失败'),1);
-  assert.equal(await p.locator('.illusion').count(),90);
-  assert.equal(await p.locator('.fx-origins p').count(),91);
-  assert.equal(await p.locator('.fx-numbers tbody tr').count(),91);
+  assert.equal(await p.locator('.illusion').count(),83);
+  assert.equal(await p.locator('.fx-origins p').count(),84);
+  assert.equal(await p.locator('.fx-numbers tbody tr').count(),84);
+  for(const [channel,ids] of [['节日',[19,30,36,103]],['阵营声望',[21,28,65,68,69,72]],['盟约',[66,67,70,71]]]){
+    await p.selectOption('#fx-source',channel);
+    assert.deepEqual(await p.locator('.illusion').evaluateAll(nodes=>nodes.map(n=>+n.dataset.illusion)),ids);
+  }
+  await p.selectOption('#fx-source','');
+  for(const name of ['毒液','冰锋符文','大地生命','火舌','冰封','石化','风怒']){
+    await search(name);
+    assert.equal(await p.locator('.illusion strong').count(),0,name);
+  }
+  for(const [q,n] of [['冬幕节',2],['仲夏火焰节',2],['名望达到 36',4],['时空畸体',1],['荣耀印记',2],['被窃的礼物',2],['烈毒',1]]){
+    await search(q);
+    assert.equal(await p.locator('.illusion').count(),n,q);
+  }
+  await search('');
   assert.equal(await tally('查看幻象来源'),0);
   assert(await p.isHidden('#kind'));
   const icons=await p.locator('.illusion img').evaluateAll(async imgs=>{
@@ -117,7 +131,7 @@ async function check(browser){
     return imgs.map(i=>i.naturalWidth&&i.src);
   });
   assert(icons.every(Boolean));
-  assert.equal(new Set(icons).size,79);
+  assert.equal(new Set(icons).size,72);
   for(const q of ['煞能腐蚀','220765','250776','附魔 ID 8246']){
     await search(q);
     assert.equal(await p.locator('.illusion').count(),1);
@@ -139,7 +153,7 @@ async function check(browser){
   assert.equal(await p.innerText('.illusion strong'),'猫鼬');
   await search('没有这个幻象');
   await p.click('#clear');
-  assert.equal(await p.locator('.illusion').count(),90);
+  assert.equal(await p.locator('.illusion').count(),83);
   assert.equal(p.url(),url+'#/illusions');
   await p.reload();
   await p.waitForSelector('.illusion');
@@ -148,7 +162,7 @@ async function check(browser){
   assert.equal(await p.locator('.tile').count(),6);
   await p.close();
   assert.deepEqual(errors,[]);
-  console.log('OK retry, 90 illusions, 91 records, 79 icons, search, dual sources, deep link, 320–1366px');
+  console.log('OK retry, 83 illusions, 84 records, 72 icons, groups, search, dual sources, deep link, 320–1366px');
 }
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});

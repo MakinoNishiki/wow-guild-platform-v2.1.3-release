@@ -4,11 +4,11 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {Worker,isMainThread,parentPort}=require('node:worker_threads');
 if(!isMainThread){
   // Only this fixed set can be loaded. No client paths or IDs come from the request.
-  require('./illusion-input.cjs').loadIllusions().then(result=>parentPort.postMessage(JSON.stringify(result)));
+  require('./illusion-input.cjs').loadIllusions().then(result=>parentPort.postMessage(result));
   return;
 }
 let packRequest;
-function illusionPack(){
+async function illusionPack(id){
   if(!packRequest)packRequest=new Promise((resolve,reject)=>{
     const worker=new Worker(__filename);
     const timer=setTimeout(()=>{worker.terminate();reject(Error('Client read timeout'))},60000);
@@ -16,7 +16,8 @@ function illusionPack(){
     worker.once('error',reject);
     worker.once('exit',()=>{clearTimeout(timer);reject(Error('Client read stopped'))});
   }).catch(error=>{packRequest=null;throw error});
-  return packRequest;
+  const {index,chunks}=await packRequest;
+  return id===undefined?index:chunks[id];
 }
 const repo=path.resolve(__dirname,'../..');
 const build='12.1.7.71423';
@@ -27,7 +28,7 @@ const enhanced=require.main!==module||port!==55758;
 const base=process.env.REQ228_BASE||path.join(local,'req231-expansion','candidate-4inhfv');
 const files=new Map();
 for(const f of ['index.html','collection.css','collection.js','wardrobe-search.js','wardrobe-search.css','illusions.json',
-  'illusion-panel.js','illusion-panel.css','illusion-viewer.js']) {
+  'illusion-panel.js','illusion-panel.css','illusion-viewer.js','illusion-geometry.js','illusion-surface.js']) {
   files.set('/'+f,path.join(__dirname,f));
 }
 files.set('/',files.get('/index.html'));
@@ -140,24 +141,31 @@ if(require.main!==module){
   module.exports={resolve,catalog,effectsIndex,illusionPack};
   return;
 }
+const seasons=process.argv.includes('--seasons')?require('./seasons.cjs')(local,catalog):null;
 http.createServer((req,res)=>{
   if(!['GET','HEAD'].includes(req.method)||req.headers.host!=='127.0.0.1:'+port) return res.writeHead(404).end();
   const url=req.url.split('?')[0];
   const mime=types[path.extname(url||'')]||types['.html'];
   const headers={'Content-Type':mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
     'Content-Security-Policy':"default-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"};
-  if(enhanced&&url==='/illusion-preview.json'){
+  if(seasons?.(req,res,url,headers))return;
+  const effect=/^\/illusions\/fx-([1-9]\d{0,2})\.json$/.exec(url);
+  if(enhanced&&(url==='/illusion-preview.json'||effect)){
     if((req.headers.origin&&req.headers.origin!=='http://'+req.headers.host)||
       (req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return res.writeHead(403).end();
     headers['Cross-Origin-Resource-Policy']='same-origin';
-    illusionPack().then(body=>res.writeHead(200,headers).end(body)).catch(error=>{
+    illusionPack(effect?.[1]).then(body=>body?res.writeHead(200,headers).end(body):res.writeHead(404).end()).catch(error=>{
       console.error('Illusion preview:',error.message);
       res.writeHead(503,headers).end('{}');
     });
     return;
   }
-  if(url==='/catalog.json'||url==='/wardrobe/effects/index.json') {
-    try {const body=JSON.stringify(url==='/catalog.json'?catalog():effectsIndex());return res.writeHead(200,headers).end(body)}
+  if(url==='/catalog.json'||url==='/wardrobe/effects/index.json'||url==='/illusions.json') {
+    try {
+      const data=url==='/illusions.json'?require('./illusion-catalog.cjs').publicCatalog():
+        url==='/catalog.json'?catalog():effectsIndex();
+      return res.writeHead(200,headers).end(JSON.stringify(data));
+    }
     catch(e) {console.error(e.message);return res.writeHead(503).end()}
   }
   const file=resolve(url);

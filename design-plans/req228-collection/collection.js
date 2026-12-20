@@ -1,4 +1,4 @@
-import {mountIllusions,previewIds} from './illusion-panel.js?v=20261219.250';
+import {mountIllusions} from './illusion-panel.js?v=20261220.267';
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
 function el(tag,content,cls) {
@@ -14,6 +14,8 @@ const labels={open:'打开图鉴',scope:'切换图鉴',filter:'切换分类',sea
   illusion:'查看幻象来源',more:'展开试穿清单',
   illusion_ready:'幻象实装加载成功',illusion_switch:'切换武器幻象',illusion_compare:'对照附魔原貌',illusion_motion:'播放幻象缩略图',
   illusion_pause:'切换幻象播放',illusion_camera:'调整幻象视角',illusion_page:'幻象翻页',illusion_filter:'筛选幻象来源',
+  library_drops:'前往副本掉落',library_sets:'前往套装一览',library_shop:'前往历期商栈',
+  season:'切换外观赛季',instance:'按副本筛选外观',page:'装备翻页',page_size:'更改每页条数',home:'返回首页',
   item:'选择物品',dye:'切换难度',model:'装备模型加载成功',source:'展开来源',shop_try:'试穿成功',
   shop_body:'切换体型',shop_save:'保存搭配',shop_share:'复制分享',shop_import:'导入搭配',shop_receive:'打开分享',
   outfit:'查看搭配来源',light:'切换装备光效',motion:'播放动态卡片',retry:'重新加载成功',error:'预览失败'};
@@ -27,14 +29,17 @@ if($('#events'))for(const [key,label] of Object.entries(labels)){
   stats[key]=el('dd','0');
   $('#events').append(el('dt',label),stats[key]);
 }
+$('#collection-home').onclick=()=>count('home');
+for(const a of document.querySelectorAll('[data-library]'))a.onclick=()=>count('library_'+a.dataset.library);
 
 let data,item,current,scope='looks',mode='普通',controller,viewer;
 let lastModelKey;
 let reading=false,scrollYBefore=0,opening=false,lighting=true;
 const collapsedItems=new WeakSet();
-const variations=row=>row.variants.filter(v=>v.appearance&&v.source);
-const defaultLook=(row,difficulty)=>variations(row).find(v=>v.difficulty===difficulty);
-const icon=row=>'icons/'+row.icon+'.webp';
+const variations=row=>row.variants.filter(v=>v.source&&(v.appearance||row.expanded&&v.tryOn));
+const defaultLook=(row,difficulty)=>variations(row).find(v=>v.difficulty===difficulty)||variations(row)[0];
+const icon=row=>'icons/'+row.icon+(row.expanded?'.png':'.webp');
+const difficultyLabel=v=>v.difficulty==='基础'?'基础外观':v.difficulty+'难度';
 const poster=v=>
   'models/'+v.key+(lighting&&!v.cloth&&v.lit?'-lit':v.plain?'-plain':'')+'.jpg';
 const motionOK=matchMedia('(prefers-reduced-motion: no-preference)');
@@ -114,7 +119,7 @@ function matchesKind(row,kind){
   const hand=row.inv || (row.slot==='单手'?13:row.slot==='双手'?17:0);
   if(kind==='武器')return !!hand;
   if(kind==='护甲')return !hand;
-  if(kind==='主手')return [13,15,17,26].includes(hand);
+  if(kind==='主手')return [13,15,17,21,26].includes(hand);
   if(kind==='副手')return [13,14,23].includes(hand);
   return kind===row.slot||kind===row.type;
 }
@@ -130,14 +135,14 @@ function setupParts(){
 // Pieces from the Trading Post can be tried on here. They never inherit the raid as a source.
 function showCloset(kind,q,raidCount){
   const section=$('#closet'),rows=$('#closet-rows'),more=$('#more-gear');
-  const matches=(q||kind)?extras.filter(row=>matchesKind(row,kind)&&(!q||[row.name,row.slot,row.type,row.id]
+  const matches=(q||kind)&&!season.value&&!instance.value?extras.filter(row=>matchesKind(row,kind)&&(!q||[row.name,row.slot,row.type,row.id]
     .some(x=>x&&contains(x,q)))):[];
   section.hidden=!matches.length;
   rows.replaceChildren();
   more.onclick=null;
   if(!matches.length)return 0;
   section.querySelector('h2').textContent='商栈试衣间 · '+matches.length+' 件';
-  section.querySelector('p').textContent=raidCount?'还可以试试这些商栈外观。':'本副本没有匹配外观，以下来自商栈。';
+  section.querySelector('p').textContent=raidCount?'还可以试试这些商栈外观。':'副本中没有匹配外观，以下来自商栈。';
   let seen=0;
   function append(){
     for(const row of matches.slice(seen,seen+10)){
@@ -157,9 +162,68 @@ function showCloset(kind,q,raidCount){
   return matches.length;
 }
 let extras=[],illusions,loadingMagic=false;
-let fxPanel,fxPage=0,fxTarget;
-const pageSize=18;
+let fxPanel,fxTarget;
+const previewIds=new Set();
+const sizes=[10,20,50,100],sizeKey='wb.collection.pageSize.v1';
+let preferredSize=20;
+try {
+  const saved=Number(localStorage.getItem(sizeKey));
+  if(sizes.includes(saved))preferredSize=saved;
+} catch { /* 关闭站点存储时仍可在当前页面操作。 */ }
+function paging(nav,prefix,label,redraw,anchor) {
+  const flow=el('span',null,'page-flow'),prev=el('button','上一页','btn btn-secondary'),
+    next=el('button','下一页','btn btn-secondary'),jump=el('select',null),total=el('span',null),
+    amount=el('label','每页'),size=el('select',null);
+  let page=0,pages=0,limit=0;
+  nav.classList.add('catalog-pager');
+  prev.id=prefix+'-prev';next.id=prefix+'-next';
+  jump.id=prefix+'-page';jump.setAttribute('aria-label',label+'跳至页码');
+  size.id=prefix+'-size';size.setAttribute('aria-label',label+'每页显示条数');
+  total.setAttribute('aria-live','polite');
+  flow.append(prev,jump,total,next);amount.append(size);nav.append(flow,amount);
+  function reveal(){
+    if(anchor.getBoundingClientRect().top<0)anchor.scrollIntoView({block:'start'});
+  }
+  function go(target){
+    if(!Number.isInteger(target)||target<0||target>=pages||target===page)return;
+    redraw(target);
+    count(prefix==='fx'?'illusion_page':'page');
+    reveal();
+  }
+  prev.onclick=()=>go(page-1);
+  next.onclick=()=>go(page+1);
+  jump.onchange=()=>go(Number(jump.value)-1);
+  size.onchange=()=>{
+    const value=Number(size.value);
+    if(!sizes.includes(value)||value===limit)return;
+    preferredSize=value;
+    try { localStorage.setItem(sizeKey,String(value)) } catch { /* 当前窗口仍然生效。 */ }
+    // Keep the current item, or the first visible enchantment, in view.
+    redraw(prefix==='fx'?Math.floor(page*limit/value):undefined);
+    count('page_size');reveal();
+  };
+  return (length,requested,selected=0)=>{
+    // Offer exactly one size large enough for the whole result. A temporary
+    // filter may cap the displayed value, but must not overwrite a saved choice.
+    const choices=sizes.filter((_,i)=>i===0||sizes[i-1]<length);
+    limit=Math.min(preferredSize,choices.at(-1));
+    pages=Math.ceil(length/limit);
+    page=Math.max(0,Math.min(Number.isInteger(requested)?requested:Math.floor(selected/limit),pages-1));
+    nav.hidden=choices.length<2;
+    if(size.options.length!==choices.length)
+      size.replaceChildren(...choices.map(n=>new Option(n+' 条',String(n))));
+    size.value=String(limit);
+    if(jump.options.length!==pages)
+      jump.replaceChildren(...Array.from({length:pages},(_,i)=>new Option('第 '+(i+1)+' 页',String(i+1))));
+    jump.value=String(page+1);
+    jump.disabled=pages<=1;prev.disabled=page===0;next.disabled=page>=pages-1;
+    total.textContent='共 '+pages+' 页';
+    return [page*limit,(page+1)*limit];
+  };
+}
 function sourceType(row){
+  if(row.channels?.length)return row.channels[0];
+  // Previously deployed catalogues only have the client condition text.
   const s=row.source;
   if(/^专业/.test(s))return '专业技能';
   if(/^(首领)?掉落/.test(s))return '战利品';
@@ -170,7 +234,38 @@ function sourceType(row){
   if(/^(节日|战友招募|成就|学习物品)/.test(s))return s.split('：')[0];
   return '其他';
 }
-const playable=row=>data.enhanced&&previewIds.includes(row.id);
+const channelsFor=row=>row.channels||[sourceType(row)];
+const fullOrigin=row=>[originText(row),row.note].filter(Boolean).join(' ');
+function previewSummary(){
+  $('#fx-summary').textContent=illusions.length+' 种幻象'+(previewIds.size?' · '+previewIds.size+' 种实装预览':'');
+}
+function previewLink(card){
+  const id=+card.dataset.illusion,head=card.querySelector('header');
+  const existing=head.querySelector('[data-preview]');
+  if(!previewIds.has(id)){
+    existing?.remove();
+    return;
+  }
+  if(existing)return;
+  const view=el('button','查看实装 ↑','link');
+  view.dataset.preview=id;
+  view.onclick=()=>fxPanel.choose(id,true);
+  head.append(view);
+}
+// A late preview must not reset the current page, search or open ID tables.
+function previewChanged(rows){
+  previewIds.clear();
+  for(const row of rows)previewIds.add(row.id);
+  previewSummary();
+  const source=$('#fx-source'),option=source.querySelector('[value="preview"]');
+  if(rows.length&&!option)source.add(new Option('实装预览','preview'),1);
+  if(!rows.length&&option){
+    const reset=source.value==='preview';
+    option.remove();
+    if(reset){source.value='';fillGrid();return}
+  }
+  for(const card of $$('#illusions .illusion'))previewLink(card);
+}
 // Keep the full client line in the search index. Collapse repeated season names
 // only when every listed condition is the same achievement in consecutive seasons.
 function originText(row){
@@ -183,6 +278,7 @@ function originText(row){
 function illusionCard(rows){
   const [first]=rows;
   const card=el('article',null,'illusion');
+  card.dataset.illusion=first.id;
   const head=el('header',null);
   const img=el('img',null);
   img.src='illusions/'+first.icon+'.webp';img.alt='';img.width=44;img.height=44;img.loading='lazy';
@@ -190,13 +286,8 @@ function illusionCard(rows){
   const title=el('span',null);
   title.append(el('strong',first.name),el('small',rows.length>1?rows.length+' 条来源':sourceType(first)));
   head.append(img,title);
-  if(playable(first)){
-    const view=el('button','查看实装 ↑','link');
-    view.dataset.preview=first.id;
-    view.onclick=()=>fxPanel.choose(first.id,true);
-    head.append(view);
-  }
   card.append(head);
+  previewLink(card);
   const origins=el('div',null,'fx-origins');
   const details=el('details',null,'fx-numbers');
   const summary=el('summary',null);
@@ -215,9 +306,10 @@ function illusionCard(rows){
     const prefix=rows.length>1?(index+1)+'. ':'';
     const text=originText(row);
     const origin=el('p',prefix+text);
-    origin.title=row.source;
+    origin.title=fullOrigin(row);
+    if(row.note)origin.append(el('small',row.note));
     for(const book of row.items){
-      if(!text.includes(book.name)&&book.name!=='幻象：'+row.name)origin.append(el('small',book.name));
+      if(!row.channels&&!text.includes(book.name)&&book.name!=='幻象：'+row.name)origin.append(el('small',book.name));
     }
     origins.append(origin);
     const cells=body.insertRow();
@@ -246,15 +338,16 @@ async function showIllusions(q){
       const info=await res.json();
       if(info.build!==data.build||!info.illusions?.length)throw Error();
       const groups=new Map();
-      for(const row of info.illusions){
+      const available=info.illusions.filter(row=>!row.classMask);
+      for(const row of available){
         const key=row.visualId+'-'+row.name;
         if(!groups.has(key))groups.set(key,[]);
         groups.get(key).push(row);
       }
       illusions=[...groups.values()];
-      const types=[...new Set(info.illusions.map(sourceType))];
-      $('#fx-source').replaceChildren(new Option('全部来源',''),
-        ...(data.enhanced?[new Option('实装预览','preview')]:[]),...types.map(type=>new Option(type,type)));
+      const priority=['节日','阵营声望','盟约','战利品','专业技能','商人出售','评级 PvP','成就','限时活动','战友招募','版本礼包','默认解锁'];
+      const types=[...new Set(available.flatMap(channelsFor))].sort((a,b)=>priority.indexOf(a)-priority.indexOf(b));
+      $('#fx-source').replaceChildren(new Option('全部来源',''),...types.map(type=>new Option(type,type)));
     }catch{
       const again=el('button','重新加载','link');
       again.onclick=()=>fillGrid();
@@ -264,13 +357,16 @@ async function showIllusions(q){
     if(scope==='illusions')fillGrid();
     return;
   }
-  if(data.enhanced&&!fxPanel)fxPanel=mountIllusions(illusions.flat(),count,fxTarget,data.build);
+  if(data.enhanced&&!fxPanel){
+    const catalog=illusions.flat().map(row=>({...row,caption:fullOrigin(row)}));
+    fxPanel=mountIllusions(catalog,count,fxTarget,data.build,previewChanged);
+  }
   const source=$('#fx-source').value;
   const matches=illusions.filter(group=>group.some(row=>
-    (!source||(source==='preview'?playable(row):sourceType(row)===source))&&
-    (!q||[row.name,row.source,row.id,row.enchantId,row.visualId,...row.items.flatMap(x=>[x.name,x.id])]
+    (!source||(source==='preview'?previewIds.has(row.id):channelsFor(row).includes(source)))&&
+    (!q||[row.name,fullOrigin(row),...channelsFor(row),row.id,row.enchantId,row.visualId,...row.items.flatMap(x=>[x.name,x.id])]
       .some(s=>/^\d+$/.test(q)?String(s)===q:contains(s,q)))));
-  $('#fx-summary').textContent=illusions.length+' 种幻象'+(data.enhanced?' · '+previewIds.length+' 种实装预览':'');
+  previewSummary();
   $('#fx-heading small').textContent=matches.length+' 种';
   $('#count').textContent='找到 '+matches.length+' 种幻象';
   $('#empty').hidden=!!matches.length;
@@ -278,40 +374,74 @@ async function showIllusions(q){
   pageIllusions(0);
 }
 function pageIllusions(page){
-  const cards=$('#illusions').children,pages=Math.ceil(cards.length/pageSize);
-  fxPage=Math.max(0,Math.min(page,pages-1));
-  for(const [i,card] of Array.from(cards).entries())card.hidden=Math.floor(i/pageSize)!==fxPage;
-  $('#fx-pages').hidden=pages<=1;
-  $('#fx-prev').disabled=fxPage===0;
-  $('#fx-next').disabled=fxPage>=pages-1;
-  $('#fx-page').textContent=(fxPage+1)+' / '+pages+' 页';
+  const cards=$('#illusions').children,[start,end]=fxRange(cards.length,page);
+  for(const [i,card] of Array.from(cards).entries())card.hidden=i<start||i>=end;
 }
-function fillGrid() {
+const season=el('select',null),instance=el('select',null);
+const archive=el('div',null,'season-picker'),pager=el('nav',null,'gear-pages');
+const fxRange=paging($('#fx-pages'),'fx','幻象',pageIllusions,$('#fx-heading'));
+const gearRange=paging(pager,'gear','装备',fillGrid,archive);
+function instances(){
+  instance.replaceChildren(new Option('全部副本',''));
+  for(const category of ['团队副本','地下城']){
+    const group=el('optgroup',null);group.label=category;
+    const rows=data.items.filter(row=>row.category===category&&(!season.value||row.season===season.value));
+    for(const raid of new Set(rows.map(row=>row.raid)))group.append(new Option(raid,raid));
+    instance.append(group);
+  }
+}
+function setupArchive(){
+  const sources=[...new Set(data.items.map(row=>row.raid))];
+  data.items.sort((a,b)=>data.seasons.indexOf(a.season)-data.seasons.indexOf(b.season)
+    ||Number(a.category==='地下城')-Number(b.category==='地下城')
+    ||sources.indexOf(a.raid)-sources.indexOf(b.raid));
+  season.id='gear-season';instance.id='gear-instance';
+  season.setAttribute('aria-label','装备赛季');instance.setAttribute('aria-label','来源副本');
+  season.add(new Option('全部赛季',''));
+  for(const code of data.seasons)season.add(new Option('至暗之夜 '+code,code));
+  instances();
+  archive.append(season,instance,el('span',null));
+  $('.tools').before(archive);
+  pager.setAttribute('aria-label','装备翻页');
+  $('#tiles').after(pager);
+  season.onchange=()=>{instances();count('season');fillGrid(0)};
+  instance.onchange=()=>{count('instance');fillGrid(0)};
+}
+function fillGrid(page) {
   stopCard?.();
   $('#catalog-notice').hidden=true;
   const kind=$('#kind').value,q=$('#search').value.normalize('NFKC').trim().toLowerCase().replace(/^(?:(?:物品|附魔|视觉|幻象)\s*)?(?:id|#)\s*[:：]?\s*(?=\d)/,'');
-  $('#reset').disabled=!kind&&!$('#search').value&&!$('#fx-source').value;
+  $('#reset').disabled=!kind&&!$('#search').value&&!$('#fx-source').value&&!season.value&&!instance.value;
   if(scope==='illusions')return showIllusions(q);
   const active=data.items.filter(row=>matchesKind(row,kind)
-    &&(!q||[row.id,row.name,row.type,row.slot,row.boss].some(v=>v&&contains(v,q))||searchVariant(row,q)));
+    &&(!season.value||row.season===season.value)&&(!instance.value||row.raid===instance.value)
+    &&(!q||[row.id,row.name,row.type,row.slot,row.boss,row.raid].some(v=>v&&contains(v,q))||searchVariant(row,q)));
   const extraCount=showCloset(kind,q,active.length);
   $('#empty').hidden=!!(active.length+extraCount);
-  $('#count').textContent='本副本 '+active.length+' 件'+(extraCount?'，商栈 '+extraCount+' 件':'');
+  $('#count').textContent='副本外观 '+active.length+' 件'+(extraCount?'，商栈 '+extraCount+' 件':'');
   if(!active.includes(item)) item=active[0];
+  let visible=active;
+  if(data.seasons){
+    const [start,end]=gearRange(active.length,page,active.indexOf(item));
+    visible=active.slice(start,end);
+    if(!visible.includes(item))item=visible[0];
+    archive.lastElementChild.textContent=active.length+' 件装备';
+  }
   // A pasted appearance or source number must take the player to that colour.
   if(item&&/^\d{4,}$/.test(q)){
     const found=variations(item).find(v=>[v.source,v.appearance,...v.others.map(o=>o.source)].includes(+q));
-    if(found) mode=found.difficulty;
+    if(found&&found.difficulty!=='基础') mode=found.difficulty;
   }
   const fragment=document.createDocumentFragment();
-  for(const row of active) {
+  for(const row of visible) {
     const tile=el('button',null,'tile'),v=defaultLook(row,mode);
     tile.dataset.item=row.id;
     const box=el('span',null,'thumb');
     box.append(thumbnail(row,v));
     const meta=el('small',null);
-    meta.append(el('span',row.type),el('span',v?mode:row.variants.length===1?row.variants[0].difficulty:''));
+    meta.append(el('span',row.type),el('span',v?.difficulty||''));
     tile.append(box,el('b',row.name),meta);
+    if(row.season)tile.append(el('small',row.season+' · '+row.raid,'gear-place'));
     if(data.enhanced&&v){
       tile.onpointerenter=e=>{if(e.pointerType==='mouse')playCard(tile)};
       tile.onfocus=()=>{if(tile.matches(':focus-visible'))playCard(tile)};
@@ -336,8 +466,10 @@ function fillGrid() {
 }
 function switchScope(next,clear=false,requested) {
   scope=next;
-  if(clear) {$('#kind').value='';$('#search').value='';$('#fx-source').value=''}
+  if(clear) {$('#kind').value='';$('#search').value='';$('#fx-source').value='';season.value='';if(data.seasons)instances()}
   const magic=scope==='illusions';
+  archive.hidden=magic;
+  pager.hidden=true;
   for(const btn of $$('[data-scope]'))btn.setAttribute('aria-pressed',String(btn.dataset.scope===scope));
   $('#catalog-notice').hidden=true;
   $('.workspace').classList.toggle('magic',magic);
@@ -347,25 +479,29 @@ function switchScope(next,clear=false,requested) {
   $('#illusions').hidden=!magic;
   $('#search').placeholder=magic?'搜索幻象、来源或编号':'搜索名称、部位或物品 ID';
   $('#search').setAttribute('aria-label',$('#search').placeholder);
-  $('#expansion').textContent=magic?'藏品　/　武器附魔':data.expansion+'　/　团队副本';
+  $('#expansion').textContent=magic?'藏品　/　武器附魔':data.expansion+(data.seasons?'　/　团队副本与地下城':'　/　团队副本');
   $('#raid').textContent=magic?'武器幻象':data.raid;
   if(!magic||!fxPanel)$('#footnote').textContent='国服客户端 '+data.build+(magic?'　·　附魔幻象与装备自带光效分开收录。':'　·　展示基础配色，升级后外观可能改变。');
   $('#empty h2').textContent=magic?'没有符合条件的幻象':'没有符合条件的外观';
-  $('#overview').textContent=magic?'查看武器附魔外观及获取线索。':
+  if(!magic&&data.seasons)$('#footnote').textContent='国服模型 '+data.gearBuild+'　·　显示基础配色，升级后的外观可能不同。';
+  $('#overview').textContent=magic?'查看武器附魔外观及获取线索。':data.seasons?
+    new Set(data.items.map(r=>r.raid)).size+' 个副本　·　'+data.items.length+' 件装备　·　'+data.items.flatMap(variations).length+' 种外观配色':
     '首领 '+data.bosses.join('、')+'　·　'+data.items.length+' 件装备　·　'+data.items.flatMap(variations).length+' 种外观配色';
   document.title=(magic?'武器幻象':data.raid)+' · 幻化图鉴 · 魔兽管家';
   if(magic){
     controller?.abort();viewer=null;reading=false;
     $('#detail').hidden=$('#closet').hidden=true;
     $('#gallery').hidden=false;
-    fxTarget=data.enhanced&&previewIds.includes(requested)?requested:undefined;
+    fxTarget=data.enhanced&&Number.isSafeInteger(requested)&&requested>0?requested:undefined;
     const hash='#/illusions'+(fxTarget?'/'+fxTarget:'');
     if(location.hash!==hash)history.replaceState(null,'',hash);
-    fxPanel?.choose(fxTarget,false,true);
   }else{
     fxPanel?.destroy();fxPanel=null;
+    previewIds.clear();
+    $('#fx-source option[value="preview"]')?.remove();
   }
   fillGrid();
+  if(magic)fxPanel?.choose(fxTarget,false,true);
 }
 function syncAddress(push=false) {
   const url=new URL(location.href);
@@ -409,7 +545,7 @@ function showItem(push=false) {
         const row=data.items.find(r=>r.id===+tile.dataset.item),look=defaultLook(row,mode);
         if(!look) continue;
         tile.querySelector('.thumb').replaceChildren(thumbnail(row,look));
-        tile.querySelector('small span:last-child').textContent=mode;
+        tile.querySelector('small span:last-child').textContent=look.difficulty;
       }
       display();
     };
@@ -425,7 +561,7 @@ function display(retrying=false){
   message('');
   const v=current,row=item;
   for(const btn of $$('.dye')) btn.setAttribute('aria-pressed',String(+btn.dataset.source===v.source));
-  $('#sub').textContent=parts(row)+' · '+mode+'难度';
+  $('#sub').textContent=parts(row)+' · '+(v?difficultyLabel(v):'待核对');
   $('#item-number').textContent='物品 ID '+row.id;
   $('#try').hidden=!v;
   $('#try').disabled=!v?.tryOn||opening;
@@ -447,9 +583,9 @@ function showSources() {
   area.replaceChildren();
   if(!open) return;
   const title=el('h3','获取途径');
-  title.append(el('span',v.difficulty+'难度'));
+  title.append(el('span',(row.season?row.season+' · ':'')+difficultyLabel(v)));
   const route=el('dl',null,'source-route');
-  for(const [label,value] of [['团队副本',data.raid],['掉落首领',row.boss]]){
+  for(const [label,value] of [[row.category||'团队副本',row.raid||data.raid],['掉落首领',row.boss]]){
     route.append(el('dt',label),el('dd',value||'待核对'));
   }
   area.append(title,route);
@@ -466,7 +602,7 @@ function showSources() {
     }
   }
   const ids=el('p',null,'source-num');
-  for(const id of ['物品 ID '+row.id,'外观 ID '+v.appearance,'来源 ID '+v.source])ids.append(el('span',id));
+  for(const id of ['物品 ID '+row.id,v.appearance&&'外观 ID '+v.appearance,'来源 ID '+v.source])if(id)ids.append(el('span',id));
   area.append(ids);
 }
 function retryPreview(){
@@ -538,8 +674,8 @@ async function draw(row,v,signal,retrying){
   };
   let imported=false;
   try {
-    const createViewer=v.glb?(await import('./display.js?v=20261219.250')).createViewer:
-      (await import('./clothes.js?v=20261219.250')).garment;
+    const createViewer=v.glb?(await import('./display.js?v=20261220.267')).createViewer:
+      (await import('./clothes.js?v=20261220.267')).garment;
     imported=true;
     if(signal.aborted)return;
     const next=await createViewer({host:$('#model'),itemId:v.key,metadata:row,signal,onError:fail});
@@ -547,7 +683,9 @@ async function draw(row,v,signal,retrying){
     viewer=next;
     rendered=true;
     pic.hidden=true;tools.hidden=false;
-    if(data.enhanced){
+    if(row.expanded){
+      note.textContent='拖动旋转 · 滚轮缩放';
+    }else if(data.enhanced){
       const toggle=$('#light');
       toggle.hidden=!!v.cloth;
       toggle.disabled=next.missing||!next.layers;
@@ -610,12 +748,12 @@ function outfitSources(room) {
     for(const row of data.items) {
       const found=variations(row).filter(v=>worn.delete(v.key));
       for(const v of found) {
-        const line=el('p',data.raid+' · '+row.boss+' · '+v.difficulty);
+        const line=el('p',(row.raid||data.raid)+' · '+row.boss+' · '+v.difficulty);
         line.prepend(el('strong',row.name+' · 物品 ID '+row.id));
         fold.append(line);
       }
     }
-    if(fold.childElementCount===1) fold.append(el('p','当前没有穿戴本副本的装备。'));
+    if(fold.childElementCount===1) fold.append(el('p','当前未穿戴图鉴中的副本装备。'));
     if(worn.size) fold.append(el('p','其余部件未收录在本副本。'));
   }
   fold.ontoggle=()=>{if(fold.open) count('outfit');render()};
@@ -632,11 +770,11 @@ async function tryOn(code=null,gear=null,originButton=null){
   opening=true;$('#try').disabled=true;
   try{
     const [{openRoom},{attachWardrobeSearch}]=await Promise.all([
-      import('./wardrobe/room.js?v=20261219.250'),import('./wardrobe-search.js?v=20261219.250')
+      import('./wardrobe/room.js?v=20261220.267'),import('./wardrobe-search.js?v=20261220.267')
     ]);
     if(scope!=='looks'||(gear?originButton&&!originButton.isConnected:current!==selected||$('#detail').hidden))return;
     const previous=location.href;
-    openRoom(selected.key,gear?gear.name:item.name,gear?'商栈':data.raid+' · '+mode,code,count);
+    openRoom(selected.key,gear?gear.name:item.name,gear?'商栈':(item.raid||data.raid)+' · '+selected.difficulty,code,count);
     const room=$('#wardrobe');
     if(gear)history.replaceState(history.state,'','#/try/'+gear.id);
     room.addEventListener('close',()=>{
@@ -680,21 +818,21 @@ function route(){
   const [path,query]=location.hash.slice(1).split('?');
   const magic=/^\/illusions(?:\/(\d+))?$/.exec(path);
   if(magic)return switchScope('illusions',true,Number(magic[1]));
-  const target=/^\/try\/(\d+)$/.exec(path);
+  const target=/^\/try\/(\d+)(?:\/(\d+))?$/.exec(path);
   if(target){
     const gear=extras.find(row=>row.id===+target[1]);
-    reading=false;switchScope('looks',true);
-    if(gear)return tryOn(new URLSearchParams(query).get('look'),gear);
+    if(gear){reading=false;switchScope('looks',true);return tryOn(new URLSearchParams(query).get('look'),gear)}
   }
-  const [,id,source]=/^\/item\/(\d+)(?:\/(\d+))?$/.exec(path)||[];
+  const [,id,source]=target||/^\/item\/(\d+)(?:\/(\d+))?$/.exec(path)||[];
   const requested=data.items.find(row=>row.id===Number(id));
   const variant=requested?.variants.find(v=>v.source===Number(source));
   if(requested) {
     reading=true;
     item=requested;
-    if(variant) mode=variant.difficulty;
+    if(variant&&variant.difficulty!=='基础') mode=variant.difficulty;
     switchScope('looks',true);
     if(source&&!variant) message('未找到链接中的配色，当前显示该物品的默认资料。');
+    else if(target&&current)tryOn(new URLSearchParams(query).get('look'));
     else if(query&&current) {
       const code=new URLSearchParams(query).get('look');
       if(code) tryOn(code);
@@ -716,6 +854,7 @@ async function main(){
   extras=(data.wardrobeItems||[]).filter(row=>row.id===row.key).map(row=>
     ['锤','斧'].includes(row.type)?{...row,type:(row.inv===17?'双手':'单手')+row.type}:row);
   setupParts();
+  if(data.seasons)setupArchive();
   $('#notice').hidden=true;
   $('#library').hidden=false;
   for(const button of $$('[data-scope]')){
@@ -724,17 +863,13 @@ async function main(){
       count('scope');reading=false;switchScope(button.dataset.scope,true);
     };
   }
-  $('#search').oninput=fillGrid;
+  $('#search').oninput=()=>fillGrid(0);
   $('#search').onchange=()=>{if($('#search').value.trim()) count($('#empty').hidden?'search':'empty')};
-  $('#kind').onchange=()=>{count('filter');fillGrid()};
+  $('#kind').onchange=()=>{count('filter');fillGrid(0)};
   $('#fx-source').onchange=()=>{count('illusion_filter');fillGrid()};
-  for(const [id,step] of [['#fx-prev',-1],['#fx-next',1]])$(id).onclick=()=>{
-    pageIllusions(fxPage+step);count('illusion_page');
-    if($('#fx-heading').getBoundingClientRect().top<0)$('#fx-heading').scrollIntoView({block:'start'});
-  };
   $('#reset').onclick=$('#clear').onclick=()=>{
     $('#search').value=$('#kind').value=$('#fx-source').value='';
-    fillGrid();
+    season.value='';if(data.seasons)instances();fillGrid(0);
   };
   $('#try').onclick=()=>tryOn();
   $('#light').onclick=toggleLight;

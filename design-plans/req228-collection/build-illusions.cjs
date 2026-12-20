@@ -34,8 +34,8 @@ function schema(line) {
   });
   return ['COLUMNS',...columns,'','LAYOUT '+hash,'BUILD '+BUILD,...fields,''].join('\n');
 }
-async function reader() {
-  const source = await openLocal();
+async function reader(localSource) {
+  const source = localSource || await openLocal();
   const db = tableReader(source);
   const BufferWrapper = require(path.join(SRC,'buffer.js'));
   source.cache.getFile = async file=>{

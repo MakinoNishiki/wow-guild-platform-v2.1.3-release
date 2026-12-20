@@ -11,11 +11,16 @@ const crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const {gunzipSync}=require('node:zlib');
 
-const build='12.1.7.71423',modelBuild='12.1.7.71535';
+const build='12.1.7.71423',modelBuild='12.1.7.71586';
 const shopSHA256='47d177ff23f64db69f1601af525e4637be66ec3688a12fac38fde2dd5ca0fc9b';
 const inventory='release-inventory.json';
-const allowed=/^(?:(?:catalog|illusions|illusion-preview)\.json|8280897\.webp|(?:icons|illusions)\/\d+\.webp|models\/\d+(?:\.(?:glb|jpg)|-(?:lit|plain)\.jpg|-motion\.webp)|wardrobe\/(?:(?:effects\/)?index\.json|motion\/\d+-[01]\.bin|assets\/(?:\d+-[01](?:-\d+)?\.glb|(?:custom\/|effects\/)?t-\d+\.webp|custom\/\d+-[01]\.(?:json|glb)|effects\/\d+-\d+\.json)))$/;
+const allowed=/^(?:(?:catalog|illusions|illusion-preview)\.json|illusions\/fx-[1-9]\d{0,2}\.json|8280897\.webp|(?:icons|illusions)\/\d+\.webp|icons\/\d+\.png|models\/\d+(?:\.(?:glb|jpg)|-(?:lit|plain)\.jpg|-motion\.webp)|wardrobe\/(?:(?:effects\/)?index\.json|motion\/\d+-[01]\.bin|assets\/(?:a-[a-f0-9]{64}\.glb|\d+-[01](?:-\d+)?\.glb|(?:custom\/|effects\/)?t-\d+\.webp|custom\/\d+-[01]\.(?:json|glb)|effects\/\d+-\d+\.json)))$/;
 const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
+async function archiveDigest(archive){
+  const hash=crypto.createHash('sha256');
+  for await(const chunk of fs.createReadStream(archive))hash.update(chunk);
+  return {archive,bytes:fs.statSync(archive).size,sha256:hash.digest('hex')};
+}
 const canonical=name=>fs.realpathSync.native(path.resolve(name));
 const read=name=>fs.readFileSync(name);
 const write=(file,bytes)=>{
@@ -44,7 +49,8 @@ function shopIndex(root){
 
 function validateRelease(dir,expected,shop=null,dest=null){
   const release=manifest(dir,expected);
-  assert(release.build===build&&release.modelBuild===modelBuild&&release.shopSHA256===shopSHA256);
+  // Retain the integrity check for the previous release during a rollback.
+  assert(release.build===build&&[modelBuild,'12.1.7.71535'].includes(release.modelBuild)&&release.shopSHA256===shopSHA256);
   const table=shop&&shopIndex(shop);
   const seen=new Set();
   let bytes=0,links=0;
@@ -96,9 +102,28 @@ function install(stage,shop,destination,expected){
 
 // Collect only references reachable from the approved catalogue. No directory
 // globbing of model caches, screenshots, build diagnostics or local work files.
-async function assemble(){
-  const {resolve,catalog,effectsIndex,illusionPack}=require('./preview.cjs');
+async function comparePreview(dir,review){
+  const http=require('node:http');
+  const {execFile}=require('node:child_process');
+  const serve=require('../../scripts/preview-collection-public.cjs')(dir);
+  const server=http.createServer((req,res)=>serve(req,res,req.url.split('?')[0]));
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+  try {
+    const origin='http://127.0.0.1:'+server.address().port;
+    const args=[path.join(__dirname,'../../scripts/verify-collection-public.cjs'),'--full','--media-only','--origin',origin,'--review',review];
+    const {stdout}=await require('node:util').promisify(execFile)(process.execPath,args,{windowsHide:true,timeout:180000});
+    console.log(stdout.trim());
+  } finally { server.close(); }
+}
+async function assemble(review){
+  execFileSync(process.execPath,['--max-old-space-size=7168',path.join(__dirname,'audit-illusion-sources.cjs')],{stdio:'inherit',windowsHide:true});
+  const {resolve:baseFile,catalog,illusionPack}=require('./preview.cjs');
   const local=path.join(process.env.LOCALAPPDATA,'WoWButler');
+  const seasons=require('./seasons.cjs').release(path.join(local,'preview'),catalog);
+  const resolve=url=>seasons.resolve(url)||baseFile(url);
+  const {data:catalogData,effects,wardrobe}=seasons;
+  const gate=new RegExp(read(path.join(__dirname,'../../scripts/resources/collection.caddy'))
+    .toString().match(/path_regexp wb_collection_assets (.+)/)[1].trim());
   const shop=canonical(process.env.REQ228_BASE||path.join(local,'preview','req231-expansion','candidate-4inhfv'));
   const table=shopIndex(shop);
   const out=path.join(local,'releases','req228');
@@ -109,7 +134,7 @@ async function assemble(){
   const dir=fs.mkdtempSync(path.join(out,'stage-'));
   const rows=new Map();
   function add(url,generated){
-    assert(allowed.test(url),'Private or unexpected reference '+url);
+    assert(allowed.test(url)&&gate.test('/collection/'+url),'Private or unservable reference '+url);
     if(rows.has(url))return;
     const file=generated?null:resolve('/'+url);
     const shopFile=table.get(url);
@@ -122,6 +147,7 @@ async function assemble(){
     if(url.endsWith('.glb'))assert(data.toString('ascii',0,4)==='glTF'&&data.readUInt32LE(8)===data.length,url);
     if(url.endsWith('.webp'))assert(data.toString('ascii',8,12)==='WEBP',url);
     if(url.endsWith('.jpg'))assert.equal(data.readUInt16BE(0),0xffd8,url);
+    if(url.endsWith('.png'))assert.equal(data.readUInt32BE(0),0x89504e47,url);
     if(url.endsWith('.json'))JSON.parse(data);
     const sha256=digest(data);
     const source=shopFile?.sha256===sha256?'shop':'collection';
@@ -136,37 +162,97 @@ async function assemble(){
     if(typeof node==='string'){visit(node);return}
     if(node&&typeof node==='object')for(const value of Object.values(node))references(value,visit);
   }
-  const catalogData=catalog(),effects=effectsIndex();
-  const wardrobe=json('wardrobe/index.json'),index=json('illusions.json');
+  const index=require('./illusion-catalog.cjs').publicCatalog();
+  add('wardrobe/index.json',wardrobe);
+  add('illusions.json',index);
   const visual=JSON.parse(await illusionPack());
   assert(visual.build===modelBuild&&visual.weapon.id===2801&&visual.weapon.attachments.length===5);
-  assert.equal(visual.illusions.length,4);
-  assert.deepEqual(visual.illusions.map(item=>item.id),[4,5,6,13]);
+  const candidates=index.illusions.filter(row=>row.models.length===1&&!row.kits.length);
+  assert.equal(candidates.length,33);
+  assert.deepEqual(visual.illusions.map(item=>item.id),candidates.map(row=>row.id));
+  assert(Buffer.byteLength(JSON.stringify(visual))<5*1024*1024,'Review preview size before adding more effects');
+  assert.deepEqual(visual.illusions.filter(item=>item.meshes.length).map(item=>item.id),[2,11]);
+  assert(!visual.illusions.some(item=>item.ribbons.length));
   for(const item of visual.illusions){
     const row=index.illusions.find(r=>r.id===item.id);
     assert(row.name===item.name&&row.visualId===item.visualId&&row.models.includes(item.modelId));
-    assert(item.emitters.length&&item.emitters.every(e=>visual.textures[e.texture]&&e.orientation.length===4));
+    assert(item.anchors.length&&item.anchors.every(n=>visual.weapon.attachments[n]));
+    assert(item.emitters.length&&item.emitters.every(e=>item.bones[e.bone]&&e.rate>0&&e.lifetime>0));
+    for(const layer of [...item.emitters,...item.meshes,...item.ribbons]){
+      assert(visual.textures[layer.texture]&&(!layer.texture2||visual.textures[layer.texture2]));
+      assert(!layer.masks||layer.masks.every(id=>visual.textures[id]));
+    }
   }
   assert(visual.textures[visual.weapon.texture]);
+  const ids=new Set(visual.illusions.map(r=>r.id));
+  assert.equal(visual.deferred.length,50);
+  for(const head of visual.deferred){
+    const row=index.illusions.find(r=>r.id===head.id);
+    assert(row&&!ids.has(row.id)&&head.visualId===row.visualId&&head.name===row.name);
+    ids.add(row.id);
+    const body=await illusionPack(row.id);
+    assert(Buffer.byteLength(body)<5*1024*1024,'Review bundle size for '+row.name);
+    const data=JSON.parse(body);
+    const {parts,kit,textures,build:version,...identity}=data;
+    assert.deepEqual(identity,head);
+    assert(version===visual.build && (kit?.kitId||0)===head.kitId);
+    assert(kit?row.kits.includes(kit.kitId)&&kit.textureIds.every(n=>textures[n]):!row.kits.length);
+    assert(parts.length||kit);
+    assert.deepEqual(parts.map(p=>p.modelId),head.models);
+    for(const part of parts){
+      assert(row.models.includes(part.modelId)&&part.anchors.length&&part.anchors.every(n=>visual.weapon.attachments[n]));
+      assert(part.emitters.every(e=>part.bones[e.bone]&&e.rate>0&&e.lifetime>0));
+      for(const layer of [...part.emitters,...part.meshes,...part.ribbons]){
+        for(const id of [layer.texture,layer.texture2,layer.texture3,...(layer.masks||[])])if(id)assert(textures[id]);
+      }
+    }
+    add('illusions/fx-'+head.id+'.json',data);
+  }
+  assert.equal(ids.size,83);
+  assert.deepEqual(ids,new Set(index.illusions.filter((r,i,all)=>i===all.findIndex(x=>x.name===r.name&&x.visualId===r.visualId)).map(r=>r.id)));
   assert([catalogData,effects,wardrobe,index].every(value=>value.build===build));
-  assert.equal(catalogData.items.length,6);
-  assert.equal(catalogData.wardrobeItems.length,1700);
+  assert.equal(new Set(catalogData.items.map(i=>i.id)).size,489);
+  assert.equal(catalogData.wardrobeItems.length,2615);
+  for(const [season,raids,raidItems,dungeonItems] of [['S1',4,76,170],['S2',3,77,166]]){
+    for(const [category,instances,count] of [['团队副本',raids,raidItems],['地下城',8,dungeonItems]]){
+      const group=catalogData.items.filter(item=>item.season===season&&item.category===category);
+      assert.equal(group.length,count,season+category);
+      assert.equal(new Set(group.map(item=>item.raid)).size,instances,season+category);
+    }
+  }
   assert.equal(wardrobe.characters.length,52);
-  assert.equal(index.illusions.length,91);
-  assert.equal(new Set(index.illusions.map(i=>i.visualId+'-'+i.name)).size,90);
+  assert(index.illusions.every(row=>!row.classMask&&row.channels.length&&row.source));
+  assert.equal(index.illusions.length,84);
+  assert.equal(new Set(index.illusions.map(i=>i.visualId+'-'+i.name)).size,83);
   add('catalog.json',catalogData);
   add('wardrobe/effects/index.json',effects);
   add('illusion-preview.json',visual);
   add('8280897.webp');
   for(const row of index.illusions)add('illusions/'+row.icon+'.webp');
+  const gear=new Map(catalogData.wardrobeItems.map(w=>[w.key,w]));
+  const hands=new Set(effects.hands.map(h=>h.id));
+  const codes=new Set();
+  let fits=0;
   for(const row of catalogData.items){
-    add('icons/'+row.icon+'.webp');
-    assert.equal(row.variants.length,4);
+    add('icons/'+row.icon+(row.expanded?'.png':'.webp'));
+    assert(row.boss&&row.raid&&row.variants.length,'Missing source '+row.id);
     for(const v of row.variants){
-      assert(v.poster&&v.lit&&v.plain&&v.motion&&v.tryOn&&v.key===1000000+v.source&&effects.refs.raid[v.key]);
-      for(const suffix of ['.jpg','-lit.jpg','-plain.jpg','-motion.webp'])add('models/'+v.key+suffix);
+      const w=gear.get(v.key);
+      assert(!codes.has(v.key)&&v.poster&&v.tryOn&&v.key===1000000+v.source&&w?.id===row.id,'Missing look '+v.key);
+      codes.add(v.key);
+      const bodies=wardrobe.characters.filter(c=>!w.bodies||w.bodies.includes(c.id));
+      assert(bodies.length&&bodies.length===(w.bodies?.length??52));
+      assert(v.glb?hands.has(v.key):bodies.every(c=>c.equipment[v.key]),'Missing fitting '+v.key);
+      fits+=bodies.length;
+      add('models/'+v.key+'.jpg');
+      if(!row.expanded){
+        assert(v.lit&&v.plain&&v.motion&&effects.refs.raid[v.key]);
+        for(const suffix of ['-lit.jpg','-plain.jpg','-motion.webp'])add('models/'+v.key+suffix);
+      }
     }
   }
+  assert.equal(codes.size,939);
+  assert.equal(fits,48382);
   for(const item of effects.hands)add('models/'+item.id+'.glb');
   references(wardrobe,name=>{
     if(/\.(?:glb|webp)$/.test(name))add('wardrobe/assets/'+name);
@@ -199,18 +285,21 @@ async function assemble(){
   const release=path.join(out,sha256.slice(0,12));
   console.log(JSON.stringify({deltaFiles:delta.length,deltaBytes:delta.reduce((n,f)=>n+f.bytes,0),release,sha256}));
   validateRelease(dir,sha256,shop);
+  await comparePreview(dir,review);
   assert(!fs.existsSync(release),'Release exists; leaving verified stage in '+dir);
   fs.renameSync(dir,release);
   const archive=release+'.tar.gz';
   assert(!fs.existsSync(archive),'Refusing to overwrite '+archive);
   execFileSync('tar',['-czf',archive,'-C',release,inventory,'public'],{stdio:'inherit'});
-  console.log(JSON.stringify({archive,bytes:fs.statSync(archive).size,sha256:digest(read(archive))}));
+  console.log(JSON.stringify(await archiveDigest(archive)));
 }
 
 async function main([action,...args]){
-  if(action==='build'&&!args.length)return assemble();
+  if(action==='build'&&args.length<=1)return assemble(args[0]||'http://127.0.0.1:55812/');
+  if(action==='compare'&&args.length===2)return comparePreview(canonical(args[0]),args[1]);
+  if(action==='digest'&&args.length===1)return console.log(JSON.stringify(await archiveDigest(canonical(args[0]))));
   if(action==='install'&&args.length===4)return install(canonical(args[0]),canonical(args[1]),args[2],args[3]);
   if(action==='check'&&args.length===2)return validateRelease(canonical(args[0]),args[1]);
-  throw Error('Usage: build | install STAGE SHOP NEW_DIRECTORY INVENTORY_SHA256 | check DIRECTORY INVENTORY_SHA256');
+  throw Error('Usage: build [REVIEW_URL] | compare STAGE REVIEW_URL | digest ARCHIVE | install STAGE SHOP NEW_DIRECTORY INVENTORY_SHA256 | check DIRECTORY INVENTORY_SHA256');
 }
 main(process.argv.slice(2)).catch(error=>{console.error(error);process.exitCode=1});

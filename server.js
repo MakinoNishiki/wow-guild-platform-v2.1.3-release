@@ -421,7 +421,9 @@ const TRACK_EVENTS = ["page_view", "user_register", "guild_create", "guild_join"
   "lootdrop_model", "lootdrop_model_color", "lootdrop_try_on", "lootdrop_body",
   "lootdrop_look_save", "lootdrop_look_share", "lootdrop_look_receive", "lootdrop_look_import",
   "lootdrop_slot_search", "lootdrop_slot_empty", "lootdrop_slot_pick", "lootdrop_model_fail", "lootdrop_try_fail",
-  "library_entry", "home_drops_click", "home_rankings_click",
+  "library_entry", "library_drops", "library_sets", "library_shop",
+  "home_drops_click", "home_rankings_click", "collection_page_size", "collection_home",
+  "collection_season", "collection_instance", "collection_page",
   "collection_entry", "collection_scope", "collection_filter", "collection_search",
   "collection_empty", "collection_item", "collection_dye", "collection_model",
   "collection_source", "collection_light", "collection_illusion", "collection_illusion_ready",
@@ -1966,8 +1968,7 @@ const server = http.createServer(async (req, res) => {
         if (body.event === 'library_entry') {
           if (!body.page.startsWith('index:') || body.page === 'index:collection') return;
           props = {};
-        }
-        if (body.event.startsWith('collection_')) {
+        } else if (body.event.startsWith('collection_') || body.event.startsWith('library_')) {
           if (body.page !== (body.event === 'collection_entry' ? 'index:home' : 'index:collection')) return;
           props = {};
         } else if (body.page === 'index:collection' && body.event !== 'page_view') return;

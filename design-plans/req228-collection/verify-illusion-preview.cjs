@@ -40,17 +40,14 @@ async function check(browser){
   await page.goto(url+'#/illusions');
   await page.waitForSelector('#enchant[data-state=loading]');
   assert(await page.isDisabled('#fx-toggle'));
-  assert.equal(await cards.count(),18);
+  assert.equal(await cards.count(),20);
   fail();
   await page.waitForSelector('#enchant[data-state=error]');
   assert(await page.isDisabled('#fx-pause'));
   assert.equal(await tally('预览失败'),1);
   assert.equal(await tally('幻象实装加载成功'),0);
-  if(await page.isEnabled('#fx-choices [data-spell="5"]')){
-    await choose(5);
-    await choose(4);
-    assert.equal(await tally('切换武器幻象'),0);
-  }
+  assert.equal(await page.locator('#fx-choices button, [data-preview]').count(),0);
+  assert.equal(await tally('切换武器幻象'),0);
   await page.fill('#search','莫罗斯');
   assert.equal(await cards.locator('strong').innerText(),'猫鼬');
   await click('#reset');
@@ -61,10 +58,13 @@ async function check(browser){
   assert.equal(await pressed('#fx-pause'),'true');
   assert.equal(await pressed('#fx-choices [data-spell="4"]'),'true');
   const thumbs=page.locator('#fx-choices canvas:visible');
-  assert.equal(await thumbs.count(),4);
+  const total=await page.locator('#fx-choices button').count();
+  assert.equal(total,83);
+  await page.waitForSelector('#fx-choices [data-spell="4"] canvas:visible');
+  assert(await thumbs.count()>=1 && await thumbs.count()<total);
   assert(await thumbs.evaluateAll(list=>list.every(c=>c.getContext('2d')
     .getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>128))));
-  console.log('OK pending, failed data, searchable catalogue, retry, default blade and 4 thumbnails');
+  console.log('OK pending, failed data, searchable catalogue, retry, default blade and on-demand thumbnails');
 
   // Read only the 3D canvas. A changed button, caption or CSS glow must not pass.
   const sample=(save,reference)=>canvas.evaluate((source,[save,reference])=>{
@@ -146,16 +146,17 @@ async function check(browser){
   const names=[];
   for(let n=1;n<=5;n++){
     if(n>1)await click('#fx-next');
-    assert.equal(await cards.count(),18);
+    assert.equal(await cards.count(),n===5?3:20);
     names.push(...await cards.locator('strong').allTextContents());
   }
-  assert.equal(new Set(names).size,90);
+  assert.equal(new Set(names).size,83);
   assert(await page.isDisabled('#fx-next'));
   await click('#fx-prev');
   assert.equal(await tally('幻象翻页'),5);
   await page.selectOption('#fx-source','preview');
-  assert.equal(await cards.count(),4);
-  assert(await page.isHidden('#fx-pages'));
+  assert.equal(await page.locator('#illusions .illusion').count(),total);
+  assert.equal(await cards.count(),20);
+  assert(await page.isVisible('#fx-pages'));
   await page.fill('#search','莫罗斯');
   assert.equal(await cards.count(),1);
   await page.selectOption('#fx-source','专业技能');
@@ -171,9 +172,9 @@ async function check(browser){
   assert.equal(await canvas.getAttribute('data-illusion'),'6');
   assert.equal(page.url(),url+'#/illusions/6');
   await click('#reset');
-  assert.equal(await cards.count(),18);
+  assert.equal(await cards.count(),20);
   assert.equal(await tally('预览失败'),1);
-  console.log('OK 5 pages, 90 distinct names, source + search, empty, catalogue to preview and counts');
+  console.log('OK 5 pages, 83 distinct names, source + search, empty, catalogue to preview and counts');
 
   await page.reload();
   await page.waitForSelector(ready);
@@ -194,7 +195,7 @@ async function check(browser){
   await click('[data-scope="looks"]');
   assert.equal(await canvas.count(),0);
   assert(await page.isHidden('#enchant'));
-  assert.equal(await page.locator('.tile').count(),6);
+  assert.equal(await page.locator('.tile').count(),process.argv.includes('--seasons')?20:6);
   await click('[data-scope="illusions"]');
   await page.waitForSelector(ready);
   assert.equal(await canvas.count(),1);

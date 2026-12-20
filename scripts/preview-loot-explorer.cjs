@@ -79,6 +79,7 @@ async function run(port) {
     path.join(process.env.LOCALAPPDATA,'WoWButler','preview','loot-refresh'),
     new Map(raids.map(r=>[Number(r.official_item_id),r]))
   );
+  const galleryRelease = process.argv.includes('--collection') && require('./preview-collection-public.cjs')();
   const client = require('../lib/lootAppearance.cjs').createLootAppearanceRoutes(project,require('../lib/collection/routes.cjs').createCollectionRoutes(project));
   const server = http.createServer((req,res) => {
     res.setHeader('Cache-Control','no-store');
@@ -97,6 +98,7 @@ async function run(port) {
     const prefix = '/fixture/rest/v1/';
     if (req.method === 'POST' && url === prefix+rpc) return json(snapshot.get(rpc));
     if (!['GET','HEAD'].includes(req.method)) return res.writeHead(405).end();
+    if (galleryRelease && url.startsWith('/collection/')) return galleryRelease(req,res,url);
     if (d1 && url.startsWith('/loot-appearance/')) {
       if (/\.(?:js|css|html)$/.test(url)) return client(req,res,url);
       const key = url.slice('/loot-appearance/'.length);

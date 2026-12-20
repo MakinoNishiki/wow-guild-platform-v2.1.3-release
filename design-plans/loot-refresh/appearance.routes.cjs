@@ -196,7 +196,9 @@ module.exports=(external,scope=null,inventory=null)=>{
     if(variants.size!==77||keys.size!==302||fits!==15568)throw Error('Incomplete D1 wardrobe '+[variants.size,keys.size,fits]);
   }
   json.set('/appearance.json',Buffer.from(JSON.stringify(menu)));
-  if(inventory&&scope) return inventory({assets,json});
+  // A packer may request the whole verified graph. The D1 checks above still
+  // apply whenever a season scope was supplied. Never expose this map via HTTP.
+  if(inventory)return inventory({assets,json});
   for(const file of ['appearance.html','appearance.viewer.js','appearance.viewer.css','appearance.js','appearance.css'])assets.set(api+file,path.join(__dirname,file));
   for(const file of ['css/main.css',...['three.module','three.core','GLTFLoader','OrbitControls','BufferGeometryUtils'].map(name=>'js/vendor/three-r180/'+name+'.js')]){
     assets.set('/'+file,path.join(repo,file));

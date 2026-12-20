@@ -42,7 +42,8 @@ const releaseLootReview = { version: 'v3.12.2', date: '2026-12-19' };
 const releaseBlueRecovery = { version: 'v3.12.3', date: '2026-12-20' };
 const releaseLootUpgrades = { version: 'v3.14.0', date: '2026-12-20' };
 const releaseHomeCards = { version: 'v3.14.1', date: '2026-12-20' };
-const APP_VERSION = releaseHomeCards.version;
+const releaseGallery = { version: 'v3.14.2', date: '2026-12-20' };
+const APP_VERSION = releaseGallery.version;
 
 let appData = {
   members: [],
@@ -9251,6 +9252,18 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug167-gallery',...releaseGallery,type:'fix',typeLabel:'修复BUG',title:'修复首页打开旧版幻化图鉴的问题',summary:'从首页功能卡或资料库进入，均可浏览两个赛季的副本装备，并在汉娜之刃上切换 83 款通用幻象。',details:[]},
+  {id:'req228-library-links',...releaseGallery,type:'refactor',typeLabel:'模块调整',title:'从图鉴互查相关资料',summary:'幻化图鉴可前往副本掉落、套装一览和历期商栈。',details:[]},
+  {id:'req228-page-size',...releaseGallery,type:'feature',typeLabel:'新增功能',title:'图鉴可直达指定页',summary:'装备和幻象可按结果数量选择每页 10、20、50 或 100 条，浏览器记住选择。',details:[]},
+  {id:'req228-held',...releaseGallery,type:'fix',typeLabel:'修复BUG',title:'修复主手专用武器影响试穿的问题',summary:'试衣间识别主手专用武器，保留原有搭配和分享链接。',details:[]},
+  {id:'req228-seasons',...releaseGallery,type:'refactor',typeLabel:'模块调整',title:'幻化图鉴增加赛季和副本分类',summary:'至暗之夜两季收录 7 个团本和 16 个地下城，共 489 件装备、939 种配色，支持按赛季和副本筛选。',details:[]},
+  {id:'req228-more-fx',...releaseGallery,type:'feature',typeLabel:'新增功能',title:'汉娜之刃新增 79 种通用附魔预览',summary:'可以在同一把剑上对比全部 83 种通用幻象，包括暗影烈焰、星河、夏日阳绽。光效以游戏内为准。',details:[]},
+  {id:'req228-fx-picker',...releaseGallery,type:'improve',typeLabel:'功能优化',title:'切换幻象时保留剑身视角',summary:'复杂幻象按需加载。拖动或缩放后切换幻象，视角保持不变。可暂停并关闭附魔，对照武器原貌。',details:[]},
+  {id:'bug164-illusion-coverage',...releaseGallery,type:'fix',typeLabel:'修复BUG',title:'修复武器幻象在护手处中断的问题',summary:'整剑光效延伸到剑柄。不破决心的黑白纹路与绿色烟雾分开呈现，罪孽之怒保留剑身原色。修正部分光斑的大小与消散边缘。',details:[]},
+  {id:'bug165-illusion-fidelity',...releaseGallery,type:'fix',typeLabel:'修复BUG',title:'校正汉娜之刃的附魔位置和颜色',summary:'邪能碎裂的裂隙回到握柄附近，虚空之锋移除了多余的红烟。原始空气、大地、火焰、冰霜和风暴保留刀柄原色，风纹从护手前方展开。',details:[]},
+  {id:'req228-fx-retry',...releaseGallery,type:'fix',typeLabel:'修复BUG',title:'修复幻象加载失败后的切换和重试',summary:'单款加载失败时会说明当前展示的是哪一款，可重试或继续看其他幻象。快速切换时，以最后一次选择为准。',details:[]},
+  {id:'bug163-fx',...releaseGallery,type:'fix',typeLabel:'修复BUG',title:'修正部分武器幻象只剩零散光点的问题',summary:'按每层特效的实际缩放绘制时光、梦魇、恐惧烈焰、寒冬之握、玉魂和辉煌暴君，减少高亮遮挡剑身。',details:[]},
+  {id:'req228-fx-scope',...releaseGallery,type:'refactor',typeLabel:'模块调整',title:'武器幻象改为通用图鉴',summary:'移除 7 种职业专属，保留 83 种通用幻象。可按节日、阵营声望和盟约查找，直接查看掉落、兑换地点及所需条件。',details:[]},
   {id:'req228-home-card',...releaseHomeCards,type:'feature',typeLabel:'新增功能',title:'首页可直接打开幻化图鉴',summary:'在首页查看装备外观、试穿和武器幻象。网站管理可调整卡片位置或撤下。',details:[]},
   {id:'req226-card-art',...releaseHomeCards,type:'improve',typeLabel:'功能优化',title:'首页功能卡换上高清主题背景',summary:'战斗手记、宝箱和奖杯等插画从卡片右侧渐隐。时光徽章为切服、价格和走势留出阅读空间。',details:[]},
   {id:'req226-card-wrap',...releaseHomeCards,type:'fix',typeLabel:'修复BUG',title:'修正功能卡窄屏排版',summary:'卡片数量为奇数时，末行均分剩余宽度。说明文字与操作箭头分开。',details:[]},

@@ -1,4 +1,4 @@
-# WB_COLLECTION_766c44dc56a1
+# WB_COLLECTION_0f000de1d513
 @wb_collection_transfer {
     method GET
     path_regexp wb_collection_transfer ^/collection/(.*[.](json|js|css|glb|bin|html))?$
@@ -11,11 +11,11 @@ encode @wb_collection_transfer gzip {
 }
 @wb_collection_assets {
     method GET HEAD
-    path_regexp wb_collection_assets ^/collection/((catalog|illusions|illusion-preview)[.]json|8280897[.]webp|icons/[0-9]+[.]webp|illusions/[0-9]+[.]webp|models/[0-9]+([.](glb|jpg)|-(lit|plain)[.]jpg|-motion[.]webp)|wardrobe/((effects/)?index[.]json|motion/[0-9]+-[01][.]bin|assets/([0-9]+-[01](-[0-9]+)?[.]glb|(custom/|effects/)?t-[0-9]+[.]webp|custom/[0-9]+-[01][.](json|glb)|effects/[0-9]+-[0-9]+[.]json)))$
+    path_regexp wb_collection_assets ^/collection/((catalog|illusions|illusion-preview)[.]json|8280897[.]webp|icons/[0-9]+[.](webp|png)|illusions/[0-9]+[.]webp|illusions/fx-[1-9][0-9]{0,2}[.]json|models/[0-9]+([.](glb|jpg)|-(lit|plain)[.]jpg|-motion[.]webp)|wardrobe/((effects/)?index[.]json|motion/[0-9]+-[01][.]bin|assets/(a-[a-f0-9]{64}[.]glb|[0-9]+-[01](-[0-9]+)?[.]glb|(custom/|effects/)?t-[0-9]+[.]webp|custom/[0-9]+-[01][.](json|glb)|effects/[0-9]+-[0-9]+[.]json)))$
 }
 handle @wb_collection_assets {
     uri strip_prefix /collection
-    root * /srv/wowbutler-resources/collection-766c44dc56a1/public
+    root * /srv/wowbutler-resources/collection-0f000de1d513/public
     header {
         X-Content-Type-Options nosniff
         Referrer-Policy no-referrer

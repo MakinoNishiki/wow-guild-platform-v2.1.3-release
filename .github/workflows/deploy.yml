@@ -51,6 +51,17 @@ jobs:
       - name: Check Trading Post month lists before deployment
         run: node scripts/verify-trading-post-public.cjs --offline
 
+      # Assets are installed independently. Never switch the client if the
+      # mounted catalogue or any of its lazy illusion bundles is still old.
+      - name: Require the reviewed collection resources before changing the app
+        run: |
+          for attempt in 1 2 3; do
+            if node scripts/verify-collection-public.cjs --media-only --all-effects; then exit 0; fi
+            if [ "$attempt" != "3" ]; then sleep 10; fi
+          done
+          echo "::error::The gallery assets differ from the reviewed release. App deployment stopped."
+          exit 1
+
       - name: Configure SSH
         env:
           DEPLOY_SSH_KEY: ${{ secrets.CN_DEPLOY_SSH_KEY }}
@@ -90,7 +101,7 @@ jobs:
       - name: Verify public collection entry and independent assets
         run: |
           for attempt in 1 2 3; do
-            if node scripts/verify-collection-public.cjs; then exit 0; fi
+            if node scripts/verify-collection-public.cjs --all-effects; then exit 0; fi
             if [ "$attempt" != "3" ]; then sleep 10; fi
           done
           exit 1
@@ -102,3 +113,20 @@ jobs:
             if [ "$attempt" != "3" ]; then sleep 10; fi
           done
           exit 1
+
+  collection-browser:
+    name: Check the live gallery from the homepage
+    needs: deploy-cn
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /scripts/verify-collection-journey.cjs
+      - name: Verify equipment, try-on, on-demand FX and return navigation
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gallery" --no-audit --no-fund --ignore-scripts --no-save --package-lock=false playwright-core@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/gallery/node_modules"
+          node scripts/verify-collection-journey.cjs https://wow.ddctl.com/

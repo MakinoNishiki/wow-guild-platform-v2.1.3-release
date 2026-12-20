@@ -29,6 +29,9 @@ const fittingLabels = {
   lootdrop_look_save:'保存搭配', lootdrop_look_share:'复制分享', lootdrop_look_receive:'应用分享',
   lootdrop_look_import:'手动导入', lootdrop_model_fail:'模型加载失败', lootdrop_try_fail:'试穿失败'
 };
+const registered = JSON.parse(read('server.js').match(/const TRACK_EVENTS\s*=\s*(\[[^\]]+\])/)[1]);
+const collectionEvents = registered.filter(event=>event.startsWith('collection_'));
+const collectionTitles=['幻化图鉴','图鉴试穿与分享','图鉴武器幻象'];
 const actions = ['shop_month','shop_detail','shop_model','shop_demo','shop_try','shop_body','shop_save','shop_share','shop_receive','shop_import'];
 const calendar = ['calendar_open','calendar_month'];
 const tokenPanelEvents = [
@@ -177,20 +180,19 @@ test('幻化图鉴预览不发送事件，公开页单次浏览仅一次，试�
   const run=pathname=>{
     const window={WBTrack:{pageView:page=>seen.push(page),event:event=>seen.push(event)}};
     vm.runInNewContext(read('design-plans/req228-collection/analytics.js'),{window,location:{pathname}});
-    for(const action of ['open','open','motion','shop_save','shop_import','unknown'])window.WBCollectionTrack?.(action);
+    for(const action of ['open','open','motion','season','instance','page','shop_save','shop_import','unknown'])window.WBCollectionTrack?.(action);
   };
   run('/');
   run('/design-plans/req228-collection/');
   assert.deepEqual(seen,[]);
   run('/collection/');
-  assert.deepEqual(seen,['index:collection','collection_save','collection_import']);
+  assert.deepEqual(seen,['index:collection','collection_season','collection_instance','collection_page','collection_save','collection_import']);
 });
 
 test('幻化图鉴只收对应页面的登记事件，丢弃搜索词、搭配、装备和非法来源',async()=>{
   const page='index:collection';
   const props={query:'discard-me',item:281056,look:'hidden',entry:'trial_invite',utm_source:'invalid'};
-  const events=JSON.parse(read('server.js').match(/const TRACK_EVENTS\s*=\s*(\[[^\]]+\])/)[1])
-    .filter(event=>event.startsWith('collection_'));
+  const events=collectionEvents;
   const valid=events.map(event=>({page:event==='collection_entry'?home:page,event,props:{}}));
   assert.ok(valid.length && events.includes('collection_save'));
   const rows=await collect([...valid.map(row=>({...row,props})),{page,event:'page_view',props},
@@ -198,6 +200,8 @@ test('幻化图鉴只收对应页面的登记事件，丢弃搜索词、搭配�
     {page,event:'collection_unknown',props}]);
   assert.deepEqual(rows.map(({event,page,props})=>({event,page,props})),[...valid,{page,event:'page_view',props:{}}]);
   assert.deepEqual(await collect(valid.map(row=>({...row,page:row.page===home?page:home}))),[]);
+  assert.deepEqual(await collect(valid.map(row=>({...row,props:{...props,preview:true}}))),[]);
+  assert.deepEqual(await collect(valid.map(row=>({...row,page:lootdrop}))),[]);
 });
 
 test('副本掉落只收主站对应页面的动作，不存搜索词、筛选、装备或角色信息',async()=>{
@@ -283,18 +287,20 @@ test('商栈、活动日历、时光徽章、幻化图鉴和副本掉落经 SQL 
       [row.event,row.page,row.uid,row.vid,row.ip_h,row.ref_dom,JSON.stringify(row.props)]);
   }
   await db.exec("INSERT INTO analytics_events(ts,event,page,vid) VALUES(now()-interval '8 days','shop_save','index:trading-post','earlier')");
-  const api = routes(async (method,url,headers,raw,done)=>{
+  const localSummary = async (method,url,headers,raw,done)=>{
     assert.equal(url,'/rest/v1/rpc/analytics_overview_registrations');
     const q = JSON.parse(raw);
     const result = await db.query('SELECT public.analytics_overview_registrations($1,$2,$3,$4,$5,$6) AS value',
       [q.p_start,q.p_end,q.p_grain,q.p_page,q.p_exclude_uid,q.p_current_vid]);
     done({statusCode:200,body:JSON.stringify(result.rows[0].value)});
-  });
+  };
+  let api = routes(localSummary);
   const summary = '/api/analytics/summary';
   assert.equal((await api(summary,{})).status,401);
   assert.equal((await api(summary,{},'Bearer member')).status,403);
+  const galleryPort=process.env.WB_COLLECTION_SEASONS_PORT||process.env.WB_COLLECTION_PORT;
   const browser = await require('playwright').chromium.launch({channel:'chrome',headless:true,
-    args:process.env.WB_COLLECTION_PORT||process.env.WB_LOOT_D1_PORT?['--enable-unsafe-swiftshader','--use-angle=swiftshader']:[]});
+    args:galleryPort||process.env.WB_LOOT_D1_PORT?['--enable-unsafe-swiftshader','--use-angle=swiftshader']:[]});
   t.after(()=>browser.close());
   const page = await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}});
   page.setDefaultTimeout(7000);
@@ -337,7 +343,8 @@ test('商栈、活动日历、时光徽章、幻化图鉴和副本掉落经 SQL 
   };
   const query = async filter=>{
     await page.locator('#anxPage').selectOption(filter);
-    await Promise.all([page.waitForResponse(r=>r.url().endsWith(summary)),page.locator('#anxQueryBtn').click()]);
+    const [reply]=await Promise.all([page.waitForResponse(r=>r.url().endsWith(summary)),page.locator('#anxQueryBtn').click()]);
+    assert.equal(reply.status(),200,'analytics query '+filter);
     await page.waitForFunction(()=>!anxState.loading);
   };
   await panel.waitFor();
@@ -370,6 +377,7 @@ test('商栈、活动日历、时光徽章、幻化图鉴和副本掉落经 SQL 
   await query('index:decor');
   assert.equal(await panel.count(),0);
   async function replay(live) {
+    api=routes(localSummary); // independent test visitors with fresh in-memory rate counters
     await db.exec('TRUNCATE analytics_events');
     const captured=await collect(live);
     assert.equal(captured.length,live.length);
@@ -465,39 +473,68 @@ test('商栈、活动日历、时光徽章、幻化图鉴和副本掉落经 SQL 
     assert.ok(await panel.evaluate(el=>el.scrollHeight<=el.clientHeight));
     if(process.env.WB_SHOP_SCREEN) await panel.screenshot({path:process.env.WB_SHOP_SCREEN});
   }
-  if (process.env.WB_COLLECTION_PORT) {
-    const live=await require('./collection-clicks.cjs')(browser);
+  await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
+  {
+    const libraryEvents=[];
+    const live=galleryPort ? await require('./collection-clicks.cjs')(browser,libraryEvents)
+      : ['page_view',...collectionEvents,'collection_error','collection_try','page_view'].map(event=>({
+        event,page:event==='collection_entry'?home:'index:collection',vid:'reader',props:{}}));
+    if(galleryPort){
+      const actions=['library_drops','library_sets','library_shop','library_entry'];
+      assert.deepEqual(libraryEvents.map(row=>row.event),actions);
+      assert.deepEqual(await collect(libraryEvents.map(row=>({...row,page:row.event==='library_entry'?'index:collection':home}))),[]);
+      const clicks=await replay(libraryEvents);
+      assert.ok(clicks.every(r=>r.page===(r.event==='library_entry'?home:'index:collection')&&!Object.keys(r.props).length));
+      await query('index');
+      for(const action of actions){
+        const cells=await top.locator('tr:has(span[title="'+action+'"])').locator('td').allTextContents();
+        assert.match(cells[0],/资料库/);
+        assert.equal(cells[1],'1');
+      }
+      t.diagnostic('资料库一级入口与三个栏目互跳经浏览器、接收、隔离数据库、中文事件榜各一次。');
+    }
     const captured=await replay(live);
     assert.ok(captured.every(row=>!Object.keys(row.props).length));
-    const info=page.getByRole('region',{name:'幻化图鉴统计'});
-    const value=label=>info.locator('dl > div').filter({hasText:label}).locator('dd').innerText();
+    const [info,looks,illusions]=collectionTitles.map(title=>page.getByRole('region',{name:title+'统计'}));
+    const value=(label,card=info)=>card.locator('dl > div').filter({hasText:label}).locator('dd').innerText();
     await query('all');
     assert.equal(await value('入口点击'),'1');
     await page.getByText('生成带渠道标记的链接').click();
     await page.locator('[data-share-path]').selectOption('/collection/');
     assert.equal(await page.locator('[data-share-url]').inputValue(),'https://wow.ddctl.com/collection/?utm_source=qq');
     await query(home);
+    assert.equal(await looks.count()+await illusions.count(),0);
     assert.equal(await info.locator('dd').count(),1);
     assert.equal(await value('入口点击'),'1');
     await query('index:collection');
     assert.match(await info.innerText(),/2 PV.*1 UV/);
     assert.equal(await panel.count(),0);
     assert.ok(!await info.getByText('入口点击').count());
-    for(const [label,n] of [['切换幻象',1],['实装幻象',1],['试衣间试穿',2],['保存搭配',1],['复制分享',1],['应用分享',1],['预览失败',2]]){
-      assert.equal(await value(label),String(n),label);
+    for(const [label,n,card] of [['切换幻象',1,illusions],['实装幻象',1,illusions],['试衣间试穿',2,looks],
+      ['保存搭配',1,looks],['复制分享',1,looks],['应用分享',1,looks],['预览失败',2,info],['调整每页数量',1,info],['返回首页',1,info]]){
+      assert.equal(await value(label,card),String(n),label);
     }
-    assert.ok(await info.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight));
+    for(const width of [1366,1920,390]){
+      await page.setViewportSize({width,height:900});
+      for(const card of [info,looks,illusions])assert.ok(await card.evaluate(el=>el.clientWidth>0 && el.scrollWidth<=el.clientWidth &&
+        (innerWidth<420 || el.scrollHeight<=el.clientHeight)),width+'px '+await card.getAttribute('aria-label'));
+    }
+    await page.setViewportSize({width:1440,height:900});
     for (const event of new Set(live.filter(r=>r.page==='index:collection').map(r=>r.event))){
       const row=top.locator('tr:has(span[title="'+event+'"])');
-      assert.equal(await row.locator('td').last().innerText(),String(live.filter(r=>r.event===event).length),event);
+      const expected=String(live.filter(r=>r.event===event).length);
+      assert.equal(await row.locator('td').last().innerText(),expected,event);
+      if(event!=='page_view'){
+        const label=await row.locator('span').innerText();
+        const values=page.locator('dt[title="'+label+'"] + dd');
+        assert.deepEqual(await values.allTextContents(),[expected],event);
+      }
     }
     if(process.env.WB_COLLECTION_SCREEN) await info.screenshot({path:process.env.WB_COLLECTION_SCREEN});
     await query(shop);
-    assert.equal(await info.count(),0);
-    t.diagnostic('幻化图鉴浏览器 '+captured.length+' 条请求通过接收、数据库、看板回读，2 PV、1 UV');
+    assert.equal(await info.count()+await looks.count()+await illusions.count(),0);
+    t.diagnostic('幻化图鉴'+sampleKind(galleryPort)+' '+captured.length+' 条请求通过接收、数据库、看板回读，2 PV、1 UV');
   }
-  // Upgrade in place, retaining the current filter state and the old RPC signature.
-  await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
   await checkLootdrop(t,{browser,page,db,replay,query,top});
   await checkLootdrop(t,{browser,page,db,replay,query,top},true);
   await db.exec('TRUNCATE analytics_events');

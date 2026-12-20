@@ -16,8 +16,12 @@ const ANX_EVENT_LABEL = {
   lootdrop_slot_search:'掉落试衣间按部位搜索', lootdrop_slot_empty:'掉落试衣间搜索无结果',
   lootdrop_slot_pick:'掉落试衣间更换装备', lootdrop_model_fail:'掉落详情模型加载失败',
   lootdrop_try_fail:'掉落试衣间试穿失败',
-  library_entry:'从顶栏打开资料库', home_drops_click:'点击首页副本掉落卡', home_rankings_click:'点击首页排行榜卡',
+  library_entry:'从顶栏打开资料库', library_drops:'从资料库前往副本掉落',
+  library_sets:'从资料库前往套装一览', library_shop:'从资料库前往历期商栈',
+  home_drops_click:'点击首页副本掉落卡', home_rankings_click:'点击首页排行榜卡',
   collection_entry:'点击首页幻化图鉴入口', collection_scope:'切换幻化图鉴栏目',
+  collection_page_size:'调整图鉴每页数量', collection_home:'从幻化图鉴返回首页',
+  collection_season:'切换外观赛季', collection_instance:'按副本筛选外观', collection_page:'图鉴装备翻页',
   collection_filter:'筛选幻化部位', collection_search:'图鉴搜索有结果',
   collection_empty:'图鉴搜索无结果', collection_item:'选择幻化装备',
   collection_dye:'切换幻化难度', collection_model:'装备模型加载成功',
@@ -247,7 +251,7 @@ function anxActivityPanelHtml(d, page, {key, title, summary, context, entry, act
   return `<section class="card anx-panel" aria-label="${title}统计" tabindex="0">
     <h3 class="anx-panel-title">${title}统计</h3>
     <p class="anx-invite-line">${context || traffic}</p>
-    ${Array.isArray(d.events) ? '<dl class="anx-shop-counts' + (key === 'index:lootdrop' ? ' anx-loot-counts' : '') + '" aria-label="操作次数">'+Object.entries(visible).map(([event,label]) =>
+    ${Array.isArray(d.events) ? '<dl class="anx-shop-counts' + (Object.keys(visible).length > 12 ? ' anx-loot-counts' : '') + '" aria-label="操作次数">'+Object.entries(visible).map(([event,label]) =>
       `<div><dt title="${ANX_EVENT_LABEL[event]}">${label}</dt><dd>${count(counts.has(event) ? counts.get(event) : 0)}</dd></div>`).join('')+'</dl>'
       : '<p class="anx-count-note">'+title+'操作次数暂不可用。</p>'}
     <p class="anx-count-note">${inside ? note(home) : '选择“全部”或“主站”可同时查看'+title+'内的访问和操作。'}</p>
@@ -297,10 +301,31 @@ function anxCollectionPanelHtml(d, page) {
   return anxActivityPanelHtml(d, page, {
     key:'index:collection', title:'幻化图鉴', summary:'打开图鉴',
     entry:{collection_entry:'首页入口点击'},
-    actions:{collection_item:'选择装备',collection_model:'加载 3D',collection_dye:'切换难度',collection_source:'查看来源',
-      collection_illusion_ready:'实装幻象',collection_illusion_switch:'切换幻象',collection_try:'试衣间试穿',collection_save:'保存搭配',
-      collection_share:'复制分享',collection_receive:'应用分享',collection_error:'预览失败'},
-    note:home=>(home?'':'不含首页点击。')+'打开计一次浏览。复制不代表已发送。'
+    actions:{
+      collection_scope:'切换栏目', collection_season:'切换赛季', collection_instance:'筛选副本',
+      collection_filter:'筛选部位', collection_page:'装备翻页', collection_search:'搜索有结果',
+      collection_empty:'搜索无结果', collection_item:'选择装备', collection_dye:'切换难度',
+      collection_source:'查看来源', collection_model:'加载 3D', collection_light:'切换光效',
+      collection_error:'预览失败', collection_retry:'重试成功',
+      collection_page_size:'调整每页数量', collection_home:'返回首页'
+    },
+    note:home=>(home?'':'不含首页点击。')+'筛选与翻页不增加浏览量，预览失败单列。'
+  }) + anxActivityPanelHtml(d, page, {
+    key:'index:collection', title:'图鉴试穿与分享', context:'仅统计幻化图鉴内的试衣间操作。',
+    actions:{
+      collection_try:'试衣间试穿', collection_body:'切换种族或体型', collection_slot_search:'按部位搜索',
+      collection_slot_empty:'搜索无结果', collection_slot_pick:'选装试穿', collection_outfit:'查看搭配来源',
+      collection_save:'保存搭配', collection_share:'复制分享', collection_receive:'应用分享', collection_import:'手动导入'
+    },
+    note:()=>'保存、复制和应用仅计成功次数。复制成功不代表已发送。'
+  }) + anxActivityPanelHtml(d, page, {
+    key:'index:collection', title:'图鉴武器幻象', context:'幻象实装预览和图鉴浏览操作按次统计。',
+    actions:{
+      collection_illusion_ready:'实装幻象', collection_illusion_switch:'切换幻象',
+      collection_illusion_compare:'对照原貌', collection_illusion_pause:'暂停或播放',
+      collection_illusion:'查看幻象来源', collection_illusion_filter:'筛选来源', collection_illusion_page:'幻象翻页'
+    },
+    note:()=>'实装和切换只计成功操作。自动播放与拖动视角不计。'
   });
 }
 

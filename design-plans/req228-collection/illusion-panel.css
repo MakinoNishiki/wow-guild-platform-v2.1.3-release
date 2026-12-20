@@ -1,18 +1,23 @@
 /* Weapon illusions share the gallery shell, but not the raid banner or item panel. */
 .collection .raid:has(+.magic) { position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden }
 .collection .raid:has(+.magic)::before,.collection .raid:has(+.magic)::after { display:none }
-#fx-summary { margin:0 0 8px auto;font-size:13px;color:var(--soft) }
+#fx-summary { margin:0 0 8px auto;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums }
 #enchant { display:grid;grid-template-columns:clamp(224px,26%,282px) minmax(0,1fr);margin:18px 0 26px;
-  background:var(--bg-secondary);border:1px solid var(--edge);border-radius:9px;overflow:hidden;scroll-margin-top:12px }
-.fx-picker { display:flex;flex-direction:column;gap:14px;padding:19px 16px;border-right:1px solid var(--edge) }
+  background:var(--bg-secondary);border:1px solid var(--edge);border-radius:8px;overflow:hidden;scroll-margin-top:12px }
+.fx-picker { display:flex;flex-direction:column;min-height:0;min-width:0;gap:14px;padding:19px 16px;border-right:1px solid var(--edge) }
 .fx-picker h2,#fx-heading { font-size:17px }
-#fx-choices { flex:1;display:grid;grid-template-rows:repeat(4,1fr);gap:9px }
-#fx-choices button { display:flex;align-items:center;gap:10px;position:relative;isolation:isolate;
+/* Let the weapon determine the height. Keep the icon, full name and miniature in separate columns. */
+#fx-choices { height:0;flex:1 1 0;display:grid;grid-auto-rows:minmax(66px,1fr);gap:8px;overflow:auto;
+  padding-right:.35em;scrollbar-width:thin;scrollbar-color:var(--soft) var(--bg-secondary);overscroll-behavior-y:contain }
+#fx-choices button { display:grid;grid-template-columns:38px minmax(0,1fr) 36%;align-items:center;gap:.5em;
   border:1px solid var(--edge);background:linear-gradient(110deg,#202936,#141c25);border-radius:6px;
-  padding:10px 12px;min-height:66px;white-space:nowrap;color:var(--text-primary);font-size:15px }
+  padding:.4em .55em;color:var(--text-primary);font-size:14px }
 #fx-choices img { border:1px solid #786644;border-radius:5px }
-#fx-choices canvas { position:absolute;right:3px;z-index:-1;width:42%;height:auto;pointer-events:none }
+#fx-choices b { grid-column:2;text-align:left;line-height:1.4;overflow-wrap:anywhere;text-wrap:balance }
+#fx-choices canvas { width:100%;height:auto;pointer-events:none }
 #fx-choices button:hover { border-color:#b58b4c }
+#fx-choices button:focus-visible { outline-offset:-4px }
+#fx-choices button:active { transform:scale(.97) }
 #fx-choices button[aria-pressed=true] { background:linear-gradient(100deg,#413322,#222121);color:var(--gold-light);
   border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold),inset 0 0 14px #d7993521 }
 .fx-display { display:flex;flex-direction:column;min-width:0 }
@@ -29,19 +34,28 @@
 .fx-weapon small { color:#c5d2e1;font-size:12px }
 .fx-hint { bottom:58px;right:20px;color:#c5d2e1;font-size:12px }
 #fx-camera { position:absolute;bottom:16px;right:18px }
-.fx-control,#fx-pages,.fx-caption { display:flex;align-items:center;gap:7px }
-.fx-control button,#fx-pages button { padding:5px 10px;min-width:34px;min-height:34px;border-radius:5px;
+.fx-control,.fx-caption { display:flex;align-items:center;gap:7px }
+.fx-control button { padding:5px 10px;min-width:34px;min-height:34px;border-radius:5px;
   background:#0e151edb;border:1px solid #506071;color:var(--text-primary);font-size:13px }
-.fx-control button:not(:disabled):hover,#fx-pages button:not(:disabled):hover { border-color:var(--gold);color:var(--gold-light) }
-.fx-control button:disabled,#fx-pages button:disabled { opacity:.48 }
+.fx-control button:not(:disabled):hover { border-color:var(--gold);color:var(--gold-light) }
+.fx-control button:disabled { opacity:.48 }
 .fx-control button { white-space:nowrap }
 #fx-toggle[aria-pressed=true] { color:var(--gold-light);border-color:#bc9146;background:#362c1c }
 .fx-status { position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:15px;
   flex-direction:column;padding:25px;text-align:center;color:var(--soft) }
 #enchant[data-state=ready] .fx-status,#enchant:not([data-state=ready]) :is(#fx-camera,.fx-hint) { display:none }
+#enchant[data-state=ready][data-extra] .fx-status {
+  display:flex;inset:10px auto auto 10px;max-width:calc(100% - 20px);gap:6px;
+  border-radius:5px;padding:7px 10px;background:#0e151ef2;font-size:13px;pointer-events:none
+}
+#enchant[data-extra] #fx-retry { pointer-events:auto }
+#enchant[data-state=error] { grid-template-columns:minmax(0,1fr) }
+#enchant[data-state=error] :is(.fx-picker,.fx-caption) { display:none }
+#enchant[data-state=error] .fx-stage { min-height:16em }
+#enchant[data-state=error] .fx-status { padding-top:5em }
 .fx-caption { justify-content:space-between;gap:14px;padding:12px 20px;background:#1b232d;border-top:1px solid var(--edge) }
 .fx-caption h3 { color:var(--gold-light);margin-bottom:2px }
-.fx-caption small { display:block }
+.fx-caption small { display:block;overflow-wrap:anywhere;line-height:1.55;font-size:13px }
 #fx-heading { margin-right:auto;scroll-margin-top:16px }
 #fx-heading small { font-weight:400;font-variant-numeric:tabular-nums;margin-left:4px }
 .magic .find { max-width:322px }
@@ -74,12 +88,10 @@
 .fx-numbers th { font-weight:400 }
 .fx-numbers td { color:var(--text-primary) }
 .fx-numbers td:first-child { color:var(--gold-light) }
-#fx-pages { justify-content:center;margin:18px auto 0;gap:14px;color:var(--soft);font-variant-numeric:tabular-nums }
-#fx-pages button { font:20px/1 system-ui }
 @media(max-width:1100px) {
   .fx-picker { padding:16px 12px }
-  #fx-choices button { padding-inline:9px;gap:7px;font-size:14px }
-  #fx-choices canvas { right:0 }
+  #fx-choices button { padding-inline:.4em;gap:.35em;grid-template-columns:34px minmax(0,1fr) 34% }
+  #fx-choices img { width:34px;height:34px }
 }
 @media(max-width:1000px) { #illusions { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 @media(max-width:660px) { #illusions { grid-template-columns:minmax(0,1fr);gap:10px } }
@@ -93,9 +105,10 @@
 @media(max-width:740px) {
   #enchant { grid-template-columns:minmax(0,1fr);margin:14px 0 18px }
   .fx-picker { padding:10px;border:0;border-bottom:1px solid var(--edge) }
-  .fx-picker h2,#fx-choices canvas { display:none }
-  #fx-choices { grid-template-rows:auto;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px }
-  #fx-choices button { min-height:0;padding:8px 2px;flex-direction:column;gap:4px;font-size:13px }
+  .fx-picker h2,#fx-choices canvas,.fx-picker:has(#fx-choices:empty) { display:none }
+  #fx-choices { flex:none;height:auto;max-height:12em;grid-auto-rows:auto;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px }
+  #fx-choices button { display:flex;padding:7px 2px;flex-direction:column;gap:4px;font-size:13px }
+  #fx-choices b { text-align:center }
   #fx-choices img { width:30px;height:30px }
   .fx-stage { min-height:305px }
   .magic .tools { flex-wrap:wrap }
@@ -117,7 +130,9 @@
   #fx-camera { right:8px;gap:4px }
   .fx-stage { min-height:284px }
 }
+@media(max-width:400px) {
+  #fx-summary { width:100%;margin-bottom:.5em }
+}
 @media(max-width:370px) {
-  #fx-summary { display:none }
   #fx-source { width:84px }
 }
