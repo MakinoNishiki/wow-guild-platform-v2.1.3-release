@@ -52,6 +52,25 @@ class ChinaChecks(unittest.TestCase):
             list(pilot.china())
         read.assert_called_once()
 
+    def test_neutral_event_titles_need_independent_product_evidence(self):
+        for title, text, expected in [
+            ('加入《魔兽世界》周年庆典', '甲'*240+'至暗之夜成就和战团共享货币。', 'retail'),
+            ('夏日庆典', '至暗之夜的新成就。', None),
+            ('夏日庆典', '战团共享货币。', None),
+            ('夏日庆典', '仅限正式服角色。', 'retail'),
+            ('夏日活动', '无限服角色可参加。', 'forever'),
+            ('夏日活动', '《魔兽世界》：“无限”的玩家。', 'forever'),
+            ('夏日活动', '欢迎魔兽世界的朋友，主题是“无限”。', None),
+            ('夏日活动', '无限服和正式服均可参加。', None),
+            ('节庆活动', '至暗之夜战团活动另见怀旧服公告。', None),
+            ('时光服活动', '另见正式服。', None),
+            ('开发团队致玩家的一封信', '至暗之夜与战团更新。', None),
+        ]:
+            with self.subTest(title=title, text=text), patch.object(
+                    pilot, 'fetch', return_value=f'<div class="detail"><p>{text}</p></div>'):
+                item = pilot.cn_article(pilot.CN+'/news/100/index.html', title, '', '2026-11-18')
+                self.assertEqual(item and item['product'], expected)
+
     def test_neutral_headlines_require_product_evidence(self):
         for title, desc, text, expected in [
             ('冬幕节现已开启', '', '一起参与。《魔兽世界》：“至暗之夜”节日装饰' + '甲'*200 + '“无限”', 'retail'),

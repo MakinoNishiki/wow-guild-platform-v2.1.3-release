@@ -68,6 +68,7 @@ def article(url, product, title, source, date, summary, original, author='魔兽
 
 CN_CLASSIC = re.compile(r'怀旧|泰坦重铸|时光服|周年纪念版')
 CN_DETAIL = re.compile(r'内容更新说明|在线修正|热修|冬幕节|情人节|春节|复活节|仲夏火焰节|美酒节|万圣节|儿童周|紊乱时间流|时空漫游|按键绑定|编辑模式|CVar', re.I)
+CN_EVENT = re.compile(r'庆典|节庆|活动|盛典|狂欢')
 CN_RETAIL_FEATURE = re.compile(r'临界蚀刻|奇闻之境')
 
 
@@ -108,6 +109,17 @@ def cn_product(title, description, lead='', body=''):
                 # expansion below the fold. Don't guess for mixed bulletins.
                 if not CN_CLASSIC.search(body):
                     products = matches(body)
+        elif CN_EVENT.search(title) and body:
+            # A neutral event may identify its realm only in the reward rules.
+            # An incidental expansion mention or a cross-product comparison is insufficient.
+            evidence = description + ' ' + body
+            if not CN_CLASSIC.search(evidence):
+                products = matches(evidence)
+                if products == {'retail'} and '正式服' not in evidence and '战团' not in evidence:
+                    return None
+                if products == {'forever'} and not re.search(
+                        r'无限服|魔兽世界[》：: ]+[“「《"]?无限', evidence):
+                    return None
     return next(iter(products)) if len(products) == 1 else None
 
 
@@ -156,7 +168,8 @@ def cn_index():
 def cn_article(url, title, desc, stamp):
     product = cn_product(title, desc)
     markup = None
-    if not product and CN_DETAIL.search(title):
+    event = CN_EVENT.search(title) and not CN_CLASSIC.search(title + desc)
+    if not product and (CN_DETAIL.search(title) or event):
         markup = sanitize_article(fetch(url), url, detail_only=True)
         paragraphs = re.findall(r'<p\b[^>]*>(.*?)</p>', markup, re.S)
         lead = next((plain(p) for p in paragraphs if plain(p)), '')
