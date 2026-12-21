@@ -35,7 +35,8 @@ def source_topics():
         page += 1
     ranked = sorted(topics.values(), key=lambda t: (
         t.get('bumped_at') or t.get('last_posted_at') or t['created_at'], t['id']), reverse=True)
-    return [(t, i < 8) for i, t in enumerate(ranked) if i < 8 or t.get('pinned')]
+    recent = [(t, True) for t in ranked if not t.get('pinned')][:8]
+    return recent + [(t, False) for t in ranked if t.get('pinned')]
 
 
 def scan_topic(topic, recent):

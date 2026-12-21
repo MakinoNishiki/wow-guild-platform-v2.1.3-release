@@ -1,5 +1,6 @@
 """Local one-week shadow collection. Run with --out DIRECTORY [--watch]."""
 import argparse
+from datetime import date, timedelta
 import hashlib
 import html
 import json
@@ -65,8 +66,13 @@ def article(url, product, title, source, date, summary, original, author='魔兽
                 author=author, digest=hashlib.sha256(original.encode()).hexdigest(), **coverage_fields(url))
 
 
-def cn_product(title, description, lead=''):
-    """Use an explicit product in the headline, or the subject of a moderation notice."""
+CN_CLASSIC = re.compile(r'怀旧|泰坦重铸|时光服|周年纪念版')
+CN_DETAIL = re.compile(r'内容更新说明|在线修正|热修|冬幕节|情人节|春节|复活节|仲夏火焰节|美酒节|万圣节|儿童周|紊乱时间流|时空漫游|按键绑定|编辑模式|CVar', re.I)
+CN_RETAIL_FEATURE = re.compile(r'临界蚀刻|奇闻之境')
+
+
+def cn_product(title, description, lead='', body=''):
+    """Require product evidence, never infer retail just from the listing page."""
     def matches(text):
         products = set()
         if re.search(r'至暗之夜|正式服', text):
@@ -77,67 +83,154 @@ def cn_product(title, description, lead=''):
 
     products = matches(title)
     if not products and re.search(r'风纪|处罚|违规|封禁', title):
-        if re.search(r'怀旧|泰坦重铸|时光服', title + description):
+        if CN_CLASSIC.search(title + description):
             return None
         products = matches(description)
-    if not products and '内容更新说明' in title:
+    elif not products and '内容更新说明' in title:
         evidence = ' '.join((title, description, lead))
-        if not re.search(r'怀旧|泰坦重铸|时光服|周年纪念版', evidence):
+        if not CN_CLASSIC.search(evidence):
             products = matches(evidence)
+    elif not products and not CN_CLASSIC.search(title + description):
+        # A named feature in the headline is stronger evidence than incidental
+        # mentions in a letter. For seasonal roundups only use the first
+        # explicitly labelled section. Keep the entire announcement in one post.
+        if CN_RETAIL_FEATURE.search(title):
+            products = matches(description) | {'retail'}
+        elif CN_DETAIL.search(title) and body:
+            evidence = description + ' ' + body[:160]
+            if CN_CLASSIC.search(evidence):
+                return None
+            products = matches(evidence)
+            if CN_RETAIL_FEATURE.search(evidence):
+                products.add('retail')
+            if not products and re.search(r'紊乱时间流|时空漫游|在线修正|热修', title):
+                # A cumulative fixes page or a calendar can identify the
+                # expansion below the fold. Don't guess for mixed bulletins.
+                if not CN_CLASSIC.search(body):
+                    products = matches(body)
     return next(iter(products)) if len(products) == 1 else None
 
 
-def china():
+def cn_identity(url):
+    """Parallel retail/classic paths can carry the same NetEase article ID."""
+    shared = re.fullmatch(re.escape(CN) + r'/news/(\d{8})/\d+_(\d+)\.html', url, re.ASCII)
+    return shared.groups() if shared else url
+
+
+def cn_index():
+    """Cover the first page of both feeds and any recent overflow on page 2."""
     fetched = set()
     for path in ['/news/', '/classic/news/index.html']:
-        page = fetch(CN + path)
-        titles = 0
-        for url, content in re.findall(r'<a\b[^>]*href="(https://wow\.blizzard\.cn/news/[^"]+)"[^>]*>(.*?)</a>', page, re.S):
-            title = re.search(r'class="list-title">(.*?)</div>', content, re.S)
-            if not title:
+        first = CN + path
+        second = parse.urljoin(first, 'index_2.html')
+        dates = []
+        for listing in [first, second]:
+            page = fetch(listing)
+            titles = 0
+            for url, content in re.findall(r'<a\b[^>]*href="(https://wow\.blizzard\.cn/news/[\w./-]+\.html)"[^>]*>(.*?)</a>', page, re.S):
+                title = re.search(r'class="list-title">(.*?)</div>', content, re.S)
+                if not title:
+                    continue
+                titles += 1
+                posted = re.search(r'data-time="([0-9-]+)"', content)
+                stamp = posted[1] if posted else ''
+                if stamp:
+                    day = date.fromisoformat(stamp)
+                    if listing == first:
+                        dates.append(day)
+                    elif dates and day < max(dates) - timedelta(days=35):
+                        continue
+                key = cn_identity(url)
+                if key in fetched:
+                    continue
+                fetched.add(key)
+                detail = re.search(r'class="list-desc">(.*?)</div>', content, re.S)
+                yield url, plain(title[1]), plain(detail[1]) if detail else '', stamp
+            if not titles:
+                raise ValueError('news list layout changed')
+            more = re.search(r'id="next-page-url"\s+value="([^"]+)"', page)
+            if not more or parse.urljoin(first, more[1]) != second:
+                break
+
+
+def cn_article(url, title, desc, stamp):
+    product = cn_product(title, desc)
+    markup = None
+    if not product and CN_DETAIL.search(title):
+        markup = sanitize_article(fetch(url), url, detail_only=True)
+        paragraphs = re.findall(r'<p\b[^>]*>(.*?)</p>', markup, re.S)
+        lead = next((plain(p) for p in paragraphs if plain(p)), '')
+        product = cn_product(title, desc, lead, plain(markup))
+    if not product:
+        return None
+    summary = ''
+    if '24303009/' in url and all(word in desc for word in ['深穴','海加尔峰','奥妮克希亚']):
+        summary = '12 月 10 日开放三处团队副本：深穴、海加尔峰和奥妮克希亚的巢穴。官方公告列出了建议人数和入场要求。'
+    if '24316984/' in url and '奖励' in desc:
+        summary = '开发团队回顾第 2 赛季奖励系统，并介绍下次大型内容更新的调整方向。'
+    item = article(url, product, title, '国服公告', stamp, summary, title + '\n' + desc)
+    if markup is None:
+        markup = sanitize_article(fetch(url), url, detail_only=True)
+    if not markup:
+        raise ValueError('official article body unavailable: ' + url)
+    return with_content(item, markup)
+
+
+def china():
+    # A malformed or withdrawn page must not starve every newer or older sibling.
+    # Report the error after recording healthy rows so the normal retry still runs.
+    problem = None
+    for row in cn_index():
+        try:
+            item = cn_article(*row)
+        except (ValueError, error.HTTPError) as exc:
+            if isinstance(exc, error.HTTPError) and exc.code not in (404, 410):
+                raise
+            problem = problem or exc
+            continue
+        if item:
+            yield item
+    if problem:
+        raise problem
+
+
+FORUM_CATEGORIES = {'forever': (346, 347, 348, 352), 'retail': (171,)}
+
+
+def forum_listing(category, allowed):
+    """Discourse prepends pins. Count eight unique non-pins, keep all pins too."""
+    seen = set()
+    recent = 0
+    page = 0
+    while True:
+        address = f'{FORUM}/c/{category}/l/latest.json'
+        data = json.loads(fetch(address + (f'?page={page}' if page else '')))['topic_list']
+        before = len(seen)
+        for topic in data['topics']:
+            if topic['id'] in seen or topic.get('category_id', allowed[0]) not in allowed:
                 continue
-            titles += 1
-            if url in fetched:
-                continue
-            title = plain(title[1])
-            detail = re.search(r'class="list-desc">(.*?)</div>', content, re.S)
-            date = re.search(r'data-time="([0-9-]+)"', content)
-            desc = plain(detail[1]) if detail else ''
-            product = cn_product(title, desc)
-            markup = None
-            if not product and '内容更新说明' in title:
-                markup = sanitize_article(fetch(url), url, detail_only=True)
-                paragraphs = re.findall(r'<p\b[^>]*>(.*?)</p>', markup, re.S)
-                lead = next((plain(p) for p in paragraphs if plain(p)), '')
-                product = cn_product(title, desc, lead)
-            if not product:
-                continue
-            summary = ''
-            if '24303009/' in url and all(word in desc for word in ['深穴','海加尔峰','奥妮克希亚']):
-                summary = '12 月 10 日开放三处团队副本：深穴、海加尔峰和奥妮克希亚的巢穴。官方公告列出了建议人数和入场要求。'
-            if '24316984/' in url and '奖励' in desc:
-                summary = '开发团队回顾第 2 赛季奖励系统，并介绍下次大型内容更新的调整方向。'
-            item = article(url, product, title, '国服公告', date[1] if date else '', summary, title + '\n' + desc)
-            if markup is None:
-                markup = sanitize_article(fetch(url), url, detail_only=True)
-            if not markup:
-                raise ValueError('official article body unavailable: ' + url)
-            fetched.add(url)
-            yield with_content(item, markup)
-        if not titles:
-            raise ValueError('news list layout changed')
+            seen.add(topic['id'])
+            if not topic.get('pinned'):
+                if recent >= ptr.RECENT_TOPICS:
+                    continue
+                recent += 1
+            yield topic
+        if recent >= ptr.RECENT_TOPICS or not data.get('more_topics_url'):
+            break
+        if len(seen) == before:
+            raise ValueError('forum category pagination made no progress')
+        page += 1
 
 
 def forum_topics(product):
     category = 'wow-forever/346' if product == 'forever' else 'community/general-discussion/171'
-    topics = json.loads(fetch(f'{FORUM}/c/{category}/l/latest.json'))['topic_list']['topics']
-    recent = topics[:8]
-    yield from recent
+    seen = set()
+    for topic in forum_listing(category, FORUM_CATEGORIES[product]):
+        seen.add(topic['id'])
+        yield topic
     if product == 'forever':
         # Pins in the Forever Bug Report subforum can disappear from its parent's feed.
-        subforum = json.loads(fetch(f'{FORUM}/c/352/l/latest.json'))['topic_list']['topics']
-        seen = {topic['id'] for topic in recent}
-        for topic in subforum:
+        for topic in forum_listing('352', (352,)):
             if (topic.get('category_id') == 352 and topic.get('pinned') and topic['id'] not in seen
                     and re.search(r'\bhotfixes\b', topic['title'], re.I)):
                 yield topic

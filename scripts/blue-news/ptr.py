@@ -35,7 +35,8 @@ def watched_topics(fetch, forum_url):
     def activity(topic):
         return (topic.get('bumped_at') or topic.get('last_posted_at') or topic.get('created_at') or '', topic['id'])
     ranked = sorted(topics.values(), key=activity, reverse=True)
-    return ranked[:RECENT_TOPICS] + [t for t in ranked[RECENT_TOPICS:] if t.get('pinned')]
+    recent = [t for t in ranked if not t.get('pinned')][:RECENT_TOPICS]
+    return recent + [t for t in ranked if t.get('pinned')]
 
 
 def collect(db, fetch, forum_url, make_item):
@@ -89,11 +90,12 @@ def collect(db, fetch, forum_url, make_item):
                 posts.update((p['id'], p) for p in extra['post_stream']['posts'])
             for post_id in batch:
                 post = posts.get(post_id)
-                if post and post.get('topic_id') == topic_id:
-                    item = make_item('retail', topic, post)
-                    if item:
-                        item['stage'] = 'ptr'
-                        yield item
+                if not post or post.get('topic_id') != topic_id:
+                    raise ValueError(f'incomplete PTR replies for topic {topic_id}')
+                item = make_item('retail', topic, post)
+                if item:
+                    item['stage'] = 'ptr'
+                    yield item
         if stop >= count:
             db.execute('''UPDATE ptr_topics SET next_post=0,scanned_activity=?,
                 last_scan=?,last_turn=? WHERE id=?''', (activity, now, now, topic_id))
