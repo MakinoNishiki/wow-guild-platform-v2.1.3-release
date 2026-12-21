@@ -1,0 +1,204 @@
+"""BUG-171. Offline release gates using real SQLite transactions and the collector entrypoint."""
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.parse import urlsplit, parse_qs
+
+import discovery
+import handoff
+import pilot
+import publish
+import receive
+
+NOW = 1797866911
+
+
+class CatchUp(unittest.TestCase):
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.dir = Path(root.name)
+        self.db = sqlite3.connect(self.dir/'pilot.sqlite3')
+        self.addCleanup(lambda:self.db.close())
+        self.db.executescript("""CREATE TABLE revisions(url,seq,digest,seen_at,payload,PRIMARY KEY(url,seq));
+            CREATE TABLE checks(source,checked_at,result,retry_at);""")
+        (self.dir/'npc-zhCN.json').write_text('{}')
+        self.topic = dict(id=88, title='Rewards arriving', category_id=171,
+                          bumped_at='2026-12-19T00:00:00Z',first_tracked_post={'group':'cs-mvp'})
+        self.posts = {i:dict(id=i,topic_id=88,post_number=i,staff=i in (24,49),
+                 primary_group_name='community-manager',username='CM',created_at='2026-12-17',
+                 cooked='<p>Original</p>') for i in range(1,83)}
+        self.calls = []
+        self.fail = ''
+        self.missing = set()
+
+    def fetch(self, url):
+        self.calls.append(url)
+        path = urlsplit(url).path
+        q = parse_qs(urlsplit(url).query)
+        if '/c/' in path:
+            channel = int(path.split('/')[-3])
+            p = int(q.get('page',[0])[0])
+            if self.fail=='page' and channel==171 and p==1:
+                raise TimeoutError()
+            if self.fail=='rate':
+                raise HTTPError(url,429,'limit',{'Retry-After':'7200'},None)
+            # No title keyword, outside the first 8. Other channels have no matches.
+            filler = dict(id=11,bumped_at='2026-12-21T15:20:00Z',category_id=171)
+            rows = [filler]*10 if not p else [self.topic]
+            return json.dumps(dict(topic_list=dict(topics=rows,more_topics_url=channel==171 and not p)))
+        if self.fail=='topic':
+            raise OSError()
+        if path.endswith('posts.json'):
+            posts = [self.posts[int(k)] for k in q['post_ids[]'] if int(k) not in self.missing]
+            return json.dumps(dict(id=88,post_stream=dict(posts=posts)))
+        posts = list(self.posts.values())
+        if '/88/' not in path:
+            posts = posts[:10]
+        return json.dumps(dict(self.topic, post_stream=dict(posts=posts,stream=list(self.posts))))
+
+    def sweep(self, add=0):
+        discovery.sweep(self.db,now=NOW+add,fetch=self.fetch)
+
+    def urls(self):
+        return [u.rsplit('/',1)[1] for u, in self.db.execute('SELECT url FROM revisions ORDER BY url')]
+
+    def restart(self):
+        self.db.close()
+        self.db = sqlite3.connect(self.dir/'pilot.sqlite3')
+
+    def test_sleep_stream_resume_old_middle_and_no_duplicates(self):
+        self.sweep()
+        self.assertEqual(self.urls(), ['49'])
+        self.restart()
+        self.sweep(300)
+        self.assertEqual(self.urls(), ['24','49'])
+        self.sweep(600)
+        self.sweep(900)
+        self.assertEqual(self.urls(), ['24','49'])
+
+    def test_paging_failure_keeps_watermark_and_restarts_same_page(self):
+        self.fail = 'page'
+        self.sweep()
+        self.assertEqual(self.db.execute("SELECT page,completed FROM bn_scan WHERE channel=171 AND lane='audit'").fetchone(),(1,0))
+        self.restart()
+        self.fail = ''
+        self.sweep(1200)
+        self.assertEqual(self.urls(), ['49'])
+        self.assertEqual(self.db.execute("SELECT page,completed FROM bn_scan WHERE channel=171 AND lane='audit'").fetchone(),(0,NOW))
+
+    def test_limits_survive_restart(self):
+        self.fail='rate'
+        self.sweep()
+        self.restart()
+        self.fail=''
+        self.sweep(4000)
+        self.assertEqual(len(self.calls),1)
+        self.sweep(7201)
+        self.assertTrue(self.urls())
+
+    def test_missing_middle_is_not_skipped_or_blocking(self):
+        self.missing={49}
+        self.sweep()
+        self.sweep(300)
+        self.assertEqual(self.urls(),['24'])
+        self.restart()
+        self.missing.clear()
+        self.sweep(601)
+        self.assertEqual(self.urls(),['24','49'])
+
+    def test_deleted_and_hidden_staff_and_unverified_are_excluded(self):
+        self.posts[49]['deleted_at']='yesterday'
+        self.posts[24]['hidden']=True
+        self.posts[81]['staff']=True
+        self.posts[81]['primary_group_name']='cs-mvp'
+        self.sweep()
+        self.sweep(300)
+        self.assertEqual(self.urls(),[])
+
+    def test_daily_silent_edit(self):
+        self.sweep()
+        self.sweep(300)
+        self.sweep(600)
+        self.posts[49]['cooked']='<p>Revised</p>'
+        self.sweep(87001)
+        self.assertEqual(self.urls(),['24','49','49'])
+
+    def test_gap_longer_than_four_days_uses_last_success(self):
+        discovery.setup(self.db)
+        self.db.execute("UPDATE bn_scan SET completed=? WHERE channel=171",(NOW-12*86400,))
+        self.db.commit()
+        self.topic['bumped_at']='2026-12-11T00:00:00Z'
+        self.sweep()
+        self.assertEqual(self.urls(),['49'])
+
+    def test_publication_failure_retains_raw_and_pending_until_relay_recovers(self):
+        reports=[]
+        with patch.object(pilot,'fetch',self.fetch),patch('time.time',return_value=NOW),patch.object(publish,'publish',side_effect=OSError()):
+            with self.assertRaises(OSError):
+                publish.collect_and_publish(self.db,self.dir,{},reports.append)
+        self.assertEqual(reports[0]['failed'],1)
+        self.restart()
+        self.assertEqual(self.urls(),['49'])
+        with patch.object(pilot,'fetch',self.fetch),patch('time.time',return_value=NOW+300),patch.object(publish,'article_store') as store:
+            r=publish.collect_and_publish(self.db,self.dir,{},reports.append)
+            store.assert_not_called()
+        self.assertEqual(len(r['held']),2)
+        self.assertEqual(len(reports[-1]['tasks']),2)
+        self.assertNotIn('Original',json.dumps(reports))
+        self.assertNotIn('CM',json.dumps(reports))
+        self.assertEqual(receive.check(reports[-1],NOW+300),[])
+        self.assertIn('stale',receive.check(reports[-1],NOW+5000))
+
+    def test_ledger_spool_crash_repeat_and_new_revision(self):
+        receive.atomic(self.dir/'待办.json',{'pendingPublications':[]})
+        receive.atomic(self.dir/'进度索引.json',[])
+        self.sweep()
+        status=handoff.summary(self.db,NOW,[dict(url=pilot.FORUM+'/t/88/49')])
+        for expected in (1,0,1):
+            if expected==1 and (self.dir/'seen-batch-1.json').exists():
+                status['tasks'][0][3]='c'*64
+            receive.atomic(self.dir/'batch-1.json',status)
+            self.assertEqual(receive.merge(self.dir,self.dir,{}),expected)
+        self.assertEqual(len(receive.read(self.dir/'待办.json')['pendingPublications']),2)
+
+
+    def test_single_rejection_does_not_hold_neighbor_or_retry_outage(self):
+        rows = [dict(url=str(i),payload=dict(digest='d')) for i in range(5)]
+        accepted=[]
+        def write(q,m,batch,p):
+            if rows[1] in batch:
+                raise HTTPError('',422,'rejected',{},None)
+            accepted.extend(batch)
+        with patch.object(publish,'publication_rows',return_value=rows),patch.object(publish,'article_store',write):
+            result=publish.publish([],False)
+        self.assertEqual(result['synchronized'],4)
+        self.assertEqual(accepted,[rows[0]]+rows[2:])
+        self.assertEqual(result['held'][0]['url'],'1')
+        with patch.object(publish,'publication_rows',return_value=rows),patch.object(publish,'article_store',
+                side_effect=HTTPError('',503,'offline',{},None)) as remote:
+            with self.assertRaises(HTTPError):
+                publish.publish([],False)
+            remote.assert_called_once()
+
+    def test_ptr_stage_and_unrelated_topic_guard(self):
+        self.topic['category_id']=353
+        discovery.setup(self.db)
+        job=(88,353,'stamp','[]',0,0)
+        with self.db:
+            discovery.topic_step(self.db,job,NOW,self.fetch)
+        self.assertEqual(json.loads(self.db.execute('SELECT payload FROM revisions').fetchone()[0])['stage'],'ptr')
+        with self.assertRaisesRegex(ValueError,'wrong_board'):
+            discovery.topic_step(self.db,(88,171,*job[2:]),NOW,self.fetch)
+
+    def test_long_topic_gives_new_reply_a_turn_and_finishes_old_work(self):
+        self.sweep()
+        self.posts[90]=dict(self.posts[24],id=90,post_number=90)
+        self.sweep(300)
+        self.assertEqual(self.urls(),['24','49','90'])
+        self.sweep(600)
+        self.assertEqual(self.db.execute('select pending from bn_topics where id=88').fetchone()[0],'[]')

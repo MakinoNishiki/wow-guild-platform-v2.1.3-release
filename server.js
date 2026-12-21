@@ -1734,6 +1734,10 @@ const handleGuides = require('./lib/guides/routes.cjs')({
 const handleTerms = require('./lib/terms/routes.cjs').createTermRoutes(ROOT,{write:supabaseRestWrite});
 const handleCollection = require('./lib/collection/routes.cjs').createCollectionRoutes(ROOT);
 const handleLootAppearance = require('./lib/lootAppearance.cjs').createLootAppearanceRoutes(ROOT, handleCollection);
+// BUG-171. Read-only editor key and authenticated collector only. No user or guild write access.
+const handleBlueNewsSnapshot = require('./lib/blue-news/editor-snapshot.cjs')({
+  body:readBody, signingKey:getServiceRoleKey,
+});
 const handleBlueNews = require('./lib/blue-news/routes.cjs')({
   auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody,signingKey:getServiceRoleKey,origin:searchOrigin,
 });
@@ -1855,6 +1859,7 @@ const server = http.createServer(async (req, res) => {
   if (await handleTerms(req, res, urlPath)) return;
   if (handleCollection(req, res, urlPath)) return;
   if (handleLootAppearance(req, res, urlPath)) return;
+  if (urlPath === '/api/blue-news/editor-snapshot') return handleBlueNewsSnapshot(req,res);
   if (await handleBlueNews(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingSupplies(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingCommunity(req, res, corsHeaders, urlPath)) return;

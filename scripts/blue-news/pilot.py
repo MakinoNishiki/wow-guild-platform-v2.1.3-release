@@ -149,11 +149,16 @@ def forum(product):
             continue
         topic_id = topic['id']
         data = {**topic, **json.loads(fetch(f'{FORUM}/t/{topic_id}.json'))}
+        allowed = (346,347,348,352) if product == 'forever' else (171,)
+        if data['id'] != topic_id or ('category_id' in data and data['category_id'] not in allowed):
+            continue
         posts = data['post_stream']['posts']
         if data['highest_post_number'] > max((p['post_number'] for p in posts), default=0):
             tail = json.loads(fetch(f"{FORUM}/t/{topic_id}/{data['highest_post_number']}.json"))
             posts += tail['post_stream']['posts']
         for post in {p['id']: p for p in posts}.values():
+            if post.get('topic_id', topic_id) != topic_id:
+                continue
             item = forum_item(product, data, post)
             if item:
                 yield item
@@ -342,13 +347,33 @@ def publish_snapshot(db, catalog, out):
     atomic(out/'蓝帖资讯.html', page)
 
 
-def run(out, game, watch):
+def record(db, item, now):
+    previous = db.execute('SELECT seq,digest,payload FROM revisions WHERE url=? ORDER BY seq DESC LIMIT 1', (item['url'],)).fetchone()
+    if previous and previous[1] == item.get('textDigest') and 'bodyHtml' not in json.loads(previous[2]):
+        db.execute('UPDATE revisions SET digest=?,payload=? WHERE url=? AND seq=?',
+                   (item['digest'], json.dumps(item, ensure_ascii=False), item['url'], previous[0]))
+        return
+    if not previous or previous[1] != item['digest']:
+        db.execute('INSERT INTO revisions VALUES (?,?,?,?,?)', (item['url'], previous[0]+1 if previous else 1, item['digest'], now, json.dumps(item, ensure_ascii=False)))
+    elif item.get('stage') == 'ptr' and json.loads(previous[2]).get('stage') != 'ptr':
+        db.execute('UPDATE revisions SET payload=? WHERE url=? AND seq=?',
+                   (json.dumps(item, ensure_ascii=False), item['url'], previous[0]))
+
+
+def run(out, game, watch, *, unattended=False):
     out.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(out / 'pilot.sqlite3')
     db.executescript('''
     CREATE TABLE IF NOT EXISTS revisions(url TEXT, seq INTEGER, digest TEXT, seen_at INTEGER, payload TEXT, PRIMARY KEY(url,seq));
     CREATE TABLE IF NOT EXISTS checks(source TEXT, checked_at INTEGER, result TEXT, retry_at INTEGER);
     ''')
+    if unattended:
+        import discovery
+        discovery.setup(db)
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='review_retry'").fetchone():
+            until = db.execute("SELECT max(retry_at) FROM review_retry WHERE reason='http_429'").fetchone()[0]
+            if until:
+                db.execute('INSERT INTO bn_limits VALUES (1,?) ON CONFLICT(id) DO UPDATE SET until_at=max(until_at,excluded.until_at)', (until,))
     term_file = out / 'npc-zhCN.json'
     catalog = json.loads(term_file.read_text(encoding='utf8')) if term_file.exists() else {}
     try:
@@ -364,6 +389,8 @@ def run(out, game, watch):
                                ('正式服论坛', lambda: forum('retail')), ('正式服 PTR 论坛', lambda: collect_ptr(db))]:
             now = int(time.time())
             retry = db.execute('SELECT max(retry_at) FROM checks WHERE source=?', (label,)).fetchone()[0]
+            if unattended and label != '国服官网' and discovery.pause(db) > now:
+                continue
             if retry and retry > now:
                 continue
             count = 0
@@ -371,20 +398,12 @@ def run(out, game, watch):
             retry_at = 0
             try:
                 for item in collect():
-                    previous = db.execute('SELECT seq,digest,payload FROM revisions WHERE url=? ORDER BY seq DESC LIMIT 1', (item['url'],)).fetchone()
-                    if previous and previous[1] == item.get('textDigest') and 'bodyHtml' not in json.loads(previous[2]):
-                        db.execute('UPDATE revisions SET digest=?,payload=? WHERE url=? AND seq=?',
-                                   (item['digest'], json.dumps(item, ensure_ascii=False), item['url'], previous[0]))
-                        count += 1
-                        continue
-                    if not previous or previous[1] != item['digest']:
-                        db.execute('INSERT INTO revisions VALUES (?,?,?,?,?)', (item['url'], previous[0]+1 if previous else 1, item['digest'], now, json.dumps(item, ensure_ascii=False)))
-                    elif item.get('stage') == 'ptr' and json.loads(previous[2]).get('stage') != 'ptr':
-                        db.execute('UPDATE revisions SET payload=? WHERE url=? AND seq=?',
-                                   (json.dumps(item, ensure_ascii=False), item['url'], previous[0]))
+                    record(db, item, now)
                     count += 1
                 enrich_history(db, label)
             except (error.URLError, ValueError, KeyError, TimeoutError, OSError) as exc:
+                if unattended and label != '国服官网' and isinstance(exc,error.HTTPError) and exc.code == 429:
+                    discovery.failure(db,exc,now)
                 status = str(exc)[:180]
                 retry_at = now + 900
                 if isinstance(exc, error.HTTPError):

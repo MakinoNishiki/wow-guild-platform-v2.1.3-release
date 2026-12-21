@@ -1,5 +1,7 @@
 """Publish sanitized official material. Use --seed once and --collect via a timer."""
 import argparse
+import discovery
+import handoff
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -87,10 +89,29 @@ def publish(items, seed, queue=None):
     held = []
     rows = list(publication_rows(items, queue, held))
     prefer = 'resolution=' + ('ignore-duplicates' if seed else 'merge-duplicates') + ',return=minimal'
-    for start in range(0, len(rows), 50):
-        article_store({'on_conflict':'slug'}, 'POST', rows[start:start+50], prefer)
-    print(f'{len(rows)} official articles synchronized; {len(held)} awaiting Chinese editions', flush=True)
-    return dict(synchronized=len(rows), held=held)
+    # Only split deterministic row rejections. Never fan out a rate limit or network outage.
+    splits = 0
+    def store(batch):
+        nonlocal splits
+        try:
+            article_store({'on_conflict':'slug'}, 'POST', batch, prefer)
+            return len(batch)
+        except HTTPError as exc:
+            if seed or exc.code not in (400,409,422):
+                raise
+            if len(batch)==1:
+                row = batch[0]
+                held.append(dict(url=row['url'], digest=row['payload'].get('digest'),
+                                 reason='rejected_'+str(exc.code)))
+                return 0
+            if splits >= 12:
+                raise
+            splits += 1
+            mid = len(batch)//2
+            return store(batch[:mid]) + store(batch[mid:])
+    count = sum(store(rows[start:start+50]) for start in range(0,len(rows),50))
+    print(f'{count} official articles synchronized; {len(held)} held', flush=True)
+    return dict(synchronized=count, held=held)
 
 
 def recover_reviewed(db, catalog, limit=6):
@@ -195,6 +216,55 @@ def load_seed():
     return json.loads(seed[len(prefix):].strip().rstrip(';'))
 
 
+def collect_and_publish(db, out, catalog, relay=None):
+    # The existing private state is also the queue. Discovery must commit before a
+    # publication or network outage, and an audit failure cannot block other sources.
+    discovery.setup(db)
+    degraded = False
+    try:
+        discovery.sweep(db)
+    except Exception as exc:
+        db.rollback()
+        degraded = True
+        print('Discovery failed:', type(exc).__name__, flush=True)
+    report = dict(synchronized=0, held=[])
+    failed = True
+    try:
+        limit = 0 if discovery.pause(db) > time.time() else 6
+        recovery = recover_reviewed(db, catalog, limit=limit)
+        db.commit()
+        data = snapshot_data(db, json.loads((out/'npc-zhCN.json').read_text(encoding='utf8')))
+        blocked = {row['url'] for row in recovery['pending']}
+        # Old translations are historical evidence, not approval to revert the public edition.
+        for item in data['items']:
+            entry = catalog.get(item['url'])
+            if (entry and entry['digest'] != item['digest']
+                    and item['digest'] in entry.get('previousTranslations', {})):
+                blocked.add(item['url'])
+                recovery['pending'].append(dict(url=item['url'],digest=item['digest'],reason='historical_revision'))
+        queue = TranslationQueue(db)
+        queue.ask = None  # Automatic collection has no independent translation API budget.
+        report = publish([row for row in data['items'] if row['url'] not in blocked], False, queue)
+        report['reviewed'] = recovery
+        report['held'].extend(recovery['pending'])
+        failed = any(str(x.get('reason')).startswith('rejected_') for x in report['held'])
+    finally:
+        report['finished'] = datetime.now(timezone.utc).isoformat()
+        status = handoff.summary(db, int(time.time()), report['held'], failed or degraded)
+        report['discovery'] = status
+        if relay:
+            try:
+                relay(status)
+                report['relay'] = 'ok'
+            except (OSError, ValueError) as exc:
+                report['relay'] = type(exc).__name__
+                print('Editor report pending:', type(exc).__name__, flush=True)
+        atomic(out/'publication-status.json', json.dumps(report, ensure_ascii=False, indent=2))
+    print('Blue news:', report['synchronized'], 'synchronized,', status['held'], 'held,',
+          status['errors'], 'source errors,', status['remaining'], 'topics queued', flush=True)
+    return report
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
@@ -216,21 +286,10 @@ if __name__ == '__main__':
             if not marker.is_file():
                 publish(load_seed()['items'], True)
                 marker.touch()
-        run(args.out, Path(os.environ.get('WOW_GAME_DIR','/nonexistent')), False)
+        run(args.out, Path(os.environ.get('WOW_GAME_DIR','/nonexistent')), False, unattended=True)
         with sqlite3.connect(args.out/'pilot.sqlite3') as db:
             catalog = json.loads(Path(__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
-            recovery = recover_reviewed(db, catalog)
-            db.commit()
-            data = snapshot_data(db, json.loads((args.out/'npc-zhCN.json').read_text(encoding='utf8')))
-            # Never merge a stale cached payload over a post that failed its freshness check.
-            blocked = {row['url'] for row in recovery['pending']}
-            report = publish([row for row in data['items'] if row['url'] not in blocked],
-                             False, TranslationQueue(db))
-            report['reviewed'] = recovery
-            report['held'].extend(recovery['pending'])
-            print('Reviewed editions:', len(recovery['recovered']), 'recovered,',
-                  len(recovery['pending']), 'pending', flush=True)
-            report['finished'] = datetime.now(timezone.utc).isoformat()
-            atomic(args.out/'publication-status.json', json.dumps(report, ensure_ascii=False, indent=2))
-            if report['held']:
+            relay = handoff.send if args.out in (Path('/var/lib/wow-butler-blue-news'), Path('/var/lib/wow-butler/blue-news')) else None
+            report = collect_and_publish(db, args.out, catalog, relay)
+            if report['held'] or report['discovery']['failed'] or report.get('relay','ok') != 'ok':
                 raise SystemExit(2)
