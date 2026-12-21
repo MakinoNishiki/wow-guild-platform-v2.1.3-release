@@ -1658,5 +1658,50 @@
       "summary": "暴雪表示，已核查的玩家中，所有人的团本进度都已重置。开发团队初步判断是界面显示异常，本周应该可以正常进入重置后的副本。",
       "bodyHtml": "<p>我们一直在跟进这个问题。部分玩家在队伍查找器中看到，上周已打完的团队副本仍显示为已锁定。</p>\n<p>从我们逐一核查的结果来看，这些玩家的团队副本进度都已正常重置。我们认为问题可能只出在界面显示上。本周你应该可以正常进入副本，进本后就能看到副本已经重置。</p>\n<p>感谢大家的反馈！</p>"
     }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2443444/53": {
+    "product": "forever",
+    "digest": "e511c13f511bcfde9ac6ab21e490793d9103bd3dae0fb19665a130c6f28bd9ae",
+    "translation": {
+      "title": "无限服角色消失问题：暴雪请玩家确认能否重新登录角色（12月9日）",
+      "summary": "暴雪表示，受影响地区的无限服应该已恢复运行，请此前遇到问题的玩家确认角色是否重新出现。",
+      "bodyHtml": "<p>《魔兽世界》无限服在本地区应该已经恢复正常运行了。</p>\n<p>如果你之前遇到了角色消失的问题，请告诉我们，你现在能看到这些角色并使用这些角色进入游戏了吗？</p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2426335/4": {
+    "product": "forever",
+    "digest": "64d46f4c16f535f7d3d48a80927c29b03dbf7e24bb2d71b353ac7e0006fdac33",
+    "translation": {
+      "title": "无限服宝箱拾取临时调整说明（11月23日）",
+      "summary": "暴雪正修复宝箱拾取问题，后续消息见热修帖 https://us.forums.blizzard.com/en/wow/t/2403040/",
+      "bodyHtml": "<p>我们确认，昨天太平洋标准时间上午9:55对宝箱所做的调整是一项临时措施。</p>\n<p>今天我们正在着手彻底修复这个问题，让玩家能够再次查看宝箱里的物品、只拾取其中一部分，并让宝箱的其他功能也能正常运作。</p>\n<p>目前还不确定修复需要多长时间。修复完成后，我们会在热修帖中公布消息。</p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2450860/2": {
+    "product": "forever",
+    "digest": "f79325dac76ab1ad366c456fafd0ca7c391b0e9824002ef41c080d4a64feb223",
+    "translation": {
+      "title": "无限服将调整PvP装备的物品等级和武器属性（美西时间12月14日）",
+      "summary": "史诗PvP护甲拟调整至物品等级68，胸甲和腿甲为70。军衔等级14的武器拟调整至物品等级68，属性分配将更偏重耐力。",
+      "bodyHtml": "<p>会的。我们一直在调整PvP物品，主要改动如下。</p>\n<ul>\n<li>将史诗品质PvP护甲的物品等级调整至68。</li>\n<li>将史诗品质PvP胸甲和腿甲的物品等级调整至70。</li>\n<li>将军衔等级14（高阶督军或大元帅）武器的物品等级调整至68。</li>\n<li>重新分配军衔等级14武器的属性，让耐力所占的比重更高。</li>\n</ul>\n<p>这批调整可能明天就能完成。完成后，我们会在下一次热修说明中确认这些改动。</p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2376010/1": {
+    "product": "forever",
+    "digest": "a7b53352feb2e2b6919495ff775dd7d53c215cf3e6736b34ce5dca4070c2d983",
+    "translation": {
+      "title": "无限服播客第3期：与开发者和嘉宾 @Hammerdancegaming 深入聊地下城",
+      "summary": "本期邀请 @Hammerdancegaming 与开发团队聊地下城。原帖仅提供视频，点击节目标题可前往 YouTube 观看。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg\" target=\"_blank\" rel=\"noopener noreferrer\">与开发者和嘉宾 @hammerdancegaming 深入聊地下城｜《魔兽世界》无限服播客第3期（前往 YouTube 观看）</a></p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2389565/1": {
+    "product": "forever",
+    "digest": "e2d5bce8e0a43214f0053ec37d3622a5dc55c23ab70a85a8a30c1413963f6b73",
+    "translation": {
+      "title": "无限服播客第5期：测试收官特别节目",
+      "summary": "本期是《魔兽世界》无限服测试收官特别节目。原帖仅提供视频，点击节目标题可前往 YouTube 观看。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4\" target=\"_blank\" rel=\"noopener noreferrer\">测试收官特别节目｜《魔兽世界》无限服播客第5期（前往 YouTube 观看）</a></p>"
+    }
   }
 }
