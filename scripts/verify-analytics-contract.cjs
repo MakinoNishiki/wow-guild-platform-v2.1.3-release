@@ -33,7 +33,7 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
     if (file==='guides/metrics.js') {
       assert.match(src,/WBTrack\?\.event\(events\[action\]\[0\],\{\}\)/,'攻略事件须只发送动作名');
       const defs=[...src.matchAll(/:\s*\['(guide_[a-z_]+)','([^']+)'\]/g)];
-      assert.equal(defs.length,50,'攻略动作表覆盖不全');
+      assert.equal(defs.length,47,'攻略动作表覆盖不全');
       for(const [,key,label] of defs) {
         assert.ok(labels[1].includes(key+":'"+label+"'"),'攻略动作和看板名称不一致 '+key);
         assert.ok(!sent.has(key),'攻略动作名重复 '+key);

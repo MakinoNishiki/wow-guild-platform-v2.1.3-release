@@ -27,4 +27,9 @@ test('发布前检查覆盖登记、上报、接收及中文展示，任何一�
     assert.throws(()=>verify(file=>file==='guides/metrics.js'
       ? read(file).replace(marker,'unregistered') : read(file)),marker);
   }
+  for(const action of ['class','spec','kind','hero','page','spell_peek','spell_link','talent_link']){
+    const marker=new RegExp(`\\btrack\\(\\s*['"]${action}['"]`,'g');
+    assert.throws(()=>verify(file=>file==='js/wbTerms.js'
+      ? read(file).replace(marker,"track('unregistered'") : read(file)),action);
+  }
 });

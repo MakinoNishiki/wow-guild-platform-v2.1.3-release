@@ -19,8 +19,12 @@ async function exercise(){
    return page;
   }
   const click=s=>p.locator(s).first().click(),fill=(s,v)=>p.locator(s).fill(v),wait=s=>p.waitForSelector(s),select=(s,v)=>p.selectOption(s,v);
+  const checkList=async n=>{
+   assert.equal(await p.locator('#latest,#recommend,#interests,#prefs,[data-interest],#favSpec').count(),0);
+   assert.equal(await p.locator('#results .count').innerText(),'共 '+n+' 篇 · 按发布时间从新到旧');
+  };
   p=await screen('guest','guides',390);
-  await wait('#results a[href="#editor"]');
+  await wait('#results a[href="#editor"]');await checkList(0);
   assert.equal(await p.locator('.columns [data-class]').count(),13);
   assert.equal(await p.locator('.chooser button').count(),13);
   await p.tap('[data-class="德鲁伊"]');
@@ -31,10 +35,20 @@ async function exercise(){
   await p.context().close();
   const author=p=await screen('author','editor');
   await wait('#title');
+  assert.deepEqual(await p.locator('.class-fields label small b[aria-hidden=true]').allTextContents(),['*','*']);
+  assert.equal(await p.locator('.class-fields select[required]').count(),2);
+  for(const width of [390,1190]){
+   await p.setViewportSize({width,height:909});
+   assert.equal(await p.locator('.class-fields label small:visible').count(),2);
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
   await fill('#title','冰霜死亡骑士的转火时机');
   await p.waitForURL('**/guides/#editor/*');
   const id=p.url().split('/').at(-1);
-  await select('#job','死亡骑士');await select('#talent','冰霜');
+  await click('#submit');assert.match(await p.locator('#notice').innerText(),/职业和专精必选/);
+  await select('#job','死亡骑士');
+  await click('#submit');assert.match(await p.locator('#notice').innerText(),/职业和专精必选/);
+  await select('#talent','冰霜');
   await click('[data-label="团本"]');await click('[data-label="大秘境"]');
   await fill('#summary','先看目标出现的时点，再决定是否留技能。');
   await click('#content');await p.keyboard.insertText('按时间轴准备转火');
@@ -49,6 +63,14 @@ async function exercise(){
     await p.locator('#matches button').filter({hasText:label}).first().click();
    }
    await wait('#reading .wt-mark:nth-of-type(2)');
+   if(process.env.WB_TERMS_ROOT){
+    await click('#insert');await click('[data-kind=gear]');await fill('#termQuery','战士');
+    await click('#matches [data-more]');
+    await p.waitForFunction(()=>document.querySelectorAll('#matches button').length>25);
+    await fill('#termQuery','444767');
+    await p.locator('#matches button').filter({hasText:'屠戮之霸'}).click();
+    await p.locator('#reading .wt-mark').filter({hasText:'屠戮之霸'}).first().waitFor();
+   }
   }
   await click('#insert');await click('[data-kind=link]');await fill('#url','https://www.bilibili.com/video/BV1234567890');await select('#linkMode','card');await click('#putLink');
   await wait('#reading .inline-player');
@@ -60,7 +82,11 @@ async function exercise(){
   await p.waitForFunction(()=>document.querySelector('#saved')?.textContent.includes('已同步'));
   const work=async()=> (await t.api('author','work',{id},'GET')).data;
   let snapshot=await work();assert.equal(snapshot.doc.media.length,2);
-  if(terms)assert.deepEqual(snapshot.doc.references.map(r=>r.ref.type),['spell','set_effect']);
+  if(terms){
+   const refs=snapshot.doc.references.map(r=>r.ref);
+   assert.deepEqual(refs.map(r=>r.type),process.env.WB_TERMS_ROOT?['spell','set_effect','spell']:['spell','set_effect']);
+   if(process.env.WB_TERMS_ROOT)assert.equal(refs.at(-1).id,'444767');
+  }
   await p.reload();await wait('#content img[data-photo]');
   await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
   await p.context().setOffline(true);
@@ -89,11 +115,11 @@ async function exercise(){
   await click('#publish');await wait('.work a[href^="#post"]');
   console.log('OK · return, resubmit, inspect, approve hidden → publish');
   const reader=p=await screen('other','guides');
-  await wait('#results .entry');await shot('feed');
+  await wait('#results .entry');await checkList(1);await shot('feed');
   await p.hover('[data-class="死亡骑士"]');await wait('.column [data-spec="251"]');
   await click('[data-class="死亡骑士"]');await click('.column [data-spec="251"]');
   await p.waitForFunction(()=>document.querySelector('#spec')?.value==='冰霜');await fill('#query','UID 10081');await wait('#suggestions a');await p.keyboard.press('Escape');
-  await click('#interests');await click('[data-interest=团本]');await wait('#recommend[aria-pressed=true]');
+  await checkList(1);
   await click('#results .entry');await wait('#like');
   assert.ok(!(await p.locator('body').textContent()).includes('test-nga'));
   if(terms){
@@ -113,7 +139,7 @@ async function exercise(){
   await click('[data-tab=likes]');await wait('.record');await click('[data-tab=history]');await click('#forget');await wait('.blank');
   await p.goto(t.origin);await wait('#wbHomeGuides .entry');await shot('home');
   await click('#wbHomeGuides .entry');await wait('#like[aria-pressed=true]');
-  console.log('OK · filters, search, interests, tooltip, like, folders, comments, history, shadow home');
+  console.log('OK · filters, search, chronological list, required fields, tooltip, like, folders, comments, history, shadow home');
   const guest=p=await screen('guest','post/'+id);
   await wait('#like');assert.equal(await p.isVisible('a.admin'),false);
   await click('nav a[href="#editor"]');await wait('#continue');
@@ -125,6 +151,7 @@ async function exercise(){
   assert.equal((await t.api('','references',{},'GET')).data.rows.length,0);
   for(const page of [author,staff,reader,guest])events.push(...await page.evaluate(()=>window.events));
   assert.ok(events.filter(([k])=>k.startsWith('guide_')).length);
+  assert.ok(!events.some(([k])=>['guide_recommend','guide_open_rec','guide_interest'].includes(k)));
   assert.ok(!JSON.stringify(events).includes('暮钟'));assert.deepEqual(errors,[]);
   console.log('OK · guest gates, revise, withdraw, delete, tracking '+new Set(events.map(v=>v[0])).size+' distinct event keys');
  }catch(e){

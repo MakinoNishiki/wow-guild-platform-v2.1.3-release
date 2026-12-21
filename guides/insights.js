@@ -33,21 +33,5 @@ function fuzzy(values,q){
   });
  });
 }
-const topics=a=>[a.cls,a.cls+' · '+a.spec,...tags(a).filter(t=>scenes.includes(t))];
-function rank(rows,db,all){
- const weight=new Map();
- const bump=(t,v)=>weight.set(t,(weight.get(t)||0)+v);
- for(const t of db.prefs||[])bump(t,6);
- for(const a of all){
-  const n=(db.saved[a.id]?4:0)+(db.likes.includes(a.id)?2:0)+(db.history.slice(0,10).includes(a.id)?1:0);
-  if(n)topics(a).forEach(t=>bump(t,n));
- }
- return rows.map(a=>{
-  const matched=topics(a).filter(t=>weight.has(t)).sort((x,y)=>weight.get(y)-weight.get(x));
-  const score=matched.reduce((n,t)=>n+weight.get(t),0);
-  return {...a,score,why:score?'匹配兴趣 · '+matched.slice(0,3).join(' / '):'近期发布'};
- }).sort((a,b)=>b.score-a.score);
-}
-
-window.GuideInsights={count,tags,scenes,models,rank,match,norm,fuzzy};
+window.GuideInsights={count,tags,scenes,models,match,norm,fuzzy};
 })();

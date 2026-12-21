@@ -222,7 +222,10 @@ async function run(){
   assert.equal((await fetch(origin+skill.href+'?revision=missing')).status,404);
   for(const item of [skill,...effects.flatMap(t=>[entry(t,0),entry(t,1)])]){
     const row=await fetch(origin+item.href);assert.equal(row.status,200);
-    assert.ok((await row.text()).includes(item.summary));
+    const html=await row.text();
+    // Spell numbers, school coefficients and inline skill names have semantic markup.
+    const text=html.split('<template data-wt-peeks>')[0].replace(/<[^>]+>/g,'');
+    assert.ok(text.includes(item.summary));
   }
   console.log('PASS 4 entries, 7 revisions, both source translations and API checks');
   await checkProjection();

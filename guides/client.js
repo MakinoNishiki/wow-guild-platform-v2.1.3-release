@@ -67,7 +67,6 @@ async function verify(action,input,receipt){
   case 'remove':return !me.saved[id];
   case 'forget':return !me.history.includes(id);
   case 'clear':return !me.history.length;
-  case 'prefs':return JSON.stringify(me.prefs)===JSON.stringify(input.prefs);
  }
 }
 // Standalone guide routes use the same write → reload → verify rule as team cloudCrud.

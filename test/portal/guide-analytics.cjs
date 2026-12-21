@@ -11,10 +11,16 @@ module.exports = async ({t,read,registered,termActions,page,db,query,replay,coll
     ...registered.filter(k=>k.startsWith('guide_')).map(k=>[k,guides]),
     ...entries.map(k=>[k,home]), ['terms_guide',terms]
   ]);
-  assert.equal(scope.size,56);
+  assert.equal(scope.size,53);
+  const retired=[
+    ['recommend','guide_recommend','攻略查看推荐（历史）'],
+    ['openRec','guide_open_rec','攻略打开推荐（历史）'],
+    ['interest','guide_interest','攻略保存兴趣（历史）']
+  ];
   const wrong=[...scope].flatMap(([event,owner])=>[home,guides,terms,'index:blue-news']
     .filter(p=>p!==owner).map(page=>({event,page})));
-  wrong.push({page:guides,event:'guide_unknown'},{page:guides,event:'guide_read',props:{preview:true}},
+  wrong.push(...retired.map(([,event])=>({page:guides,event})),
+    {page:guides,event:'guide_unknown'},{page:guides,event:'guide_read',props:{preview:true}},
     {page:guides,event:'library_entry'},{page:guides,event:'guide_search',props:{test:'t54'}});
   for(let i=0;i<wrong.length;i+=50)assert.deepEqual(await collect(wrong.slice(i,i+50)),[]);
   const privateProps={query:'关键词',title:'标题',id:88,body:'正文',url:'https://example.org/'};
@@ -63,9 +69,11 @@ module.exports = async ({t,read,registered,termActions,page,db,query,replay,coll
   const fixtures=[];
   const window={WBTrack:{event:(event,props)=>fixtures.push({page:guides,event,props:{...props},vid:'reader'})}};
   vm.runInNewContext(read('guides/metrics.js'),{window});
-  for(const key of Object.keys(window.GuideMetrics.events))window.GuideMetrics.count(key);
+  for(const [key] of retired)window.GuideMetrics.count(key);
   window.GuideMetrics.count('unknown');
-  assert.equal(fixtures.length,50);
+  assert.equal(fixtures.length,0);
+  for(const key of Object.keys(window.GuideMetrics.events))window.GuideMetrics.count(key);
+  assert.equal(fixtures.length,47);
   fixtures.push(...valid.filter(r=>!r.event.startsWith('guide_')).map(r=>({...r,props:{},vid:'reader'})));
   fixtures.push(...['reader','reader','author'].map(vid=>({page:guides,event:'page_view',props:{},vid})));
   await check(fixtures,[home,terms,'index:blue-news','index','all',guides]);
@@ -76,6 +84,15 @@ module.exports = async ({t,read,registered,termActions,page,db,query,replay,coll
     assert.deepEqual(overflowing,[],width+'px 攻略看板');
   }
   await page.setViewportSize({width:1440,height:900});
+  // 模拟停采前已入库的记录，不能通过现行采集端写入。
+  for(const [,event] of retired)await db.query(
+    'INSERT INTO analytics_events(event,page,vid,props) VALUES($1,$2,$3,$4)',[event,guides,'reader','{}']);
+  await query(guides);
+  for(const [,event,label] of retired){
+    const row=top.locator('tr:has(span[title="'+event+'"])');
+    assert.deepEqual(await row.locator('td').allTextContents(),[label,'1'],event);
+  }
+  assert.doesNotMatch((await cards.allTextContents()).join(''),/推荐|兴趣|个人偏好/);
   t.diagnostic('职业攻略独立回放 '+live.length+' 次浏览器记录（'+new Set(live.map(r=>r.event)).size+
-    ' 种）。另验 50 类站内动作、5 个首页入口、词条反查和 7 类引用，核对接收、隔离库、中文榜与分页面板。');
+    ' 种）。另验 47 类站内动作、5 个首页入口、词条反查和 7 类引用，核对接收、隔离库、中文榜与分页面板。3 项退役动作停采并保留历史中文名称。');
 };

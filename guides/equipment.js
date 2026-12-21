@@ -124,23 +124,35 @@ function setup($,editor,choose,signal){
  const query=$('#termQuery'),results=$('#matches');
  let timer,request;
  signal.addEventListener('abort',()=>{clearTimeout(timer);request?.abort();});
- async function search(){
+ async function search(offset=0){
   const q=query.value.trim();
   if(!window.WBTerms?.search)return results.textContent='资料库暂不可用，正文仍可正常保存。';
+  if(offset===0)results.scrollTop=0;
   if(!q)return results.textContent='输入名称后，按类型和版本选择对应词条。';
-  results.textContent='正在查找…';
+  if(!offset)results.textContent='正在查找…';
   const current=request=new AbortController();
   try{
-   const ctx={edition:'retail'};
+   const ctx={edition:'retail',offset:String(offset)};
    if($('#kind').value)ctx.type=$('#kind').value;
    if($('#branch').value)ctx.branch=$('#branch').value;
-   const {items}=await WBTerms.search(q,ctx,{signal:current.signal});
+   const {items,hasMore}=await WBTerms.search(q,ctx,{signal:current.signal});
    if(current.signal.aborted)return;
-   results.textContent=items.length?'':'暂无匹配的公开词条，可保留普通文字。';
+   results.querySelector('[data-more]')?.remove();
+   if(!offset)results.textContent=items.length?'':'暂无匹配的公开词条，可保留普通文字。';
    for(const item of items){
     const b=document.createElement('button');
-    b.textContent=item.name+' · '+item.scope;
+    if(Number.isSafeInteger(item.iconId)){
+     const image=document.createElement('img');image.src='/api/terms/icons/'+item.iconId+'.webp';
+     image.width=image.height=28;image.alt='';b.append(image);
+    }
+    const label=document.createElement('span');
+    label.textContent=item.name+(item.ref.type==='spell'?'　ID '+item.ref.id:'')+' · '+item.scope;
+    b.append(label);
     b.onclick=()=>choose(item);results.append(b);
+   }
+   if(hasMore){
+    const next=document.createElement('button');next.type='button';next.dataset.more='';next.textContent='更多匹配词条';
+    next.onclick=()=>{next.disabled=true;search(offset+items.length);};results.append(next);
    }
   }catch{if(!current.signal.aborted)results.textContent='暂时无法查询，稍后可重试。';}
  }

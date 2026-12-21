@@ -16,11 +16,14 @@ const archive = 'index:blue-news', terms = 'index:terms';
 const homeTools = ['home_tools_open','home_tools_click','home_tools_edit','home_tools_save',
   'home_tools_reset','home_terms_entry','home_news_expand','home_news_collapse'];
 const termActions = ['terms_search','terms_resolve','terms_card','terms_detail','terms_change','terms_source','terms_error'];
+const termFilters = ['terms_class','terms_spec','terms_kind','terms_hero','terms_page'];
+const termLinks = ['terms_spell_peek','terms_spell_link','terms_talent_link'];
+const termPageOnly = [...termFilters,...termLinks];
 const newsActions = ['news_home_product','news_home_ptr','news_home_days','news_home_reset','news_home_all',
   'news_home_matches','news_home_article','news_home_empty','news_home_error','news_home_retry',
   'news_archive_product','news_archive_source','news_archive_stage','news_archive_days',
   'news_archive_reset','news_archive_page','news_archive_empty'];
-const pagesFor = event => event.startsWith('terms_') ? [terms,archive] :
+const pagesFor = event => termPageOnly.includes(event) ? [terms] : termActions.includes(event) ? [terms,archive] :
   event.startsWith('news_archive_') ? [archive] : [home];
 const eventRows = names => names.flatMap(event => pagesFor(event).map(page => ({event,page,props:{},vid:'reader'})));
 const lootdrop = 'index:lootdrop';
@@ -120,17 +123,19 @@ async function collect(payloads) {
   return rows;
 }
 
-test('双栏首页、蓝帖、词条限制事件所属页面，不保留关键词、工具偏好或文章参数',async()=>{
-  const names = [...homeTools,...termActions,...newsActions];
+test('双栏首页、蓝帖、词条限制事件所属页面，不保留关键词、筛选值、工具偏好或文章参数',async()=>{
+  const names = [...homeTools,...termActions,...termPageOnly,...newsActions];
   const expected = eventRows(names);
-  const props = {query:'discard',slug:'discard',order:['discard'],id:49184,ref:'discard'};
+  const props = {query:'discard',slug:'discard',order:['discard'],id:49184,ref:'discard',cls:'private',spec:251,kind:'spell',hero:1,page:2,
+    spellId:6544,talentId:202163,name:'不应上传',href:'/library/terms/spell/6544/'};
   const rows = await collect(expected.map(row=>({...row,props})));
   assert.deepEqual(rows.map(({event,page,props,vid})=>({event,page,props,vid})),expected);
   const invalid = names.flatMap(event=>[shop,home,archive,terms]
     .filter(page=>!pagesFor(event).includes(page)).map(page=>({page,event,props})));
   invalid.push({event:'terms_unknown',page:terms},{event:'home_tools_unknown',page:home},
     {event:'news_archive_unknown',page:archive});
-  assert.deepEqual(await collect(invalid),[]);
+  for(const event of termPageOnly)invalid.push({event,page:'index:guides'},{event,page:terms,props:{preview:true}});
+  for(let i=0;i<invalid.length;i+=50)assert.deepEqual(await collect(invalid.slice(i,i+50)),[]);
 });
 
 test('时光徽章只收首页、四服和五个数字时段，丢弃报价、自由文本、错页和非法参数', async ()=>{
@@ -511,6 +516,17 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
     if(toolsPort) supplied.push(...await require('./home-tools-clicks.cjs')(browser,'http://127.0.0.1:'+toolsPort));
     const missing=filename ? [] : eventRows([...homeTools,...termActions])
       .filter(r=>!supplied.some(s=>s.page===r.page&&s.event===r.event));
+    for(const [file,keys] of [[process.env.WB_REQ200_EVENTS,termFilters],[process.env.WB_REQ200_LINK_EVENTS,termLinks]]){
+      if(!file){missing.push(...eventRows(keys));continue;}
+      const clicked=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')).filter(r=>keys.includes(r.event));
+      assert.deepEqual([...new Set(clicked.map(r=>r.event))].sort(),keys.slice().sort(),file);
+      for(const {event,page,props={}} of clicked){
+        assert.equal(page,terms,event);
+        assert.deepEqual(props,{},event);
+        supplied.push({page,event,props,vid:'reader'});
+      }
+      t.diagnostic('隔离浏览器词条记录 '+keys.map(k=>k+' '+clicked.filter(row=>row.event===k).length).join('，'));
+    }
     const actions=[...news,...supplied,...missing];
     assert.deepEqual([...new Set(news.map(row=>row.event))].sort(),newsActions.slice().sort());
     assert.ok(actions.every(r=>pagesFor(r.event).includes(r.page)&&!Object.keys(r.props).length));
@@ -518,7 +534,7 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
     const stored=await db.query('SELECT event,page,props FROM analytics_events ORDER BY id');
     assert.deepEqual(stored.rows,captured.map(({event,page,props})=>({event,page,props})));
     const labels=vm.runInNewContext(read('js/analyticsBreakdown.js')+'\nANX_EVENT_LABEL');
-    const events=[...newsActions,...homeTools,...termActions];
+    const events=[...newsActions,...homeTools,...termActions,...termPageOnly];
     assert.deepEqual([...new Set(actions.map(r=>r.event))].sort(),events.slice().sort());
     for(const event of events)assert.match(labels[event]||'',/[\u4e00-\u9fff]/,event);
     for(const filter of [home,archive,terms,'index','all']){
@@ -532,6 +548,11 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
       const cards=page.locator('section:is([aria-label="首页常用工具统计"],[aria-label="官方蓝帖筛选统计"],[aria-label="技能与套装词条统计"])');
       const details=await cards.locator('dt[title]').evaluateAll(nodes=>nodes.map(n=>[n.title,n.nextElementSibling.innerText]));
       assert.deepEqual(details.sort(),expected.map(([,label,n])=>[label,n]).sort(),filter+' 专项看板');
+      if(filter===terms||global){
+        const termsPanel=page.getByRole('region',{name:'技能与套装词条统计',exact:true});
+        assert.equal(await termsPanel.locator('dt').count(),termActions.length+termPageOnly.length);
+        assert.ok(await termsPanel.evaluate(el=>el.scrollHeight<=el.clientHeight+1),filter+' 桌面词条卡片显示完整');
+      }
       if(filter==='all'){
         for(const width of [1366,390]){
           await page.setViewportSize({width,height:900});
@@ -541,7 +562,7 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
       }
     }
     t.diagnostic('蓝帖 '+news.length+' 次'+(port?'浏览器操作':'合成请求')+'，首页工具和词条 '+supplied.length+
-      ' 次浏览器记录、'+missing.length+' 次合成请求。32 类事件经接收、隔离库、按页筛选与中文事件榜回读。');
+      ' 次浏览器记录、'+missing.length+' 次合成请求。'+events.length+' 类事件经接收、隔离库、按页筛选与中文事件榜回读。');
   }
   {
     const libraryEvents=[];

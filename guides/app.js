@@ -2,9 +2,9 @@
 'use strict';
 const $=s=>document.querySelector(s),main=$('#main'),client=GuideClient;
 const {read,cloudCrud,recovery}=client;
-const empty=()=>({likes:[],saved:{},folders:['默认收藏夹'],prefs:[],history:[]});
+const empty=()=>({likes:[],saved:{},folders:['默认收藏夹'],history:[]});
 let searchTimer,closeEditor,db=empty(),timer,page,id,from='',tab='saved',folder='',query='',cls='',spec='',scene='';
-let lastView='',guideRoute='#guides',model='',recommended=false,posts=[],binding,serial=0;
+let lastView='',guideRoute='#guides',model='',posts=[],binding,serial=0;
 const insights=GuideInsights,track=insights.count;
 const all=()=>posts,find=key=>posts.find(a=>a.id===key);
 const feed=GuideFeed({all,artRoot:document.querySelector('meta[name="guide-art"]')?.content,track,filter:()=>({cls,spec}),select:()=>{query=scene=model='';},currentPage:()=>page});
@@ -88,7 +88,7 @@ function guides(){
  main.innerHTML=head(label,'创作者专区',link('home','返回首页'))+
  '<section class="panel browse"><div class="chooser"></div><div class="toolbar"><select id="cls" aria-label="职业"><option value="">全部职业</option>'+options(classes,cls)+'</select><select id="spec" aria-label="专精"><option value="">全部专精</option>'+options((cls?variants(cls):specs).map(s=>cls?s.spec:s.cls+' · '+s.spec),cls?spec:'')+'</select><select id="scene" aria-label="场景"><option value="">全部场景</option>'+options(insights.scenes,scene)+'</select><select id="model" aria-label="战斗模型"><option value="">全部模型</option>'+options(insights.models,model)+'</select><button id="clear">重置</button></div>'+
  '<div class="lookup"><input aria-label="搜索攻略" placeholder="搜关键词、引用、作者或公开 UID" autocomplete="off" aria-controls="suggestions" value="'+esc(query)+'" id="query"><div id="suggestions" hidden></div><a href="#search" class="action" id="global">攻略搜索</a></div>'+
- '<div class="sorts tools"><button id="latest">最新发布</button><button id="recommend">为你推荐</button><button id="interests" aria-expanded="false">兴趣偏好</button></div><div id="prefs" hidden></div><div id="results"></div></section>';
+ '<div id="results"></div></section>';
  selector($('.chooser'));
  const box=$('#query'),list=$('#suggestions');
  const base=()=>group.filter(a=>(!scene||insights.tags(a).includes(scene))&&(!model||insights.tags(a).includes(model))&&(!spec||a.spec===spec));
@@ -96,15 +96,11 @@ function guides(){
  function result(suggest=false){
   const hits=base().filter(a=>insights.match(a,query));
   const other=spec&&!query&&!scene&&!model&&!hits.length&&group.length?'<div class="latest"><b>'+cls+'其他专精</b></div>'+group.map(a=>row(a)).join(''):'';
-  const sorted=recommended?insights.rank(hits,db,all()):hits;
-  $('#latest').setAttribute('aria-pressed',String(!recommended));
-  $('#recommend').setAttribute('aria-pressed',String(recommended));
-  $('#results').innerHTML='<p class="count">共 '+hits.length+' 篇 · '+(recommended?(sorted.some(a=>a.score)?'按偏好、收藏、点赞和最近阅读推荐':'没有匹配偏好，按最新发布展示'):'按发布时间排列')+'</p>'+
-   (sorted.map(a=>row(a,a.why)).join('')||(!all().length&&!cls&&!query&&!scene&&!model
+  $('#results').innerHTML='<p class="count">共 '+hits.length+' 篇 · 按发布时间从新到旧</p>'+
+   (hits.map(a=>row(a)).join('')||(!all().length&&!cls&&!query&&!scene&&!model
     ?'<p class="blank">还没有公开攻略。<a href="#editor">写第一篇攻略</a></p>'
     :'<p class="blank">'+(query||scene||model?'没有匹配的攻略。':'这个分类暂时没有收录攻略。')+' <a href="#guides" id="showAll">查看全部职业</a></p>'+other));
   if($('#showAll'))$('#showAll').onclick=()=>{query=scene=model='';navigateFilter('');};
-  if(recommended)$('#results').querySelectorAll('.entry').forEach(el=>el.onclick=()=>track('openRec'));
   GuideMedia.hydrate($('#results'));
   const authors=[...new Map(all().filter(a=>a.uid&&insights.norm(a.by+'UID'+a.uid).includes(insights.norm(query))).map(a=>[a.uid,a])).values()];
   const relevant=[...new Set(hits.flatMap(insights.tags))].filter(t=>insights.norm(t).includes(insights.norm(query)));
@@ -143,28 +139,6 @@ function guides(){
  box.oninput=()=>{query=box.value;result(true);};
  box.onfocus=()=>result(true);
  $('#clear').onclick=()=>{query=scene=model='';navigateFilter('');};
- $('#latest').onclick=()=>{recommended=false;result();};
- $('#recommend').onclick=()=>{if(!recommended)track('recommend');recommended=true;result();};
- const prefs=$('#prefs');
- async function interests(t){
-  const next=db.prefs.includes(t)?db.prefs.filter(v=>v!==t):db.prefs.concat(t);
-  prefs.inert=true;
-  try{
-   if(!await personal('prefs',{prefs:next},'interest',serial))return;
-   recommended=true;result();prefs.hidden=true;$('#interests').click();
-  }catch(e){tip(e.message);}finally{prefs.inert=false;}
- }
- $('#interests').onclick=()=>{
-  if(!client.actor)return login();
-  prefs.hidden=!prefs.hidden;$('#interests').setAttribute('aria-expanded',String(!prefs.hidden));
-  prefs.innerHTML='<p class="muted">选择职业、专精和场景。留空时根据账号互动推荐，可随时切回最新发布。</p><div class="tools">'+[...classes,...insights.scenes].map(t=>'<button data-interest="'+t+'" aria-pressed="'+db.prefs.includes(t)+'">'+t+'</button>').join('')+'</div>';
-  prefs.insertAdjacentHTML('beforeend','<div class="tools"><select id="favSpec" aria-label="关注专精"><option value="">＋ 关注专精</option>'+options(specs.map(s=>s.cls+' · '+s.spec))+'</select>'+db.prefs.filter(t=>t.includes(' · ')).map(t=>'<button data-interest="'+esc(t)+'" aria-pressed="true">'+esc(t)+'</button>').join('')+'</div>');
-  $('#favSpec').onchange=e=>{
-   const t=e.target.value;
-   if(t&&!db.prefs.includes(t))interests(t);
-  };
-  prefs.querySelectorAll('button').forEach(b=>b.onclick=()=>interests(b.dataset.interest));
- };
  result();
 }
 const format=(text,rich)=>GuideEquipment.markup(text,esc,rich);

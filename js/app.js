@@ -45,8 +45,9 @@ const releaseHomeCards = { version: 'v3.14.1', date: '2026-12-20' };
 const releaseGallery = { version: 'v3.14.2', date: '2026-12-20' };
 const releaseGalleryLight = { version: 'v3.14.3', date: '2026-12-20' };
 const releaseHomeLayout = { version: 'v3.15.0', date: '2026-12-21' };
+const releaseClassTerms = { version:'v3.17.0', date:'2026-12-22' };
 const releaseGuides = { version:'v3.16.0', date:'2026-12-21' };
-const APP_VERSION = releaseGuides.version;
+const APP_VERSION = releaseClassTerms.version;
 
 let appData = {
   members: [],
@@ -9265,6 +9266,22 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req200-learn',...releaseClassTerms,type:'feature',typeLabel:'新增功能',title:'查看职业和专精技能的习得等级',summary:'技能详情和悬浮卡显示可核实的基础习得等级。天赋标明类别和分支，未确认的等级留空。',details:[]},
+  {id:'req200-progression',...releaseClassTerms,type:'improve',typeLabel:'功能优化',title:'分清技能进阶和专精替换',summary:'乘胜追击可查看 11 级习得的等级 2 效果。斩杀区分通用版与狂怒专精版，可互相跳转。',details:[]},
+  {id:'req200-spell-range',...releaseClassTerms,type:'feature',typeLabel:'新增功能',title:'查技能可以看施法距离',summary:'冲锋显示 8–25 码，英勇飞跃显示 8–40 码。落地后的伤害范围单独写在技能说明里。',details:[]},
+  {id:'req200-spell-header',...releaseClassTerms,type:'improve',typeLabel:'功能优化',title:'技能名称和常用数值放在一起',summary:'在同一栏对照中英文名、职业、专精与冷却、充能和持续时间。',details:[]},
+  {id:'req200-spell-tip-wrap',...releaseClassTerms,type:'fix',typeLabel:'修复BUG',title:'修复技能浮窗里的文字错行',summary:'主动或被动跟随技能名，较长的职业与天赋说明换行后仍与标题对齐。',details:[]},
+  {id:'req200-spell-group',...releaseClassTerms,type:'refactor',typeLabel:'模块调整',title:'按来源分组查看相关词条',summary:'提及同一技能的词条按技能和天赋类别排列，英雄天赋单独列出各分支。',details:[]},
+  {id:'req200-spell-values',...releaseClassTerms,type:'feature',typeLabel:'新增功能',title:'在职业技能详情查看基础数值',summary:'查看已核实的冷却、充能、持续时间和伤害或治疗系数。部分技能还可查看急速影响和单项天赋修正。',details:[]},
+  {id:'req200-spell-link',...releaseClassTerms,type:'improve',typeLabel:'功能优化',title:'把关联技能放进说明里',summary:'指向图标或技能名即可查看摘要，按专精区分关联目标。触屏点按后可继续打开完整词条。',details:[]},
+  {id:'req200-spell-variants',...releaseClassTerms,type:'fix',typeLabel:'修复BUG',title:'补回可确认的技能数值与专精差异',summary:'法术反射保留减伤比例、持续时间与冷却时间。迷狂乱舞按武器、狂怒分别关联致死打击和嗜血。',details:[]},
+  {id:'req200-spell-nav',...releaseClassTerms,type:'refactor',typeLabel:'模块调整',title:'按职业和技能类别逐层查看',summary:'可直接跨职业搜索。选英雄天赋后再看分支，顶峰天赋归到专精天赋下。',details:[]},
+  {id:'req200-class-library',...releaseClassTerms,type:'feature',typeLabel:'新增功能',title:'查找职业技能与天赋',summary:'按职业、专精和英雄天赋查找正式服技能，查看同一法术在不同专精下的作用。',details:[]},
+  {id:'req200-choose',...releaseClassTerms,type:'improve',typeLabel:'功能优化',title:'写攻略时更容易找对技能',summary:'用中英文名称或法术 ID 查词条，结合图标、职业和版本辨别同名项，匹配较多时可以继续加载。',details:[]},
+  {id:'req200-restore',...releaseClassTerms,type:'fix',typeLabel:'修复BUG',title:'从技能详情返回时保留筛选',summary:'从列表打开技能再返回，保留原来的搜索、专精和页码。切换职业会清除上一个职业选中的英雄天赋。',details:[]},
+  {id:'req200-terms-scope',...releaseClassTerms,type:'refactor',typeLabel:'模块调整',title:'职业技能与测试服套装分开查看',summary:'从血性大发等技能跳到相关的测试服套装改动，保留两者各自的版本和来源。',details:[]},
+  {id:'req178-required',...releaseClassTerms,type:'improve',typeLabel:'功能优化',title:'写攻略时标明必选项',summary:'职业和专精旁增加星号，保留必选说明。未选完也可以先保存草稿。',details:[]},
+  {id:'req178-chronological',...releaseClassTerms,type:'refactor',typeLabel:'模块调整',title:'职业攻略按发布时间排列',summary:'移除为你推荐和兴趣偏好。仍可按职业、专精或关键词查找攻略，在我的阅读中查看收藏和历史。',details:[]},
   {id:'req178-guides',...releaseGuides,type:'feature',typeLabel:'新增功能',title:'职业攻略专区',summary:'按职业与专精找攻略，保存草稿、送交审阅，给喜欢的内容点赞、收藏或留言。',details:[]},
   {id:'req178-reference',...releaseGuides,type:'improve',typeLabel:'功能优化',title:'从攻略查词条，从词条回到攻略',summary:'查看技能与套装的适用版本，沿引用找到相应段落。',details:[]},
   {id:'req178-login',...releaseGuides,type:'fix',typeLabel:'修复BUG',title:'从攻略登录后回到原页面',summary:'登录后可继续阅读指定文章、打开草稿箱或回到编辑页。',details:[]},

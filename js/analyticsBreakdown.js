@@ -2,8 +2,7 @@
 const ANX_EVENT_LABEL = {
   guide_job:'攻略选择职业', guide_spec:'攻略进入专精',
   guide_filter:'攻略筛选', guide_search:'攻略搜索', guide_empty:'攻略搜索无结果',
-  guide_suggest:'攻略选择联想', guide_recommend:'攻略查看推荐', guide_open_rec:'攻略打开推荐',
-  guide_interest:'攻略保存兴趣', guide_read:'攻略有效阅读', guide_video:'攻略视频加载请求',
+  guide_suggest:'攻略选择联想', guide_read:'攻略有效阅读', guide_video:'攻略视频加载请求',
   guide_like:'攻略点赞', guide_unlike:'攻略取消点赞', guide_save:'攻略收藏或移动',
   guide_remove:'攻略移出收藏', guide_folder:'攻略删除收藏夹', guide_comment:'攻略发表评论',
   guide_uncomment:'攻略删除评论', guide_history:'攻略删除历史', guide_format:'攻略排版',
@@ -33,6 +32,9 @@ const ANX_EVENT_LABEL = {
   home_news_expand:'展开首页蓝帖', home_news_collapse:'收起首页蓝帖',
   terms_search:'检索词条', terms_resolve:'解析词条', terms_card:'打开词条卡片', terms_detail:'查看词条详情',
   terms_change:'查看词条变更', terms_source:'查看词条来源', terms_error:'词条读取失败',
+  terms_class:'按职业筛选词条', terms_spec:'按专精筛选词条', terms_kind:'按来源或施放方式筛选词条',
+  terms_hero:'按英雄天赋筛选词条', terms_page:'词条翻页',
+  terms_spell_peek:'展示关联技能悬浮卡', terms_spell_link:'点击正文关联技能', terms_talent_link:'点击关联天赋',
   lootdrop_search:'掉落搜索有结果', lootdrop_empty:'掉落搜索无结果',
   lootdrop_season:'切换掉落赛季', lootdrop_source:'切换掉落来源',
   lootdrop_instance:'选择掉落副本', lootdrop_filter:'筛选掉落装备',
@@ -86,6 +88,11 @@ const ANX_EVENT_LABEL = {
   decor_plan_export_text: '复制方案单文本', decor_plan_export_image: '导出方案单图片',
   font_apply_success: '应用字体并回读成功', raid_roster_apply: '应用出战名单并重算',
   home_banner_visible: '看见首页活动', home_banner_click: '打开首页活动', blue_news_interaction: '官方蓝帖阅读与互动'
+};
+// 仅用于回看旧日期的事件榜，已下线动作不再纳入采集或专项面板。
+const ANX_RETIRED_EVENT_LABEL = {
+  guide_recommend:'攻略查看推荐（历史）', guide_open_rec:'攻略打开推荐（历史）',
+  guide_interest:'攻略保存兴趣（历史）'
 };
 function anxEsc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -228,7 +235,8 @@ function anxBreakdownPanelsHtml(d, state) {
   const refs = d.refs || [];
   const events = (d.events || []).map(({ event, cnt }) => {
     const code = anxEsc(event);
-    const name = Object.hasOwn(ANX_EVENT_LABEL, event) ? ANX_EVENT_LABEL[event] : `其他事件（${code}）`;
+    const name = Object.hasOwn(ANX_EVENT_LABEL, event) ? ANX_EVENT_LABEL[event]
+      : Object.hasOwn(ANX_RETIRED_EVENT_LABEL, event) ? ANX_RETIRED_EVENT_LABEL[event] : `其他事件（${code}）`;
     return [`<span title="${code}">${name}</span>`, cnt];
   });
   return `
@@ -293,8 +301,12 @@ function anxActivityPanelHtml(d, page, {key, title, summary, context, entry, act
   </section>`;
 }
 
-function anxTermActions() {
-  return Object.fromEntries(Object.entries(ANX_EVENT_LABEL).filter(([k]) => k.startsWith('terms_') && k !== 'terms_guide'));
+function anxTermActions(catalog=false) {
+  const keys=['terms_search','terms_resolve','terms_card','terms_detail','terms_change','terms_source','terms_error'];
+  const common=Object.fromEntries(keys.map(k=>[k,ANX_EVENT_LABEL[k]]));
+  return catalog ? {...common,terms_class:'职业筛选',terms_spec:'专精筛选',terms_kind:'来源或施放方式筛选',
+    terms_hero:'英雄天赋筛选',terms_page:'翻页',terms_spell_peek:'展示关联技能卡',
+    terms_spell_link:'正文技能跳转',terms_talent_link:'关联天赋跳转'} : common;
 }
 
 function anxHomeAndTermsHtml(d, page) {
@@ -309,8 +321,8 @@ function anxHomeAndTermsHtml(d, page) {
     entry:labels('news_home_'), actions:{...labels('news_archive_'),...(page==='index:blue-news'?terms:{})},
     note:()=> '手动筛选按操作次数统计，自动刷新不计。'
   }) + anxActivityPanelHtml(d, page, {
-    key:'index:terms',title:'技能与套装词条',summary:'词条页',actions:terms,
-    note:()=> page==='index:terms'?'只显示词条页内操作。':'浏览量仅统计词条页，操作还包含蓝帖和攻略中的词条引用。'
+    key:'index:terms',title:'技能与套装词条',summary:'词条页',actions:anxTermActions(true),
+    note:()=> page==='index:terms'?'只显示词条页内操作。':'筛选、翻页和技能关联只计词条页。通用引用含蓝帖和攻略。'
   });
 }
 
@@ -330,11 +342,11 @@ function anxGuidePanelHtml(d, page) {
     actions:Object.fromEntries(keys.split(' ').map(k=>'guide_'+k).map(k=>[k,ANX_EVENT_LABEL[k].slice(2)]))
   });
   return entry + section('职业攻略',
-    'job spec filter search empty suggest recommend open_rec post read video outlink',
+    'job spec filter search empty suggest post read video outlink',
     null, '浏览量包括攻略列表、正文和工作区。视频仅计加载请求。')
     + section('攻略互动',
-      'reading interest like unlike save remove folder comment uncomment history',
-      '读者的个人偏好和文章互动。', '收藏和移入其他收藏夹合并计次，取消操作单独统计。')
+      'reading like unlike save remove folder comment uncomment history',
+      '读者的阅读记录和文章互动。', '收藏和移入其他收藏夹合并计次，取消操作单独统计。')
     + section('攻略创作',
       'composer format frame card parse parse_fail declare invalid image cover insert preview reference',
       '从打开编辑器到准备投稿。', '只统计操作次数，不记录作者输入的内容、图片或链接。')

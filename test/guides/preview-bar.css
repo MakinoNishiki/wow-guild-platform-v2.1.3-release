@@ -1,0 +1,33 @@
+body:has(#wbg-preview) #iaLoginBtn{display:none!important}
+#wbg-preview a.wbg-review{color:#ffcf65}
+#wbg-preview,#wbgReport{font:13px/1.55 -apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif;color:#bccbd9;background:#111a25}
+#wbg-preview{border-bottom:1px solid #283745;padding:5px 12px;margin-bottom:8px}
+#wbg-preview>div,#wbg-preview [role=group],#wbgReport .p-head,#wbgReport .p-pick{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#wbg-preview>div{max-width:1136px;margin:auto}
+#wbg-preview a{font-weight:600;color:#badcf7;text-decoration:none}
+#wbg-preview [role=group]{gap:2px;margin-left:auto}
+#wbg-preview button,#wbgReport button,#wbgReport select{background:#1c2937;padding:4px 10px;border-radius:5px;border:1px solid #3b4b5b;cursor:pointer;font:inherit;color:#dbe6f1}
+#wbg-preview [role=group] button{background:transparent;border-color:transparent}
+#wbg-preview [role=group] button[aria-pressed=true],#wbg-preview button:hover,#wbgReport button:hover{color:#ffd075;border-color:#937637;background:#322b20}
+#wbgReport{box-sizing:border-box;width:min(850px,95vw);max-height:88vh;overflow:auto;border:1px solid #465466;border-radius:10px;padding:20px;margin:auto}
+#wbgReport::backdrop{background:#05090dcf}
+#wbgReport .p-head{justify-content:space-between}
+#wbgReport #wbgLabel{font-size:19px;color:#ffe2a2;margin:0}
+#wbgReport p{margin:8px 0;color:#b4c4d5;font-size:13px}
+#wbgReport .p-pick{margin:16px 0}
+#wbgRows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#wbgReport .anx-panel{padding:14px;border:1px solid #334354;background:#1a2531;border-radius:6px;margin:0;grid-column:auto;min-height:0}
+#wbgReport h3{font-size:15px;color:#f6f8fa;margin:0}
+#wbgReport .anx-shop-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+#wbgReport .anx-shop-counts>div{display:flex;justify-content:space-between;gap:5px;padding:5px 0;border-bottom:1px solid #293a4b;min-width:0}
+#wbgReport dd{color:#ffd070;font-size:14px;line-height:1.5;margin:0}
+#wbgReport dt{font-size:12px;color:#d3dfed}
+@media(max-width:680px){
+ #wbg-preview span{display:none}
+ #wbg-preview>div{gap:4px}
+ #wbg-preview button{font-size:12px;padding:5px 6px}
+ #wbg-preview{padding:5px 3px}
+ #wbg-preview a{font-size:12px}
+ #wbgRows{grid-template-columns:1fr}
+ #wbgReport{padding:12px}
+}

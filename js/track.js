@@ -41,8 +41,10 @@
   function guideAndTermAction(page, event) {
     if (/^home_guides_/.test(event) || event === "home_terms_tab") return page === "index:home";
     if (/^guide_/.test(event)) return page === "index:guides";
-    if (event === "terms_guide") return page === "index:terms";
-    if (/^terms_/.test(event)) return ["index:terms","index:blue-news","index:guides"].includes(page);
+    if (/^terms_(search|resolve|card|detail|change|source|error)$/.test(event))
+      return ["index:terms","index:blue-news","index:guides"].includes(page);
+    // 目录筛选、关联技能卡展示和技能/天赋跳转仅属资料库，禁止在攻略、蓝帖的通用引用卡混计。
+    if (/^terms_/.test(event)) return page === "index:terms";
     if (event !== "page_view" && (page === "index:guides" || page === "index:terms")) return false;
   }
 

@@ -70,18 +70,30 @@ async function test(){
   const other=(op,x={},status=200)=>expect(status,'other',op,{id,...x});
   await other('view');await other('like');await other('like');await other('move',{folder:'测试收藏夹'});
   await other('folder',{folder:'默认收藏夹'},400);await other('folder',{folder:'测试收藏夹'});
-  await other('prefs',{prefs:['战士']});const commentId=randomUUID();
+  const uid=t.accounts.other.id;
+  await t.db.query('update public.guide_readers set prefs=$1::jsonb where user_id=$2',[JSON.stringify(['战士']),uid]);
+  await other('prefs',{prefs:['法师']},404);await get('prefs',{},'other',404);
+  const mine=await get('mine',{},'other');
+  assert.equal(Object.hasOwn(mine,'prefs'),false);
+  assert.deepEqual(mine.likes,[id]);assert.deepEqual(mine.history,[id]);
+  const commentId=randomUUID();
   await other('comment',{commentId,text:'讨论'});
   await expect(403,'author','uncomment',{id,commentId});
   assert.deepEqual((await get('post',{id})).article.base,[2,1,1,1]);
   assert.equal((await get('mine',{},'other')).saved[id],'默认收藏夹');
   await other('uncomment',{commentId});await other('clear');await other('unlike');await other('remove');
+  assert.deepEqual((await t.db.query('select prefs from public.guide_readers where user_id=$1',[uid])).rows[0].prefs,['战士']);
   await work('revise');await work('save',{doc:{...doc,title:'私有修订',blocks:[{tag:'p',id:'p1',children:['新稿']}]}});
   assert.equal((await get('queue',{},'staff')).rows[0].title,old.title);
   assert.equal((await get('inspect',{id},'staff')).doc.title,old.title);
   await work('submit');assert.equal((await get('post',{id})).article.title,old.title);
   await work('approve',{...checks3,evidence:'ok',expiry:'2099-01-01'},'staff');await work('publish',{},'staff');
   const updated=(await get('references')).rows[0];assert.notEqual(updated.versionId,old.versionId);assert.deepEqual(updated.references,[]);
+  // A popular older post, revised more recently, must stay below the newer first publication.
+  const older=randomUUID();
+  await t.db.query(`insert into guide_posts(id,owner_id,state,published,public_revision,first_published_at,published_at,views)
+   select $1,$2,'live',published,public_revision,first_published_at-interval '1 day',now(),5000 from guide_posts where id=$3`,[older,uid,id]);
+  assert.deepEqual((await get('catalog',{},'other')).rows.map(row=>row.id),[id,older]);
   await t.db.query("update guide_posts set expires_at=now()-interval '1 hour'");
   assert.equal((await get('catalog')).rows.length,0);assert.equal((await get('references')).rows.length,0);
   assert.equal((await get('drafts',{},'author')).rows[0].expired,true);

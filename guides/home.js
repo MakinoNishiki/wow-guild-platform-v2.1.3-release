@@ -6,7 +6,7 @@
  const compact=host.dataset.view==='compact';
  const scope=host.attachShadow({mode:'open'});
  const root=document.createElement('div');
- const css=document.createElement('link');css.rel='stylesheet';css.href=compact?'/guides/home-guide.css?v=20261221.2':'/guides/browse.css?v=20261221.2';
+ const css=document.createElement('link');css.rel='stylesheet';css.href=compact?'/guides/home-guide.css?v=20261222.4':'/guides/browse.css?v=20261222.4';
  scope.append(css,root);
  function fallback(failed=false){
   if(compact){root.innerHTML=failed?'<p>暂时无法读取最新攻略，请稍后再试。</p>':'<p>正在读取最新攻略…</p>';return;}
@@ -15,7 +15,7 @@
  fallback();
  async function init(){
   if(!window.GuideFeed)await new Promise((resolve,reject)=>{
-   const script=document.createElement('script');script.src='/guides/feed.js?v=20261221.2';script.onload=resolve;script.onerror=reject;document.head.append(script);
+   const script=document.createElement('script');script.src='/guides/feed.js?v=20261222.4';script.onload=resolve;script.onerror=reject;document.head.append(script);
   });
   let rows=[];
   const feed=GuideFeed({all:()=>rows,portal:true,artRoot:host.dataset.artRoot==='/guides/art/'?host.dataset.artRoot:''});

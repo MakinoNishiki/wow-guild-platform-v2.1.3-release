@@ -9,11 +9,12 @@ window.GuideCompose=({record,rights,declarationIssue,classes,variants,main,forma
  const group=(label,values)=>'<div class="tag-field"><span>'+label+'</span>'+values.map(v=>'<button data-label="'+v+'" aria-pressed="'+tags.has(v)+'">'+v+'</button>').join('')+'</div>';
  const images='accept="image/jpeg,image/png,image/webp"';
  const empty='<option value="">请选择</option>';
+ const required='<small><b aria-hidden="true">*</b>必选</small>';
  const photoLabel='JPG / PNG / WebP · 每张 ≤ 5 MB';
  main.innerHTML=head('写攻略','创作中心　/　'+esc(author),'<div class="tools"><a class="action" href="#drafts">草稿箱</a><button id="collapse" aria-expanded="true" aria-controls="previews">收起预览</button></div>')+
  '<div class="compose-grid"><section class="panel form-body">'+
  '<div class="line"><label for="title">文章标题</label><small id="saved" role="status"></small></div><input id="title" maxlength="60" value="'+esc(meta.title)+'" placeholder="用标题说明这篇攻略解决什么问题">'+
- '<div class="class-fields"><label>职业 <small>必选</small><select required id="job">'+empty+options(classes,meta.cls)+'</select></label><label>专精 <small>必选</small><select required id="talent"></select></label><div class="tag-area">'+group('场景 · 可多选',insights.scenes)+group('战斗模型',insights.models)+'</div></div>'+
+ '<div class="class-fields"><label>职业 '+required+'<select required id="job">'+empty+options(classes,meta.cls)+'</select></label><label>专精 '+required+'<select required id="talent"></select></label><div class="tag-area">'+group('场景 · 可多选',insights.scenes)+group('战斗模型',insights.models)+'</div></div>'+
  '<div class="line"><label for="summary">文章摘要</label><small id="length"></small></div><textarea id="summary" maxlength="90" placeholder="可手写摘要，留空自动摘取首段。">'+esc(meta.deck)+'</textarea>'+
  '<div class="line"><label for="content" id="bodyLabel">正文</label><small id="size"></small></div>'+
  '<div class="tools editor-tools" role="group" aria-label="正文格式">'+tools.map(([op,i,t])=>'<button data-op="'+op+'" title="'+t+'" aria-label="'+t+'"><b aria-hidden="true">'+i+'</b><span>'+t+'</span></button>').join('')+

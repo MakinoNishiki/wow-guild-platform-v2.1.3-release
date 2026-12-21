@@ -409,7 +409,7 @@ function isJsonRequest(req) {
 const trackPolicy = require('./js/track.js');
 const TRACK_EVENTS = [
   "guide_job", "guide_spec", "guide_filter", "guide_search",
-  "guide_empty", "guide_suggest", "guide_recommend", "guide_open_rec", "guide_interest",
+  "guide_empty", "guide_suggest",
   "guide_read", "guide_video", "guide_like", "guide_unlike", "guide_save",
   "guide_remove", "guide_folder", "guide_comment", "guide_uncomment", "guide_history",
   "guide_format", "guide_frame", "guide_card", "guide_outlink", "guide_parse",
@@ -420,6 +420,8 @@ const TRACK_EVENTS = [
   "guide_failure", "guide_composer", "guide_reading", "guide_drafts", "guide_review",
   "guide_post", "home_guides_entry", "home_guides_post", "home_guides_write", "home_guides_tab",
   "home_terms_tab", "terms_guide",
+  "terms_class", "terms_spec", "terms_kind", "terms_hero", "terms_page",
+  "terms_spell_peek", "terms_spell_link", "terms_talent_link",
   "news_home_product", "news_home_ptr", "news_home_days", "news_home_reset", "news_home_all", "news_home_matches", "news_home_article", "news_home_empty", "news_home_error", "news_home_retry", "news_archive_product", "news_archive_source", "news_archive_stage", "news_archive_days", "news_archive_reset", "news_archive_page", "news_archive_empty", "home_tools_open", "home_tools_click", "home_tools_edit", "home_tools_save", "home_tools_reset", "home_terms_entry", "home_news_expand", "home_news_collapse", "terms_search", "terms_resolve", "terms_card", "terms_detail", "terms_change", "terms_source", "terms_error",
   "page_view", "user_register", "guild_create", "guild_join", "attendance_save", "loot_assign", "wishlist_add", "smart_import",
   "decor_plan_add", "decor_plan_save", "decor_plan_export_text",

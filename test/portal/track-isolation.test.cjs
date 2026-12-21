@@ -82,6 +82,23 @@ test('本机、设计稿、预览域、未发布路径不写访客牌、不产�
   }
 });
 
+test('目录筛选、翻页、关联技能悬浮卡和技能或天赋跳转只在词条页计次，蓝帖和攻略只接收通用动作',async()=>{
+  const pageOnly=['terms_class','terms_spec','terms_kind','terms_hero','terms_page',
+    'terms_spell_peek','terms_spell_link','terms_talent_link'];
+  const common=['terms_search','terms_resolve','terms_card','terms_detail','terms_change','terms_source','terms_error'];
+  const params={cls:'死亡骑士',spec:251,kind:'spell',hero:1,page:3,q:'private',spellId:6544,talentId:1,href:'private'};
+  for(const [path,key] of [['/library/terms/','index:terms'],['/library/terms/spell/6544/','index:terms'],
+    ['/guides/','index:guides'],['/blue-news/','index:blue-news'],['/#/home','index:home']]){
+    const {window,log}=visit(publicOrigin+path);
+    for(const event of [...common,...pageOnly])window.WBTrack.event(event,params);
+    for(const event of pageOnly)window.WBTrack.event(event,{...params,preview:true});
+    const sent=await Promise.all(log.beacons.map(async b=>JSON.parse(await b.blob.text())));
+    const expected=key==='index:home'?[]:key==='index:terms'?[...common,...pageOnly]:common;
+    assert.deepEqual(sent.filter(r=>r.event!=='page_view').map(r=>[r.page,r.event,r.props]),
+      expected.map(event=>[key,event,{}]),path);
+  }
+});
+
 test('职业攻略页面只由路由记浏览，专区、首页、词条双向入口按页面隔离，均无附加参数',async()=>{
   for(const path of ['/guides/','/guides/index.html']){
     const {window,log}=visit(publicOrigin+path+'#post/private');
