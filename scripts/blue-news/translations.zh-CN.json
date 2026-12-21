@@ -1649,5 +1649,14 @@
       "summary": "本期《魔兽世界》无限服播客讨论游戏设计与开发理念。原帖仅提供视频，点击下方节目标题即可前往 YouTube 观看。",
       "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw\" target=\"_blank\" rel=\"noopener noreferrer\">设计理念｜《魔兽世界》无限服播客第10期（前往 YouTube 观看）</a></p>"
     }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2452040/25": {
+    "product": "forever",
+    "digest": "06878af8533472b2ea6d1f7556e2a24cbb75cae38020ee79a50489984dcd80df",
+    "translation": {
+      "title": "无限服：队伍查找器可能误显示上周的团本进度",
+      "summary": "暴雪表示，已核查的玩家中，所有人的团本进度都已重置。开发团队初步判断是界面显示异常，本周应该可以正常进入重置后的副本。",
+      "bodyHtml": "<p>我们一直在跟进这个问题。部分玩家在队伍查找器中看到，上周已打完的团队副本仍显示为已锁定。</p>\n<p>从我们逐一核查的结果来看，这些玩家的团队副本进度都已正常重置。我们认为问题可能只出在界面显示上。本周你应该可以正常进入副本，进本后就能看到副本已经重置。</p>\n<p>感谢大家的反馈！</p>"
+    }
   }
 }
