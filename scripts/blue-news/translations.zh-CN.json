@@ -1703,5 +1703,14 @@
       "summary": "本期是《魔兽世界》无限服测试收官特别节目。原帖仅提供视频，点击节目标题可前往 YouTube 观看。",
       "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4\" target=\"_blank\" rel=\"noopener noreferrer\">测试收官特别节目｜《魔兽世界》无限服播客第5期（前往 YouTube 观看）</a></p>"
     }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2350346/1": {
+    "product": "retail",
+    "digest": "7b547d9b1182e4544110fc836a236b4058e8c45e9a7b94892c6cfdccb79e374b",
+    "translation": {
+      "title": "正式服第1赛季史诗钥石地下城奖励及各地区最终分数线（9月15日）",
+      "summary": "第1赛季排名前0.1%和前1%的奖励安排在9月15日当周各地区维护期间发放。国服两档分数线分别为4256分和4012分。",
+      "bodyHtml": "<p>第1赛季史诗钥石地下城排名前0.1%和前1%的奖励将在本周各地区维护期间发放。</p>\n<h2>前0.1%最终分数线</h2>\n\n<table>\n<thead>\n<tr>\n<th>地区</th>\n<th>最终评分</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>北美</td>\n<td>4185</td>\n</tr>\n<tr>\n<td>欧洲</td>\n<td>4204</td>\n</tr>\n<tr>\n<td>韩国</td>\n<td>4257</td>\n</tr>\n<tr>\n<td>中国台湾</td>\n<td>4280</td>\n</tr>\n<tr>\n<td>中国大陆</td>\n<td>4256</td>\n</tr>\n</tbody>\n</table>\n<h2>前1%最终分数线</h2>\n\n<table>\n<thead>\n<tr>\n<th>地区</th>\n<th>最终评分</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>北美</td>\n<td>3935</td>\n</tr>\n<tr>\n<td>欧洲</td>\n<td>3981</td>\n</tr>\n<tr>\n<td>韩国</td>\n<td>4019</td>\n</tr>\n<tr>\n<td>中国台湾</td>\n<td>4059</td>\n</tr>\n<tr>\n<td>中国大陆</td>\n<td>4012</td>\n</tr>\n</tbody>\n</table>\n<p>恭喜获得新头衔和坐骑的玩家！</p>"
+    }
   }
 }
