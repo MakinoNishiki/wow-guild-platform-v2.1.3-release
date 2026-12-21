@@ -229,3 +229,46 @@ body.wb-terms{height:auto;overflow:auto;display:block;background:var(--bg-primar
 .wt-progression a{font-size:15px}
 .wt-progression>span:last-child{margin-left:auto}
 @media(max-width:650px){.wt-progression>span:last-child{margin-left:0}}
+
+/* REQ-200 · local resource cost review */
+.wt-facts:has(.wt-cost){min-width:0;max-width:100%}
+.wt-facts .wt-cost dd{white-space:normal}
+.wt-resource{color:var(--resource);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wt-resource svg{vertical-align:-.11em;margin-right:5px;width:.94em;height:.94em}
+.wt-cost-line{display:grid;grid-template-columns:6.75em minmax(0,1fr);gap:12px;margin-top:8px;font-size:15px;line-height:1.8}
+.wt-cost-line>b{color:#aec5db;font-size:14px;line-height:1.92;font-weight:500}
+.wt-cost-line .wt-related{white-space:normal}
+@media(max-width:560px){
+ .wt-facts:has(.wt-cost){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px;align-items:start}
+ .wt-facts:has(.wt-cost)>div{padding:0;border:0;min-width:0}
+ .wt-cost:has([data-power="MANA"]),.wt-cost:has([data-power="RAGE"]):only-child{
+   grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap
+ }
+ .wt-facts .wt-cost:has([data-power="MANA"]) dd{margin:0}
+ .wt-facts:has(.wt-cost) dd small{margin-left:0;display:block}
+ .wt-facts:has(.wt-cost) .wt-resource{white-space:normal}
+ .wt-cost-line{grid-template-columns:minmax(0,1fr);gap:1px;margin-top:12px}
+ .wt-cost-line .wt-resource{white-space:normal}
+ .wt-facts:has(.wt-cost) dd{white-space:normal}
+}
+
+/* WoW Butler resource colors for dark surfaces, shared by headers and hover cards. */
+.wt-resource[data-power="CHI"]{--resource:#64ebc5}
+.wt-resource[data-power="RAGE"]{--resource:#ff9874}
+.wt-resource[data-power="FURY"]{--resource:#d7a2ff}
+.wt-resource[data-power="MANA"]{--resource:#7cc9ff}
+.wt-resource[data-power="RUNIC_POWER"]{--resource:#7be3ff}
+.wt-resource[data-power="RUNES"]{--resource:#97dfff}
+.wt-resource[data-power="HOLY_POWER"]{--resource:#ffda76}
+.wt-resource[data-power="LUNAR_POWER"]{--resource:#b9b0ff}
+.wt-resource[data-power="ENERGY"]{--resource:#ffda63}
+.wt-resource[data-power="FOCUS"]{--resource:#ffb378}
+.wt-resource[data-power="SOUL_SHARDS"]{--resource:#dda3ff}
+.wt-resource[data-power="COMBO_POINTS"]{--resource:#ffb17c}
+.wt-resource[data-power="INSANITY"]{--resource:#d7a7ff}
+.wt-resource[data-power="ESSENCE"]{--resource:#8fe7de}
+.wt-resource[data-power="MAELSTROM"]{--resource:#7fbaff}
+.wt-cost-summary{font-size:14px;line-height:1.9;color:#bfd1e3;margin-top:8px}
+.wt-cost-summary+.wt-quick-stats{margin-top:4px}
+.wt-cost-summary .wt-resource{white-space:normal}
+.wt-cost-line .wt-resource{margin-inline:2px}

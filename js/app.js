@@ -47,7 +47,8 @@ const releaseGalleryLight = { version: 'v3.14.3', date: '2026-12-20' };
 const releaseHomeLayout = { version: 'v3.15.0', date: '2026-12-21' };
 const releaseClassTerms = { version:'v3.17.0', date:'2026-12-22' };
 const releaseGuides = { version:'v3.16.0', date:'2026-12-21' };
-const APP_VERSION = releaseClassTerms.version;
+const releaseSpellCosts = {version:'v3.17.1',date:'2026-12-22'};
+const APP_VERSION = releaseSpellCosts.version;
 
 let appData = {
   members: [],
@@ -9266,6 +9267,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req200-cost',...releaseSpellCosts,type:'feature',typeLabel:'新增功能',title:'查技能时可以看资源消耗',summary:'434 个主动技能显示施放消耗。斩杀需要多少怒气，幻灭踢需要几点真气，都能在词条里查到。',details:[]},
+  {id:'req200-cost-scope',...releaseSpellCosts,type:'improve',typeLabel:'功能优化',title:'按专精查看常态消耗',summary:'幻灭踢标出踏风 17 级前后的真气差异，天赋触发、免费和返还另列。',details:[]},
+  {id:'req200-cost-links',...releaseSpellCosts,type:'fix',typeLabel:'修复BUG',title:'补齐引用技能时缺少的消耗信息',summary:'从关联词条或攻略悬停查看技能时，可以核对对应的资源消耗。',details:[]},
+  {id:'req200-cost-layout',...releaseSpellCosts,type:'refactor',typeLabel:'模块调整',title:'技能参数按资源类型区分',summary:'用图标、名称和颜色一起标示资源，多种资源与持续消耗分开查看。',details:[]},
   {id:'req200-learn',...releaseClassTerms,type:'feature',typeLabel:'新增功能',title:'查看职业和专精技能的习得等级',summary:'技能详情和悬浮卡显示可核实的基础习得等级。天赋标明类别和分支，未确认的等级留空。',details:[]},
   {id:'req200-progression',...releaseClassTerms,type:'improve',typeLabel:'功能优化',title:'分清技能进阶和专精替换',summary:'乘胜追击可查看 11 级习得的等级 2 效果。斩杀区分通用版与狂怒专精版，可互相跳转。',details:[]},
   {id:'req200-spell-range',...releaseClassTerms,type:'feature',typeLabel:'新增功能',title:'查技能可以看施法距离',summary:'冲锋显示 8–25 码，英勇飞跃显示 8–40 码。落地后的伤害范围单独写在技能说明里。',details:[]},

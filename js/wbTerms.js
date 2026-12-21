@@ -121,6 +121,20 @@
       heading.append(caption,x);
       tip.append(heading);
       if(learn?.note)tip.append(node('small',learn.note,'wt-learning-note'));
+      if(entry.costs?.length) {
+        const summary=node('div',null,'wt-cost-summary');
+        for(const {scope,amounts} of entry.costs) {
+          const row=node('div');
+          row.append(node('span',scope+' '));
+          for(const {text,kind} of amounts) {
+            const piece=node('span',text,kind?'wt-resource':'');
+            if(kind)piece.dataset.power=kind;
+            row.append(piece);
+          }
+          summary.append(row);
+        }
+        tip.append(summary);
+      }
       if(entry.stats)tip.append(node('div',entry.stats,'wt-quick-stats'));
       const description=node('p');
       for(const part of entry.summary.split(/(〔[^〕]+〕)/u)){
