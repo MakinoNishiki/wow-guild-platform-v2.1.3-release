@@ -88,7 +88,8 @@ def page_step(db, channel, lane, now, fetch):
             continue
         # A community MVP can precede a staff reply. Never trust the badge as author proof.
         hint = row.get('first_tracked_post')
-        pin = row.get('pinned') and (board == 353 or 'hotfix' in row.get('title','').lower())
+        pin = row.get('pinned') and (board == 353 or 'hotfix' in (row.get('title') or '').lower()
+                                     or pilot.forever_issue_pin(row))
         # Also take a visible staff badge in the poster list if the tracker field disappears.
         staff = any(p.get('primary_group_name') in ('blizzard','community-manager','wow-developer','developer')
                     for p in row.get('posters') or [])

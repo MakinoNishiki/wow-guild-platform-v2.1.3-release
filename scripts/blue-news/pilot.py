@@ -255,6 +255,13 @@ def forum_listing(category, allowed):
         page += 1
 
 
+def forever_issue_pin(topic):
+    # The tracker can be absent on quiet, pinned announcements. Staff and
+    # visibility are verified on the actual floor before publication.
+    return (topic.get('category_id') == 352 and topic.get('pinned')
+            and bool(re.search(r'\b(?:hotfixes|known\s+issues)\b', topic.get('title') or '', re.I)))
+
+
 def forum_topics(product):
     category = 'wow-forever/346' if product == 'forever' else 'community/general-discussion/171'
     seen = set()
@@ -262,10 +269,10 @@ def forum_topics(product):
         seen.add(topic['id'])
         yield topic
     if product == 'forever':
-        # Pins in the Forever Bug Report subforum can disappear from its parent's feed.
+        # The parent feed does not carry every pin from the Bug Report forum.
         for topic in forum_listing('352', (352,)):
-            if (topic.get('category_id') == 352 and topic.get('pinned') and topic['id'] not in seen
-                    and re.search(r'\bhotfixes\b', topic['title'], re.I)):
+            if topic['id'] not in seen and forever_issue_pin(topic):
+                seen.add(topic['id'])
                 yield topic
 
 

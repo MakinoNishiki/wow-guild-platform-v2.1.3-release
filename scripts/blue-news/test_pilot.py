@@ -25,6 +25,19 @@ class PilotChecks(unittest.TestCase):
         with patch.object(pilot, 'fetch', side_effect=lambda url: json.dumps({'topic_list': {'topics': responses[url]}})):
             self.assertEqual(list(pilot.forum_topics('forever')), recent[:8]+[pin])
 
+    def test_forever_keeps_known_issues_outside_the_parent_feed(self):
+        recent = [dict(id=i, category_id=347, title='Discussion') for i in range(1, 9)]
+        issues = dict(id=2402363, category_id=352, pinned=True,
+                      title='Known Issues - WoW Forever - Updated Nov. 5')
+        subforum = [issues, dict(issues, id=1), dict(issues, id=10, pinned=False),
+                    dict(issues, id=11, title='WoW Forever Bug Report Forum Guidelines'),
+                    dict(issues, id=12, category_id=347)]
+        def fetch(url):
+            rows = subforum if '/c/352/' in url else recent
+            return json.dumps({'topic_list': {'topics': rows}})
+        with patch.object(pilot, 'fetch', side_effect=fetch):
+            self.assertEqual(list(pilot.forum_topics('forever')), recent + [issues])
+
     def test_reviewed_floor_rechecked_without_topic_activity_and_preserves_newer_official_raw(self):
         url = pilot.FORUM + '/t/42/8'
         post = dict(topic_id=42, post_number=8, staff=True, post_type=1, primary_group_name='blizzard',

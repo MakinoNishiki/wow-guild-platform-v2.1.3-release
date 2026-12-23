@@ -33,7 +33,7 @@ class CatchUp(unittest.TestCase):
                  primary_group_name='community-manager',username='CM',created_at='2026-12-17',
                  cooked='<p>Original</p>') for i in range(1,83)}
         self.calls = []
-        self.fail = ''
+        self.fetch_fault = ''
         self.missing = set()
 
     def fetch(self, url):
@@ -43,15 +43,15 @@ class CatchUp(unittest.TestCase):
         if '/c/' in path:
             channel = int(path.split('/')[-3])
             p = int(q.get('page',[0])[0])
-            if self.fail=='page' and channel==171 and p==1:
+            if self.fetch_fault=='page' and channel==171 and p==1:
                 raise TimeoutError()
-            if self.fail=='rate':
+            if self.fetch_fault=='rate':
                 raise HTTPError(url,429,'limit',{'Retry-After':'7200'},None)
             # No title keyword, outside the first 8. Other channels have no matches.
             filler = dict(id=11,bumped_at='2026-12-21T15:20:00Z',category_id=171)
             rows = [filler]*10 if not p else [self.topic]
             return json.dumps(dict(topic_list=dict(topics=rows,more_topics_url=channel==171 and not p)))
-        if self.fail=='topic':
+        if self.fetch_fault=='topic':
             raise OSError()
         if path.endswith('posts.json'):
             posts = [self.posts[int(k)] for k in q['post_ids[]'] if int(k) not in self.missing]
@@ -71,6 +71,21 @@ class CatchUp(unittest.TestCase):
         self.db.close()
         self.db = sqlite3.connect(self.dir/'pilot.sqlite3')
 
+    def test_quiet_forever_issue_pin_is_checked_for_middle_staff_posts(self):
+        self.topic = dict(id=88, category_id=352, bumped_at='2026-11-05T15:42:52Z',
+                          pinned=True, title='WoW Forever - Known Issues')
+        def fetch(url):
+            if '/c/' in url:
+                rows = [self.topic, dict(self.topic, id=90, title='Forum Guidelines'),
+                        dict(self.topic, id=91, pinned=False)] if '/c/352/' in url else []
+                return json.dumps(dict(topic_list=dict(topics=rows)))
+            self.assertIn('/t/88', url)
+            return self.fetch(url)
+        for offset in (0, 300, 600, 900):
+            discovery.sweep(self.db, now=NOW+offset, fetch=fetch)
+        self.assertEqual(self.urls(), ['24','49'])
+        self.assertEqual(self.db.execute('SELECT id FROM bn_topics').fetchall(), [(88,)])
+
     def test_sleep_stream_resume_old_middle_and_no_duplicates(self):
         self.sweep()
         self.assertEqual(self.urls(), ['49'])
@@ -82,20 +97,20 @@ class CatchUp(unittest.TestCase):
         self.assertEqual(self.urls(), ['24','49'])
 
     def test_paging_failure_keeps_watermark_and_restarts_same_page(self):
-        self.fail = 'page'
+        self.fetch_fault = 'page'
         self.sweep()
         self.assertEqual(self.db.execute("SELECT page,completed FROM bn_scan WHERE channel=171 AND lane='audit'").fetchone(),(1,0))
         self.restart()
-        self.fail = ''
+        self.fetch_fault = ''
         self.sweep(1200)
         self.assertEqual(self.urls(), ['49'])
         self.assertEqual(self.db.execute("SELECT page,completed FROM bn_scan WHERE channel=171 AND lane='audit'").fetchone(),(0,NOW))
 
     def test_limits_survive_restart(self):
-        self.fail='rate'
+        self.fetch_fault='rate'
         self.sweep()
         self.restart()
-        self.fail=''
+        self.fetch_fault=''
         self.sweep(4000)
         self.assertEqual(len(self.calls),1)
         self.sweep(7201)
