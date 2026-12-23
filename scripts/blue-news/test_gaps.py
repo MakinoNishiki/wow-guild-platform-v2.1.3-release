@@ -52,6 +52,24 @@ class ChinaChecks(unittest.TestCase):
             list(pilot.china())
         read.assert_called_once()
 
+    def test_reviewed_product_requires_the_exact_official_edition(self):
+        url = pilot.CN + '/news/9001/index.html'
+        title, desc, day = '职业改动', '例行维护', '2026-12-22'
+        body = '<p>伤害提高9%。</p>'
+        def get(link=url, headline=title, summary=desc, date=day, content=body):
+            with patch.object(pilot, 'fetch', return_value='<div class="detail">' + content + '</div>'):
+                return pilot.cn_article(link, headline, summary, date)
+        digest = pilot.cn_edition(title, desc, day, body)
+        with patch.dict(pilot.CN_REVIEWED_PRODUCTS, {url: ('forever', digest)}):
+            self.assertEqual(get()['product'], 'forever')
+            self.assertIsNone(get(link=pilot.CN + '/news/9002/index.html'))
+            self.assertIsNone(get(headline='职业改动更新'))
+            self.assertIsNone(get(summary='维护结束'))
+            self.assertIsNone(get(date='2026-12-23'))
+            self.assertIsNone(get(content='<p>伤害降低9%。</p>'))
+            self.assertIsNone(get(content=body + '<p>另见怀旧服。</p>'))
+            self.assertIsNone(get(headline='正式服职业改动'))
+
     def test_neutral_event_titles_need_independent_product_evidence(self):
         for title, text, expected in [
             ('加入《魔兽世界》周年庆典', '甲'*240+'至暗之夜成就和战团共享货币。', 'retail'),

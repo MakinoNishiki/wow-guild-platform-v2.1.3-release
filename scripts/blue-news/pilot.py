@@ -165,11 +165,31 @@ def cn_index():
                 break
 
 
+# Editorial evidence for neutral CN announcements. Only an exact reviewed
+# edition can use the attribution. Never classify on a shared numeric ID alone.
+CN_REVIEWED_PRODUCTS = {
+    # WoW Forever /t/2457893/1: seven matching spells, deltas and directions.
+    CN + '/news/2457893/index.html': ('forever', 'c3613a960a7699ffccf501e3bbbf7071ac22c59e633fa68fa1528259447fb75e'),
+}
+
+
+def cn_edition(title, desc, stamp, markup):
+    return hashlib.sha256('\n'.join((title, desc, stamp, markup)).encode()).hexdigest()
+
+
 def cn_article(url, title, desc, stamp):
     product = cn_product(title, desc)
     markup = None
     event = CN_EVENT.search(title) and not CN_CLASSIC.search(title + desc)
-    if not product and (CN_DETAIL.search(title) or event):
+    reviewed = CN_REVIEWED_PRODUCTS.get(url)
+    if reviewed:
+        markup = sanitize_article(fetch(url), url, detail_only=True)
+        if not markup:
+            raise ValueError('official article body unavailable: ' + url)
+        if cn_edition(title, desc, stamp, markup) != reviewed[1]:
+            return None  # Recheck any changed edition before reusing its product.
+        product = reviewed[0]
+    elif not product and (CN_DETAIL.search(title) or event):
         markup = sanitize_article(fetch(url), url, detail_only=True)
         paragraphs = re.findall(r'<p\b[^>]*>(.*?)</p>', markup, re.S)
         lead = next((plain(p) for p in paragraphs if plain(p)), '')
