@@ -1895,5 +1895,14 @@
       "summary": "暴雪在11月5日列出了剃刀沼泽卡住角色、手柄报错、PvP 商人暂不可用等问题。以下为当时的情况，后续修复请以热修公告为准。",
       "bodyHtml": "<p>我们会在本帖中列出《魔兽世界》无限服团队认为值得关注、影响较大的问题。团队已在跟进这些问题，并计划在后续修复。本帖只列出其中一部分，我们会定期更新。</p>\n<h2>已知问题</h2>\n<p><strong>地下城</strong></p>\n<ul>\n<li>在剃刀沼泽，玩家可能掉进鲁古格附近的一口大锅里，卡在里面无法脱身。</li>\n</ul>\n<p><strong>手柄</strong></p>\n<ul>\n<li>尝试一次删除超过 1 件精良或史诗品质的物品时，可能会报错。</li>\n<li>加入语音频道时，界面可能会误显示键盘上按键通话的操作提示。</li>\n</ul>\n<p><strong>非玩家角色</strong></p>\n<ul>\n<li>所有地点的 PvP 商人都暂时无法提供服务，包括奥格瑞玛、暴风城和达拉然。</li>\n<li>在暴风城向卫兵询问幻化服务时，卫兵会错误地指引玩家去找 Fyrenz Stagazer。幻化师的正确名字是菲伦兹·维绍纳尔（Fyrenz Vishonar）。</li>\n</ul>\n<p><strong>任务</strong></p>\n<ul>\n<li>灰谷任务“鞭笞者沃尔沙”已暂时停用，待导致游戏崩溃的问题修复后再开放。</li>\n</ul>\n<p><strong>用户界面</strong></p>\n<ul>\n<li>银行界面出现重复分页，导致标签显示在窗口边框之外。</li>\n</ul>\n<p><strong>游戏世界</strong></p>\n<ul>\n<li>暴风要塞的入口可能显示异常，例如材质出现不应有的闪烁。</li>\n</ul>"
     }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2395799/1": {
+    "product": "forever",
+    "digest": "1a263398632644376a81080de28662e49643aaff374bfe64890fd7a02369983b",
+    "translation": {
+      "title": "无限服播客第6期：和 @Shobek 聊游戏技术",
+      "summary": "本期《魔兽世界》无限服播客邀请 @Shobek 畅聊游戏技术。原帖仅提供视频，点击节目标题可前往 YouTube 观看。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg\" target=\"_blank\" rel=\"noopener noreferrer\">和 @Shobek 聊游戏技术｜《魔兽世界》无限服播客第6期（前往 YouTube 观看）</a></p>"
+    }
   }
 }
