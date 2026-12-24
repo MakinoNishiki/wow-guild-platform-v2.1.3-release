@@ -21,9 +21,49 @@ class PilotChecks(unittest.TestCase):
         subforum = [pin, dict(pin, id=1), dict(pin, id=10, pinned=False),
                     dict(pin, id=11, title='Forum Guidelines'), dict(pin, id=12, category_id=347)]
         responses = {pilot.FORUM+'/c/wow-forever/346/l/latest.json': recent,
-                     pilot.FORUM+'/c/352/l/latest.json': subforum}
+                     pilot.FORUM+'/c/352/l/latest.json': subforum,
+                     pilot.FORUM+'/c/347/l/latest.json': [],pilot.FORUM+'/c/348/l/latest.json': []}
         with patch.object(pilot, 'fetch', side_effect=lambda url: json.dumps({'topic_list': {'topics': responses[url]}})):
             self.assertEqual(list(pilot.forum_topics('forever')), recent[:8]+[pin])
+
+    def test_pinned_forever_child_posts_outside_parent_and_empty_parent(self):
+        podcast = dict(id=2395799, category_id=347, pinned=True, title='The Forever Podcast')
+        old = dict(podcast, id=2347170, title='Revealed at BlizzCon')
+        rows = [podcast, old, dict(old,id=4,pinned=False),
+                dict(old,id=5,title='Welcome to the General Discussion Forum. Please read this--'),
+                dict(old,id=6,title='Forum Guidelines'),dict(old,id=7,category_id=171)]
+        for parent in ([],[podcast]):
+            def fetch(url):
+                data = rows if '/c/347/' in url else parent if '/346/' in url else []
+                return json.dumps({'topic_list': {'topics':data}})
+            with patch.object(pilot,'fetch',side_effect=fetch):
+                self.assertEqual(list(pilot.forum_topics('forever')), [podcast,old])
+
+    def test_video_with_explicit_start_requires_matching_offset_and_roundtrip(self):
+        from richtext import sanitize_article
+        source=pilot.FORUM+'/t/2347170/13'
+        raw=('<div class="youtube-onebox" data-video-id="Y5zzSMSVhRo" data-video-title="Q&amp;A" '
+             'data-video-start-time="3538"><a href="https://www.youtube.com/watch?v=Y5zzSMSVhRo&amp;t=3538"></a></div>')
+        result=sanitize_article(raw,source)
+        self.assertIn('Y5zzSMSVhRo&amp;t=3538"',result)
+        self.assertEqual(sanitize_article(result,source),result)
+        for fake in (raw.replace('t=3538','t=3178'),raw.replace('t=3538','t=3538&amp;x=1'),
+                     raw.replace('3538','-1'),raw.replace('3538','9'*50),raw.replace('youtube.com','youtube.com.invalid')):
+            self.assertEqual(sanitize_article(fake,source),'')
+
+    def test_reviewed_video_timeline_bound_to_original_and_clock(self):
+        from richtext import reviewed_video,video_link
+        original = video_link('BVyhnixdPQg','Movie')
+        link = video_link('BVyhnixdPQg','节目')
+        article = (link + '<p>魔兽管家整理</p><h2><a href="https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=1053s" '
+                  'target="_blank" rel="noopener noreferrer">17:33</a> 分层</h2><p>玩家进入区域。</p>')
+        self.assertEqual(reviewed_video(original,article),article)
+        for bad in [article.replace('1053s','1054s'),article.replace('17:33','16:93'),
+                    article.replace('BVyhnixdPQg','abcdefghijk'),article.replace('www.youtube.com','example.org'),
+                    article+'<img src="x">',article+'<script>1</script>',article.replace('玩家','<a>玩家'),
+                    article.replace('17:33','1:17:33'),article.replace('分层','<b>测试</b>')]:
+            self.assertIsNone(reviewed_video(original,bad))
+        self.assertIsNone(reviewed_video('<p>Other</p>',article))
 
     def test_forever_keeps_known_issues_outside_the_parent_feed(self):
         recent = [dict(id=i, category_id=347, title='Discussion') for i in range(1, 9)]
@@ -110,8 +150,8 @@ class PilotChecks(unittest.TestCase):
             posts.append(dict(id=number, post_number=number, staff=staff, primary_group_name=group,
                               username='same-display-name', created_at='2026-12-05', cooked='<p>News</p>'))
         detail = {'title': 'Updated Forever title', 'post_stream': {'posts': posts}}
-        with patch.object(pilot, 'fetch', side_effect=[json.dumps(topics), json.dumps(detail),
-                                                       json.dumps({'topic_list': {'topics': []}})]):
+        with patch.object(pilot, 'fetch', side_effect=[json.dumps(topics), json.dumps(detail)] +
+                          [json.dumps({'topic_list': {'topics': []}})]*3):
             rows = list(pilot.forum('forever'))
         self.assertEqual([row['url'] for row in rows], [pilot.FORUM + '/t/42/2'])
         self.assertEqual(rows[0]['originalTitle'], detail['title'])

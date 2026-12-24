@@ -16,7 +16,7 @@ from urllib import parse, request
 from urllib.parse import urlsplit
 
 from pilot import atomic, coverage_fields, reviewed_floor, run, snapshot_data
-from richtext import sanitize_article
+from richtext import sanitize_article, reviewed_video
 from translation import TranslationQueue, complete, reviewed_translation
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,7 +54,8 @@ def publication_rows(items, queue=None, held=None):
             elif queue and item.get('digest'):
                 translated = queue.resolve(item) or {}
             if translated:
-                translated['bodyHtml'] = sanitize_article(translated['bodyHtml'], url)
+                timed = reviewed_video(payload['bodyHtml'], translated['bodyHtml']) if edition else None
+                translated['bodyHtml'] = timed or sanitize_article(translated['bodyHtml'], url)
             if not complete(translated):
                 print('Held for Chinese edition:', url, flush=True)
                 if held is not None:

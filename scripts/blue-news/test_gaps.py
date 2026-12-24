@@ -145,7 +145,7 @@ class ForumChecks(unittest.TestCase):
     def test_recent_is_independent_of_pins_for_all_forums(self):
         for category in [171, 347, ptr.CATEGORY]:
             def get(url):
-                if '/c/352/' in url:
+                if any('/c/'+str(i)+'/' in url for i in (347,348,352)):
                     return '{"topic_list":{"topics":[]}}'
                 following = 'page=1' in url
                 numbers = range(9,19) if following else range(1,11)

@@ -48,7 +48,8 @@ class ArticleParser(HTMLParser):
         if tag in HIDDEN:
             self.hidden.append(tag)
         elif not self.detail_only and tag == 'div' and 'youtube-onebox' in (attrs.get('class') or '').split():
-            self.video = (attrs.get('data-video-id') or '', attrs.get('data-video-title') or '')
+            self.video = (attrs.get('data-video-id') or '', attrs.get('data-video-title') or '',
+                          attrs.get('data-video-start-time') or '0')
         elif tag == 'a' and self.video:
             self.video_links.append(attrs.get('href'))
         elif tag == 'div' and self.detail_only:
@@ -96,27 +97,73 @@ class ArticleParser(HTMLParser):
             self.parts.append(html.escape(text, quote=False))
 
 
-def video_link(key, title):
-    return (f'<p><a href="https://www.youtube.com/watch?v={key}" target="_blank" '
+def video_link(key, title, offset='0'):
+    start = '' if offset == '0' else '&amp;t=' + offset
+    return (f'<p><a href="https://www.youtube.com/watch?v={key}{start}" target="_blank" '
             f'rel="noopener noreferrer">{html.escape(title, quote=False)}</a></p>')
+
+
+def reviewed_video(original, body):
+    """Only the original video, fixed-format timestamps and plain editorial prose.
+    Never accept URLs or markup from the forum, model output, or another video.
+    """
+    match = re.fullmatch(r'<p><a href="https://www\.youtube\.com/watch\?v=([\w-]{11})" '
+                         r'target="_blank" rel="noopener noreferrer">[^<>]+</a></p>', original, re.ASCII)
+    if not match or not isinstance(body, str):
+        return None
+    key = match[1]
+    start = re.match(r'<p><a [^<>]+>([^<>]+)</a></p>', body)
+    if not start or start[0] != video_link(key, html.unescape(start[1])):
+        return None
+    offset = start.end()
+    if not body.startswith('<p>魔兽管家整理', offset):
+        return None
+    last = -1
+    prose = False
+    while offset < len(body):
+        para = re.compile(r'<p>[^<>]+</p>').match(body, offset)
+        if para:
+            offset = para.end()
+            prose = True
+            continue
+        heading = re.compile(r'<h2><a [^<>]+>([0-9:]{4,8})</a> ([^<>]+)</h2>').match(body, offset)
+        if not heading or not prose:
+            return None
+        stamp = heading[1]
+        if not re.fullmatch(r'(?:[1-9][0-9]?:)?[0-5][0-9]:[0-5][0-9]', stamp):
+            return None
+        seconds = 0
+        for unit in stamp.split(':'):
+            seconds = seconds * 60 + int(unit)
+        expected = (f'<h2><a href="https://www.youtube.com/watch?v={key}&amp;t={seconds}s" '
+                    f'target="_blank" rel="noopener noreferrer">{stamp}</a> {heading[2]}</h2>')
+        if seconds <= last or heading[0] != expected:
+            return None
+        offset = heading.end()
+        last = seconds
+        prose = False
+    return body if last >= 0 and prose else None
 
 
 def sanitize_article(markup, base_url, *, detail_only=False):
     forum = not detail_only and base_url.startswith('https://us.forums.blizzard.com/en/wow/t/')
     if forum:
         # Preserve only our complete, fixed video link across translation and publication.
-        match = re.fullmatch(r'<p><a href="https://www\.youtube\.com/watch\?v=([\w-]{11})" '
+        match = re.fullmatch(r'<p><a href="https://www\.youtube\.com/watch\?v=([\w-]{11})(?:&amp;t=([1-9][0-9]{0,5}))?" '
                              r'target="_blank" rel="noopener noreferrer">([^<>]+)</a></p>', markup, re.ASCII)
         if match:
-            return video_link(match[1], html.unescape(match[2]))
+            return video_link(match[1], html.unescape(match[3]), match[2] or '0')
     parser = ArticleParser(base_url, detail_only)
     parser.feed(markup)
     parser.close()
     parser.close_until()
     body = ''.join(parser.parts).strip()
     if forum and not body and parser.video:
-        key, title = parser.video
+        key, title, offset = parser.video
+        if not re.fullmatch(r'0|[1-9][0-9]{0,5}', offset):
+            return ''
+        start = '' if offset == '0' else '&t=' + offset
         if (re.fullmatch(r'[A-Za-z0-9_-]{11}', key) and title.strip()
-                and parser.video_links == ['https://www.youtube.com/watch?v=' + key]):
-            return video_link(key, title.strip())
+                and parser.video_links == ['https://www.youtube.com/watch?v=' + key + start]):
+            return video_link(key, title.strip(), offset)
     return body

@@ -33,9 +33,13 @@ def summary(db, now, held, failed=False):
     errors = sum(b[-1] for b in boards) + checks + db.execute(
         "SELECT count(*) FROM bn_topics WHERE fault!=''").fetchone()[0]
     errors += db.execute("SELECT count(*) FROM bn_recheck WHERE fault!=''").fetchone()[0]
-    pending = db.execute("""SELECT count(*) FROM bn_topics WHERE pending!='[]' OR activity!=scanned
-        OR deep<=?""", (now-DAY,)).fetchone()[0]
-    return dict(at=now, boards=boards, errors=errors, remaining=pending,
+    # Same count as before. Give the editor the first outstanding topic IDs,
+    # unread batch sizes and last attempts so a long scan is distinguishable
+    # from a stalled queue. Do not relay player IDs, posts or arbitrary text.
+    pending = list(db.execute('''SELECT id,board,json_array_length(pending),turn FROM bn_topics
+        WHERE pending!='[]' OR activity!=scanned OR deep<=? ORDER BY turn,id''',(now-DAY,)))
+    return dict(at=now, boards=boards, errors=errors, remaining=len(pending),
+                pendingTopics=[list(row) for row in pending[:100]],
                 unsupported=db.execute('SELECT count(*) FROM bn_alerts').fetchone()[0],
                 blockedUntil=pause(db), failed=int(failed), held=len(urls), tasks=tasks[:3000])
 

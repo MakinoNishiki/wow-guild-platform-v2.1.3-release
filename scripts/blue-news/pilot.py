@@ -230,14 +230,14 @@ def china():
 FORUM_CATEGORIES = {'forever': (346, 347, 348, 352), 'retail': (171,)}
 
 
-def forum_listing(category, allowed):
+def forum_listing(category, allowed, fetcher=None):
     """Discourse prepends pins. Count eight unique non-pins, keep all pins too."""
     seen = set()
     recent = 0
     page = 0
     while True:
         address = f'{FORUM}/c/{category}/l/latest.json'
-        data = json.loads(fetch(address + (f'?page={page}' if page else '')))['topic_list']
+        data = json.loads((fetcher or fetch)(address + (f'?page={page}' if page else '')))['topic_list']
         before = len(seen)
         for topic in data['topics']:
             if topic['id'] in seen or topic.get('category_id', allowed[0]) not in allowed:
@@ -262,6 +262,23 @@ def forever_issue_pin(topic):
             and bool(re.search(r'\b(?:hotfixes|known\s+issues)\b', topic.get('title') or '', re.I)))
 
 
+def forever_child_pin(topic):
+    """The parent activity feed can omit every pinned post of a child board."""
+    if topic.get('category_id') not in (347, 348) or not topic.get('pinned'):
+        return False
+    title = (topic.get('title') or '').strip()
+    return bool(title) and not re.search(
+        r'^(?:welcome to .*?(?:forum|community connections)\b|welcome!|please read\b)|'
+        r'\bforum (?:rules|guidelines|code of conduct)\b', title, re.I)
+
+
+def forever_child_pins(fetcher):
+    for board in (347, 348):
+        for topic in forum_listing(str(board), (board,), fetcher):
+            if forever_child_pin(topic):
+                yield topic
+
+
 def forum_topics(product):
     category = 'wow-forever/346' if product == 'forever' else 'community/general-discussion/171'
     seen = set()
@@ -269,6 +286,10 @@ def forum_topics(product):
         seen.add(topic['id'])
         yield topic
     if product == 'forever':
+        for topic in forever_child_pins(fetch):
+            if topic['id'] not in seen:
+                seen.add(topic['id'])
+                yield topic
         # The parent feed does not carry every pin from the Bug Report forum.
         for topic in forum_listing('352', (352,)):
             if topic['id'] not in seen and forever_issue_pin(topic):

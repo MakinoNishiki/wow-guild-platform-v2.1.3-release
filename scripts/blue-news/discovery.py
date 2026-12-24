@@ -77,7 +77,10 @@ def page_step(db, channel, lane, now, fetch):
         raise ValueError('bad_listing')
     boundary = datetime.fromtimestamp(cutoff, timezone.utc).isoformat()[:19]
     more = False
-    for row in entries:
+    # Pins from child boards can be absent from every parent page. Keep the
+    # parent pagination boundary independent of the extra pin candidates.
+    extra = list(pilot.forever_child_pins(fetch)) if channel == 346 and page == 0 else []
+    for row in entries + extra:
         stamp = row.get('bumped_at') or row.get('last_posted_at')
         if not stamp or type(row.get('id')) is not int or row['id'] <= 0:
             raise ValueError('bad_listing')
@@ -89,7 +92,7 @@ def page_step(db, channel, lane, now, fetch):
         # A community MVP can precede a staff reply. Never trust the badge as author proof.
         hint = row.get('first_tracked_post')
         pin = row.get('pinned') and (board == 353 or 'hotfix' in (row.get('title') or '').lower()
-                                     or pilot.forever_issue_pin(row))
+                                     or pilot.forever_issue_pin(row) or pilot.forever_child_pin(row))
         # Also take a visible staff badge in the poster list if the tracker field disappears.
         staff = any(p.get('primary_group_name') in ('blizzard','community-manager','wow-developer','developer')
                     for p in row.get('posters') or [])
@@ -229,12 +232,22 @@ def sweep(db, now=None, fetch=None, budget=90, pages=3, topics=8):
     jobs = db.execute("""SELECT id,board,activity,pending,high,deep FROM bn_topics
         WHERE retry<=? AND (activity!=scanned OR pending!='[]' OR deep<=?)
         ORDER BY turn,id LIMIT ?""", (now,now-DAY,topics)).fetchall()
-    for job in jobs:
-        if not available():
+    # Use only spare slots for very long threads. Each active topic gets its
+    # first turn before any second turn. Never exceed the request/time budget.
+    queue = list(jobs)
+    for slot in range(topics):
+        if slot >= len(queue) or not available():
             break
+        job = queue[slot]
         try:
             with db:
                 topic_step(db,job,now,fetch)
+            if len(queue) < topics:
+                more = db.execute("""SELECT id,board,activity,pending,high,deep FROM bn_topics
+                    WHERE id=? AND retry<=? AND fault='' AND json_array_length(pending)>=?""",
+                    (job[0],now,2*BATCH if slot < len(jobs) else 1)).fetchone()
+                if more:
+                    queue.append(more)
         except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
             with db:
                 db.execute('UPDATE bn_topics SET retry=?,fault=?,turn=? WHERE id=?',

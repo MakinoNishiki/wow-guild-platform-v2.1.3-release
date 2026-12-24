@@ -29,6 +29,10 @@ test('private collector report cannot publish, leak text, or replace newer state
   assert.equal((await send(data)).status,409);
   assert.equal((await request('GET')).status,403);
   assert.deepEqual(JSON.parse((await request('GET',read)).value),data);
+  t++;
+  for (const pendingTopics of [[[88,171,42,'body']],[[88,999,0,t]],[[88,347,-1,t]],[[88,347,0,t],[87,348,0,t]]])
+    assert.equal((await send({...data,at:t,pendingTopics})).status,400);
+  assert.equal((await send({...data,at:t,pendingTopics:[[88,347,42,t]]})).status,204);
   t+=300;
   assert.equal((await request('GET',read)).status,403);
   assert.equal((await send(data)).status,409);

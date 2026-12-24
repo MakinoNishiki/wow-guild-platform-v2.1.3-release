@@ -71,6 +71,44 @@ class CatchUp(unittest.TestCase):
         self.db.close()
         self.db = sqlite3.connect(self.dir/'pilot.sqlite3')
 
+    def test_old_child_pin_needs_no_new_reply_or_parent_hint(self):
+        self.topic = dict(id=88,category_id=347,bumped_at='2026-10-29T16:17:57Z',
+                          title='The Forever Podcast',pinned=True)
+        def fetch(url):
+            if '/c/' not in url:
+                self.assertIn('/t/88',url)
+                return self.fetch(url)
+            rows = ([self.topic,dict(self.topic,id=99,title='Forum Guidelines'),
+                     dict(self.topic,id=100,pinned=False)] if '/c/347/' in url else
+                    [dict(id=11,category_id=346,bumped_at='2026-12-20T12:00:00Z')])
+            return json.dumps(dict(topic_list=dict(topics=rows)))
+        for offset in (0,300,600):
+            discovery.sweep(self.db,now=NOW+offset,fetch=fetch)
+        self.assertEqual(self.urls(), ['24','49'])
+        self.assertEqual(self.db.execute('SELECT id FROM bn_topics').fetchall(),[(88,)])
+
+    def test_large_backlog_uses_idle_slots_and_does_not_starve_other_topics(self):
+        for i in range(83,484):
+            self.posts[i] = dict(self.posts[3],id=i,post_number=i)
+        discovery.sweep(self.db,now=NOW,fetch=self.fetch,topics=4)
+        todo = self.db.execute('SELECT pending FROM bn_topics WHERE id=88').fetchone()[0]
+        self.assertEqual(len(json.loads(todo)),483-4*discovery.BATCH)
+        self.restart()
+        for offset in (300,600,900):
+            discovery.sweep(self.db,now=NOW+offset,fetch=self.fetch,topics=4)
+        self.assertEqual(self.urls(),['24','49'])
+        self.assertEqual(self.db.execute('SELECT pending FROM bn_topics WHERE id=88').fetchone()[0],'[]')
+
+    def test_pending_snapshot_distinguishes_read_progress_from_held_floors(self):
+        self.sweep()
+        state = handoff.summary(self.db,NOW,[])
+        self.assertEqual(state['remaining'],1)
+        self.assertEqual(state['pendingTopics'],[[88,171,42,NOW]])
+        self.assertEqual(state['held'],0)
+        self.sweep(300)
+        self.sweep(600)
+        self.assertEqual(handoff.summary(self.db,NOW+600,[])['pendingTopics'],[])
+
     def test_quiet_forever_issue_pin_is_checked_for_middle_staff_posts(self):
         self.topic = dict(id=88, category_id=352, bumped_at='2026-11-05T15:42:52Z',
                           pinned=True, title='WoW Forever - Known Issues')

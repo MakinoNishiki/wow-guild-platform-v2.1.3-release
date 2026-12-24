@@ -1684,9 +1684,9 @@
     "product": "forever",
     "digest": "a6de1ec834027f711ccfd268897631361220c6044613fafe0ebbf3caab592d54",
     "translation": {
-      "title": "无限服播客第10期：游戏设计与开发理念",
-      "summary": "本期《魔兽世界》无限服播客讨论游戏设计与开发理念。原帖仅提供视频，点击下方节目标题即可前往 YouTube 观看。",
-      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw\" target=\"_blank\" rel=\"noopener noreferrer\">设计理念｜《魔兽世界》无限服播客第10期（前往 YouTube 观看）</a></p>"
+      "title": "无限服播客第10期：生存压力、组队工具与更新节奏",
+      "summary": "野外打怪的节奏、玩家对战中的治疗、找队伍时的结果，以及固定作息遇上游戏昼夜，都是这期开发者讨论的实际问题。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw\" target=\"_blank\" rel=\"noopener noreferrer\">游戏设计与开发理念｜《魔兽世界》无限服播客第10期（YouTube 原视频）</a></p><p>魔兽管家整理 · 根据本期节目转写文稿按主题归纳，时间对应原视频。点击时间可跳到该段。内容反映录制时的版本，实际改动以之后的正式公告为准。</p><h2><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw&amp;t=85s\" target=\"_blank\" rel=\"noopener noreferrer\">01:25</a> 为什么玩家变强，怪物生命值也跟着调</h2><p>设计师希望战士、潜行者这样的职业有更多机会通过主动使用技能打出伤害。如果普通敌人在第一轮攻击里就倒下，玩家还没来得及体验职业的资源循环，战斗已经结束。节目回顾了测试后期反复调整生物生命值的过程，目标包括保留野外战斗原有的压力，同时给职业操作留出时间。</p><h2><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw&amp;t=442s\" target=\"_blank\" rel=\"noopener noreferrer\">07:22</a> 只把伤害压低，会发生什么</h2><p>团队在讨论玩家对战时举了一个很实用的例子。假如每次攻击打掉的生命值变少，治疗量却不变，治疗者用同样一个法术就能抹掉更多轮攻击的成果。解决瞬间倒地的问题，可能同时把另一端推向很难击杀。</p><p>开发者也比较了不同的调整手段。某些问题可以逐步调整一个系数，另一些会牵涉装备和属性的整体关系。理解一项平衡调整，既要看受到伤害的一方能活多久，也要看治疗者需要投入多少资源。</p><h2><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw&amp;t=1563s\" target=\"_blank\" rel=\"noopener noreferrer\">26:03</a> 找队伍时，系统先看到了哪些人</h2><p>开发者解释了查找器里两类不同的记录。一类是队伍挂出来招人，另一类是单个玩家登记自己愿意参加的活动。后台取回的一批记录，可能来自多个规则集。真正能在界面上看到的，还要考虑哪些人可以一起玩。</p><p>这能解释一个容易让人困惑的地方。后台一次取到很多条记录，和眼前恰好有一支能加入的队伍之间，还有好几层筛选条件。玩家反馈问题时，把当时的活动、规则集和界面结果一起说清楚，会比单独描述没人组队更有帮助。</p><h2><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw&amp;t=1990s\" target=\"_blank\" rel=\"noopener noreferrer\">33:10</a> 同一种卡顿，背后的原因未必一样</h2><p>谈到地区性问题时，开发者提到，许多人同时遇到相似现象后，很容易一起认定某个系统发生了故障。定位时仍要把具体发生的时间、地点和受影响范围分开看。哪些区域能正常活动、哪些操作会反复触发异常，也能帮助排除看似合理的解释。</p><h2><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw&amp;t=2250s\" target=\"_blank\" rel=\"noopener noreferrer\">37:30</a> 猎人的一种打法过强，怎么保住其他玩法</h2><p>节目用穿插近战攻击的猎人打法举例。额外操作能换来一些收益，团队愿意给它空间。问题出在某种组合明显领先其他选择时，如果直接降低一整组技能的效果，正常近战生存玩法也会一起受影响。设计师希望找出造成差距的那个环节，再有针对性地调整。潜行者的讨论也涉及类似取舍。</p><h2><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw&amp;t=3269s\" target=\"_blank\" rel=\"noopener noreferrer\">54:29</a> 内容做完了，要等到什么时候才能玩</h2><p>开发者回顾了早期版本里一个副本完成以后就能安排更新的节奏。今天一项内容是否适合单独推出，还涉及它和其他系统、玩家进度的关系。节目用过去的例子解释他们喜欢的更新体验，不能据此推算下一次补丁的日期。</p><h2><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw&amp;t=3517s\" target=\"_blank\" rel=\"noopener noreferrer\">58:37</a> 每天同一时间上线，就只能看见夜晚吗</h2><p>玩家如果每天只能在固定的几个小时上线，就可能总在同一种光照下冒险。开发者提到了艾尔文森林的日出和雷霆崖的日落。这个问题不只影响住在不同时区的人，也影响所有作息固定的玩家。讨论的重点是怎样让更多人有机会体验世界在一天中的变化。</p><h2><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw&amp;t=3726s\" target=\"_blank\" rel=\"noopener noreferrer\">1:02:06</a> 满级以后，还有不进本的去处吗</h2><p>节目预告面向60级玩家的野外内容，其中会有适合探索的地方和精英区域。喜欢在地图里自己寻找挑战的玩家，除了地下城和团本，还可以关注这条路线。具体地名、奖励和开放时间需要以后续公告为准。</p><h2><a href=\"https://www.youtube.com/watch?v=7ZpIqLlEYKw&amp;t=3775s\" target=\"_blank\" rel=\"noopener noreferrer\">1:02:55</a> 制作装备时，为什么总卡在材料上</h2><p>节目最后回到专业和营火。玩家练级时可能已经看中一件能立刻用的装备，却发现关键材料的制作门槛远高于这件装备适用的阶段。开发者聊到了这种错位带来的麻烦。制作路线是否顺手，最终要看玩家需要装备的时候，能不能合理地拿到材料。</p>"
     }
   },
   "https://us.forums.blizzard.com/en/wow/t/2452040/25": {
@@ -1729,18 +1729,18 @@
     "product": "forever",
     "digest": "a7b53352feb2e2b6919495ff775dd7d53c215cf3e6736b34ce5dca4070c2d983",
     "translation": {
-      "title": "无限服播客第3期：与开发者和嘉宾 @Hammerdancegaming 深入聊地下城",
-      "summary": "本期邀请 @Hammerdancegaming 与开发团队聊地下城。原帖仅提供视频，点击节目标题可前往 YouTube 观看。",
-      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg\" target=\"_blank\" rel=\"noopener noreferrer\">与开发者和嘉宾 @hammerdancegaming 深入聊地下城｜《魔兽世界》无限服播客第3期（前往 YouTube 观看）</a></p>"
+      "title": "无限服播客第3期：地下城经验、探索路线与满级准备",
+      "summary": "做任务和下副本，哪条升级路线更合适？开发者解释了地下城经验调整，也谈到洛丹伦废墟、达拉然城和黑喉要塞的不同玩法。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg\" target=\"_blank\" rel=\"noopener noreferrer\">与开发者和 @Hammerdancegaming 深入聊地下城｜《魔兽世界》无限服播客第3期（YouTube 原视频）</a></p><p>魔兽管家整理 · 根据本期节目转写文稿按主题归纳，时间对应原视频。点击时间可跳到该段。内容反映录制时的版本，实际改动以之后的正式公告为准。</p><h2><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg&amp;t=90s\" target=\"_blank\" rel=\"noopener noreferrer\">01:30</a> 测试期间，玩家在意哪些变化</h2><p>开场先整理了测试反馈。画面表现要在玩家熟悉的美术风格和更清楚的细节之间找平衡，关于现实货币交易的担忧也被带到了节目中。接下来讨论的升级收益，同样来自测试期间玩家实际组队跑本的感受。</p><h2><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg&amp;t=334s\" target=\"_blank\" rel=\"noopener noreferrer\">05:34</a> 一个新地下城从哪里开始</h2><p>设计团队介绍了内部提出新玩法的过程。最初的想法可能来自设计师，也可能来自负责质量测试的同事。先把想让玩家体验什么讲清楚，再去讨论场景、任务和首领怎样配合。地图上一个原本没有充分利用的角落，也能成为一趟冒险的起点。</p><h2><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg&amp;t=432s\" target=\"_blank\" rel=\"noopener noreferrer\">07:12</a> 为什么第一次跑本感觉特别划算</h2><p>开发者提到，一些新地下城能同时接到好几个任务。第一次进去，任务经验、击杀经验和装备奖励叠在一起，升级进度很明显。第二次再打，任务奖励已经拿过了，这时玩家对击杀经验的感受就会完全不同。比较两次收益时，要把一次性任务拆出来看。</p><h2><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg&amp;t=551s\" target=\"_blank\" rel=\"noopener noreferrer\">09:11</a> 组队刷本和野外任务，要给玩家怎样的选择</h2><p>开发者希望喜欢地下城的人能靠这条路线稳定升级，也希望野外仍然有人做任务。节目中确认会提高地下城击杀经验。随后开发者又在同一论坛主题第20楼补充，测试调整包含修正按队内最高等级计算收益的问题，并把基础击杀经验提高了20%。这是当时测试版本的调整口径。</p><h2><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg&amp;t=935s\" target=\"_blank\" rel=\"noopener noreferrer\">15:35</a> 走进洛丹伦废墟，先看看原来没理由去的地方</h2><p>开发团队谈到，制作旧世界里的新副本，有一个有趣的过程，就是给玩家熟悉却不常停留的空间安排新的用途。队伍要观察周围的东西，判断哪里能过去、怎样和环境互动。知道这个地方在地图上的位置，和知道进本以后该往哪走，是两回事。</p><h2><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg&amp;t=1425s\" target=\"_blank\" rel=\"noopener noreferrer\">23:45</a> 湿地的挖掘场怎样变成一趟冒险</h2><p>讨论挖掘场时，嘉宾先谈到了场景本身的表现。开发者则把功劳分给了共同制作这片区域的团队。玩家看到的是一条连贯路线，制作时却需要让地形、沿途的遭遇和队伍前进的方向彼此配合。重新走这条路时，值得留意它怎样把人引到下一个目标。</p><h2><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg&amp;t=1926s\" target=\"_blank\" rel=\"noopener noreferrer\">32:06</a> 达拉然城的内容多，和地图大是一回事吗</h2><p>节目把达拉然城与黑石深渊这样的老副本放在一起讨论。一个副本可以在有限的空间里安排大量内容，另一个则可能靠横跨多个区域的路线给人规模感。判断一趟副本要花多久，光看平面地图很容易低估队伍中途要做的选择。</p><h2><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg&amp;t=2347s\" target=\"_blank\" rel=\"noopener noreferrer\">39:07</a> 黑喉要塞和大型地下城的区别</h2><p>谈到怎样理解大型地下城时，开发者提到路线之间是否彼此连通、是否适合多次进入，以及能否容纳不同等级段的冒险。单纯走廊很长，不代表每次都能选择不同的目的地。组队前说清楚这次要完成哪一段，比只报一个副本名字更有用。</p><h2><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg&amp;t=3211s\" target=\"_blank\" rel=\"noopener noreferrer\">53:31</a> 奥妮克希亚的门任务还在吗</h2><p>按这期节目介绍的开服安排，挑战奥妮克希亚仍然需要完成相应的前置任务，最初也不会直接变成全账号通用。团队把角色满级后亲自走完这段流程，看成早期冒险的一部分。新团本各自的进度和开放要求还要查对应公告。</p><h2><a href=\"https://www.youtube.com/watch?v=LwOWAf06YPg&amp;t=3439s\" target=\"_blank\" rel=\"noopener noreferrer\">57:19</a> 准备消耗品，先分清熟悉的部分和新增内容</h2><p>开发者表示，玩家仍然能接触到经典旧世的消耗品。对准备开荒的队伍来说，可以把熟悉的补给当作起点，再根据具体首领遇到的问题调整。节目没有给出所有团队必须照抄的统一清单。</p>"
     }
   },
   "https://us.forums.blizzard.com/en/wow/t/2389565/1": {
     "product": "forever",
     "digest": "e2d5bce8e0a43214f0053ec37d3622a5dc55c23ab70a85a8a30c1413963f6b73",
     "translation": {
-      "title": "无限服播客第5期：测试收官特别节目",
-      "summary": "本期是《魔兽世界》无限服测试收官特别节目。原帖仅提供视频，点击节目标题可前往 YouTube 观看。",
-      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4\" target=\"_blank\" rel=\"noopener noreferrer\">测试收官特别节目｜《魔兽世界》无限服播客第5期（前往 YouTube 观看）</a></p>"
+      "title": "无限服播客第5期：测试结束后，还有哪些内容没有亮相？",
+      "summary": "30级的测试只展示了部分冒险。制作团队聊到高等级任务、光照调整、隐藏线索和新团本，也解释了为什么客户端里的素材不等于发布计划。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4\" target=\"_blank\" rel=\"noopener noreferrer\">测试收官特别节目｜《魔兽世界》无限服播客第5期（YouTube 原视频）</a></p><p>魔兽管家整理 · 根据本期节目转写文稿按主题归纳，时间对应原视频。点击时间可跳到该段。内容反映录制时的版本，实际改动以之后的正式公告为准。</p><h2><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4&amp;t=172s\" target=\"_blank\" rel=\"noopener noreferrer\">02:52</a> 看见一个新模型，能确定它要上线了吗</h2><p>几个版本的《魔兽世界》会共享代码和美术资源。开发者提醒，客户端里出现一件物品或一段素材，并不能单独证明它会在哪个版本启用。玩家要判断某条发现意味着什么，还得看它有没有对应的任务、玩法和正式说明。</p><h2><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4&amp;t=448s\" target=\"_blank\" rel=\"noopener noreferrer\">07:28</a> 这次测试究竟覆盖了多少</h2><p>本次公开测试的等级上限为30级。团队当时介绍的9个新地下城里，玩家只能进入4个，团本也没有通过这轮测试向大家完整开放。高等级部分仍在内部测试。因此，把测试服已经走过的路线直接当成开服后全部的成长路线，会漏掉相当多的内容。</p><h2><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4&amp;t=898s\" target=\"_blank\" rel=\"noopener noreferrer\">14:58</a> 为什么有些秘密适合留到正式开放</h2><p>不同的设计人员会在各自负责的区域里安排发现。一个小物件可能只是一点趣味，也可能让人换个角度观察熟悉的场景。节目里刻意留了一些空白，让玩家在相互交换线索时仍有自己发现答案的机会。</p><h2><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4&amp;t=1291s\" target=\"_blank\" rel=\"noopener noreferrer\">21:31</a> 暮色森林的光照为什么让人印象深刻</h2><p>开发者用暮色森林举例，谈到看到光照调整落进实际场景之后，才直观感受到变化有多大。道路、树林和远处轮廓还是玩家认识的地方，明暗关系一变，走进森林时的气氛就不同了。重新经过这些区域时，可以看看哪些变化来自光线，哪些来自场景本身。</p><h2><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4&amp;t=1650s\" target=\"_blank\" rel=\"noopener noreferrer\">27:30</a> 从30级往后，老玩家还能遇到什么</h2><p>团队特别期待玩家进入测试没有覆盖的高等级区间。新增内容也会回到原有区域之中，新的种族与职业组合还能给旧路线带来不同视角。节目以亡灵圣骑士为例，说明一名角色的经历会怎样影响玩家重新看待熟悉的地方。</p><h2><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4&amp;t=1899s\" target=\"_blank\" rel=\"noopener noreferrer\">31:39</a> 无限服想让什么样的人留下来</h2><p>嘉宾把话题转向一个难题。回到熟悉世界的人，有人想重走当年的路，有人希望每个拐角都能遇到意外。制作团队承认，很难让每项选择同时满足所有人。判断一项改动合不合适，他们会看它给探索、升级和玩家相遇留下了多少空间。</p><h2><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4&amp;t=2310s\" target=\"_blank\" rel=\"noopener noreferrer\">38:30</a> 测试里的热闹，到了开服后会怎样</h2><p>测试期间让人记住的事情，有不少是玩家临时组织出来的。团队更好奇的是，等到大家建立起自己的公会，慢慢有了固定伙伴和熟悉的对手，原先偶然碰到的趣事会怎样变成长期活动。短期测试很难完整展示这种变化。</p><h2><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4&amp;t=4197s\" target=\"_blank\" rel=\"noopener noreferrer\">1:09:57</a> 留在角落里的小玩意儿</h2><p>节目再次聊到了火把一类容易被忽略的物品。对于设计者，观察玩家拿到东西后会怎样试用、会把它带去哪里，本身就是检验趣味的一部分。玩家也可以给那些没有明显战斗收益的物品留一点尝试空间。</p><h2><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4&amp;t=4411s\" target=\"_blank\" rel=\"noopener noreferrer\">1:13:31</a> 开荒时，老经验能帮多少忙</h2><p>团队把开服初期的新团本放在讨论中心。对于10人和20人团队，即使团员熟悉旧世界的职业和装备，也会一起面对新首领。节目当时介绍两种规模的新团本合计有20名新首领。具体开放时间和最终安排，要以之后发布的团本公告为准。</p><h2><a href=\"https://www.youtube.com/watch?v=uOlxa3xvNq4&amp;t=4656s\" target=\"_blank\" rel=\"noopener noreferrer\">1:17:36</a> 一场首领战该有多复杂</h2><p>设计师从带领冒险者走进地下城的角度来谈战斗。除了招式本身，队伍怎么进入房间、从环境里能读懂什么、在哪里需要停下来商量，都影响开荒体验。单看首领技能列表的长短，很难还原第一次进场的感受。</p>"
     }
   },
   "https://us.forums.blizzard.com/en/wow/t/2350346/1": {
@@ -1900,9 +1900,135 @@
     "product": "forever",
     "digest": "1a263398632644376a81080de28662e49643aaff374bfe64890fd7a02369983b",
     "translation": {
-      "title": "无限服播客第6期：和 @Shobek 聊游戏技术",
-      "summary": "本期《魔兽世界》无限服播客邀请 @Shobek 畅聊游戏技术。原帖仅提供视频，点击节目标题可前往 YouTube 观看。",
-      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg\" target=\"_blank\" rel=\"noopener noreferrer\">和 @Shobek 聊游戏技术｜《魔兽世界》无限服播客第6期（前往 YouTube 观看）</a></p>"
+      "title": "无限服播客第6期：为什么走出奥格瑞玛，眼前会突然多出一群人？",
+      "summary": "分层怎样影响野外相遇？组队为什么有时要等？开发团队还聊到了大规模团战、阵营限制与跨时区的昼夜变化。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg\" target=\"_blank\" rel=\"noopener noreferrer\">和 @Shobek 聊游戏技术｜《魔兽世界》无限服播客第6期（YouTube 原视频）</a></p><p>魔兽管家整理 · 根据本期节目转写文稿按主题归纳，时间对应原视频。点击时间可跳到该段。内容反映录制时的版本，实际改动以之后的正式公告为准。</p><h2><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=0s\" target=\"_blank\" rel=\"noopener noreferrer\">00:00</a> 同一个世界，玩家看到的为什么不同</h2><p>本期请来游戏设计师和软件工程师，也请到经常组织野外战斗的嘉宾 @Shobek。大家聊起一件颇有反差的事：让更多人能一起玩，技术上却需要把拥挤的世界分成若干份。什么时候该把人放在一起，什么时候又该把人分开？从抢名字到野外混战，处处都会碰到这个问题。</p><h2><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=75s\" target=\"_blank\" rel=\"noopener noreferrer\">01:15</a> 抢名字也是一次开服预演</h2><p>预留角色名那天，有玩家提交了名字，却拿不准自己是否抢到了。团队承认开放初期遇到了一些问题。大量玩家在同一时刻进入，正好能检验哪些环节承受得住，哪些地方的反应和预想不同。对开服准备来说，这是一轮很难靠内部测试原样复制的实战。</p><h2><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=229s\" target=\"_blank\" rel=\"noopener noreferrer\">03:49</a> 熟悉的玩法可以用新的技术来做</h2><p>一个天赋玩起来像过去，并不意味着开发者也得用当年的工具去制作它。工程师谈到，他们希望未来反复调整内容时能有更大的余地。沿用成熟的底层技术，可以缩短制作、测试和修改的时间。至于角色点下天赋后获得什么能力、战斗节奏如何，仍然要由无限服的设计目标决定。</p><h2><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=790s\" target=\"_blank\" rel=\"noopener noreferrer\">13:10</a> 能不能把几个40人团合起来</h2><p>组织一场野外大战，难处往往出现在开打之前。参与者分散在几个团队里，组织者要反复拉人、传话、确认大家能不能在同一地点看见彼此。嘉宾问，能否一次集合80到120人？开发者聊过两种方向，一种是更大的团队，另一种是让几个现有团队结成临时联盟。节目中没有公布功能、人数上限或上线时间。</p><h2><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=1053s\" target=\"_blank\" rel=\"noopener noreferrer\">17:33</a> 城门口突然出现的人从哪里来</h2><p>想象你站在杜隆塔尔看人决斗。一个玩家从奥格瑞玛走出来，你直到他跨过城门附近的边界才看见他。开发者用这个例子说明，无限服可以让一个区域单独分层，也能让几个相邻区域共用一层。哪些地方应该连在一起，团队可以调整。</p><p>过去如果整片世界一起分层，主城人满为患时，野外也可能跟着分散。测试中还出现过相反的情形：西部荒野和贫瘠之地玩家扎堆，做任务很难抢到怪。按区域调节人数，可以分别处理这两类问题。团队希望野外热闹，也希望到达任务地点的人有事可做。节目没有公布通用的单层人数上限。</p><h2><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=1749s\" target=\"_blank\" rel=\"noopener noreferrer\">29:09</a> 能一起玩，还有哪些边界</h2><p>如果朋友选择了不同的游戏规则，哪些活动适合让大家一起参加？开发者谈到，不同规则下的玩家群体能否长期保持活力，是他们会持续观察的事。将来某一边人数不足时，连通拍卖行或允许一起进入副本，都可以拿出来讨论。这些是应对将来情况的设想，不能据此判断当时已经互通。</p><h2><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=2288s\" target=\"_blank\" rel=\"noopener noreferrer\">38:08</a> 进组时，先让人有机会脱身</h2><p>如果旁边就站着一只精英怪，这时切换到另一个世界，原本安全的位置可能立刻变得危险。团队在测试后调整了思路，让玩家收到提示，留出处理眼前情况、选择转移时机的时间。</p><p>他们也想保留老服务器那种熟人感。你会再次遇到某个公会的人，记住他们的名字。可能有一天你想加入他们，也可能每次出城都得提防他们。这种反复相遇，是团队衡量社区是否形成的一条线索。</p><h2><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=3039s\" target=\"_blank\" rel=\"noopener noreferrer\">50:39</a> 跨时区组队，天色该跟谁走</h2><p>以澳大利亚和北美为例。玩家不用先挑选传统服务器，后台仍有不同地区的机器，让当地玩家尽可能获得较低的延迟。两地的朋友组队时，系统得选一个世界让大家会合。如果每个世界都严格跟随当地时间，接受邀请的一瞬间，角色就可能从深夜来到白天。节目把这个取舍留给了玩家讨论。</p><h2><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=3239s\" target=\"_blank\" rel=\"noopener noreferrer\">53:59</a> 为什么换个规则集，就不能建同阵营角色了</h2><p>开发者介绍，阵营平衡按各个规则集分别计算，希望双方人数接近各半。某个阵营明显占优时，创建该阵营角色可能受到限制。你在一个规则集里已经有部落角色，换到另一个规则集后能否再建，仍要看那边的阵营分布。这个目标也不保证每一场野外遭遇战都人数相等。</p><h2><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=3358s\" target=\"_blank\" rel=\"noopener noreferrer\">55:58</a> 社区活动需要哪些技术支持</h2><p>钓鱼比赛这样的活动，既要知道谁和谁处在同一个世界，也要记录活动本身进行到了哪一步。工程团队谈到，分层和世界状态之间的配合曾经带来麻烦，后来他们重新整理了这一部分，让设计师更容易制作面向不同等级玩家的活动。举例讨论的玩法并不等于已经排进更新日程。</p><h2><a href=\"https://www.youtube.com/watch?v=BVyhnixdPQg&amp;t=3970s\" target=\"_blank\" rel=\"noopener noreferrer\">1:06:10</a> 开服前的最后准备</h2><p>节目最后，出镜的几位开发者特别提到，能在测试期间不断调整这些系统，背后还有许多没有出现在镜头里的同事。录制时无限服尚未正式开放。本期对开服安排的讨论保留当时的时间背景，今天查阅实际规则时请以之后的正式公告为准。</p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2383164/1": {
+    "product": "forever",
+    "digest": "2289ed7059d447f13cc38f281c7ea7c3981a5ed9ae3c747bd1a67e903e1182e7",
+    "translation": {
+      "title": "无限服播客第4期：野外争夺、战场选择和预组队",
+      "summary": "为什么有时不能创建某个阵营的角色？战场奖励怎么调才有得选？开发者和两位嘉宾从野外冲突聊到玩家自己举办的比赛。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=bzaMA5fZ1tE\" target=\"_blank\" rel=\"noopener noreferrer\">和 @TipsOutBaby、@Savixirl 聊 PvP｜《魔兽世界》无限服播客第4期（YouTube 原视频）</a></p><p>魔兽管家整理 · 根据本期节目转写文稿按主题归纳，时间对应原视频。点击时间可跳到该段。内容反映录制时的版本，实际改动以之后的正式公告为准。</p><h2><a href=\"https://www.youtube.com/watch?v=bzaMA5fZ1tE&amp;t=82s\" target=\"_blank\" rel=\"noopener noreferrer\">01:22</a> 选阵营时，为什么会碰到限制</h2><p>如果一方玩家越来越多，新人又都跟着朋友去人数占优的一边，最后另一方可能连出门做任务都困难。开发者回顾了探索赛季和周年纪念版的做法。某个阵营人数明显占优时，限制继续创建该方角色，能在新玩家进入的环节减缓这种趋势。</p><p>对想和朋友一起玩的玩家来说，创建受限当然很直接。对野外玩法来说，长期能遇到对手又很重要。本期讨论不同规则时，一直绕不开这两个需求。</p><h2><a href=\"https://www.youtube.com/watch?v=bzaMA5fZ1tE&amp;t=627s\" target=\"_blank\" rel=\"noopener noreferrer\">10:27</a> 野外大战得先让双方碰得上</h2><p>一场大型野外战斗往往是玩家自己发起的。有人喊人、有人组团，还有人专门跑来观战。开发团队谈到，工程师在测试期间花了很多精力支撑这种规模的战斗。只有参与者能在同一场冲突里行动，玩家才有机会把自发约战办成持续的活动。</p><h2><a href=\"https://www.youtube.com/watch?v=bzaMA5fZ1tE&amp;t=1223s\" target=\"_blank\" rel=\"noopener noreferrer\">20:23</a> 假如黑石山变成一场据点争夺战</h2><p>聊到未来的玩法时，有人提到自己的愿望，想在黑石山试试围绕一个高地或据点攻守的比赛。熟悉的通道和地形换一个胜负目标，就会改变队伍的站位和进攻路线。这是节目里的创意举例，当时没有宣布新的战场或开放日期。</p><h2><a href=\"https://www.youtube.com/watch?v=bzaMA5fZ1tE&amp;t=1585s\" target=\"_blank\" rel=\"noopener noreferrer\">26:25</a> 一张配方也能让两个阵营打起来</h2><p>为什么有人愿意在同一块地方守很久？节目把话题转到稀有配方和独特掉落上。一个地方只要能提供别处很难拿到的东西，就会让不同玩家的路线交汇。有人想学配方，有人想卖材料，也有人干脆来找对手。这样的冲突不需要系统提前替玩家安排开战时间。</p><h2><a href=\"https://www.youtube.com/watch?v=bzaMA5fZ1tE&amp;t=2129s\" target=\"_blank\" rel=\"noopener noreferrer\">35:29</a> 复活后，能不能先有机会离开</h2><p>被同一批人反复击杀，最难受的是刚复活就又倒下，连观察局面的时间都没有。节目讨论了短暂隐藏、保护或留出撤离机会这些做法，也区分了普通野外遭遇和由活动明确开启的对抗。团队把活动场景视为可以试验的地方，没有宣布全地图通用的复活保护规则。</p><h2><a href=\"https://www.youtube.com/watch?v=bzaMA5fZ1tE&amp;t=2519s\" target=\"_blank\" rel=\"noopener noreferrer\">41:59</a> 不想每次刷荣誉都只能去奥山</h2><p>团队谈到调整其他战场的收益，希望花时间打战歌峡谷、阿拉希盆地等战场也值得。衡量结果时，不能只看结算那一刻给了多少荣誉，还得看一场可能持续多久。如果喜欢另一张地图的玩家每次排队都觉得自己吃亏，实际可选的战场就很少。</p><h2><a href=\"https://www.youtube.com/watch?v=bzaMA5fZ1tE&amp;t=2648s\" target=\"_blank\" rel=\"noopener noreferrer\">44:08</a> 一场战场打多久才算合适</h2><p>拉锯战有时会留下很难忘的经历，但也有人只想在有限的时间里完整打完一场。节目谈到了用资源消耗推动战局结束的方式。嘉宾在具体规则上也有不确定之处，因此不能从这段讨论推算出统一的硬性时限。</p><h2><a href=\"https://www.youtube.com/watch?v=bzaMA5fZ1tE&amp;t=2757s\" target=\"_blank\" rel=\"noopener noreferrer\">45:57</a> 预组队遇上散排，匹配该怎么做</h2><p>玩家希望和朋友配合，也希望独自排队时能碰到实力接近的对手。节目追问过是否可以让预先组好的队伍优先相遇。开发者提到测试过程中已多次微调相关安排，还会根据实际情况调整。这里没有给出每场必定怎样配对的保证。</p><h2><a href=\"https://www.youtube.com/watch?v=bzaMA5fZ1tE&amp;t=3061s\" target=\"_blank\" rel=\"noopener noreferrer\">51:01</a> 决斗比赛为什么值得看</h2><p>最后，嘉宾回顾了玩家自己办过的几届比赛。经典旧世里，一件平时不起眼的道具、一次被抵抗的技能，甚至选手对场地的熟悉程度，都可能让单挑出现转折。这也是玩家愿意一边参赛、一边围观别人怎么打的原因。</p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2412856/1": {
+    "product": "forever",
+    "digest": "767f8d840af69ef3f0cf35f3f6a0f2316cb380c677d632d76bd7c7127fa74c20",
+    "translation": {
+      "title": "无限服播客第7期：老艾泽拉斯，怎样讲出新故事",
+      "summary": "从一片新区域到天裔和亡灵圣骑士，嘉宾 @Nobbel87、Platinum WoW 与剧情团队谈到怎样让新故事与玩家记忆里的世界相接，也谈到哪些线索还不足以当成预告。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=a_fLWei5KwE\" target=\"_blank\" rel=\"noopener noreferrer\">深聊世界观｜《魔兽世界》无限服播客第7期（YouTube 原视频）</a></p><p>魔兽管家整理 · 根据本期节目转写文稿按主题归纳，时间对应原视频。点击时间可跳到该段。内容反映录制时的版本，实际改动以之后的正式公告为准。</p><h2><a href=\"https://www.youtube.com/watch?v=a_fLWei5KwE&amp;t=106s\" target=\"_blank\" rel=\"noopener noreferrer\">01:46</a> 先说一件影响野外体验的事</h2><p>开场先回应了阵营人数的问题。团队谈到，除了关注总体比例，他们还会观察具体区域里双方的人数，并收紧某些情况下允许的差距。区域里的分布更均匀，仍然可能出现一个人迎面撞上敌方五人小队的情况。前者是系统能调整的分布，后者也取决于玩家怎么组队和行动。</p><h2><a href=\"https://www.youtube.com/watch?v=a_fLWei5KwE&amp;t=447s\" target=\"_blank\" rel=\"noopener noreferrer\">07:27</a> 写新故事之前，先弄清旧故事留下了什么</h2><p>当编剧想在旧世界增加一个角色或一段历史时，第一步往往是和熟悉其他故事线的同事核对。哪些事当时已经发生，哪些人知道真相，还有哪些地方一直没有讲清楚？如果每个空白都用一个新设定解释，玩家也就失去了自己从任务、环境和人物关系里寻找答案的乐趣。</p><h2><a href=\"https://www.youtube.com/watch?v=a_fLWei5KwE&amp;t=1623s\" target=\"_blank\" rel=\"noopener noreferrer\">27:03</a> 小人物的麻烦也能撑起一条任务线</h2><p>团队想保留早期《魔兽世界》讲故事的方式。一个地区先有自己的居民、冲突和日常生活，冒险者经过这里时，才有机会帮上一把。故事不必每次都把玩家推到整个世界的中心。愿意多走几步的人能看到来龙去脉，只想做完眼前任务的人也能继续上路。</p><p>从这个角度看，偏僻角落里的几句对话也有分量。它们让人相信，在冒险者来之前，这些角色就已经有自己的生活了。</p><h2><a href=\"https://www.youtube.com/watch?v=a_fLWei5KwE&amp;t=2536s\" target=\"_blank\" rel=\"noopener noreferrer\">42:16</a> 新地方怎样让人觉得一直都在</h2><p>讨论新区域时，嘉宾特别提到了东部王国的狮子，还开玩笑地把它们和暴风城的徽记联系起来。这个细节恰好说明一种写法：从玩家天天能看见的旧世界符号出发，让新区域里的一只生物、一段贸易路线或一处地貌，和熟悉的地方产生联系。</p><h2><a href=\"https://www.youtube.com/watch?v=a_fLWei5KwE&amp;t=2852s\" target=\"_blank\" rel=\"noopener noreferrer\">47:32</a> 天裔的故事要走出新手区</h2><p>团队曾经面对一个选择。是做两片玩家待上几个小时就离开的起始区域，还是让新种族的矛盾延伸得更远？节目谈到了同族之间走向对立的关系。如果冲突发生在原本彼此熟悉的人之间，选择阵营就有了更具体的代价。玩家离开起始区域以后，也还有理由关心那些角色的命运。</p><h2><a href=\"https://www.youtube.com/watch?v=a_fLWei5KwE&amp;t=3250s\" target=\"_blank\" rel=\"noopener noreferrer\">54:10</a> 一个假设怎么变成可以玩的故事</h2><p>嘉宾聊起各种假如当年换一种选择会怎样的问题。编剧更感兴趣的是，能否让玩家亲自去一个地方，看到事情发生过的痕迹。把设想落在地图、人物和任务里，玩家才有机会自己追查。节目里抛出的假设，有些只是用来讨论创作方法。</p><h2><a href=\"https://www.youtube.com/watch?v=a_fLWei5KwE&amp;t=3562s\" target=\"_blank\" rel=\"noopener noreferrer\">59:22</a> 亡灵圣骑士背后，几条创作线索碰到了一起</h2><p>这段对话把话题从职业组合带回人物经历。不同团队可能从同一段历史、同一群角色出发，各自想到了相近的方向。对玩家来说，值得追问的是这个角色经历了什么、为什么仍会走上这条道路。仅凭某个角色的出现，还推不出所有玩家都能选择同样的组合。</p><h2><a href=\"https://www.youtube.com/watch?v=a_fLWei5KwE&amp;t=3693s\" target=\"_blank\" rel=\"noopener noreferrer\">1:01:33</a> 宣传片里出现的组合算预告吗</h2><p>有人从旧画面里发现了特别的种族和职业搭配。参与过制作的开发者提醒，给大量非玩家角色安排服装和外观时，也可能出现意料之外的搭配。看到这类细节可以继续找线索，具体能否创建角色，仍要等明确的可玩内容公告。</p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2422535/1": {
+    "product": "forever",
+    "digest": "1300406a4499a3566a06e95fbe81997739f690a609bcb2836782eb4a7f76b85d",
+    "translation": {
+      "title": "无限服播客第8期：从升级装备到武器战，职业设计在调什么",
+      "summary": "升级时缺法伤装备、野外爆发过高、武器战缺少招牌玩法，开发者逐项回应了这些反馈。本期保留讨论时的版本背景。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM\" target=\"_blank\" rel=\"noopener noreferrer\">职业近况与调整思路｜《魔兽世界》无限服播客第8期（YouTube 原视频）</a></p><p>魔兽管家整理 · 根据本期节目转写文稿按主题归纳，时间对应原视频。点击时间可跳到该段。内容反映录制时的版本，实际改动以之后的正式公告为准。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=0s\" target=\"_blank\" rel=\"noopener noreferrer\">00:00</a> 法系升级时，装备为什么不容易换</h2><p>玩家反馈，练级途中有时连续拿到几件等级更高的装备，却很难找到真正能提升法术伤害的一件。设计师承认，升级阶段提供法术强度的装备可能偏少。团队此前对一次引入多少新物品相当谨慎，这种谨慎也会影响玩家升级时能不能感受到装备带来的进步。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=852s\" target=\"_blank\" rel=\"noopener noreferrer\">14:12</a> 一件装备也能讲一个角色的故事</h2><p>设计师希望玩家拿到掉落时，能看出它为什么会出现在这个敌人身上。物品的名称、外观和用途都能补充角色经历。对玩家来说，最有记忆点的奖励可能并非一件能戴很久的装备，却会让人记住自己从哪里拿到它、当时和谁一起冒险。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=1731s\" target=\"_blank\" rel=\"noopener noreferrer\">28:51</a> 职业都变强，野外为什么更容易瞬间倒地</h2><p>随着越来越多人升到高等级，野外和战场里的爆发伤害成了突出反馈。开发者谈到，让更多职业在输出上有竞争力之后，还得看这些伤害落到另一个玩家身上时会发生什么。副本里几分钟的平均输出和玩家交手时短短几秒的生存压力，需要分开观察。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=2233s\" target=\"_blank\" rel=\"noopener noreferrer\">37:13</a> 潜行者改动想让玩家多做什么决定</h2><p>节目以能量和连击点为例。一个效果如果始终自动触发，数值上可能很有用，玩家却很少需要为它改变下一步。设计师想让资源返还和技能使用的时机产生联系，也希望不同天赋路线能从同一套基础机制里得到各自需要的东西。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=2747s\" target=\"_blank\" rel=\"noopener noreferrer\">45:47</a> 平衡德鲁伊的最终天赋，点下去该有什么感觉</h2><p>玩家关心的不只是法术伤害够不够高，也希望投入大量天赋点之后，施法方式能出现明显变化。开发者谈到两头的顾虑：改得太少，最终天赋缺少存在感；把后续版本里成熟的套路完整搬来，又容易失去这个时期的玩法特点。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=3211s\" target=\"_blank\" rel=\"noopener noreferrer\">53:31</a> 武器战需要一个怎样的招牌动作</h2><p>设计师认为，武器战当时在副本里已经能打出有竞争力的伤害，困难在于给它一个足够鲜明的玩法，同时避免把已有优势叠得太高。</p><p>节目里举了个很直观的例子。假设按住旋风斩就会持续消耗怒气，提前攒了多少怒气，就会影响能转多久。这样一来，什么时候花怒气、什么时候留怒气，也就会改变下一轮爆发。这个例子用来说明设计方向，节目没有宣布要实装这种旋风斩。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=3595s\" target=\"_blank\" rel=\"noopener noreferrer\">59:55</a> 增强萨满为什么会想穿法系装备</h2><p>为了把伤害调到目标附近，团队试过多种调整，包括缩短风暴打击的冷却时间。组合起来以后，法术强度和智力的吸引力可能超过力量和攻击强度。开发者也听到了另一类反馈：许多玩家选择增强萨满，想要的正是拿着双手武器打出沉重一击的感觉。总伤害达标，并不意味着装备选择也符合预期。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=3699s\" target=\"_blank\" rel=\"noopener noreferrer\">1:01:39</a> 戒律牧师的价值由谁感受到</h2><p>如果一个天赋对团队帮助很大，牧师自己却感受不到多少变化，团队就可能要求某个人必须点出它。设计师谈到，这种安排在组队时容易变成负担。戒律需要有能让玩家主动选择的玩法，也要考虑它在团队里的独特作用。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=3882s\" target=\"_blank\" rel=\"noopener noreferrer\">1:04:42</a> 猎人少按一个键之后，效果够不够明显</h2><p>聊到生存天赋时，团队回顾了早期版本的流血效果，也解释了为什么尝试把一些效果放进现有攻击里。这样能减少按键，但触发后的收益如果太低，玩家就很难察觉投入天赋的意义。节目里承认调校仍有改善空间。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=4039s\" target=\"_blank\" rel=\"noopener noreferrer\">1:07:19</a> 术士的天赋怎样与装备相配</h2><p>节目用强化特定恶魔的物品举例。假如一件装备强到几乎人人都要拿，它也可能替术士决定该带哪只恶魔。开发者希望重新考虑相关天赋的设计，录制时还没有明确的重做方案。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=4157s\" target=\"_blank\" rel=\"noopener noreferrer\">1:09:17</a> 法师喜欢的连招，还要看对手能否反应</h2><p>法师玩家喜欢把寒冰箭和冰枪术连起来使用。开发者讨论了这套组合的伤害来得有多快，以及调整时怎样尽量保留连招的乐趣。节目没有把当时的处理说成最终答案。</p><h2><a href=\"https://www.youtube.com/watch?v=67dDe3QgJtM&amp;t=4242s\" target=\"_blank\" rel=\"noopener noreferrer\">1:10:42</a> 神圣圣骑士遇到全团掉血怎么办</h2><p>擅长单体治疗，本来就意味着应对全队同时掉血时会吃力。设计师担心的是，一旦所有人一起受伤，圣骑士几乎没有机会作出有效应对。给这种场景增加选择，同时保留强项和弱项，是这段讨论的重点。</p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2437758/1": {
+    "product": "forever",
+    "digest": "e191f230f02a24600d40b3ad437cdfde9831819568a5dacb0cfeeda5e83947d5",
+    "translation": {
+      "title": "无限服播客第9期：10人和20人团本怎么准备",
+      "summary": "从测试团队如何试错，到声望门槛和首领机制，开发者解释了为什么人数较少也不等于准备工作可以省掉。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=dHjbjHEVsCQ\" target=\"_blank\" rel=\"noopener noreferrer\">和 @Joardee 聊团本准备｜《魔兽世界》无限服播客第9期（YouTube 原视频）</a></p><p>魔兽管家整理 · 根据本期节目转写文稿按主题归纳，时间对应原视频。点击时间可跳到该段。内容反映录制时的版本，实际改动以之后的正式公告为准。</p><h2><a href=\"https://www.youtube.com/watch?v=dHjbjHEVsCQ&amp;t=105s\" target=\"_blank\" rel=\"noopener noreferrer\">01:45</a> 以前的团本试验，哪些值得留下</h2><p>嘉宾从探索赛季的团本经历聊起。一些战斗让人印象很深，也有一些地方刻意把复杂度推得很远。设计师回头看这些尝试时，关心哪些体验仍然有经典旧世的味道，哪些做法放在无限服里需要收回来。</p><h2><a href=\"https://www.youtube.com/watch?v=dHjbjHEVsCQ&amp;t=330s\" target=\"_blank\" rel=\"noopener noreferrer\">05:30</a> 测试团第一次进场，会有人直接告诉他们打法吗</h2><p>节目描述了一种很像玩家开荒的测试过程。遇到新机制，有人先试着让全团分散；看到效果之后，再问一句，刚才那个负面效果能不能驱散？负责观察的人会留意队伍是怎么读懂场面的，哪些线索帮上了忙，哪些地方让大家一直误判。</p><p>对设计者来说，知道答案的人能打过去，只能说明机制可以处理。第一次见到它的人能否根据战斗反馈找到办法，是另一项重要的测试。</p><h2><a href=\"https://www.youtube.com/watch?v=dHjbjHEVsCQ&amp;t=703s\" target=\"_blank\" rel=\"noopener noreferrer\">11:43</a> 机制可以少，每个都得值得处理</h2><p>开发者想让玩家认真对待首领真正有威胁的几招。一个机制如果完全可以靠治疗硬扛，团队很快就会忽略它。反过来，即使招式不多，只要站位、目标选择或者应对时机会实实在在影响下一步，团队就需要在开打前分好工。</p><h2><a href=\"https://www.youtube.com/watch?v=dHjbjHEVsCQ&amp;t=1211s\" target=\"_blank\" rel=\"noopener noreferrer\">20:11</a> 10人团和20人团，哪个更容易</h2><p>开发者希望两种规模的挑战大体相当，同时承认它们不会给人完全一样的感觉。人数较少，组织起来或许更容易，但一项关键任务由谁负责、这个人出状况时谁补位，反而更加显眼。</p><p>团队也特别强调装备和准备工作。战斗中同时出现的机制较少，仍然可能对坦克的承伤、治疗的续航和输出的装备有要求。单看队伍人数，很难判断一支团能不能顺利过关。</p><h2><a href=\"https://www.youtube.com/watch?v=dHjbjHEVsCQ&amp;t=1454s\" target=\"_blank\" rel=\"noopener noreferrer\">24:14</a> 用声望决定进度，和等日历解锁有什么区别</h2><p>节目谈到深穴相关的准备进度时，开发者给出的是预计需要的时间。固定到某一周才统一开放，所有人都只能等；采用可以主动推进的条件，玩家投入的时间会影响什么时候达成目标。代价是同一个团里有人先到、有人后到。</p><p>对团长来说，排期开荒前可以把能否进本和装备是否达标分开确认。这里是对当时讨论的整理，实际准入要求请以相应版本公告为准。</p><h2><a href=\"https://www.youtube.com/watch?v=dHjbjHEVsCQ&amp;t=2081s\" target=\"_blank\" rel=\"noopener noreferrer\">34:41</a> 看首领预览时，先分清谁能被坦克控制</h2><p>开发者举到一个大小目标同时出现的例子。大目标会造成很重的伤害，还会施放毒性效果。小目标却不按普通坦克拉怪的方式行动，会盯住一名玩家追过去。两者放在一起，队伍既要稳住正面压力，也得给被追的人留出路线。</p><p>预览里还会谈到开发过程中已经删掉的设计。因此，看到一段有趣的演示时，最好分清哪些是在回顾原型，哪些才是玩家即将碰到的机制。</p><h2><a href=\"https://www.youtube.com/watch?v=dHjbjHEVsCQ&amp;t=3742s\" target=\"_blank\" rel=\"noopener noreferrer\">1:02:22</a> 片尾画面能看出什么</h2><p>录制访谈时，嘉宾并没有和观众同步看到最终剪进节目的片尾镜头。开发者把线索留在画面里。想自己辨认场景，可以从这个时间点开始看；单凭这段对话，还不足以判断具体开放日期。</p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2347170/1": {
+    "product": "forever",
+    "digest": "235e7253a68256595586adb1a728ea3b9405c203c56137baac15cb0619a10a94",
+    "translation": {
+      "title": "暴雪嘉年华2026：无限服首批资料汇总",
+      "summary": "社区经理在这里汇集首批公布的无限服资料，包括宣传片、路线图和开发者专题。",
+      "bodyHtml": "<p>我们会把大家需要了解的《魔兽世界》无限服资料集中整理到这个帖子里。</p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2347170/4": {
+    "product": "forever",
+    "digest": "076aef8f11499d8daa43d8001061131240bac36bd753d2718900a0e7f0bc0520",
+    "translation": {
+      "title": "暴雪嘉年华2026：无限服典藏系列宣传片",
+      "summary": "《魔兽世界》无限服首次亮相期间发布的典藏系列宣传片，点击标题可前往 YouTube 观看。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=OQrvLbiLXcU\" target=\"_blank\" rel=\"noopener noreferrer\">《魔兽世界》无限服典藏系列宣传片（YouTube 原视频）</a></p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2347170/6": {
+    "product": "forever",
+    "digest": "575c5e3ff2eae68a59732aa9e87ed6dd2f75fd780fc2cc9e370378011ac8a288",
+    "translation": {
+      "title": "暴雪嘉年华2026：无限服接下来的冒险",
+      "summary": "无限服首次公布时的开发者前瞻专场，介绍当时规划中的内容。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=OEX-i55We5c\" target=\"_blank\" rel=\"noopener noreferrer\">《魔兽世界》无限服未来展望专场｜暴雪嘉年华2026（YouTube 原视频）</a></p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2347170/8": {
+    "product": "forever",
+    "digest": "0159eff671c4ac067b5817ac1c9d54e5fe6503805cd1d05ee3e178c6c65f1499",
+    "translation": {
+      "title": "暴雪嘉年华2026：无限服创作者展示",
+      "summary": "无限服创作者展示环节的官方录像，保留嘉年华发布时的原始视频链接。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=e0B4Bw3ehHA\" target=\"_blank\" rel=\"noopener noreferrer\">《魔兽世界》无限服创作者展示｜暴雪嘉年华2026（YouTube 原视频）</a></p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2347170/9": {
+    "product": "forever",
+    "digest": "93033d7f380d172ef3d01b6c7cea5b13455bfd01e70ab8b98e19d2d4a6f75570",
+    "translation": {
+      "title": "暴雪嘉年华2026：深入了解无限服",
+      "summary": "无限服专题讲解的官方录像，内容反映嘉年华期间公布的版本。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=nQPS_QSOYCU\" target=\"_blank\" rel=\"noopener noreferrer\">深入了解《魔兽世界》无限服｜暴雪嘉年华2026（YouTube 原视频）</a></p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2347170/10": {
+    "product": "forever",
+    "digest": "42979aa27026c6064460f808f84f4b0ada31ad56037e4f6e0953ebcd97e60649",
+    "translation": {
+      "title": "暴雪嘉年华2026：经典世界如何演变",
+      "summary": "无限服开发者主题分享，回顾经典世界的演变。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=bsg2HmvLT-A\" target=\"_blank\" rel=\"noopener noreferrer\">《魔兽世界》无限服：让经典世界继续演变｜暴雪嘉年华2026（YouTube 原视频）</a></p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2347170/11": {
+    "product": "forever",
+    "digest": "0b71290774ecf26ff3827703a2b0fd337cbd434c88c694f2e3fe103ddc9f5f23",
+    "translation": {
+      "title": "暴雪嘉年华2026：无限服《拾得的照片》",
+      "summary": "无限服嘉年华影像《拾得的照片》，片名按原视频标题意译。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=wDfA_S7fXOc\" target=\"_blank\" rel=\"noopener noreferrer\">《魔兽世界》无限服：拾得的照片｜暴雪嘉年华2026（YouTube 原视频）</a></p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2347170/12": {
+    "product": "forever",
+    "digest": "97f625414733ddff07bb9f87908f368f8ab654356c2c0bab042c032fa73588a8",
+    "translation": {
+      "title": "暴雪嘉年华2026：《魔兽世界》专家模式专场",
+      "summary": "无限服揭晓主题收录的专家模式专场录像。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=Gzo6t7xmK0Q\" target=\"_blank\" rel=\"noopener noreferrer\">《魔兽世界》专家模式专场｜暴雪嘉年华2026（YouTube 原视频）</a></p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2347170/13": {
+    "product": "forever",
+    "digest": "69f5846ba907a51b9975857b6d55c673404b2c78eb55c4fe95eb289646b4675c",
+    "translation": {
+      "title": "暴雪嘉年华2026：《魔兽世界》开发者问答｜58:58起",
+      "summary": "原帖指向问答视频的第58分58秒。点击视频标题可直接定位到暴雪指定的片段。",
+      "bodyHtml": "<p><a href=\"https://www.youtube.com/watch?v=Y5zzSMSVhRo&amp;t=3538\" target=\"_blank\" rel=\"noopener noreferrer\">《魔兽世界》开发者问答（从原帖指定位置观看）</a></p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2347170/5": {
+    "product": "forever",
+    "digest": "25c961303a4d54124e04b4cf910d471ac85858d60e04ff384e41abde37b1cafa",
+    "translation": {
+      "title": "暴雪嘉年华2026：无限服2026至2027年路线图",
+      "summary": "从秋季测试到次年夏季的团本、地下城、专家模式和赛季安排。此图为嘉年华公布时的美服计划。",
+      "bodyHtml": "<p>图中文字整理 · 这是2026年9月嘉年华公布的美服计划，日期按当时原图保留。后续时间与内容可能根据玩家反馈调整。</p><h2>2026年秋季</h2><p>9月17日至10月22日开启测试，最高可升至30级。10月27日可提前预留角色名并创建角色。11月4日无限服开放。</p><h2>冬季</h2><p>12月9日开放深穴（10人）、海加尔峰（20人）和奥妮克希亚的巢穴（40人）。冬季还计划开放无限服专家模式。</p><h2>2027年春季</h2><p>计划推出2个新团本，分别为10人和20人规模，另有2个新地下城、新任务和可探索区域、新的传说任务线，并更新PvP赛季。</p><h2>夏季</h2><p>计划重制一个经典团本，推出新团本，扩展世界内容，增加2个新地下城，更新PvP赛季，并调整专业和旧有内容。</p><p>                    \n            <img src=\"https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/u5/U52GZGEAYVPB1789248906010.png\" alt=\"\" loading=\"lazy\" referrerpolicy=\"no-referrer\">\n          \n\n</p>"
     }
   }
 }
