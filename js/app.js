@@ -49,7 +49,8 @@ const releaseClassTerms = { version:'v3.17.0', date:'2026-12-22' };
 const releaseGuides = { version:'v3.16.0', date:'2026-12-21' };
 const releaseSpellCosts = {version:'v3.17.1',date:'2026-12-22'};
 const releaseArticleShare = {version:'v3.18.0',date:'2026-12-25'};
-const APP_VERSION = releaseArticleShare.version;
+const releaseNine = {version:'v3.19.0',date:'2026-12-25'};
+const APP_VERSION = releaseNine.version;
 
 let appData = {
   members: [],
@@ -9291,6 +9292,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+    {id:'req238-9-pool',...releaseNine,type:'feature',typeLabel:'新增功能',title:'查阅九个赛季的副本掉落与职业套装',summary:'从巨龙时代第一赛季到至暗之夜第二赛季，按团本或大秘境查看装备。套装按专精展示两件套和四件套效果。',details:[]},
+    {id:'req238-9-attrs',...releaseNine,type:'improve',typeLabel:'功能优化',title:'按当季装等对照装备面板',summary:'对照主副属性、护甲、武器面板和饰品机制。历史换算值和实际掉落范围分开标注。',details:[]},
+    {id:'bug188-season',...releaseNine,type:'fix',typeLabel:'修复BUG',title:'校正至暗之夜两个赛季的套装说明',summary:'分别核对每季的专精法术和套装部件，补齐第一赛季兑换物的掉落来源。',details:[]},
+    {id:'req238-9-nav',...releaseNine,type:'refactor',typeLabel:'模块调整',title:'切换掉落和套装时保留赛季',summary:'从部件展开兑换物，查看对应副本和首领，也可从兑换物返回套装。',details:[]},
   {id:'req250-library',...releaseArticleShare,type:'refactor',typeLabel:'模块调整',title:'资料库五个栏目统一导航',summary:'首页直接展示职业攻略，职业与技能从资料库查看。幻化、掉落、套装、技能和商栈之间可以直接切换。',details:[]},
   {id:'req251-home',...releaseArticleShare,type:'improve',typeLabel:'功能优化',title:'各工具页左侧可直接回首页',summary:'在页首找到带左箭头的首页入口。返回列表仍可回到当前模块。',details:[]},
   {id:'bug178-appearance',...releaseArticleShare,type:'fix',typeLabel:'修复BUG',title:'从团本掉落查看同难度外观',summary:'修复图鉴扩充多个副本后，装备详情缺少查看外观入口的问题。',details:[]},

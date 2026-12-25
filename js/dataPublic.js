@@ -233,7 +233,8 @@
     if (!state.url || !state.anon) { showError('服务配置不完整'); return; }
 
     try {
-      await loadData();
+      if(root!==document && !window.WBLootArchive)throw Error('赛季查询组件未加载，请重试');
+      await Promise.all([loadData(), root!==document && window.WBLootArchive.load()]);
     } catch (e) {
       showError(e.message || '数据加载失败');
       return;

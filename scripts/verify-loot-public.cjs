@@ -57,10 +57,22 @@ async function verify(){
   console.log('掉落配图、八种货币、试衣间索引、动作和模型校验通过');
   if(process.argv.includes('--media-only'))return;
   await checkEntries();
+  const nine=JSON.parse(await get('/hist/archive.json'));
+  assert.equal(nine.sets.length,117);
+  assert.equal(nine.tokens.length,715);
+  assert.equal(nine.bonuses.length+Object.keys(nine.origin).length,352);
+  for(const k of ['df1','df2','df3','df4','tww1','tww2','tww3','mid1','mid2']){
+    const set=nine.sets.find(s=>s.season===k);
+    const table=JSON.parse(await get('/hist/values/'+k+'.json'));
+    assert.equal(table.season,k);
+    assert.ok(table.items[set.pieces[0].id]);
+    assert.ok((await get('/hist/pieces/'+set.pieces[0].icon+'.png')).length>400);
+  }
+  assert.ok((await get('/hist/artwork/71.webp')).length>400);
   const html=(await get('/')).toString();
   assert.match(html,/data-home-module="drops"[^>]*href="\/library\/loot\/"/);
   assert.match(html,/href="\/library\/trading-post\/"[^>]*data-shop-entry="all"/);
-  for(const file of ['js/lootUpgrades.js','js/lootUpgradeStats.js','js/lootUpgradeEffects.js','js/lootRewards.js',
+  for(const file of ['js/lootHistory.js','css/loot-history.css','js/lootUpgrades.js','js/lootUpgradeStats.js','js/lootUpgradeEffects.js','js/lootRewards.js',
     'js/lootExplorer.js','css/loot-explorer.css','/loot-appearance/appearance.js','/loot-appearance/appearance.css']){
     assert.ok(html.includes('"'+file+'?v='),file);
     assert.ok((await get('/'+file.replace(/^\//,''))).length>300,file);

@@ -53,7 +53,7 @@
       // 行标识独立于物品编号，同一物品的不同赛季、来源可有不同数据。
       return {raw, season, id, name, slot, type, instance, boss, source, key, unlock,
         uid:source + '-' + raw.id, curse:raw.venomcurse, note:raw.note,
-        icon:taxonomy.lootIconUrl(raw.icon_id, raw.icon_name)};
+        icon:raw.historyIcon || taxonomy.lootIconUrl(raw.icon_id, raw.icon_name)};
     }).sort((a, b) => (instances.get(a.raw.instance_id) - instances.get(b.raw.instance_id))
       || a.instance.localeCompare(b.instance, 'zh') || (bosses.get(a.raw.boss_id) - bosses.get(b.raw.boss_id))
       || a.boss.localeCompare(b.boss, 'zh') || a.slot.localeCompare(b.slot, 'zh') || a.name.localeCompare(b.name, 'zh'));
@@ -66,9 +66,18 @@
     const compact = matchMedia('(max-width: 920px)');
     const narrow = matchMedia('(max-width: 560px)');
     const stats = window.WBLootRewards.create(link);
+    const archive = window.WBLootArchive?.create({state, host, link, track, esc, stats, redraw: era => {
+      if(era==='mid2' && !inSets){
+        // A delayed supplement may not reset a chosen difficulty, 3D viewer or open upgrade controls.
+        const extra=host.querySelector('[data-current-extra]'), current=filtered.find(x=>x.uid===selected);
+        if(extra && current)extra.outerHTML=archive.detail(current,{to:Number(extra.dataset.level)});
+      }else render();
+    }});
+    const backdrop = (name, index) => archive?.image(name, index) || scene(name, index);
     const itemId = Number(link.get('item'));
     const target = itemId > 0 && [...state.loot, ...state.dungeonLoot]
-      .find(r => Number(r.official_item_id) === itemId && (!link.has('season') ||
+      .find(r => Number(r.official_item_id) === itemId && (!archive || !link.has('raid') || r.instance_name===link.get('raid')) &&
+        (!archive || !link.has('era') || r.season_id === state.seasonId) && (!link.has('season') ||
         state.seasons.some(s => s.id === r.season_id && s.name === link.get('season'))));
     if (target) state.seasonId = target.season_id;
     const fromView = view => view === 'dungeon' ? 'dungeon' : 'raid';
@@ -181,7 +190,9 @@
       const anchor = $('appearance');
       if (!anchor || !collection) return;
       const row = filtered.find(x => x.uid === selected);
-      if (!row || (row.origin !== 'journal' && row.origin !== 'estimate') || row.source !== 'raid') return;
+      if(!row)return;
+      if(archive?.appearance(anchor,collection,row))return;
+      if ((row.origin !== 'journal' && row.origin !== 'estimate') || row.source !== 'raid') return;
       const item = collection.items.find(x => x.id === row.id && (x.raid || collection.raid) === row.instance && x.boss === row.boss);
       const variant = item?.variants?.find(v => v.difficulty === row.difficulty && (v.glb || v.tryOn));
       if (!Number.isSafeInteger(variant?.source) || variant.source < 1) return;
@@ -200,39 +211,39 @@
       (compact.matches ? sheet.querySelector('.modal') : $('desktop')).append(panel);
       panel.innerHTML = `
         <div class="cover">
-          ${scene(row.instance, 1)}${icon(row.icon, row.slot)}
+          ${backdrop(row.instance, 1)}${icon(row.icon, row.slot)}
           <div><h2>${esc(row.name)}</h2><div class="sub">${esc(slotLabel(row))}</div></div>
         </div>
         <div class="content">
           <div class="id">
-            <b>${row.ilvl ? esc(row.tierLabel) + ' · <span class="up-value">物品等级 ' + esc(row.ilvl) + '</span>' : '装等未收录'}</b>
+            <b>${row.ilvl ? esc(row.tierLabel) + ' · <span class="up-value">物品等级 ' + esc(row.ilvl) + '</span>' : archive?.heading(row) || '装等未收录'}</b>
             ${row.id ? '<button type="button" id="dpx-copy" aria-label="复制物品 ID ' + row.id + '">ID ' + row.id +
               svg('<rect x="8" y="8" width="13" height="13" rx="2"></rect><path d="M15 5V3H3v12h2"></path>') + '</button>' : ''}
           </div>
           ${compact.matches ? '<div class="choices" id="dpx-detailChoices">' + stats.picker(source, state.seasonId) + '</div>' : ''}
           ${upgrades?.render(row.upgrade, row.raidReward) || ''}
-          <div id="dpx-stats">${stats.details(row)}</div>
+          <div id="dpx-stats">${stats.details(row)}${archive?.detail(row) || ''}</div>
           ${window.LootAppearance ? '<div id="appearance" hidden></div>' : ''}
           <a hidden id="dpx-appearance" target="_blank" rel="noopener" aria-label="在新标签页查看当前难度的装备外观">查看外观 ↗</a>
           ${row.note && !row.note.includes('库 slot') ? '<p class="hint">' + esc(row.note) + '</p>' : ''}
           ${row.unlock.length ? '<h3>可兑换套装部件</h3>' + row.unlock.map(x =>
-            '<div class="unlock">' + icon(x.iconId && artUrl(x.iconId),'套装') + '<div>' + esc(x.name) +
+            '<div class="unlock">' + icon(x.thumb || (x.iconId && artUrl(x.iconId)),'套装') + '<div>' + (archive?.pieceLink(x) || esc(x.name)) +
             '<div class="sub">' + esc([x.className, x.secondary?.join(' / '), 'ID ' + x.id].filter(Boolean).join(' · ')) +
             '</div></div></div>').join('') : ''}
           <div class="from"><h3>掉落来源</h3><strong>${esc(row.instance)}</strong><span class="sep">›</span>${esc(row.boss)}
             <div class="sub">${sources[row.source]} · ${esc(row.season)}</div>
           </div>
-          <p class="hint" id="dpx-origin">${stats.provenance(row)}</p>
+          <p class="hint" id="dpx-origin">${archive?.provenance(row) || stats.provenance(row)}</p>
         </div>`;
       upgrades?.bind($('upgrade'), row.upgrade, () => track('upgrade_open'),
         () => track('upgrade_rank'), () => track('upgrade_target'), (from,to) => {
           const view = upgrades.preview(row,from,to);
-          $('stats').innerHTML = stats.details(row,view);
+          $('stats').innerHTML = stats.details(row,view) + (archive?.detail(row,view) || '');
           $('origin').textContent = view ? '按国服客户端数据推算，不计宝石和附魔。收起升级明细可回看初始属性。' : stats.provenance(row);
         }, row.raw.id === target?.id ? requestedTarget : null);
       requestedTarget = null;
       updateAppearance();
-      if (window.LootAppearance && active) {
+      if (window.LootAppearance && active && !row.raw.historical) {
         $('appearance').textContent = '前往幻化图鉴 ↗';
         window.LootAppearance.mount(panel.querySelector('#appearance'), row, row.difficulty, track);
       }
@@ -255,7 +266,7 @@
     function itemButton(x) {
       const sub = stats.inline(x.secondary, true);
       const hint = x.slot === '套装兑换物' ? '' : x.effect ? (x.effect.includes('使用：') ? '使用' : '装备特效') :
-        x.referenceEffect ? '特效参考' : '';
+        x.archiveEffects?.length ? x.archiveEffects[0].type+'效果' : x.referenceEffect ? '特效参考' : '';
       return `<button type="button" class="loot" data-uid="${esc(x.uid)}" data-id="${x.id || ''}"${pressed(selected === x.uid)}>
         ${icon(x.icon,x.slot)}
         <span class="item-name"><strong>${esc(x.name)}</strong>
@@ -270,6 +281,7 @@
 
     function renderSets() {
       if (!inSets) return;
+      if (archive) return archive.renderSets($('sets'));
       bindTierFilters();
       $('setList').innerHTML = renderTierSets();
     }
@@ -298,11 +310,13 @@
     }
     const typeFilters = [...categories.weapon, ...categories.armor];
     function refresh() {
+      archive?.prepare();
       const season = $('season');
       season.replaceChildren(...[...state.seasons].sort((a,b) => String(b.start_date).localeCompare(String(a.start_date)))
         .map(s => new Option(s.name, s.id)));
       season.value = state.seasonId;
       rows = rowsFor(state);
+      archive?.enrich(rows);
       options($('role'), state.classes, '全部职业');
       updateSpecs();
       options($('slot'), unique(rows.map(x => x.slot).filter(Boolean)), '全部部位');
@@ -342,6 +356,7 @@
     }
     function render(searching = false) {
       stats.apply(rows);
+      archive?.apply(rows, source, inSets);
       for (const x of rows) x.upgrade = upgrades?.resolve(x, stats.state);
       // B 批的毒咒列为物品级标签。只对本档采到对应词条的装备展示，不能把随机档的减毒效果当毒咒。
       for (const x of rows) x.curse = x.raw.venomcurse && /其他次要属性降低/.test(x.effect) ? x.raw.venomcurse : '';
@@ -361,20 +376,21 @@
       const matches = rows.filter(x => {
         if (x.excludeToken) return false;
         if (q && !x.key.includes(q)) return false;
-        if (role && !matchesFit(x.raw, role, spec)) return false;
+        if (role && (x.allowed ? !x.allowed.includes(role) : !matchesFit(x.raw, role, spec))) return false;
         if (slots.length ? !slots.includes(x.slot) : slot && x.slot !== slot) return false;
         if (type && type !== x.type) return false;
         if (defs.length && !defs.some(d => d.match(x.raw))) return false;
         if (!primary.every(v => x.primary.some(([k]) => k === v))) return false;
         if (!secondary.every(v => x.secondary.some(([k]) => k === v))) return false;
         if (curse && !x.curse) return false;
-        return !effect || ((x.effect || x.referenceEffect) && x.slot !== '套装兑换物');
+        return !effect || ((x.effect || x.referenceEffect || x.archiveEffects?.length) && x.slot !== '套装兑换物');
       });
       const pools = {raid:matches.filter(x => x.source === 'raid'), dungeon:matches.filter(x => x.source === 'dungeon')};
       const other = source === 'raid' ? 'dungeon' : 'raid';
       if (searching && q && !pools[source].length && pools[other].length) {
         source = other;
         syncView();
+        if(archive)return render();
       }
       const pool = pools[source];
       $('sources').hidden = inSets;
@@ -383,14 +399,18 @@
         label + (pools[key] ? '<small>' + pools[key].length + '</small>' : '') + '</button>').join('');
       $('sets').hidden = !inSets;
       $('query').hidden = inSets;
-      if (inSets) return renderSets();
+      archive?.sync(source,inSets);
+      if (inSets) {
+        if (archive) showDetails();
+        return renderSets();
+      }
       const areas = unique(rows.filter(x => x.source === source).map(x => x.instance));
       if (!areas.includes(instance)) instance = '';
       $('instances').classList.toggle('multi', areas.length > 3);
       $('instances').innerHTML = areas.map(name => {
         const total = pool.filter(x => x.instance === name).length;
         return '<button type="button" data-instance="' + esc(name) + '"' + pressed(instance === name) +
-          (!total && instance !== name ? ' disabled' : '') + '>' + scene(name, 0) +
+          (!total && instance !== name ? ' disabled' : '') + '>' + backdrop(name, 0) +
           '<strong>' + esc(name) + '</strong><span>' + total + ' 件</span></button>';
       }).join('');
       const areaItems = pool.filter(x => !instance || x.instance === instance);
@@ -464,8 +484,10 @@
       state.seasonId = event.target.value;
       root.querySelector('#dpSeasonSelect').value = state.seasonId;
       reset();
+      if (archive) syncView();
       refresh();
       track('season');
+      archive?.trackSeason();
     };
     for (const id of ['role','spec','slot','options','boss']) $(id).onchange = event => {
       if (id === 'role') updateSpecs();
@@ -528,11 +550,12 @@
       const changed = selected !== button.dataset.uid || (compact.matches && !opened());
       selectedButton()?.setAttribute('aria-pressed','false');
       selected = button.dataset.uid;
+      if(archive && changed && new URLSearchParams(location.search).has('item'))syncView();
       button.setAttribute('aria-pressed','true');
       showDetails(true);
       if (changed) track('detail');
     };
-    $('sets').addEventListener('change', () => track('filter'));
+    if (!archive) $('sets').addEventListener('change', () => track('filter'));
     $('setList').onclick = event => {
       const btn = event.target.closest('[data-collapse]');
       if (btn) toggleCollapse(btn.dataset.collapse);
@@ -581,6 +604,7 @@
         const season = state.seasons.find(s => s.id === option.value);
         option.textContent = season.name + (narrow.matches ? '' : season.is_current ? ' · 当前赛季' : ' · 往期赛季');
       }
+      archive?.label($('season'));
       for (const [k, label] of Object.entries({role:'职业',spec:'专精',slot:'部位'})) {
         if ($(k).options.length) $(k).options[0].textContent = narrow.matches ? label : '全部' + label;
       }

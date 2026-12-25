@@ -118,7 +118,8 @@ async function run(port) {
   const pack = readIconPack(path.join(process.env.LOCALAPPDATA,'WoWButler','releases','loot-icons','12.1.7.71535-f57853ef4e18'),
     'f57853ef4e1828ba2eac63419f7417d784c5263fa7b1e89a22fd5da1297adac4');
   assert.equal(pack.images.size,509);
-  const snapshot = process.argv.includes('--offline') ? offlineSnapshot() : await publicSnapshot();
+  const history = process.argv.includes('--history') && require('../design-plans/loot-history/routes.cjs')();
+  const snapshot = history ? history.snapshot : process.argv.includes('--offline') ? offlineSnapshot() : await publicSnapshot();
   assert(snapshot.get(rpc).every(row => pack.images.has(String(row.icon_id))));
   const current = snapshot.get('game_seasons').find(x=>x.is_current).id;
   const raids = snapshot.get(rpc).filter(r=>r.source==='raid' && r.season_id===current);
@@ -147,6 +148,7 @@ async function run(port) {
     if (!['GET','HEAD'].includes(req.method)) return res.writeHead(405).end();
     url = libraryRoute(req,res,url);
     if (!url) return;
+    if (history && history.serve(url,send)) return;
     if (url==='/library/loot/' || url==='/library/sets/') url='/';
     if (galleryRelease && url.startsWith('/collection/')) return galleryRelease(req,res,url);
     if (d1 && url.startsWith('/loot-appearance/')) {
@@ -188,6 +190,10 @@ async function run(port) {
     try {
       const file = staticPath(url);
       if (!file) return res.writeHead(404).end();
+      if (history && file.file===path.join(project,'index.html')) {
+        const html = fs.readFileSync(file.file,'utf8');
+        return send(file.type,Buffer.from(history.html(d1 ? html : html.replace(/^.*\/loot-appearance\/appearance\.(?:css|js)\?v=.*$/gm,''))));
+      }
       if (!d1 && file.file===path.join(project,'index.html')) {
         return send(file.type,Buffer.from(fs.readFileSync(file.file,'utf8').replace(/^.*\/loot-appearance\/appearance\.(?:css|js)\?v=.*$/gm,'')));
       }

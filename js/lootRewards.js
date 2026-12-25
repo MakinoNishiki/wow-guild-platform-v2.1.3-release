@@ -114,7 +114,7 @@
     return (row.preview ? '<div class="comparison up-compare"><span>当前 ' + base.ilvl +
       ' → 目标 <b>' + row.ilvl + '</b>' + delta(row.ilvl,base.ilvl) + '</span><small>' +
       (compare ? '升级预估' : '相同装等') + '</small></div>' :
-      compare ? '<div class="comparison">对比' + (row.raw.source === 'raid' ? '普通难度' : '史诗 0') + ' · 装等 ' +
+      compare ? '<div class="comparison">' + (row.comparisonLabel || (row.raw.source === 'raid' ? '对比普通难度' : '对比史诗 0')) + ' · 装等 ' +
       base.ilvl + delta(row.ilvl, base.ilvl) + '</div>' : '') +
       (main ? '<div class="primaries">' + heading(row.stamina ? '基础属性' : '主属性') + '<div>' + main + '</div></div>' : '') +
       (pairs.length ? '<div class="secondaries">' + heading('副属性', equal ? '<small>各项相同</small>' : '') +

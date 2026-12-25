@@ -436,6 +436,9 @@ const TRACK_EVENTS = [
   "lootdrop_search", "lootdrop_empty", "lootdrop_season", "lootdrop_source",
   "lootdrop_instance", "lootdrop_filter", "lootdrop_sets", "lootdrop_detail",
   "lootdrop_copy", "lootdrop_difficulty", "lootdrop_level", "lootdrop_reward", "lootdrop_appearance",
+  "lootdrop_df", "lootdrop_tww", "lootdrop_mid", "lootdrop_track", "lootdrop_stage",
+  "lootdrop_stat_level", "lootdrop_history_level", "lootdrop_history_reward", "lootdrop_history_difficulty", "lootdrop_set_class",
+  "lootdrop_set_spec", "lootdrop_set_piece", "lootdrop_set_origin", "lootdrop_set_return", "lootdrop_stat_retry",
   "lootdrop_upgrade_open", "lootdrop_upgrade_rank", "lootdrop_upgrade_target",
   "lootdrop_model", "lootdrop_model_color", "lootdrop_try_on", "lootdrop_body",
   "lootdrop_look_save", "lootdrop_look_share", "lootdrop_look_receive", "lootdrop_look_import",
@@ -1741,6 +1744,7 @@ const handleGuides = require('./lib/guides/routes.cjs')({
 });
 const handleTerms = require('./lib/terms/routes.cjs').createTermRoutes(ROOT,{write:supabaseRestWrite});
 const handleCollection = require('./lib/collection/routes.cjs').createCollectionRoutes(ROOT);
+const handleLootHistory = require('./lib/lootHistory.cjs').createLootHistory(process.env.WB_PORTAL_RESOURCE_ROOT || process.env.WB_RESOURCE_ROOT);
 const handleLootAppearance = require('./lib/lootAppearance.cjs').createLootAppearanceRoutes(ROOT, handleCollection);
 // BUG-171. Read-only editor key and authenticated collector only. No user or guild write access.
 const handleBlueNewsSnapshot = require('./lib/blue-news/editor-snapshot.cjs')({
@@ -1867,6 +1871,7 @@ const server = http.createServer(async (req, res) => {
   if (handleTradingPost(req, res, urlPath)) return;
   if (await handleGuides(req, res, corsHeaders, urlPath)) return;
   if (await handleTerms(req, res, urlPath)) return;
+  if (urlPath.startsWith('/hist/') && await handleLootHistory(req,res,urlPath)) return;
   if (handleCollection(req, res, urlPath)) return;
   if (handleLootAppearance(req, res, urlPath)) return;
   if (urlPath === '/api/blue-news/editor-snapshot') return handleBlueNewsSnapshot(req,res);

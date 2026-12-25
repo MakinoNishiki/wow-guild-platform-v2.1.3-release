@@ -48,6 +48,11 @@ const ANX_EVENT_LABEL = {
   lootdrop_appearance:'点击掉落详情中的查看外观',
   lootdrop_upgrade_open:'展开装备升级明细', lootdrop_upgrade_rank:'调整升级测算的当前等级',
   lootdrop_upgrade_target:'调整升级测算的目标等级',
+  lootdrop_df:'巨龙时代', lootdrop_tww:'地心之战', lootdrop_mid:'至暗之夜',
+  lootdrop_track:'切换升级轨道', lootdrop_stage:'切换赛季阶段', lootdrop_stat_level:'切换属性装等',
+  lootdrop_history_level:'历史钥石层数', lootdrop_history_reward:'历史奖励来源', lootdrop_history_difficulty:'历史团本难度',
+  lootdrop_set_class:'切换套装职业', lootdrop_set_spec:'切换套装专精', lootdrop_set_piece:'展开套装部件',
+  lootdrop_set_origin:'查看兑换物来源', lootdrop_set_return:'返回对应套装', lootdrop_stat_retry:'重试属性读取',
   lootdrop_model:'掉落详情加载 3D 外观', lootdrop_model_color:'切换掉落外观配色',
   lootdrop_try_on:'掉落试衣间试穿', lootdrop_body:'掉落试衣间切换种族或体型',
   lootdrop_look_save:'掉落试衣间保存搭配', lootdrop_look_share:'掉落试衣间复制搭配链接或代码',
@@ -396,6 +401,16 @@ function anxLootdropPanelHtml(d, page) {
       lootdrop_upgrade_rank:'调整当前等级', lootdrop_upgrade_target:'调整目标等级'
     },
     note:()=>'操作仅统计新版。「前往图鉴」按点击计，不增加本页浏览量。'
+  }) + anxActivityPanelHtml(d, page, {
+    key:'index:lootdrop', title:'赛季与套装', context:'统计赛季对照和套装查阅，跨页按实际访问统计。',
+    actions:{
+      lootdrop_df:'巨龙时代', lootdrop_tww:'地心之战', lootdrop_mid:'至暗之夜',
+      lootdrop_track:'切换升级轨道', lootdrop_stage:'切换赛季阶段', lootdrop_stat_level:'切换属性装等',
+      lootdrop_history_level:'历史钥石层数', lootdrop_history_reward:'历史奖励来源', lootdrop_history_difficulty:'历史团本难度',
+      lootdrop_set_class:'切换套装职业', lootdrop_set_spec:'切换套装专精', lootdrop_set_piece:'展开套装部件',
+      lootdrop_set_origin:'查看兑换物来源', lootdrop_set_return:'返回对应套装', lootdrop_stat_retry:'重试属性读取'
+    },
+    note:()=>'各资料片记录主动切换赛季的次数。重试仅记录点击。'
   }) + anxActivityPanelHtml(d, page, {
     key:'index:lootdrop', title:'掉落试穿', context:'仅统计副本掉落详情内的 3D 预览和试衣间操作。',
     actions:{

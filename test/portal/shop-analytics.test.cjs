@@ -36,6 +36,23 @@ const libraryLinks = [
   ['trading-post','library_shop',shop],
   ['terms','library_terms',terms]
 ];
+const seasonLabels = {
+  lootdrop_df:'巨龙时代',
+  lootdrop_tww:'地心之战',
+  lootdrop_mid:'至暗之夜',
+  lootdrop_track:'切换升级轨道',
+  lootdrop_stage:'切换赛季阶段',
+  lootdrop_stat_level:'切换属性装等',
+  lootdrop_history_level:'历史钥石层数',
+  lootdrop_history_reward:'历史奖励来源',
+  lootdrop_history_difficulty:'历史团本难度',
+  lootdrop_set_class:'切换套装职业',
+  lootdrop_set_spec:'切换套装专精',
+  lootdrop_set_piece:'展开套装部件',
+  lootdrop_set_origin:'查看兑换物来源',
+  lootdrop_set_return:'返回对应套装',
+  lootdrop_stat_retry:'重试属性读取'
+};
 const lootLabels = {
   lootdrop_search:'搜索有结果', lootdrop_empty:'搜索无结果',
   lootdrop_detail:'查看装备详情', lootdrop_copy:'复制物品编号',
@@ -269,7 +286,7 @@ test('幻化图鉴只收对应页面的登记事件，丢弃搜索词、搭配�
 test('副本掉落只收主站对应页面的动作，不存搜索词、筛选、装备或角色信息',async()=>{
   const props = {query:'discard-me',item:268265,level:8,character:'discard-me',look:'WB1.private',
     rank:4,target:5,cost:15,balance:50};
-  const valid = Object.keys({...lootLabels,...fittingLabels}).map(event=>({page:lootdrop,event,props:{}}));
+  const valid = Object.keys({...lootLabels,...fittingLabels,...seasonLabels}).map(event=>({page:lootdrop,event,props:{}}));
   const rows = await collect(valid.map(v=>({...v,props})));
   assert.deepEqual(rows.map(({event,page,props})=>({event,page,props})),valid);
   for(const page of [home,'data','index:collection',shop]){
@@ -724,6 +741,23 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
   }
   await checkLootdrop(t,{browser,page,db,replay,query,top});
   await checkLootdrop(t,{browser,page,db,replay,query,top},true);
+  if(process.env.WB_HISTORY_PORT){
+    const live=await require('./history-clicks.cjs')(browser,process.env.WB_HISTORY_PORT);
+    assert.equal(live.filter(r=>r.event==='page_view').length,4);
+    assert(live.every(r=>!Object.keys(r.props).length));
+    await replay(live);
+    const panel=page.getByRole('region',{name:'赛季与套装统计'});
+    for(const scope of ['all','index',lootdrop]){
+      await query(scope);
+      const snapshot=new Map(await panel.locator('dl > div').evaluateAll(rows=>rows.map(r=>[r.querySelector('dt').textContent,r.querySelector('dd').textContent])));
+      for(const [k,label] of Object.entries(seasonLabels)){
+        const n=live.filter(r=>r.event===k).length;
+        assert.equal(n,1,k);
+        assert.equal(snapshot.get(label),String(n),label);
+      }
+    }
+    t.diagnostic('九季现场操作 15 类，4 PV，按接收、隔离数据库与三种看板范围对账');
+  }
   await db.exec('TRUNCATE analytics_events');
   const second = crypto.randomUUID();
   await db.query(`INSERT INTO auth.users(id,created_at,email_confirmed_at,raw_app_meta_data)
