@@ -1,7 +1,8 @@
 body{display:block;height:auto;overflow:auto}
 #lab{max-width:1220px;margin:auto;padding:4vw 3vw;line-height:1.65;overflow-wrap:anywhere;color:var(--text-primary)}
 #lab header,#lab form,#lab article{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-#lab a,#lab h1,#lab h2{color:var(--gold)}
+#lab header > div {margin-right:auto}
+#lab a:not(.wb-home-link),#lab h1,#lab h2{color:var(--gold)}
 #lab :is(input,select){border:1px solid var(--border);background:var(--bg-card);color:inherit;border-radius:5px;padding:10px;max-width:100%}
 #lab input{flex:1;min-width:180px}
 #lab [hidden]{display:none}

@@ -1,5 +1,9 @@
 // 全站访问统计与本地交互稿共用的只读排行和来源明细。
 const ANX_EVENT_LABEL = {
+  article_share_open:'打开文章分享面板', article_share_link:'成功复制文章链接',
+  article_share_copy:'成功复制文章标题和链接', article_share_poster:'预览文章海报',
+  article_share_download:'发起文章海报下载', article_share_fallback:'显示文章手动复制框',
+  article_share_error:'文章分享操作失败', article_share_receive:'通过分享链接打开正文',
   guide_job:'攻略选择职业', guide_spec:'攻略进入专精',
   guide_filter:'攻略筛选', guide_search:'攻略搜索', guide_empty:'攻略搜索无结果',
   guide_suggest:'攻略选择联想', guide_read:'攻略有效阅读', guide_video:'攻略视频加载请求',
@@ -11,13 +15,13 @@ const ANX_EVENT_LABEL = {
   guide_invalid:'攻略声明不全', guide_create:'攻略创建草稿', guide_draft:'攻略手动保存',
   guide_auto:'攻略自动同步', guide_restore:'攻略恢复草稿', guide_image:'攻略插入图片',
   guide_cover:'攻略更换封面', guide_insert:'攻略插入内容', guide_preview:'攻略切换发布位',
-  guide_submit:'攻略提交审核', guide_discard:'攻略删除草稿', guide_approve:'攻略审核通过',
+  guide_submit:'攻略提交审核', guide_discard:'攻略删除云端草稿', guide_discard_local:'攻略删除本机备份', guide_approve:'攻略审核通过',
   guide_reject:'攻略退回补充', guide_publish:'攻略发布', guide_revise:'攻略修订',
   guide_withdraw:'攻略撤回', guide_reference:'攻略选择引用', guide_conflict:'攻略草稿冲突',
   guide_failure:'攻略写入失败', guide_composer:'攻略打开编辑器', guide_reading:'攻略打开我的阅读',
   guide_drafts:'攻略查看草稿箱', guide_review:'攻略查看审阅池', guide_post:'攻略打开正文',
   home_guides_entry:'首页打开全部攻略', home_guides_post:'首页打开攻略正文', home_guides_write:'首页写攻略',
-  home_guides_tab:'首页切换至职业攻略', home_terms_tab:'首页切换至技能与套装', terms_guide:'从词条查看关联攻略',
+  terms_guide:'从词条查看关联攻略',
   news_home_product:'首页蓝帖切换服别', news_home_ptr:'首页蓝帖切换 PTR',
   news_home_days:'首页蓝帖切换时间', news_home_reset:'首页蓝帖清除筛选',
   news_home_all:'首页打开全部蓝帖', news_home_matches:'首页查看匹配蓝帖',
@@ -28,7 +32,7 @@ const ANX_EVENT_LABEL = {
   news_archive_reset:'蓝帖列表清除筛选', news_archive_page:'蓝帖列表翻页',
   news_archive_empty:'蓝帖列表无结果',
   home_tools_open:'打开全部工具', home_tools_click:'从全部工具进入', home_tools_edit:'调整首页工具',
-  home_tools_save:'保存首页工具', home_tools_reset:'恢复默认工具', home_terms_entry:'从首页进入词条',
+  home_tools_save:'保存首页工具', home_tools_reset:'恢复默认工具',
   home_news_expand:'展开首页蓝帖', home_news_collapse:'收起首页蓝帖',
   terms_search:'检索词条', terms_resolve:'解析词条', terms_card:'打开词条卡片', terms_detail:'查看词条详情',
   terms_change:'查看词条变更', terms_source:'查看词条来源', terms_error:'词条读取失败',
@@ -51,6 +55,7 @@ const ANX_EVENT_LABEL = {
   lootdrop_slot_search:'掉落试衣间按部位搜索', lootdrop_slot_empty:'掉落试衣间搜索无结果',
   lootdrop_slot_pick:'掉落试衣间更换装备', lootdrop_model_fail:'掉落详情模型加载失败',
   lootdrop_try_fail:'掉落试衣间试穿失败',
+  library_collection:'从资料库前往幻化图鉴', library_terms:'从资料库前往职业与技能',
   library_entry:'从顶栏打开资料库', library_drops:'从资料库前往副本掉落',
   library_sets:'从资料库前往套装一览', library_shop:'从资料库前往历期商栈',
   home_drops_click:'点击首页副本掉落卡', home_rankings_click:'点击首页排行榜卡',
@@ -91,6 +96,8 @@ const ANX_EVENT_LABEL = {
 };
 // 仅用于回看旧日期的事件榜，已下线动作不再纳入采集或专项面板。
 const ANX_RETIRED_EVENT_LABEL = {
+  home_guides_tab:'首页切换至职业攻略（历史）', home_terms_tab:'首页切换至技能与套装（历史）',
+  home_terms_entry:'从首页进入词条（历史）',
   guide_recommend:'攻略查看推荐（历史）', guide_open_rec:'攻略打开推荐（历史）',
   guide_interest:'攻略保存兴趣（历史）'
 };
@@ -257,7 +264,7 @@ function anxBreakdownPanelsHtml(d, state) {
             <select class="form-select" aria-label="推广页面" data-share-path>
               <option value="/">首页</option><option value="/raid-planner/">战术规划器</option><option value="/font-manager/">字体管理器</option>
               <option value="/housing-decor">家宅图鉴</option><option value="/rankings">排行榜</option>
-              <option value="/collection/">幻化图鉴</option><option value="/guides/">职业攻略</option>
+              <option value="/library/collection/">幻化图鉴</option><option value="/guides/">职业攻略</option>
             </select></div>
           <input class="form-input" aria-label="推广链接" readonly data-share-url value="https://wow.ddctl.com/?utm_source=qq">
           <button type="button" class="btn btn-secondary" data-copy-share>复制链接</button>
@@ -275,7 +282,7 @@ function anxBreakdownPanelsHtml(d, state) {
         <p class="anx-count-note">应用出战名单和应用字体的成功次数从本版上线后开始记录。</p>
       </div>${anxBannerPanelHtml(d.banners)}${anxShopPanelHtml(d, state.applied?.page)}${anxCollectionPanelHtml(d, state.applied?.page)}
       ${anxLootdropPanelHtml(d, state.applied?.page)}${anxHomeAndTermsHtml(d, state.applied?.page)}
-      ${anxGuidePanelHtml(d, state.applied?.page)}`;
+      ${anxArticleSharePanelHtml(d, state.applied?.page)}${anxGuidePanelHtml(d, state.applied?.page)}`;
 }
 
 function anxActivityPanelHtml(d, page, {key, title, summary, context, entry, actions, note}) {
@@ -314,7 +321,7 @@ function anxHomeAndTermsHtml(d, page) {
   const terms = anxTermActions();
   return anxActivityPanelHtml(d, page, {
     key:'index:home', title:'首页常用工具', summary:'首页',
-    actions:{...labels('home_tools_'),home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖',home_terms_entry:'进入词条'},
+    actions:{...labels('home_tools_'),home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖'},
     note:()=> '调整只在当前浏览器保存。保存和还原按成功回读次数统计。'
   }) + anxActivityPanelHtml(d, page, {
     key:'index:blue-news', title:'官方蓝帖筛选', summary:'蓝帖列表和正文',
@@ -326,13 +333,29 @@ function anxHomeAndTermsHtml(d, page) {
   });
 }
 
+function anxArticleSharePanelHtml(d, page) {
+  const news = page === 'index:blue-news', guides = page === 'index:guides';
+  const scope = news ? '官方蓝帖' : guides ? '职业攻略' : '官方蓝帖和职业攻略合计';
+  return anxActivityPanelHtml(d, page, {
+    key:guides ? 'index:guides' : 'index:blue-news', title:'文章分享',
+    context:scope + '，按操作次数统计。',
+    actions:{
+      article_share_open:'打开分享面板', article_share_receive:'通过分享链接打开正文',
+      article_share_link:'复制链接成功', article_share_copy:'复制标题和链接成功',
+      article_share_poster:'预览海报', article_share_download:'发起海报下载',
+      article_share_fallback:'显示手动复制框', article_share_error:'分享操作失败'
+    },
+    note:()=> '复制和下载无法确认是否已发送。手动复制只统计复制框的展示次数。'
+  });
+}
+
 function anxGuidePanelHtml(d, page) {
   const key = 'index:guides';
   const entry = anxActivityPanelHtml(d, page, {
     key:'index:terms', title:'职业攻略入口',
-    context:page==='index:home' ? '首页的页签切换和攻略入口点击。'
-      : page==='index:terms' ? '从词条查看关联攻略。' : '首页的页签切换、攻略入口点击及词条内的关联攻略点击。',
-    entry:{home_guides_tab:'切到职业攻略',home_terms_tab:'切到技能与套装',home_guides_entry:'全部攻略',
+    context:page==='index:home' ? '首页的攻略入口点击。'
+      : page==='index:terms' ? '从词条查看关联攻略。' : '首页攻略入口及词条内的关联攻略点击。',
+    entry:{home_guides_entry:'全部攻略',
       home_guides_post:'打开攻略正文',home_guides_write:'写攻略'},
     actions:{terms_guide:'查看关联攻略'},
     note:()=> '仅统计主动点击。打开攻略后的阅读情况见职业攻略统计。'
@@ -351,7 +374,7 @@ function anxGuidePanelHtml(d, page) {
       'composer format frame card parse parse_fail declare invalid image cover insert preview reference',
       '从打开编辑器到准备投稿。', '只统计操作次数，不记录作者输入的内容、图片或链接。')
     + section('投稿与审核',
-      'drafts create draft auto restore discard submit review approve reject publish revise withdraw conflict failure',
+      'drafts create draft auto restore discard discard_local submit review approve reject publish revise withdraw conflict failure',
       '草稿保存、投稿和审核操作。', '自动同步与手动保存分别统计。')
     + (page===key ? anxActivityPanelHtml(d, page, {
       key, title:'攻略引用', context:'在职业攻略内查看技能与套装词条。', actions:anxTermActions(),

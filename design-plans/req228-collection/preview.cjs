@@ -38,7 +38,7 @@ for(const f of ['index.html','collection.css','collection.js','quick.js','wardro
   files.set('/'+f,path.join(__dirname,f));
 }
 files.set('/',files.get('/index.html'));
-for(const f of ['css/main.css','assets/brand/wb-shield.svg','assets/brand/favicon-32.png',
+for(const f of ['css/main.css','css/wb-home-link.css','css/library-nav.css','assets/brand/wb-shield.svg','assets/brand/favicon-32.png',
   ...['three.module','three.core','GLTFLoader','OrbitControls','BufferGeometryUtils'].map(n=>'js/vendor/three-r180/'+n+'.js')]) {
   files.set('/'+f,path.join(repo,f));
 }
@@ -178,6 +178,8 @@ http.createServer((req,res)=>{
   if(!file) return res.writeHead(404).end();
   fs.readFile(file,(err,content)=>{
     if(err) return res.writeHead(404).end();
+    if(file.endsWith('index.html'))content=Buffer.from(content.toString('utf8').replace('<!-- public-analytics -->',
+      '<link rel="stylesheet" href="/css/wb-home-link.css"><link rel="stylesheet" href="/css/library-nav.css">'));
     res.writeHead(200,{...headers,'Content-Length':content.length}).end(content);
   });
 }).listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+port+'/'));

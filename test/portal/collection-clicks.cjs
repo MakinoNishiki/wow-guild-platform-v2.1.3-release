@@ -1,5 +1,5 @@
 'use strict';
-// WB_COLLECTION_PORT 为本机挂载 /collection/ 的隔离站。首页使用工作树文件，
+// WB_COLLECTION_PORT 为本机挂载 /library/collection/ 与 /collection/ 资源的隔离站。首页使用工作树文件，
 // 也可设置 WB_COLLECTION_SEASONS_PORT 指向 --seasons 预览，使用公开路由和预览的两季资源。
 // 所有上报只进测试进程。
 const assert=require('node:assert/strict');
@@ -32,7 +32,7 @@ module.exports=async (browser,libraryEvents)=>{
     if(url.pathname==='/api/portal/home')return route.fulfill({json:{modules:['review','drops','collection','fonts','token'],banners:[]}});
     if(url.pathname.startsWith('/api/'))return route.fulfill({json:{}});
     if(url.pathname==='/')return route.fulfill({path:path.join(root,'index.html')});
-    if(!page.url().startsWith(origin+'/collection/')&&/^\/(?:js|css|assets)\//.test(url.pathname)){
+    if(!page.url().startsWith(origin+'/library/collection/')&&/^\/(?:js|css|assets)\//.test(url.pathname)){
       const file=path.resolve(root,url.pathname.slice(1));
       if(file.startsWith(root+path.sep)&&/\.(js|css|svg|ico|png)$/.test(file)&&fs.existsSync(file))return route.fulfill({path:file});
     }
@@ -41,16 +41,17 @@ module.exports=async (browser,libraryEvents)=>{
       return route.fulfill({status:503});
     }
     if(failModel&&url.pathname.endsWith('/models/1311707.glb'))return route.abort();
-    if(seasons && url.pathname==='/js/track.js')return route.fulfill({path:path.join(root,'js/track.js')});
-    if(seasons && url.pathname.startsWith('/collection/')){
-      if(url.pathname==='/collection/'||/\.(?:js|css)$/.test(url.pathname)){
+    if(seasons && /^\/(?:js\/(?:track|libraryNav)\.js|css\/(?:wb-home-link|library-nav)\.css)$/.test(url.pathname))
+      return route.fulfill({path:path.join(root,url.pathname)});
+    if(seasons && (url.pathname==='/library/collection/'||url.pathname.startsWith('/collection/'))){
+      if(url.pathname==='/library/collection/'||/\.(?:js|css)$/.test(url.pathname)){
         // 公开模板去掉本机计数器，加载同版本的 analytics.js。避免将测试钩子写入网页。
         const headers={};
         return new Promise((resolve,reject)=>publicRoute({method:'GET'},{
           setHeader:(key,value)=>{headers[key]=value;},
           writeHead(status,extra){this.status=status;Object.assign(headers,extra);return this;},
           end(body){route.fulfill({status:this.status,headers,body}).then(resolve,reject);}
-        },url.pathname));
+        },url.pathname==='/library/collection/'?'/collection/':url.pathname));
       }
       // 只将图鉴的模型、图片和索引重定向到同源的两季资源，保留版本参数。
       return route.continue({url:origin+url.pathname.slice('/collection'.length)+url.search});
@@ -63,8 +64,8 @@ module.exports=async (browser,libraryEvents)=>{
     await page.goto(origin+'/#/home',{waitUntil:'domcontentloaded'});
     const card=page.locator('#homeModules > a[data-home-module="collection"]');
     await card.waitFor({state:'visible'});
-    assert.equal(await page.locator('#page-home a[href="/collection/"]').count(),1);
-    assert.equal(await card.getAttribute('href'),'/collection/');
+    assert.equal(await page.locator('#page-home a[href="/library/collection/"]').count(),1);
+    assert.equal(await card.getAttribute('href'),'/library/collection/');
     assert.match(await card.innerText(),/幻化图鉴/);
     await card.locator('.home-entry-desc').click();
     await page.waitForSelector('#library');
@@ -134,7 +135,7 @@ module.exports=async (browser,libraryEvents)=>{
     await page.waitForFunction(()=>window.copied?.includes('?look=WB1.'));
     const href=await page.inputValue('.wr-output textarea');
     assert.equal(await page.evaluate(()=>window.copied),href);
-    assert.ok(href.startsWith(origin+'/collection/'));
+    assert.ok(href.startsWith(origin+'/library/collection/'));
     await page.fill('[data-input]',href);
     await page.click('[data-inspect]');
     await page.click('[data-apply]');
@@ -154,18 +155,20 @@ module.exports=async (browser,libraryEvents)=>{
     if(libraryEvents){
       // Keep this isolated capture on the gallery. The route smoke test follows all three links.
       await page.evaluate(()=>document.addEventListener('click',e=>{
-        if(e.target.closest('[data-library], #iaLibraryLink'))e.preventDefault();
+        if(e.target.closest('[data-library-link], #iaLibraryLink'))e.preventDefault();
       }));
-      for(const [key,url] of [['drops','/#/lootdrop'],['sets','/?view=sets#/lootdrop'],['shop','/trading-post/']]){
-        const link=page.locator('[data-library="'+key+'"]');
-        assert.equal(await link.getAttribute('href'),url);
+      assert.equal(await page.locator('[data-library-link][aria-current="page"]').getAttribute('data-library-link'),'collection');
+      assert.equal(await page.getAttribute('[data-library-link="terms"]','href'),'/library/terms/');
+      for(const key of ['loot','sets','trading-post']){
+        const link=page.locator('[data-library-link="'+key+'"]');
+        assert.equal(await link.getAttribute('href'),'/library/'+key+'/');
         await link.click();
       }
     }
     await page.click('#collection-home');
     await page.waitForURL(origin+'/#/home');
     if(libraryEvents){
-      assert.equal(await page.getAttribute('#iaLibraryLink','href'),'/collection/');
+      assert.equal(await page.getAttribute('#iaLibraryLink','href'),'/library/collection/');
       await page.evaluate(()=>document.addEventListener('click',e=>{if(e.target.closest('#iaLibraryLink'))e.preventDefault()}));
       await page.click('#iaLibraryLink');
     }

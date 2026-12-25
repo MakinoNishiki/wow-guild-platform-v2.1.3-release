@@ -8,6 +8,7 @@ import re
 import sys
 from collections import defaultdict, Counter
 from pathlib import Path
+from calculation import Calculation
 
 
 BASE = Path(sys.argv[1])
@@ -175,15 +176,16 @@ def field(k,code,i):
 
 
 token = re.compile(r'\$(?:([*/])(\d+);)?(\d*)([a-zA-Z]+)(\d*)')
-def lookup_token(m,k):
+def lookup_token(m,k,proof,key='single'):
     op,factor,other,code,i=m.groups()
     unit,val=field(int(other or k),code,int(i or 1))
+    proof.record(key,m,unit,val)
     if op:
         val=val*int(factor) if op=='*' else val/int(factor)
     return unit,val
 
 
-def formula(text,k):
+def formula(text,k,proof):
     values={'AP':('攻击强度',1),'SP':('法术强度',1),'MHP':('最大生命值',1),
             'AGI':('敏捷',1),'STR':('力量',1),'INT':('智力',1),'CAP':('折算攻击强度',1)}
     def arg(m):
@@ -193,7 +195,7 @@ def formula(text,k):
         if code.upper() in values and not m[3] and not m[5]:
             return code.upper()
         key='v'+str(len(values))
-        values[key]=lookup_token(m,k)
+        values[key]=lookup_token(m,k,proof,key)
         return key
     def walk(node):
         if isinstance(node,ast.Constant) and type(node.value) in (float,int):
@@ -225,6 +227,7 @@ def formula(text,k):
     if len(text)>380 or not re.fullmatch(r'[\w\s.$(),+*/;-]+',text):
         raise ValueError()
     tree=ast.parse(token.sub(arg,text).strip(),mode='eval')
+    proof.tree=tree
     return walk(tree.body)
 
 
@@ -252,7 +255,7 @@ def pick(text,sid,known):
     return text
 
 
-def render(k,text,sid,missing,seen=()):
+def render(k,text,sid,missing,proofs,seen=()):
     if k in seen or len(seen)>5:
         raise ValueError()
     text=pick(re.sub(r'\]\s+\[','][',text.replace('\ufeff','')),sid,auras[sid])
@@ -263,25 +266,27 @@ def render(k,text,sid,missing,seen=()):
     def nested(m):
         key=int(m[2])
         label='AuraDescription_lang' if m[1]=='spellaura' else 'Description_lang'
-        return render(key,descriptions[key][label],sid,missing,seen+(k,))
+        return render(key,descriptions[key][label],sid,missing,proofs,seen+(k,))
     text=re.sub(r'\$@(spelldesc|spellaura|spelltooltip)(\d+)',nested,text)
     text=re.sub(r'\$[lL][^:;\n]*:[^;\n]*;','',text)
     def emit(m):
+        proof=Calculation(k,fx,duration)
         try:
             if m[0].startswith('$'+'{'):
-                unit,v=formula(m[0][2:m[0].rindex('}')],k)
+                unit,v=formula(m[0][2:m[0].rindex('}')],k,proof)
                 suffix=''
             else:
-                unit,v=lookup_token(m,k)
+                unit,v=lookup_token(m,k,proof)
                 suffix='秒' if m[4]=='d' else ''
             if not math.isfinite(v) or abs(v)>100000 or (unit and abs(v)>200) or (not v and unit):
                 raise ValueError()
-            if unit=='精通点数':
-                return '〔精通点数 × '+('%.4f' % abs(v)).rstrip('0').rstrip('.')+'%〕'
             if unit=='攻击强度×折算攻击强度':
                 raise ValueError()
             if unit:
-                return '〔'+unit+' × '+n(abs(v)*100)+'%〕'
+                amount=('%.4f' % abs(v)).rstrip('0').rstrip('.') if unit=='精通点数' else n(abs(v)*100)
+                result='〔'+unit+' × '+amount+'%〕'
+                proofs.append(proof.finish(result,unit,v))
+                return '\ue000'+str(len(proofs)-1)+'\ue001'+result
             if suffix=='秒' and v>=60 and v%60==0:
                 return n(v/3600)+'小时' if v%3600==0 else n(v/60)+'分钟'
             return n(abs(v))+suffix
@@ -360,15 +365,36 @@ def compile_spell(row):
     result={}
     misses=set()
     for sid in sorted({i for s in row['sources'] for i in s['specIds']}):
+        ordered=[]
         try:
-            value=normalize(render(k,raw[k],sid,misses))
+            # Nested tooltips, expressions and direct fields are substituted
+            # in separate passes. Bind by surviving position, not by value.
+            proofs=[]
+            text=render(k,raw[k],sid,misses,proofs)
+            def take(m):
+                ordered.append(proofs[int(m[1])])
+                return ''
+            value=normalize(re.sub(r'\ue000(\d+)\ue001',take,text))
         except (KeyError,ValueError,IndexError):
             value=fallback(row,sid)
+            ordered=[]
             misses.add((k,'fallback'))
-        result.setdefault(value,[]).append(sid)
+        assert [p['result'] for p in ordered]==re.findall('〔[^〕]+〕',value),(k,sid)
+        assert '\ue000' not in value and '\ue001' not in value
+        group=result.setdefault(value,dict(text=value,specs=[]))
+        group['specs'].append(sid)
+        if ordered:
+            paths=group.setdefault('calculations',[])
+            # Same text and rounded result may have distinct effect IDs.
+            for path in paths:
+                if path['items']==ordered:
+                    path['specs'].append(sid)
+                    break
+            else:
+                paths.append(dict(specs=[sid],items=ordered))
     if misses:
         audit[k]=sorted(misses)
-    return dict(parts=[dict(text=body,specs=ids) for body,ids in result.items()], partial=bool(misses))
+    return dict(parts=list(result.values()), partial=bool(misses))
 
 
 # Protected phrases include verbs, names of other skills, and plain nouns.
@@ -401,6 +427,10 @@ def disambiguate(k,parts,groups):
                     if seen & skipped:
                         info['skip']=sorted(seen & skipped)
             variants[key]['specs'].append(sid)
+        if 'calculations' in part:
+            for info in variants.values():
+                info['calculations']=[dict(specs=used,items=p['items']) for p in part['calculations']
+                                      if (used:=[sid for sid in p['specs'] if sid in info['specs']])]
         result.extend(variants.values())
     return result
 
@@ -533,4 +563,4 @@ for c in catalog['classes']:
         lines.append(f"|{k}|{spells[k]['name']}|{state}|{describe_gap(k)}|")
 (DIR/'待核实词条.md').write_text('\n'.join(lines)+'\n',encoding='utf8')
 print('metrics',sum(report.values(),Counter()),'reverse',len(mentions))
-save(DIR/'mechanics.json',dict(schema=1,version=version,catalog=hashlib.sha256(CAT).hexdigest(),rows=rows))
+save(DIR/'mechanics.json',dict(schema=1,calculations=1,version=version,catalog=hashlib.sha256(CAT).hexdigest(),rows=rows))

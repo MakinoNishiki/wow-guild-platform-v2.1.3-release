@@ -1,4 +1,4 @@
-// Loopback-only review of the real homepage and /trading-post/. No production writes.
+// Loopback-only review of the homepage and /library/trading-post/. Assets stay under /trading-post/.
 'use strict';
 const http = require('node:http');
 const https = require('node:https');
@@ -65,7 +65,7 @@ return http.createServer(async(req,res)=>{
       return res.writeHead(200,{'Content-Type':key.endsWith('.png')?'image/png':'application/json'}).end(bytes);
     } catch {return res.writeHead(503).end()}
   }
-  if(!/^\/(?:$|index\.html$|trading-post(?:\/|$)|js\/|css\/|assets\/|api\/supabase-config$)/.test(key) || /(?:%|\.\.|\\)/.test(key)) return res.writeHead(404).end();
+  if(!/^\/(?:$|index\.html$|library\/trading-post\/$|trading-post(?:\/|$)|js\/|css\/|assets\/|api\/supabase-config$)/.test(key) || /(?:%|\.\.|\\)/.test(key)) return res.writeHead(404).end();
   server.emit('request',req,res);
 });
 }

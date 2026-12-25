@@ -1,0 +1,138 @@
+/* REQ-244 · 蓝帖和攻略均加载 main.css。阅读页的通用 button / textarea 样式只在此处覆盖。 */
+dialog.wb-article-share {
+  --share-dim: var(--dim, #afbbc9);
+  --share-edge: #475464;
+  width: min(35rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.15rem 1.35rem 1.35rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-secondary);
+  border: 1px solid #75613c;
+  border-radius: 8px;
+  color: var(--text-primary);
+  box-shadow: 0 1rem 3.5rem rgb(0 0 0 / 55%);
+  font: 14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  text-align: left;
+}
+.wb-article-share::backdrop { background: rgb(0 0 0 / 65%); backdrop-filter: blur(3px); }
+.wb-article-share [hidden] { display: none !important; }
+.wb-article-share .wb-share-header,
+.wb-article-share .wb-share-label,
+.wb-article-share .wb-share-actions {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+.wb-article-share .wb-share-header {
+  justify-content: space-between;
+  padding-bottom: .7rem;
+  border-bottom: 1px solid var(--border-color);
+}
+.wb-article-share .wb-share-header h2 { margin: 0; font-size: 18px; line-height: 1.2; font-weight: 600; }
+.wb-article-share .wb-share-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding-block: 1.25rem;
+}
+.wb-article-share .wb-share-info { min-width: 0; overflow-wrap: anywhere; }
+.wb-article-share .wb-share-label { color: var(--gold); font-weight: 600; }
+.wb-article-share .wb-share-label img { width: 2rem; height: 2rem; border-radius: 5px; outline: 1px solid rgb(255 255 255 / 10%); }
+.wb-article-share .wb-share-info strong {
+  display: block;
+  margin-block: .65rem .55rem;
+  text-wrap: balance;
+  font-size: 18px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.wb-article-share .wb-share-info p,
+.wb-article-share .wb-share-scan,
+.wb-article-share .wb-share-status { color: var(--share-dim); font-size: 13px; }
+.wb-article-share .wb-share-scan { text-align: center; flex: none; }
+.wb-article-share .wb-share-scan canvas {
+  display: block;
+  max-width: 10rem;
+  height: auto;
+  margin: 0 auto .25rem;
+  border-radius: 4px;
+}
+.wb-article-share .wb-share-actions { flex-wrap: wrap; }
+.wb-article-share .wb-share-actions .btn { flex: 1 0 auto; }
+.wb-article-share .btn {
+  justify-content: center;
+  padding: .4rem .8rem;
+  gap: .45rem;
+  min-height: var(--btn-h-primary, 40px);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--share-edge);
+  border-radius: 6px;
+  transition: transform 100ms ease-out, color 120ms, border-color 120ms;
+}
+.wb-article-share .btn[data-share-action="close"] {
+  padding: 0;
+  min-height: 2rem;
+  width: 2rem;
+  color: var(--share-dim);
+  border-color: transparent;
+  background: transparent;
+}
+.wb-article-share .btn:not(:disabled):hover { color: var(--gold); border-color: var(--gold); }
+.wb-article-share .btn.btn-primary,
+.wb-article-share .btn.btn-primary:not(:disabled):hover {
+  color: var(--bg-primary);
+  font-weight: 600;
+  border-color: var(--gold);
+  background: var(--gold);
+}
+.wb-article-share .btn.btn-primary:not(:disabled):hover { background: var(--gold-light); }
+.wb-article-share .btn:active:not(:disabled) { transform: scale(.97); }
+.wb-article-share .btn:disabled { opacity: .65; }
+.wb-article-share .btn:focus-visible,
+.wb-article-share textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.wb-article-share .wb-share-manual {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  padding: .65rem .8rem;
+  border-radius: 6px;
+  border: 1px solid var(--share-edge);
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  margin-top: 1rem;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.wb-article-share .wb-share-preview img {
+  display: block;
+  width: min(100%, 26rem, max(12rem, calc((100vh - 15rem) * .8)));
+  height: auto;
+  margin: 1rem auto;
+  outline: 1px solid rgb(255 255 255 / 10%);
+}
+.wb-article-share .wb-share-status { text-align: center; text-wrap: pretty; }
+.wb-article-share .wb-share-status:not(:empty) { margin-top: .75rem; }
+.wb-article-share .wb-share-status[data-state="success"] { color: var(--success); }
+.wb-article-share .wb-share-status:is([data-state="manual"],[data-state="error"]) { color: var(--gold); }
+
+@media (max-width: 32rem) {
+  dialog.wb-article-share { padding: 1rem; }
+  .wb-article-share .wb-share-card { flex-direction: column; gap: 1rem; padding-block: 1rem; }
+  .wb-article-share .wb-share-info { width: 100%; }
+  .wb-article-share .wb-share-main .btn-primary { flex-basis: 100%; }
+  .wb-article-share .wb-share-manual { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-article-share .btn,
+  .wb-article-share .btn:not(:disabled):is(:hover,:active) { transition: none; transform: none; }
+}

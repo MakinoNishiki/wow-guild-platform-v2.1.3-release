@@ -4,7 +4,7 @@ import * as T from '/js/vendor/three-r180/three.module.js';
 import {GLTFLoader} from '/js/vendor/three-r180/GLTFLoader.js';
 import {OrbitControls} from '/js/vendor/three-r180/OrbitControls.js';
 import {makeEffects} from './wardrobe/effects.js?v=20261216.240';
-import {fetchPreview} from './wardrobe/custom.js?v=20261216.240';
+import {fetchPreview} from './wardrobe/custom.js?v=20261225.7';
 
 async function resources(itemId,signal) {
   const cache=new Map();

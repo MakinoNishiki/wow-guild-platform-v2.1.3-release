@@ -48,7 +48,8 @@ const releaseHomeLayout = { version: 'v3.15.0', date: '2026-12-21' };
 const releaseClassTerms = { version:'v3.17.0', date:'2026-12-22' };
 const releaseGuides = { version:'v3.16.0', date:'2026-12-21' };
 const releaseSpellCosts = {version:'v3.17.1',date:'2026-12-22'};
-const APP_VERSION = releaseSpellCosts.version;
+const releaseArticleShare = {version:'v3.18.0',date:'2026-12-25'};
+const APP_VERSION = releaseArticleShare.version;
 
 let appData = {
   members: [],
@@ -2551,7 +2552,8 @@ function switchPage(pageName, routeHash) {
   }
   
   // 更新标题
-  updatePageHeading(activePage, pageTitles[pageName]);
+  if (pageName === 'lootdrop') activePage.querySelector('.library-heading').textContent = iaLootEntry().label;
+  updatePageHeading(activePage, pageName === 'lootdrop' ? iaLootEntry().label : pageTitles[pageName]);
   
   // 渲染对应页面
   if (pageName === 'attendance') {
@@ -2623,7 +2625,12 @@ function switchPage(pageName, routeHash) {
 // 任务书 #28 WP5：副本掉落 tab 懒挂载（双壳之登录壳；渲染层 js/dataPublic.js 与公开页 data.html 同源单一真源）
 let lootdropMounted = false;
 function ensureLootdropMounted() {
-  if (!window.DPLootDrop) return;
+  if (!window.DPLootDrop) {
+    const area = document.getElementById('dpMain');
+    area.innerHTML = '<div class="dp-error" role="alert">掉落查询组件没有加载。<button type="button" class="btn btn-primary">重试</button></div>';
+    area.querySelector('button').onclick = () => location.reload();
+    return;
+  }
   if (!lootdropMounted) {
     lootdropMounted = true;
     DPLootDrop.mount(document.getElementById('page-lootdrop'));
@@ -2699,7 +2706,12 @@ async function saveDecorPlan(items, name) {
 const IA_TEAM_KEYS = ['guild-settings', 'guild-permissions', 'guild', 'dashboard', 'members', 'attendance', 'loot', 'wishlist', 'reports', 'data', 'datacenter'];
 let iaLastHash = ''; // 防环锚点：本模块写过的最后一个 hash（hashchange 回火时比对跳过）
 
-const iaPublicEntries = [PublicSearchPages.decor, PublicSearchPages.rankings];
+const iaPublicEntries = [PublicSearchPages.decor, PublicSearchPages.rankings, PublicSearchPages.lootdrop, PublicSearchPages.sets];
+function iaLootEntry() {
+  const p = new URLSearchParams(location.search);
+  return !p.has('item') && (location.pathname === PublicSearchPages.sets.path || p.get('view') === 'sets')
+    ? PublicSearchPages.sets : PublicSearchPages.lootdrop;
+}
 function iaLocationRoute() {
   return location.hash || iaPublicEntries.find(entry => entry.path === location.pathname)?.route || '';
 }
@@ -2708,9 +2720,21 @@ function iaPlainClick(event) {
 }
 function iaSetHash(h) {
   iaLastHash = h;
+  const leavingLoot = (iaLocationRoute() === '#/lootdrop' || iaPublicEntries.some(p => p.route === '#/lootdrop' && p.path === location.pathname)) && h !== '#/lootdrop';
   // Native hash navigation still notifies existing dialogs and records a history entry.
   if (iaLocationRoute() !== h) location.hash = h;
-  const publicEntry = iaPublicEntries.find(entry => entry.route === h);
+  const publicEntry = h === '#/lootdrop' ? iaLootEntry() : iaPublicEntries.find(entry => entry.route === h);
+  if (leavingLoot || h === '#/lootdrop') {
+    const next = new URL(location.href);
+    next.searchParams.delete('lootView');
+    if (leavingLoot) {
+      for (const key of ['view','item','target','season','difficulty']) next.searchParams.delete(key);
+    } else {
+      if (publicEntry === PublicSearchPages.sets || next.searchParams.get('view') !== 'dungeon') next.searchParams.delete('view');
+      window.WBLibraryNav?.activate(publicEntry === PublicSearchPages.sets ? 'sets' : 'loot');
+    }
+    if (next.href !== location.href) history.replaceState(history.state, '', next);
+  }
   if (/^https?:$/.test(location.protocol) && (publicEntry || iaPublicEntries.some(entry => entry.path === location.pathname))) {
     const url = publicEntry ? publicEntry.path + location.search : '/' + location.search + h;
     if (location.pathname + location.search + location.hash !== url) history.replaceState(history.state, '', url);
@@ -2795,12 +2819,12 @@ function iaRenderTeamGuide() {
 // IA 导航态绘制：一级 tab active / 二级导航显隐 / pill active / QQ 悬浮钮（仅导航页）
 function iaPaintRoute(page, tab, activeKey) {
   userMenuClose();
-  const searchPage = PublicSearchPages[page] || PublicSearchPages.home;
+  const searchPage = page === 'lootdrop' ? iaLootEntry() : PublicSearchPages[page] || PublicSearchPages.home;
   document.title = page === 'raid-review' ? '团本复盘 · 魔兽管家' : searchPage.title;
   document.querySelector('meta[name="description"]').content = searchPage.description;
   document.querySelector('link[rel="canonical"]').href = 'https://wow.ddctl.com' + searchPage.path;
   // 任务书 #62 §1（BUG-109）：# 首页门户态（tab=null）高亮「首页」tab；无公会态 tab=null 其余逻辑不变
-  const effTab = page === 'home' ? 'home' : tab;
+  const effTab = page === 'home' ? 'home' : page === 'lootdrop' ? 'library' : tab;
   document.getElementById('mainContent').dataset.workspace = tab || '';
   document.getElementById('mainContent').dataset.page = page;
   document.getElementById('iaSubnavPersonal').style.display = tab === 'personal' && iaIsLoggedIn() ? '' : 'none';
@@ -2851,7 +2875,7 @@ function iaApplyRoute() {
   const legacy = ['#/team/changelog', '#/team/lootdrop'].includes(h) ? h.replace('/team/', '/') : iaLegacyRedirect(h);
   if (legacy) {
     iaLastHash = legacy;
-    location.replace(legacy);
+    history.replaceState(history.state, '', location.pathname + location.search + legacy);
     h = legacy;
   }
   const hasGuild = iaIsLoggedIn() && iaHasGuild();
@@ -9267,6 +9291,20 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req250-library',...releaseArticleShare,type:'refactor',typeLabel:'模块调整',title:'资料库五个栏目统一导航',summary:'首页直接展示职业攻略，职业与技能从资料库查看。幻化、掉落、套装、技能和商栈之间可以直接切换。',details:[]},
+  {id:'req251-home',...releaseArticleShare,type:'improve',typeLabel:'功能优化',title:'各工具页左侧可直接回首页',summary:'在页首找到带左箭头的首页入口。返回列表仍可回到当前模块。',details:[]},
+  {id:'bug178-appearance',...releaseArticleShare,type:'fix',typeLabel:'修复BUG',title:'从团本掉落查看同难度外观',summary:'修复图鉴扩充多个副本后，装备详情缺少查看外观入口的问题。',details:[]},
+  {id:'req251-old',...releaseArticleShare,type:'fix',typeLabel:'修复BUG',title:'旧收藏直接打开对应资料',summary:'旧图鉴、商栈和掉落收藏会打开现行页面。掉落页加载失败可原地重试。',details:[]},
+  {id:'bug177-loot-view',...releaseArticleShare,type:'fix',typeLabel:'修复BUG',title:'刷新后保留正在看的掉落栏目',summary:'在团队副本、大秘境和套装一览之间切换后，刷新或复制地址会打开当前栏目。',details:[]},
+  {id:'bug176-library',...releaseArticleShare,type:'fix',typeLabel:'修复BUG',title:'全部词条打开就能浏览',summary:'打开全部词条或重置筛选时，默认列出首个职业的技能。直接输入仍可跨职业搜索。查看副本掉落或套装一览时，顶栏会标出所属的资料库。',details:[]},
+  {id:'bug174-execute',...releaseArticleShare,type:'fix',typeLabel:'修复BUG',title:'斩杀按专精说明冷却条件',summary:'武器可查看强化斩杀的天赋条件，防护可查看取消独立冷却的习得等级，狂怒保留自己的冷却说明。',details:[]},
+  {id:'bug182-backup',...releaseArticleShare,type:'fix',typeLabel:'修复BUG',title:'分清攻略的本机备份和云端草稿',summary:'两份草稿有差异时分别显示标题。删除本机备份不会删除另一台设备更新过的云端草稿。',details:[]},
+  {id:'bug183-recover',...releaseArticleShare,type:'fix',typeLabel:'修复BUG',title:'原稿无法访问时可以另存',summary:'云端原稿已删除或失去编辑权限时，原账号仍能打开本机保存的内容，并另存为新草稿。',details:[]},
+  {id:'req248-source',...releaseArticleShare,type:'improve',typeLabel:'功能优化',title:'技能公式可以查来源',summary:'660 条技能可展开查看客户端版本、效果来源和具体计算过程。引用蓝帖的套装效果可直接查看对应版本的暴雪原文。',details:[]},
+  {id:'req244-share',...releaseArticleShare,type:'feature',typeLabel:'新增功能',title:'分享蓝帖和职业攻略',summary:'在公开文章的标题旁或文末点击分享，可以复制标题和链接、仅复制链接，或保存带二维码的海报。',details:[]},
+  {id:'req244-preview',...releaseArticleShare,type:'improve',typeLabel:'功能优化',title:'给链接预览提供更多信息',summary:'公开文章提供标题、摘要和魔兽管家站标。聊天软件的实际显示方式可能不同。',details:[]},
+  {id:'req244-url',...releaseArticleShare,type:'fix',typeLabel:'修复BUG',title:'分享链接直接打开正文',summary:'打开蓝帖或职业攻略链接即可阅读。攻略推荐或个人记录加载失败时，也能继续看正文。之前的攻略链接仍可用。',details:[]},
+  {id:'req244-report',...releaseArticleShare,type:'refactor',typeLabel:'模块调整',title:'分开统计分享操作和链接访问',summary:'网站管理可按蓝帖和职业攻略查看复制、海报下载请求和分享链接打开次数。',details:[]},
   {id:'req200-cost',...releaseSpellCosts,type:'feature',typeLabel:'新增功能',title:'查技能时可以看资源消耗',summary:'434 个主动技能显示施放消耗。斩杀需要多少怒气，幻灭踢需要几点真气，都能在词条里查到。',details:[]},
   {id:'req200-cost-scope',...releaseSpellCosts,type:'improve',typeLabel:'功能优化',title:'按专精查看常态消耗',summary:'幻灭踢标出踏风 17 级前后的真气差异，天赋触发、免费和返还另列。',details:[]},
   {id:'req200-cost-links',...releaseSpellCosts,type:'fix',typeLabel:'修复BUG',title:'补齐引用技能时缺少的消耗信息',summary:'从关联词条或攻略悬停查看技能时，可以核对对应的资源消耗。',details:[]},

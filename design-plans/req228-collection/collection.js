@@ -1,5 +1,7 @@
-import {roomData,effects as effectIndex} from './quick.js?v=20261220.268';
-import {mountIllusions} from './illusion-panel.js?v=20261220.268';
+import {roomData,effects as effectIndex} from './quick.js?v=20261225.7';
+import {mountIllusions} from './illusion-panel.js?v=20261225.7';
+// The library page and the standalone preview both resolve files relative to the module.
+const asset=file=>new URL(file,import.meta.url).href;
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
 function el(tag,content,cls) {
@@ -8,7 +10,7 @@ function el(tag,content,cls) {
   if(cls) node.className=cls;
   return node;
 }
-const lostConnection=location.pathname.startsWith('/collection/')?'图鉴连接中断，请稍后重试':'本机预览已断开，恢复后请重试';
+const lostConnection=['/collection/','/library/collection/'].includes(location.pathname)?'图鉴连接中断，请稍后重试':'本机预览已断开，恢复后请重试';
 const narrow=matchMedia('(max-width:899px)');
 const labels={open:'打开图鉴',scope:'切换图鉴',filter:'切换分类',search:'搜索命中',empty:'搜索无结果',
   slot_search:'试衣间搜索',slot_empty:'试衣间搜索无结果',slot_pick:'选中装备并试穿',back:'返回清单',
@@ -39,10 +41,10 @@ let reading=false,scrollYBefore=0,opening=false,lighting=true;
 const collapsedItems=new WeakSet();
 const variations=row=>row.variants.filter(v=>v.source&&(v.appearance||row.expanded&&v.tryOn));
 const defaultLook=(row,difficulty)=>variations(row).find(v=>v.difficulty===difficulty)||variations(row)[0];
-const icon=row=>'icons/'+row.icon+(row.expanded?'.png':'.webp');
+const icon=row=>asset('icons/'+row.icon+(row.expanded?'.png':'.webp'));
 const difficultyLabel=v=>v.difficulty==='基础'?'基础外观':v.difficulty+'难度';
 const poster=v=>
-  'models/'+v.key+(lighting&&!v.cloth&&v.lit?'-lit':v.plain?'-plain':'')+'.jpg';
+  asset('models/'+v.key+(lighting&&!v.cloth&&v.lit?'-lit':v.plain?'-plain':'')+'.jpg');
 const motionOK=matchMedia('(prefers-reduced-motion: no-preference)');
 let stopCard;
 // New season items reuse the same rig as the detail view. One renderer
@@ -66,8 +68,8 @@ function liveCard(row,v,box){
       const fx=(await effectIndex()).refs.raid?.[v.key];
       const mats=fx?.materials||[fx?.material];
       if(signal.aborted||!box.isConnected||(!fx?.layers&&!mats.some(m=>m?.emissive)))return;
-      const create=v.glb?(await import('./display.js?v=20261220.268')).createViewer:
-        (await import('./clothes.js?v=20261220.268')).garment;
+      const create=v.glb?(await import('./display.js?v=20261225.7')).createViewer:
+        (await import('./clothes.js?v=20261225.7')).garment;
       if(signal.aborted||!box.isConnected)return;
       box.append(host);
       scene=await create({host,itemId:v.key,metadata:row,signal,onError:stop,quick:true});
@@ -101,7 +103,7 @@ function playCard(tile){
       box.append(motion);count('motion');
     };
     motion.onerror=stop;
-    motion.src='models/'+v.key+'-motion.webp';
+    motion.src=asset('models/'+v.key+'-motion.webp');
   },180);
 }
 motionOK.addEventListener('change',()=>stopCard?.());
@@ -133,7 +135,7 @@ function thumbnail(row,v,onlyPoster=false) {
   }
   if(v?.poster) {
     image.onerror=()=>{
-      if(/-(lit|plain)\.jpg$/.test(image.src)){image.src='models/'+v.key+'.jpg';return}
+      if(/-(lit|plain)\.jpg$/.test(image.src)){image.src=asset('models/'+v.key+'.jpg');return}
       if(onlyPoster)image.remove();else showIcon();
     };
     image.src=poster(v);
@@ -316,7 +318,7 @@ function illusionCard(rows){
   card.dataset.illusion=first.id;
   const head=el('header',null);
   const img=el('img',null);
-  img.src='illusions/'+first.icon+'.webp';img.alt='';img.width=44;img.height=44;img.loading='lazy';
+  img.src=asset('illusions/'+first.icon+'.webp');img.alt='';img.width=44;img.height=44;img.loading='lazy';
   img.onerror=()=>{img.hidden=true};
   const title=el('span',null);
   title.append(el('strong',first.name),el('small',rows.length>1?rows.length+' 条来源':sourceType(first)));
@@ -368,7 +370,7 @@ async function showIllusions(q){
     loadingMagic=true;
     box.textContent='正在读取武器幻象…';
     try{
-      const res=await fetch('illusions.json');
+      const res=await fetch(asset('illusions.json'));
       if(!res.ok)throw Error();
       const info=await res.json();
       if(info.build!==data.build||!info.illusions?.length)throw Error();
@@ -675,7 +677,7 @@ async function draw(row,v,signal,retrying){
     retry.hidden=false;
     count('error');
     // An already open tab can outlive its local preview process.
-    fetch('catalog.json',{method:'HEAD',cache:'no-store',signal}).catch(()=>{
+    fetch(asset('catalog.json'),{method:'HEAD',cache:'no-store',signal}).catch(()=>{
       if(!signal.aborted)note.textContent=lostConnection;
     });
   }
@@ -694,7 +696,7 @@ async function draw(row,v,signal,retrying){
   if(v.poster||v.plain||v.lit){
     pic.onerror=()=>{
       if(signal.aborted||rendered)return;
-      if(/-(lit|plain)\.jpg$/.test(pic.src)){pic.src='models/'+v.key+'.jpg';return}
+      if(/-(lit|plain)\.jpg$/.test(pic.src)){pic.src=asset('models/'+v.key+'.jpg');return}
       fallback();
     };
     if(retrying&&!interactive)pic.onload=()=>{if(!signal.aborted&&!reported)count('retry')};
@@ -709,8 +711,8 @@ async function draw(row,v,signal,retrying){
   };
   let imported=false;
   try {
-    const createViewer=v.glb?(await import('./display.js?v=20261220.268')).createViewer:
-      (await import('./clothes.js?v=20261220.268')).garment;
+    const createViewer=v.glb?(await import('./display.js?v=20261225.7')).createViewer:
+      (await import('./clothes.js?v=20261225.7')).garment;
     imported=true;
     if(signal.aborted)return;
     const next=await createViewer({host:$('#model'),itemId:v.key,metadata:row,quick:data.quick===1,signal,onError:fail});
@@ -733,7 +735,7 @@ async function draw(row,v,signal,retrying){
       // Module load failures are cached in the document. Retain the deep link.
       retry.onclick=async()=>{
         try{
-          const r=await fetch('catalog.json',{method:'HEAD',cache:'no-store',signal});
+          const r=await fetch(asset('catalog.json'),{method:'HEAD',cache:'no-store',signal});
           if(r.ok&&!signal.aborted)location.reload();
         }catch{if(!signal.aborted)note.textContent=lostConnection}
       };
@@ -810,7 +812,7 @@ async function tryOn(code=null,gear=null,originButton=null){
   opening=true;$('#try').disabled=true;
   try{
     const [{openRoom},{attachWardrobeSearch}]=await Promise.all([
-      import('./wardrobe/room.js?v=20261220.268'),import('./wardrobe-search.js?v=20261220.268')
+      import('./wardrobe/room.js?v=20261225.7'),import('./wardrobe-search.js?v=20261220.268')
     ]);
     if(scope!=='looks'||(gear?originButton&&!originButton.isConnected:current!==selected||$('#detail').hidden))return;
     const previous=location.href;
@@ -887,7 +889,7 @@ function route(){
   }
 }
 async function main(){
-  const res=await fetch('catalog.json');
+  const res=await fetch(asset('catalog.json'));
   if(!res.ok)throw Error('缺少图鉴索引');
   data=await res.json();
   data.items=data.items.filter(row=>variations(row).length);

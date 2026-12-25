@@ -5,6 +5,7 @@
   const page = document.getElementById('page-home');
   if (!root || !page) return;
   const base = '/trading-post/';
+  const entry = '/library/trading-post/';
   const month = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit'});
   const current = () => month.format(new Date());
   const active = () => page.classList.contains('active') && !document.hidden;
@@ -20,7 +21,7 @@
   };
   const link = (target, path, text) => {
     const a = node('a', 'tp-'+target, text);
-    a.href = base+path;
+    a.href = entry+path;
     a.dataset.shopEntry = target;
     return a;
   };
@@ -29,7 +30,7 @@
   }
   function click(event) {
     const a = event.target.closest('a[data-shop-entry]');
-    if (!event.defaultPrevented && a && active() && a.origin === location.origin && a.pathname === base) {
+    if (!event.defaultPrevented && a && active() && a.origin === location.origin && a.pathname === entry) {
       track('shop_entry', {target:a.dataset.shopEntry});
     }
   }

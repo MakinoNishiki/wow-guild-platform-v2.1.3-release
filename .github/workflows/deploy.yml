@@ -28,6 +28,7 @@ jobs:
           sparse-checkout: |
             /scripts/verify-analytics-contract.cjs
             /scripts/verify-collection-public.cjs
+            /scripts/verify-library-page.cjs
             /scripts/verify-loot-public.cjs
             /scripts/verify-trading-post-public.cjs
             /lib/trading-post/monthly.cjs
@@ -35,8 +36,11 @@ jobs:
             /design-plans/req231-trading-post/data/*.json
             /server.js
             /docs/开发规范.md
+            /css/library-nav.css
+            /css/wb-home-link.css
             /js/*.js
             /js/auth-email/view.js
+            /guides/app.js
             /guides/metrics.js
             /font-manager/font-install-panel.js
             /design-plans/req219-tactics/roster-import.js

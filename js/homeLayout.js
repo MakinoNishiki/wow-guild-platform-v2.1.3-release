@@ -39,48 +39,12 @@
   });
   const hub = document.getElementById('homeReading');
   if (!hub) return;
-  const tabs = [...hub.querySelectorAll('[role="tab"]')];
-  function activate(tab, manual) {
-    for (const el of tabs) {
-      const selected = el === tab;
-      el.setAttribute('aria-selected', String(selected));
-      el.tabIndex = selected ? 0 : -1;
-      document.getElementById(el.getAttribute('aria-controls')).hidden = !selected;
-    }
-    const guides = tab.id === 'homeGuidesTab';
-    document.getElementById('homeGuideLinks').hidden = !guides;
-    document.getElementById('homeAllTerms').hidden = guides;
-    if (!manual) return;
-    try { sessionStorage.setItem('wb:home:reading',tab.id); } catch {}
-    if (guides) window.WBTrack?.event('home_guides_tab');
-    else window.WBTrack?.event('home_terms_tab');
-  }
-  try {
-    const last = sessionStorage.getItem('wb:home:reading');
-    if (last === 'homeTermsTab') activate(tabs[1], false);
-  } catch {}
-  for (const tab of tabs) {
-    tab.addEventListener('click', () => {
-      if (tab.getAttribute('aria-selected') !== 'true') activate(tab, true);
-    });
-    tab.addEventListener('keydown', e => {
-      let next;
-      if (e.key === 'Home') next = tabs[0];
-      else if (e.key === 'End') next = tabs[tabs.length-1];
-      else if (['ArrowRight','ArrowLeft'].includes(e.key)) next = tabs.find(el => el !== tab);
-      else return;
-      e.preventDefault();
-      if (next !== tab) { activate(next, true); next.focus(); }
-    });
-  }
   // The feed is a web component. A composed click reaches this one listener.
   hub.addEventListener('click', e => {
     const a = e.composedPath().find(n => n.tagName === 'A');
-    if (!a) return;
-    if (a.pathname === '/guides/') {
-      if (a.hash.startsWith('#post/')) window.WBTrack?.event('home_guides_post');
-      else if (a.hash === '#editor') window.WBTrack?.event('home_guides_write');
-      else window.WBTrack?.event('home_guides_entry');
-    } else if (a.pathname.startsWith('/library/terms/')) window.WBTrack?.event('home_terms_entry');
+    if (a?.pathname !== '/guides/') return;
+    if (a.hash.startsWith('#post/')) window.WBTrack?.event('home_guides_post');
+    else if (a.hash === '#editor') window.WBTrack?.event('home_guides_write');
+    else window.WBTrack?.event('home_guides_entry');
   });
 })();

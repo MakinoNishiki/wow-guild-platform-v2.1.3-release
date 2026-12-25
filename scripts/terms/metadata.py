@@ -265,6 +265,14 @@ for (i, source), values in sorted(deltas.items()):
     if 'cooldownMs' in facts[i] and ('flat' in values or 'percent' in values):
         cd = facts[i]['cooldownMs']
         delta = next(iter(values['flat'])) if 'flat' in values else cd * next(iter(values['percent'])) / 100
+        # Removing a cooldown is a scoped rule, never a permanent zero on
+        # the base spell. Require both a matching aura and literal evidence.
+        if (before == after == 1 and values.get('percent') == {-100}
+                and re.search(r'不再(?:具)?有冷却时间', text[source])):
+            affected = affected_specs(i, source, values)
+            if affected:
+                facts[i].setdefault('cooldownRemovedBy', []).append(
+                    {'id':source, 'specs':sorted(affected)})
         if 0 < cd + delta < cd:
             kind = '每次恢复' if after > 1 else '冷却时间'
             pieces.append(f'{kind} {seconds(cd)} → {seconds(cd + delta)}')
@@ -350,6 +358,11 @@ def learning_facts():
 
 
 learning_facts()
+assert facts[163201]['cooldownRemovedBy'] == [
+    {'id':316405, 'specs':[71]}, {'id':397708, 'specs':[73]}]
+assert facts[397708]['learnLevel'] == 10 and 'learnLevel' not in facts[316405]
+assert facts[163201]['cooldownMs'] == facts[5308]['cooldownMs'] == 6000
+assert 'cooldownRemovedBy' not in facts[5308]
 output = ROOT / 'metadata.json'
 temp = output.with_suffix('.json.tmp')
 temp.write_text(json.dumps(facts, ensure_ascii=False, separators=(',',':')), encoding='utf-8')

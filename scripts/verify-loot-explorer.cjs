@@ -1,12 +1,11 @@
-// 先运行 scripts/preview-loot-explorer.cjs。仅允许本机查询和本机图鉴。
+// 先运行 node scripts/preview-loot-explorer.cjs 55882 --collection --offline。
 'use strict';
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 const origin = 'http://127.0.0.1:' + Number(process.argv[2] || 55882);
-const gallery = 'http://127.0.0.1:55878';
 const fs = require('node:fs');
 const path = require('node:path');
-const out = path.join(process.env.LOCALAPPDATA || require('node:os').tmpdir(), 'WoWButler/preview/loot-refresh/checks/C');
+const out = path.join(process.env.LOCALAPPDATA || require('node:os').tmpdir(), 'WoWButler/preview/loot-refresh/checks/req250');
 const widths = [1440, 1366, 1092, 960, 809, 390, 320];
 
 async function verifyArt() {
@@ -35,7 +34,7 @@ async function verifyArt() {
   try {
     fs.mkdirSync(out,{recursive:true});
     const ctx = await browser.newContext({viewport:{width:1366,height:864}});
-    await ctx.route('**/*',route => [origin,gallery].includes(new URL(route.request().url()).origin)
+    await ctx.route('**/*',route => new URL(route.request().url()).origin===origin
       ? route.continue() : route.abort());
     const p = await ctx.newPage();
     const errors = [];
@@ -49,10 +48,22 @@ async function verifyArt() {
     const results = q('#dpx-rows .loot');
     const difficulty = value => q('#dpx-rewards [data-choice=difficulty]').selectOption(value);
     const screen = file => p.screenshot({path:path.join(out,file+'.png'),animations:'disabled'});
-    async function go(url) {
+    const nav = key => q('.wb-library-nav [data-library-link="'+key+'"]');
+    async function assertSection(key) {
+      await (key==='sets'?q('#dpx-sets .dp-tier'):results).first().waitFor();
+      assert.equal(new URL(p.url()).pathname,'/library/'+key+'/');
+      assert.equal(new URL(p.url()).hash,'');
+      assert.equal(await nav(key).getAttribute('aria-current'),'page');
+      assert.equal(await q('#dpx-sources').isVisible(),key==='loot');
+    }
+    async function switchSection(key) {
+      await nav(key).click();
+      await p.waitForURL(origin+'/library/'+key+'/');
+      await assertSection(key);
+    }
+    async function go(url,key='loot') {
       await p.goto(origin + url);
-      await results.first().waitFor();
-      assert.equal(new URL(p.url()).hash,'#/lootdrop');
+      await assertSection(key);
     }
     const fits = async label => {
       const issues = await p.evaluate(() => {
@@ -130,7 +141,7 @@ async function verifyArt() {
     await q('#dpx-more').click();
     await search.fill('271454');
     assert.equal(await details.locator('.unlock').filter({hasText:'271454'}).count(),1);
-    await tab('sets').click();
+    await switchSection('sets');
     assert.equal(await q('.dp-tiers .dp-tier').count(),40);
     await q('#dpTierClass').selectOption({label:'战士'});
     await q('#dpTierSpec').selectOption({label:'武器'});
@@ -139,8 +150,11 @@ async function verifyArt() {
     assert.equal(await q('.dp-tier-piece').count(),5);
     await q('#dpTierClass').selectOption({label:'圣骑士'});
     assert.equal(await q('.dp-tiers .dp-tier').count(),3);
-    await tab('raid').click();
-    assert.equal(await search.inputValue(),'271454');
+    await switchSection('loot');
+    assert.equal(await search.inputValue(),'');
+    assert.equal(await results.count(),123);
+    await go('/data.html?view=sets','sets');
+    await go('/?view=sets#/lootdrop','sets');
     console.log('PASS 团本四档、双孔、异名、新副手、按档筛特效、职业专精、套装部件和筛选');
     await go('/data.html?item=273793');
     assert.deepEqual(await details.locator('.gain b').allTextContents(),['47','37']);
@@ -163,11 +177,11 @@ async function verifyArt() {
     await go('/?item=281056&difficulty=heroic#/team/lootdrop');
     const appearance = q('#dpx-appearance');
     await appearance.waitFor();
-    assert.equal(await appearance.getAttribute('href'),'/collection/#/item/281056/311706');
+    assert.equal(await appearance.getAttribute('href'),'/library/collection/#/item/281056/311706');
     const next = p.waitForEvent('popup');
     await appearance.click();
     const pop = await next;
-    await pop.waitForURL(gallery+'/#/item/281056/311706');
+    await pop.waitForURL(origin+'/library/collection/#/item/281056/311706');
     await pop.getByText('圣洁骑士的凰刃',{exact:true}).first().waitFor();
     await pop.close();
     assert.equal(await q('#dpx-rewards [data-choice=difficulty]').inputValue(),'heroic');
@@ -177,17 +191,23 @@ async function verifyArt() {
       const matched = await p.evaluate(async () => {
         const catalog = await fetch('/collection/catalog.json').then(r=>r.json());
         const level = document.querySelector('#dpx-rewards select').selectedOptions[0].textContent.replace('难度','');
-        let n = 0;
-        for(const x of catalog.items) {
-          document.querySelector('#dpx-rows [data-id="'+x.id+'"]').click();
+        const matched = [];
+        for(const x of catalog.items.filter(x=>x.season==='S2')) {
+          const row = document.querySelector('#dpx-rows [data-id="'+x.id+'"]');
+          const variant = x.variants.find(v=>v.difficulty===level && (v.glb || v.tryOn) && v.source);
+          if (!row || !variant) continue;
+          row.click();
           const a = document.querySelector('#dpx-appearance');
-          if(!a.hidden && a.hash==='#/item/'+x.id+'/'+x.variants.find(v=>v.difficulty===level).source) n++;
+          if (a.hidden || a.getAttribute('href')!=='/library/collection/#/item/'+x.id+'/'+variant.source)
+            throw Error('图鉴跳转不匹配 '+x.id+' '+level);
+          matched.push(x.raid);
         }
-        return n;
+        return matched;
       });
-      assert.equal(matched,6);
+      assert.equal(matched.length,75);
+      assert.deepEqual(new Set(matched),new Set(['基希克斯破封','烈毒之渊','潮缚石窟']));
     }
-    console.log('PASS 旧地址、宝库、S1、英雄凰刃图鉴新页和 24 款跳转');
+    console.log('PASS 旧地址、宝库、S1、英雄凰刃图鉴新页和 3 个团本 300 款跳转');
 
     await go('/#/lootdrop');
     await q('#dpx-instances button').first().hover();
@@ -212,8 +232,9 @@ async function verifyArt() {
       await p.setViewportSize({width,height:864});
       await go('/?width='+width+'#/lootdrop');
       await fits(width+' raid');
-      await tab('sets').click();
+      await switchSection('sets');
       await fits(width+' sets');
+      await switchSection('loot');
       await tab('dungeon').click();
       await q('#dpx-rewards [data-choice=level]').selectOption('10');
       await q('#dpx-rewards [data-choice=reward]').selectOption('vault');
@@ -248,7 +269,10 @@ async function verifyArt() {
     assert.ok(previousY>0);
     await p.evaluate(()=>window.iaSwitchTab('home'));
     await q('#page-home.active').waitFor();
-    await q('#homeModules [data-home-module="drops"]').click();
+    // 后退恢复大秘境深链与浏览位置。主动点击首页卡片则使用卡片指定的团队入口。
+    await p.goBack();
+    await assertSection('loot');
+    assert.equal(new URL(p.url()).searchParams.get('view'),'dungeon');
     await p.waitForFunction(y=>Math.abs(scrollY-y)<2,previousY);
     assert.equal(await q('#dpx-slot').inputValue(),'饰品');
     assert.equal(await q('#dpx-rewards [data-choice=level]').inputValue(),'8');
@@ -270,6 +294,14 @@ async function verifyArt() {
     await p.waitForFunction(()=>window.__dpLootDirty===false);
     assert.equal(await pick.getAttribute('data-id'),selectedId);
     assert.equal(await q('#dpx-rewards [data-choice=reward]').inputValue(),'vault');
+    await p.evaluate(()=>window.iaSwitchTab('home'));
+    await q('#page-home.active').waitFor();
+    const homeCard = q('#homeModules [data-home-module="drops"]');
+    assert.equal(await homeCard.getAttribute('href'),'/library/loot/');
+    await homeCard.click();
+    await assertSection('loot');
+    assert.equal(p.url(),origin+'/library/loot/');
+    assert.equal(await tab('raid').getAttribute('aria-pressed'),'true');
     let release;
     const pending = new Promise(resolve => { release = resolve; });
     await p.route(rpc, async route => {
@@ -301,11 +333,11 @@ async function verifyArt() {
     await fits('long name');
     assert.equal(await q('#dpx-info img[src=x]').count(),0);
     await p.unroute(rpc);
-    await p.goto(origin+'/?lootView=classic#/lootdrop');
-    await q('#dpMain .dp-item-name').first().waitFor();
-    assert.equal(await q('.dp-explorer').count(),0);
+    await go('/?lootView=classic#/lootdrop');
+    assert.equal(await q('#dpMain .dp-item-name').count(),0);
+    assert.equal(await q('.dp-explorer').count(),1);
     assert.deepEqual(errors,[]);
-    console.log('PASS 切页位置、刷新与失败重试、长文本、图片与图鉴失效、旧版回退；证据 '+out);
+    console.log('PASS 切页位置、刷新与失败重试、长文本、图片与图鉴失效、旧版链接直达新版；证据 '+out);
   } finally {
     await browser.close();
   }

@@ -13,15 +13,18 @@ module.exports = async (browser, port) => {
     if (url.pathname === '/api/track') errors.push('隔离测试不能发送统计请求');
     if (url.origin !== origin) return route.abort();
     // 图鉴作为独立页面，即使其载入失败也应算一次有效出站点击。
-    if (url.pathname === '/collection/') return route.fulfill({status:503,contentType:'text/html',body:'offline'});
+    if (url.pathname === '/library/collection/') return route.fulfill({status:503,contentType:'text/html',body:'offline'});
     if (req.method() === 'GET' || (req.method() === 'POST' && url.pathname === '/fixture/rest/v1/rpc/get_public_loot_detail')) return route.continue();
     return route.abort();
   });
+  const captured = [];
+  await page.exposeFunction('__recordLootEvent',row=>{captured.push(row);});
   await page.addInitScript(() => {
     window.__lootEvents = [];
     window.__wbTrackTestSink = row => {
       if (window.blockTracking) throw Error('tracking offline');
       window.__lootEvents.push(row);
+      window.__recordLootEvent(row);
     };
     Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{
       if (window.blockCopy) throw Error('copy denied');
@@ -37,8 +40,19 @@ module.exports = async (browser, port) => {
     };
     const items = page.locator('#dpx-rows [data-uid]');
     const tab = key => page.locator('#dpx-sources [data-source="'+key+'"]');
+    const switchSection = async key => {
+      const nav = page.locator('.wb-library-nav [data-library-link="'+key+'"]');
+      const href = '/library/'+key+'/';
+      assert.equal(await nav.getAttribute('href'),href);
+      await nav.click();
+      await page.waitForURL(origin+href);
+      await (key==='sets'?page.locator('#dpx-sets .dp-tier'):items).first().waitFor();
+      assert.equal(await nav.getAttribute('aria-current'),'page');
+      expected.splice(0,expected.length,'page_view');
+    };
     const choose = (key,value) => page.selectOption('#dpx-rewards [data-choice="'+key+'"]',value);
     await items.first().waitFor();
+    assert.equal(page.url(),origin+'/library/loot/');
     await check();
     await tab('raid').click();
     await check();
@@ -111,7 +125,7 @@ module.exports = async (browser, port) => {
     await appearance.waitFor();
     await check('search');
     assert.equal(await appearance.getAttribute('target'),'_blank');
-    const path = '/collection/#/item/281056/311706';
+    const path = '/library/collection/#/item/281056/311706';
     assert.equal(await appearance.getAttribute('href'),path);
     const [popup] = await Promise.all([page.waitForEvent('popup'),appearance.click()]);
     assert.equal(popup.url(),origin+path);
@@ -135,19 +149,25 @@ module.exports = async (browser, port) => {
     await choose('reward','vault');
     await choose('reward','vault');
     await check('level','reward');
-    await tab('sets').click();
-    await tab('sets').click();
+    await switchSection('sets');
     await check('sets');
     const season = await page.locator('#dpx-season option').filter({hasText:'S1'}).getAttribute('value');
     await page.selectOption('#dpx-season',season);
     await page.selectOption('#dpx-season',season);
     await check('season');
+    await switchSection('loot');
+    await check();
+    assert.equal(await items.count(),123);
     await page.evaluate(()=>{ window.blockTracking=true; });
-    await tab('raid').click();
+    await tab('dungeon').click();
+    assert.equal(new URL(page.url()).searchParams.get('view'),'dungeon');
     assert.ok(await items.count()>0,'上报失败不能阻塞查看掉落');
     await check();
     assert.deepEqual(errors,[]);
-    return page.evaluate(()=>window.__lootEvents);
+    assert.deepEqual(captured.filter(x=>x.event.startsWith('library_')).map(x=>[x.event,x.page]),
+      [['library_sets','index:lootdrop'],['library_drops','index:lootdrop']]);
+    assert.equal(captured.filter(x=>x.event==='page_view').length,3);
+    return captured.filter(x=>!x.event.startsWith('library_'));
   } finally {
     await page.close();
   }

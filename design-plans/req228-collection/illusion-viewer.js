@@ -454,7 +454,7 @@ export async function createIllusionViewer({host,data,signal,onError}) {
     // Keep the current sword live when a new bundle is offline. Prefetch and
     // user selection share a request, and only the last selection may commit.
     async function loadExtra(row){
-      const response=await fetch('illusions/fx-'+row.id+'.json',{signal});
+      const response=await fetch(new URL('illusions/fx-'+row.id+'.json',import.meta.url),{signal});
       if(!response.ok)throw Error('找不到幻象资源');
       const fx=await response.json();
       if(fx.build!==data.build||fx.id!==row.id||fx.name!==row.name||fx.visualId!==row.visualId||

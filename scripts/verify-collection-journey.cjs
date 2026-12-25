@@ -167,15 +167,20 @@ async function main() {
     const enabled=modules.includes('collection');
     const entry=page.locator(enabled?'#homeModules a[data-home-module="collection"]':'#iaLibraryLink');
     await entry.waitFor();
-    assert.equal(await entry.getAttribute('href'), '/collection/');
+    assert.equal(await entry.getAttribute('href'), '/library/collection/');
     await entry.click();
-    await page.waitForURL(url=>url.origin===base.origin && url.pathname==='/collection/');
+    await page.waitForURL(url=>url.origin===base.origin && url.pathname==='/library/collection/');
+    await page.waitForSelector('[data-library-link="collection"][aria-current="page"]');
     await equipment(page);
     await seasonalEquipment(page);
     await illusions(page);
     await page.click('#collection-home');
     await page.waitForURL(home);
     await entry.waitFor();
+    const shared='?from=share#/item/281056/311706';
+    await page.goto(base.origin+'/collection/'+shared,{waitUntil:'domcontentloaded'});
+    await page.waitForSelector('#library');
+    assert.equal(page.url(),base.origin+'/library/collection/'+shared);
     assert.deepEqual(errors, []);
     console.log('PASS',enabled?'首页功能卡':'顶栏资料库','进入图鉴并返回首页',base.origin);
   } finally {

@@ -83,6 +83,25 @@
     return;
   }
   const $ = selector => document.querySelector(selector);
+  const shareTrack=action=>window.WBTrack?.event('article_share_'+action,{});
+  if(new URLSearchParams(location.search).get('from')==='share')window.WBTrack?.event('article_share_receive',{});
+  for(const trigger of document.querySelectorAll('[data-article-share]')){
+    trigger.addEventListener('click',()=>{
+      const field=name=>$('meta[property="'+name+'"]')?.content||'';
+      const url=field('og:url')+'?from=share';
+      if(!window.WBArticleShare){
+        shareTrack('error');
+        window.prompt('分享面板加载失败，请手动复制链接',url);
+        return;
+      }
+      trigger.focus({preventScroll:true});
+      window.WBArticleShare.open({
+        kind:'blue',title:field('og:title'),description:field('og:description'),
+        label:field('article:section'),date:$('.bn-byline time')?.textContent||'',
+        url,image:field('og:image'),art:'/guides/art/251.webp',author:'魔兽管家',track:shareTrack
+      });
+    });
+  }
   const input = $('#bnComment'), send = $('#bnSend'), heart = $('#bnLike'), status = $('#bnStatus'), hint = $('#bnDraft');
   const more = $('#bnMore'), replies = $('#bnReplies');
   try{localStorage.setItem(readPrefix+slug,'1');}catch{}

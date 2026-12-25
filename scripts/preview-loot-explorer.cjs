@@ -1,4 +1,4 @@
-// Isolated C-batch preview. Read the audited public feed at startup only.
+// Isolated C-batch preview. Use --offline for local audited files only.
 // Never forward browser requests, cookies, user data or telemetry to an upstream.
 'use strict';
 const assert = require('node:assert/strict');
@@ -9,6 +9,7 @@ const { readIconPack } = require('../lib/itemIcons.cjs');
 const { check, index, live } = require('./check-loot-release.cjs');
 const { packageArt, standardPaths } = require('./package-loot-art.cjs');
 const { readCurrencyPack } = require('./package-loot-currency.cjs');
+const { libraryRoute } = require('../lib/library-routes.cjs');
 const project = path.resolve(__dirname, '..');
 const publicAssets = {
   '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8',
@@ -50,6 +51,52 @@ async function publicSnapshot() {
   return snapshot;
 }
 
+// Reconstruct the read-only dictionary fixture from the approved local export.
+// The synthetic season / set IDs never leave loopback. No live fallback.
+function offlineSnapshot() {
+  const preview = path.join(process.env.LOCALAPPDATA,'WoWButler','preview');
+  const load = name => JSON.parse(fs.readFileSync(path.join(preview,name+'.json'),'utf8'));
+  const ref = JSON.parse(fs.readFileSync(index,'utf8'));
+  const rows = load('loot-refresh/reviewed-B');
+  assert.deepEqual(check(rows,ref).issues,[]);
+  const cat = load('loot-refresh/catalog');
+  const ids = [...new Set(rows.map(x=>x.season_id))].sort((a,b)=>Number(a===ref.scope.current)-Number(b===ref.scope.current));
+  assert.equal(ids.length,2);
+  const seasons = ids.map((id,i)=>({id,name:'S'+(i+1),is_current:id===ref.scope.current,start_date:String(i+1)}));
+  const source = load('req248-formulas/classes');
+  const classes = source.classes.map(c=>{
+    const name_zh = ({'潜行者':'盗贼','萨满祭司':'萨满'})[c.name] || c.name;
+    return {id:String(c.id),name_zh,class_key:cat.classes.findIndex(x=>x.name===name_zh)};
+  });
+  const specs = source.specs.map(s=>{
+    const cls = classes.find(c=>c.id===String(s.classId));
+    const spec = cat.classes[cls.class_key].specs.find(x=>x.name===s.name);
+    return {id:String(s.id),name_zh:s.name,class_id:cls.id,role:({'坦克':'TANK','治疗':'HEALER','输出':'DAMAGE'})[s.role],spec_key:spec?.id ?? s.id};
+  });
+  const dictionary = {};
+  require('node:vm').runInNewContext(fs.readFileSync(path.join(project,'js/lootTaxonomy.js'),'utf8'),{window:dictionary});
+  const tiers = [], pieces = [];
+  for (const set of load('loot-history/sets').filter(s=>/^mid[12]$/.test(s.season))) {
+    const season_id = ids[Number(set.season.at(-1))-1], class_id = String(set.classId);
+    const armor_type = dictionary.LootTaxonomy.CLASS_ARMOR[classes.find(c=>c.id===class_id).name_zh];
+    for (const spec of specs.filter(x=>x.class_id===class_id)) {
+      tiers.push({id:set.season+'-'+spec.id,season_id,class_id,spec_id:spec.id,set_name:set.name});
+    }
+    for (const item of set.pieces) pieces.push({season_id,slot:item.slot,item_name:item.name,official_item_id:item.id,armor_type});
+  }
+  const locations = new Map(), bosses = new Map();
+  for (const row of rows) {
+    const item = cat.rows.find(x=>x.id===row.official_item_id && x.instance===row.instance_name && x.source===row.source);
+    locations.set(row.instance_id,{id:row.instance_id,name:row.instance_name,season_id:row.season_id,sort_order:item?.instanceOrder||0,source:row.source});
+    if (row.boss_id) bosses.set(row.boss_id,{id:row.boss_id,name:row.boss_name,raid_id:row.instance_id,boss_order:item?.bossOrder||0});
+  }
+  return new Map(Object.entries({
+    game_seasons:seasons,game_raids:[...locations.values()].filter(x=>x.source==='raid'),
+    game_dungeons:[...locations.values()].filter(x=>x.source==='dungeon'),game_bosses:[...bosses.values()],
+    tier_sets:tiers,tier_set_pieces:pieces,game_classes:classes,game_specs:specs,[rpc]:rows
+  }));
+}
+
 function staticPath(url) {
   if (url === '/') url = '/index.html';
   if (!/^\/(?:index\.html|data\.html|(?:js|css|assets)\/[\w\u4e00-\u9fff./-]+)$/.test(url) ||
@@ -71,7 +118,7 @@ async function run(port) {
   const pack = readIconPack(path.join(process.env.LOCALAPPDATA,'WoWButler','releases','loot-icons','12.1.7.71535-f57853ef4e18'),
     'f57853ef4e1828ba2eac63419f7417d784c5263fa7b1e89a22fd5da1297adac4');
   assert.equal(pack.images.size,509);
-  const snapshot = await publicSnapshot();
+  const snapshot = process.argv.includes('--offline') ? offlineSnapshot() : await publicSnapshot();
   assert(snapshot.get(rpc).every(row => pack.images.has(String(row.icon_id))));
   const current = snapshot.get('game_seasons').find(x=>x.is_current).id;
   const raids = snapshot.get(rpc).filter(r=>r.source==='raid' && r.season_id===current);
@@ -85,7 +132,7 @@ async function run(port) {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'; object-src 'none'");
     if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== origin)) return res.writeHead(403).end();
     let url;
     try { url = decodeURIComponent(req.url.split('?')[0]); }
@@ -98,6 +145,9 @@ async function run(port) {
     const prefix = '/fixture/rest/v1/';
     if (req.method === 'POST' && url === prefix+rpc) return json(snapshot.get(rpc));
     if (!['GET','HEAD'].includes(req.method)) return res.writeHead(405).end();
+    url = libraryRoute(req,res,url);
+    if (!url) return;
+    if (url==='/library/loot/' || url==='/library/sets/') url='/';
     if (galleryRelease && url.startsWith('/collection/')) return galleryRelease(req,res,url);
     if (d1 && url.startsWith('/loot-appearance/')) {
       if (/\.(?:js|css|html)$/.test(url)) return client(req,res,url);
@@ -145,7 +195,7 @@ async function run(port) {
     } catch { res.writeHead(404).end(); }
   });
   server.listen(port, '127.0.0.1', () => {
-    console.log('Read-only preview:',origin+(d1?'/?item=268245#/lootdrop':'/?item=268265#/lootdrop'), 'rows:',snapshot.get(rpc).length,
+    console.log('Read-only preview:',origin+'/library/loot/?item='+(d1?'268245':'268265'), 'rows:',snapshot.get(rpc).length,
       'icons:',pack.images.size,'art:',images.size,'currencies:',currencies.size);
   });
 }

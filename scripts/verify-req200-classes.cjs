@@ -88,12 +88,24 @@ async function browser(){
     const open=async path=>p.goto(t.origin+'/library/terms/'+path);
     const ready=async()=>p.waitForSelector('.wt-book #wt-results:not([aria-busy])',{state:'attached'});
     const click=async s=>{await p.click(s);await ready();};
+    const first=String(classes.classes[0].id);
+    const defaults=async()=>{
+      await p.waitForSelector('.wt-card');
+      const active=p.locator('.wt-jobs [aria-pressed=true]');
+      assert.equal(await active.getAttribute('data-class-id'),first);
+      assert.match(await p.getAttribute('#wt-query','placeholder'),/跨职业/);
+      assert.deepEqual(await p.locator('.wt-card').evaluateAll(cards=>cards.map(a=>a.pathname)),
+        search('',{browse:'1',classId:first}).items.map(r=>r.href));
+    };
     for(const width of [1366,390]){
       await p.setViewportSize({width,height:845});
       await open('');await ready();
       assert.equal(await p.locator('[data-class-id]').count(),13);
-      assert.equal(await p.locator('.wt-card').count(),0);
+      await defaults();
+      assert.equal(await p.evaluate(()=>events.filter(e=>e[0]==='terms_class').length),0);
       await click('[data-class-id="1"]');
+      assert.match(await p.getAttribute('#wt-query','placeholder'),/战士/);
+      assert.equal(await p.evaluate(()=>events.filter(e=>e[0]==='terms_class').length),1);
       await click('[data-spec-id="71"]');
       assert.equal(await p.locator('[data-hero-id]').count(),0);
       await click('[data-kind="hero"]');
@@ -112,9 +124,22 @@ async function browser(){
       await click('[data-kind=""]');await click('.wt-pager button:last-child');
       assert.match(await p.innerText('.wt-pager'),/2 \//);
       await click('#wt-reset');
-      assert.equal(await p.locator('.wt-card').count(),0);
+      await defaults();
       await p.fill('#wt-query','49184');await p.waitForSelector('.wt-ptr');
       assert.equal(await p.locator('.wt-card').count(),2);
+      assert.equal(await p.locator('.wt-jobs [aria-pressed=true]').count(),0);
+      await p.click('.wt-card[href$="/49184/"]');
+      await p.goBack();await ready();
+      await p.waitForSelector('.wt-ptr');
+      assert.equal(await p.inputValue('#wt-query'),'49184');
+      await p.fill('#wt-query','');
+      await p.waitForSelector('.wt-ptr',{state:'detached'});await defaults();
+      await open('?classId=6&specId=251');await ready();
+      assert.equal(await p.getAttribute('[data-spec-id="251"]','aria-pressed'),'true');
+      assert.match(await p.getAttribute('#wt-query','placeholder'),/死亡骑士/);
+      await p.fill('#wt-query','9999999999');
+      await p.click('#wt-results button');await ready();await defaults();
+      await open('?classId=999&specId=71&kind=hero');await ready();await defaults();
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await open('spell/1230153/');
       await p.click('aside a[href*="set_effect/"]');
@@ -123,7 +148,7 @@ async function browser(){
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS 1366px & 390px filters, hero, back, reset, pagination, same-ID search and live/PTR roundtrip');
+    console.log('PASS 1366px & 390px default class, deep links, tracking, filters, hero, back, reset, pagination, same-ID search and live/PTR roundtrip');
   }finally{await b?.close();await t.close();}
 }
 audit();

@@ -36,6 +36,11 @@ test('D1 页面只嵌入本站，代码使用自己的相对路径和正确的�
     assert.match(response.headers.get('content-type'), path.endsWith('.js') ? /javascript/ : /text\/css/);
     const body = await response.text();
     assert.ok(body.length, path);
+    if (path === 'appearance.viewer.js') {
+      for (const dep of ['wardrobe/viewer.js', 'clothes.js', 'display.js']) {
+        assert.ok(body.includes("import('./" + dep + "?v="), dep + ' must invalidate stale gallery imports');
+      }
+    }
     if (path === 'appearance.viewer.js') assert.doesNotMatch(body, /复制本机链接/);
     const head = await get(path, 'HEAD');
     assert.equal(head.status, 200, path);

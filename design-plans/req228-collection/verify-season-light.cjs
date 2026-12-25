@@ -41,7 +41,7 @@ async function sweep(page){
   await page.goto(base+'quick.js');
   const rows=await page.evaluate(async()=>{
     const [{garment},{createViewer},{effects},catalog]=await Promise.all([
-      import('./clothes.js'),import('./display.js'),import('./quick.js?v=20261220.268'),
+      import('./clothes.js'),import('./display.js'),import('./quick.js?v=20261225.7'),
       fetch('catalog.json').then(r=>r.json())
     ]);
     const {refs}=await effects(),results=[];

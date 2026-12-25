@@ -43,15 +43,25 @@ async function exercise(){
       await page.locator('#wbgRows').getByText('职业攻略入口统计').waitFor();
       await page.locator('#wbgReport .p-head button').click();
     };
+    // Previously selected terms must never hide the guide section after a reload.
+    await page.addInitScript(()=>sessionStorage.setItem('wb:home:reading','homeTermsTab'));
+    const home=page.getByRole('region',{name:'职业攻略',exact:true});
+    const catalog=base+'/api/guides/catalog?offset=0';
+    await page.route(catalog,route=>route.fulfill({json:{rows:[]}}),{times:1});
     await page.goto(base+'/#/home');
     await page.evaluate(()=>window.WBGuidePreview.clearEvents());
-    await page.locator('#homeTermsTab').click();
-    await page.locator('#homeGuidesTab').click();
-    await page.locator('[data-guide-entry=all]').first().click();
+    await home.getByRole('heading',{name:'职业攻略'}).waitFor();
+    assert.equal(await home.locator('[role="tab"],[role="tabpanel"],a[href^="/library/terms/"]').count(),0);
+    await home.getByText(/还没有公开攻略/).waitFor();
+    await home.locator('[data-guide-entry=write]').waitFor();
+    await home.locator('#homeGuideLinks [data-guide-entry=all]').click();
     await page.waitForURL(/\/guides\/#guides$/);
     await page.waitForSelector('#query');
+    await page.route(catalog,route=>route.fulfill({status:503}),{times:1});
     await page.goto(base+'/#/home');
-    await page.locator('[data-guide-entry=write]').first().click();
+    await home.getByText(/暂时无法读取最新攻略/).waitFor();
+    await home.locator('#homeGuideLinks [data-guide-entry=all]').waitFor();
+    await home.locator('[data-guide-entry=write]').click();
     await page.waitForURL(/\/guides\/#editor$/);
     await page.waitForSelector('main [contenteditable=true]');
     await page.goto(base+'/#/home');
@@ -87,7 +97,8 @@ async function exercise(){
     await stats();
     const seen=await events();
     const names=new Set(seen.map(e=>e.event));
-    for(const event of ['home_terms_tab','home_guides_tab','home_guides_post','home_guides_write','home_guides_entry','terms_guide']){
+    for(const event of ['home_terms_tab','home_guides_tab','home_terms_entry'])assert.ok(!names.has(event),event);
+    for(const event of ['home_guides_post','home_guides_write','home_guides_entry','terms_guide']){
       const matches=seen.filter(row=>row.event===event);
       assert.equal(matches.length,1,event);
       assert.equal(matches[0].page,event==='terms_guide'?'index:terms':'index:home');

@@ -10,7 +10,8 @@ const {values} = parseArgs({ options:{
   port:{type:'string'}, 'media-only':{type:'boolean'}, offline:{type:'boolean'}, expanded:{type:'boolean'}
 }});
 if (values.port !== undefined) assert(/^\d{1,5}$/.test(values.port) && +values.port>0 && +values.port<=65535);
-const base = (values.port ? 'http://127.0.0.1:'+values.port : 'https://wow.ddctl.com')+'/trading-post/';
+const origin = values.port ? 'http://127.0.0.1:'+values.port : 'https://wow.ddctl.com';
+const base = origin+'/trading-post/';
 const keys = ['2026-12','2026-09','2026-02','2025-12','archive-2024','archive-2025','archive-2026'];
 const sha = data => createHash('sha256').update(data).digest('hex');
 const expected = new Map();
@@ -128,12 +129,23 @@ async function monthly() {
   }
   console.log('自动月单读取通过，新增',editions.length,'期');
 }
+async function checkEntry(){
+  const {page,redirect}=require('./verify-library-page.cjs')(origin);
+  await redirect('/trading-post/?from=share','/library/trading-post/?from=share');
+  const html=await page('trading-post',{
+    '/trading-post/shop.css':/\.mast\b/,
+    '/trading-post/shop.js':/\/library\/trading-post\//
+  });
+  assert.match(html,/data-library-current="trading-post"/);
+  assert.match(html,/<a\b[^>]*\bhref="\/#\/home"[^>]*>首页<\/a>/);
+}
 async function check(){
   if(!values['media-only']) validateCatalog();
   if(values.offline) return;
   console.log('GET',base);
   const tests=[media()];
   if(!values['media-only']) {
+    tests.push(checkEntry());
     if(values.expanded)tests.push(monthly());
     for (const [key,digest] of expected) tests.push((async()=>{
       const bytes=await read('data/'+key+'.json');

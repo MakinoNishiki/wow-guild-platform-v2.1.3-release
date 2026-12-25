@@ -142,6 +142,17 @@
       }
       tip.append(description);
       if(entry.partial)tip.append(node('small','部分数值尚未核实'));
+      if(entry.origin)tip.append(node('small','来源 · '+entry.origin,'wt-tip-origin'));
+      if(entry.ref?.type==='set_effect'&&entry.ref.branch==='ptr'&&typeof entry.original==='string'){
+        const match=/^https:\/\/us\.forums\.blizzard\.com\/en\/wow\/t\/[a-z0-9-]+\/(\d+)\/(\d+)$/.exec(entry.original);
+        if(match&&entry.ref.revision==='us-'+match[1]+'-'+match[2]){
+          const citation=node('small','来源 · 美服 PTR 蓝帖　','wt-tip-origin');
+          const link=node('a','暴雪原文 ↗');
+          link.href=entry.original;link.target='_blank';link.rel='noopener noreferrer';
+          link.onclick=()=>track('source');
+          citation.append(link);tip.append(citation);
+        }
+      }
       if(change){
         const delta=node('section',null,'wt-notice');
         delta.append(node('small',change.date+' · 后续调整'),node('strong',change.delta),node('p',change.note));
@@ -205,7 +216,7 @@
     on(anchor,'keydown',e=>{
       if(inline&&e.key==='Enter')return;
       if(['Enter',' '].includes(e.key)||(tip&&e.key==='Tab'&&!e.shiftKey)){
-        e.preventDefault();open();tip.querySelector('a').focus();
+        e.preventDefault();open();tip.querySelector('.wt-links a').focus();
       }
     });
     return ()=>{
@@ -245,6 +256,11 @@
   if(document.querySelector('[data-wt-detail]'))track('detail');
   if(document.querySelector('[data-wt-change]'))track('change');
   document.querySelectorAll('[data-wt-source]').forEach(a=>a.addEventListener('click',()=>track('source')));
+  // Count the user's open action even if native toggle events coalesce.
+  // Initial open sections and closing a disclosure do not count.
+  document.querySelectorAll('.wt-origin summary').forEach(el=>el.addEventListener('click',event=>{
+    if(!event.defaultPrevented&&!el.parentElement.open)track('source');
+  }));
   const peeks=document.querySelector('template[data-wt-peeks]');
   if(peeks){
     const cards=JSON.parse(peeks.content.textContent);
@@ -322,9 +338,17 @@
     let cls=init('classId'),spec=init('specId'),hero=init('heroId'),mode=init('mode'),kind=init('kind');
     let offset=Number(saved?.offset)||0, pending,timer;
     input.value=saved?.value||'';
-    if(![...root.querySelectorAll('[data-class-id]')].some(b=>b.dataset.classId===cls))cls='';
+    const jobs=[...root.querySelectorAll('.wt-jobs [data-class-id]')];
+    const first=jobs[0]?.dataset.classId||'';
+    // The first class fills the unfiltered directory. Only an explicit choice
+    // narrows a subsequent search, including when going Back to this page.
+    let automatic=saved?.automatic===true||!jobs.some(b=>b.dataset.classId===cls);
+    if(automatic){
+      cls=input.value.trim()?'':first;
+      spec=hero=kind=mode='';
+      if(!saved?.automatic)offset=0;
+    }
     if(!['active','passive'].includes(mode))mode='';
-    if(!cls)kind=mode='';
     if(kind!=='apex'&&![...kinds.children].some(o=>o.dataset.kind===kind))kind='';
     function pick(group,rows,value,prop,label){
       const list=get(group);
@@ -349,7 +373,7 @@
       if(!heroes.some(h=>String(h.id)===hero))hero='';
       if(hero){kind='hero';}
       const active=root.querySelector('.wt-jobs [data-class-id="'+cls+'"]');
-      input.placeholder=active?'在'+active.textContent+'中搜索名称或法术 ID':'跨职业搜索中文、英文或法术 ID';
+      input.placeholder=!automatic&&active?'在'+active.textContent+'中搜索名称或法术 ID':'跨职业搜索中文、英文或法术 ID';
       kinds.hidden=!cls;
       get('subtree').hidden=!cls||!['specTalent','apex'].includes(kind);
       root.querySelector('.wt-controls').hidden=!cls;
@@ -388,7 +412,7 @@
       pager.append(btn);
     }
     function remember(){
-      history.replaceState({...history.state,wbTerms:{classId:cls,specId:spec,heroId:hero,mode,kind,offset,value:input.value,y:scrollY}},'');
+      history.replaceState({...history.state,wbTerms:{classId:cls,specId:spec,heroId:hero,mode,kind,offset,automatic,value:input.value,y:scrollY}},'');
     }
     async function load(reason){
       const value=input.value.trim();
@@ -396,7 +420,7 @@
       if(reason!=='open')remember();
       if(!cls&&!value){
         box.replaceChildren();pager.replaceChildren();box.removeAttribute('aria-busy');
-        count.textContent='选择职业浏览，或直接搜索技能';
+        count.textContent='暂无可浏览的职业，可以直接搜索技能';
         return;
       }
       const req=pending=new AbortController();
@@ -435,7 +459,8 @@
       load('filter');
     }
     function reset(){
-      cls=spec=hero=kind=mode=input.value='';
+      automatic=true;cls=first;
+      spec=hero=kind=mode=input.value='';
       history.replaceState({},'',location.pathname);
       apply();
     }
@@ -443,18 +468,22 @@
     root.querySelector('.wt-toolbar').addEventListener('click',ev=>{
       const el=ev.target.closest('button');if(!el||el.id==='wt-reset')return;
       const d=el.dataset;
-      if(d.classId!=null&&d.classId===cls){reset();return;}
-      if(el.getAttribute('aria-pressed')==='true')return;
+      if(el.getAttribute('aria-pressed')==='true'&&!(automatic&&d.classId!=null))return;
       if(d.classId!=null){cls=d.classId;kind=mode=hero=spec=input.value='';track('class');}
       else if(d.specId!=null){spec=d.specId;hero='';track('spec');}
       else if(d.heroId!=null){hero=d.heroId;kind='hero';track('hero');}
       else if(d.kind!=null||d.subtree!=null){kind=d.kind??d.subtree;hero='';if(kind==='set')mode='';track('kind');}
       else if(d.mode!=null){mode=d.mode;track('kind');}
       else return;
+      automatic=false;
       apply();
     });
     function type(){
       pending?.abort();clearTimeout(timer);offset=0;
+      if(automatic){
+        const next=input.value.trim()?'':first;
+        if(next!==cls){cls=next;filters();}
+      }
       timer=setTimeout(()=>load('search'),200);
     }
     input.addEventListener('input',e=>{if(!e.isComposing)type();});

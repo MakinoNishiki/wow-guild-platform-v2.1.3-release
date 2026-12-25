@@ -2,7 +2,9 @@
 // filenames. Keep the resource revision independent of the page's JS version.
 export function fetchPreview(path,signal) {
   const url=path.startsWith('wardrobe/')?path+'?v=47d177ff23f6':path;
-  return fetch(url,{signal});
+  // The gallery, shop and loot viewer each serve this module under their
+  // own wardrobe/ directory, independently of the address of the page.
+  return fetch(new URL('../'+url,import.meta.url),{signal});
 }
 
 // Local portrait choices. The client associates some faces with a specific

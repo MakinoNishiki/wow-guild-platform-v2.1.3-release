@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const id = key => document.getElementById(key);
-  const live = location.pathname.startsWith('/trading-post/');
+  const live = ['/trading-post/', '/library/trading-post/'].includes(location.pathname);
   const root = live ? '/trading-post' : '';
   if (!live) {
     for (const a of document.querySelectorAll('.mast a[href="/#/home"]')) a.href='#home';
@@ -461,7 +461,7 @@
     try {
       const handheld=!item.use&&(clips.has(item.id)||(fitting.has(item.id)&&category(item)==='武器与副手'));
       if(item.archiveKey&&!handheld&&!archiveView) ({archiveView}=await import('./archive-view.js?v=20261216.240'));
-      const {createViewer}=handheld?await import('./display.js?v=20261216.240'):await import('/js/decorModelViewer.js?v=20261216.240');
+      const {createViewer}=handheld?await import('./display.js?v=20261225.7'):await import('/js/decorModelViewer.js?v=20261216.240');
       if (signal.aborted) return;
       const viewer=await createViewer({host,itemId:item.id,url:root+'/models/'+item.id+'.glb',metadata:{name:label(item),type:item.type},signal,onError:fail});
       if (signal.aborted) return;
@@ -539,7 +539,7 @@
         button.dataset.loading='1';
         id('tryHint').textContent='正在打开试衣间…';
         try {
-          const {openRoom}=await import('./wardrobe/room.js?v=20261216.240');
+          const {openRoom}=await import('./wardrobe/room.js?v=20261225.7');
           if(id('tryOn')!==button||id('detail').hidden) return;
           id('tryHint').textContent='';
           if(stage) id('openModel').click();
@@ -625,12 +625,12 @@
       .then(r=>r.ok?r.json():null).catch(()=>null);
     // Preserve the four releases used by the pinned media index. Fetch the
     // older compact month lists by year, not one request per month.
-    const fresh=live ? fetch('data/monthly.json',{cache:'no-cache',signal:AbortSignal.timeout(4000)})
+    const fresh=live ? fetch(root+'/data/monthly.json',{cache:'no-cache',signal:AbortSignal.timeout(4000)})
       .then(r=>{if(!r.ok)throw Error();return r.json()}).catch(()=>null) : [];
     const keys=[...monthlyFiles,...archives.map(year=>'archive-'+year)];
     const batches=await Promise.all(keys.map(async key=>{
       try {
-        const r=await fetch('data/'+key+'.json',{cache:'no-cache',signal:AbortSignal.timeout(9000)});
+        const r=await fetch(root+'/data/'+key+'.json',{cache:'no-cache',signal:AbortSignal.timeout(9000)});
         if (!r.ok) throw Error('HTTP '+r.status);
         const data=await r.json();
         const annual=key.startsWith('archive-');

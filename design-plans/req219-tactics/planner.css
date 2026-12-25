@@ -41,8 +41,10 @@ body {
   font-weight: 600;
   text-underline-offset: 3px;
 }
-.brand > span {
-  color: #667277;
+.planner-path { color: var(--dim); }
+@media (max-width: 550px) {
+  .planner-path { display: none; }
+  .mast .brand { flex-wrap: wrap; padding-block: 8px; }
 }
 .setting {
   margin-left: auto;

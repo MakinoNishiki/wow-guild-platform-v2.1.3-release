@@ -8,29 +8,26 @@
   <title>幻化图鉴 · 魔兽管家</title>
   <link rel="icon" href="/assets/brand/favicon-32.png">
   <link rel="stylesheet" href="/css/main.css?v=20261220.268">
-  <link rel="stylesheet" href="shop.css?v=20261220.268">
+  <link rel="stylesheet" href="shop.css?v=20261225.7">
   <link rel="stylesheet" href="wardrobe/room.css?v=20261220.268">
-  <link rel="stylesheet" href="collection.css?v=20261220.268">
+  <link rel="stylesheet" href="collection.css?v=20261225.7">
   <link rel="stylesheet" href="wardrobe-search.css?v=20261220.268">
   <link rel="stylesheet" href="illusion-panel.css?v=20261220.268">
   <!-- public-analytics -->
-  <script type="module" src="collection.js?v=20261220.268"></script>
+  <script type="module" src="collection.js?v=20261225.7"></script>
 </head>
 <body class="collection">
   <header class="mast">
     <div class="wrap">
       <span class="brand"><img width="27" height="27" src="/assets/brand/wb-shield.svg" alt="">魔兽管家</span>
-      <span class="crumb">资料库</span>
-      <nav class="library-nav" aria-label="资料库栏目">
+      <a id="collection-home" class="wb-home-link" aria-label="返回魔兽管家首页" href="http://127.0.0.1:55814/#/home">首页</a>
+      <nav class="wb-library-nav" aria-label="资料库栏目" data-library-current="collection"><!-- preview-only -->
         <strong aria-current="page">幻化图鉴</strong>
-        <a data-library="drops" href="http://127.0.0.1:55814/#/lootdrop">副本掉落</a>
-        <a data-library="sets" href="http://127.0.0.1:55814/?view=sets#/lootdrop">套装一览</a>
-        <a data-library="shop" href="http://127.0.0.1:55814/trading-post/">历期商栈</a>
-      </nav>
+        <a data-library="drops" href="http://127.0.0.1:55814/library/loot/">副本掉落</a>
+        <a data-library="sets" href="http://127.0.0.1:55814/library/sets/">套装一览</a>
+        <a data-library="shop" href="http://127.0.0.1:55814/library/trading-post/">历期商栈</a>
+      <!-- /preview-only --></nav>
       <span class="review">国服正式服<!-- preview-only --> · 本机预览<!-- /preview-only --></span>
-      <a id="collection-home" class="btn btn-secondary" href="http://127.0.0.1:55814/#/home">
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M20 12H4m7-7-7 7 7 7"/></svg>返回首页
-      </a>
     </div>
   </header>
   <main class="wrap" id="main">

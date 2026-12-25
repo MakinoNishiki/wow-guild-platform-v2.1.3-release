@@ -1,4 +1,4 @@
-@import url("../../css/main.css?v=1");
+@import url("../../css/main.css?v=20261225.7");
 :root{color-scheme:dark;--dim:#afbbc9;--rule:#394451;--warm:#ffe1a6;--wash:rgb(240 192 96/.09)}
 body{font-size:14px;line-height:1.65;background:radial-gradient(ellipse at 50% 0,#20262f 0,transparent 68vh),var(--bg-primary)}
 .shell{width:min(960px,calc(100% - 2.5rem));margin:auto}
@@ -49,6 +49,9 @@ textarea{width:100%;resize:vertical;min-height:6rem}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 242px;gap:1rem;align-items:start}
 .post{padding:1.65rem 2rem}
 .post h1{color:var(--warm);margin:.85rem 0 .45rem}
+.post [data-article-share]{display:inline-flex;align-items:center;gap:.4rem;margin-inline-start:auto;color:var(--gold)}
+.post [data-article-share][aria-disabled="true"]{cursor:wait;opacity:.65}
+.post .who,.side .action{overflow-wrap:anywhere}
 .bodytext{margin:1.25rem 0 1rem;border-top:1px solid var(--rule)}
 .bodytext h2{margin:1.3rem 0 .5rem;color:var(--gold)}
 .bodytext p{line-height:1.7;margin:.65rem 0}

@@ -1,0 +1,56 @@
+/* Global library navigation inside the independent public page shells. */
+.wb-library-nav[data-library-current] {
+  display:flex; align-items:center; flex-wrap:wrap; min-width:0; gap:2px 6px;
+  background:none; margin:0; padding:0; color:#cad6e2;
+}
+.wb-library-nav[data-library-current] a[data-library-link] {
+  display:inline-flex; justify-content:center; align-items:center; box-sizing:border-box;
+  min-height:42px; margin:0; padding:0 9px; white-space:nowrap; text-decoration:none;
+  font:500 14px/1.5 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  color:#cad6e2; border:0; border-radius:0; background:none; box-shadow:none;
+}
+.wb-library-nav[data-library-current] a[data-library-link]:hover {color:#ffe0a1}
+.wb-library-nav[data-library-current] a[data-library-link][aria-current] {
+  color:#ffce70; font-weight:700; box-shadow:inset 0 -2px #efbd5e;
+}
+.wb-library-nav[data-library-current] a:focus-visible {outline:2px solid #ffd787;outline-offset:-2px}
+#mainContent:not([data-page="lootdrop"]) #iaTopbar .wb-library-nav,
+#mainContent[data-page="lootdrop"] > .topbar,
+#mainContent[data-page="lootdrop"] #iaTopbar .ia-tabs :not(.wb-home-link),
+#mainContent[data-page="lootdrop"] #iaTopbar .ia-brand-sub,
+#mainContent[data-page="home"] #iaTopbar .wb-home-link::before,
+#page-lootdrop > :is(.dp-season,.dp-filterbar) {display:none}
+#mainContent[data-page="lootdrop"] #iaTopbar {height:auto; min-height:56px; flex-wrap:wrap; gap:4px 18px}
+#mainContent[data-page="lootdrop"] #iaTopbar .ia-brand-name {font-size:17px}
+#mainContent[data-page="lootdrop"] #iaTopbar .ia-tabs {height:auto; order:initial; flex:none; width:auto}
+#mainContent[data-page="lootdrop"] #iaTopbar .wb-library-nav {flex:0 1 auto}
+#mainContent[data-page="lootdrop"] #iaTopbar .ia-top-right {margin-left:auto}
+#mainContent[data-page="lootdrop"] .dp-explorer .heading:has(#dpx-sources[hidden]) {justify-content:flex-end}
+#page-lootdrop #dpx-sources[hidden] {display:none}
+#page-lootdrop .library-heading {margin:0 0 12px; font-size:20px; color:#f6d692}
+#page-lootdrop.dp-exploring .library-heading {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+#page-lootdrop.dp-exploring:has(#dpx-sources[hidden]) .library-heading {position:static; width:auto; height:auto; clip-path:none; float:left; line-height:36px}
+#page-lootdrop:has(#dpx-sources[hidden]) #dpx-sets {clear:both}
+@media(max-width:1020px) {
+  #mainContent[data-page="lootdrop"] #iaTopbar .wb-library-nav {order:5; width:100%}
+  #mainContent[data-page="lootdrop"] #iaTopbar {padding-block:6px}
+}
+@media(max-width:840px) {
+  .wb-terms header nav {gap:4px 12px; padding-block:8px}
+  .wb-terms header nav a:first-child {width:auto}
+  .wb-terms header nav > a:last-child {margin-left:auto; font-size:13px}
+  .wb-terms header nav .wb-library-nav {order:3; flex-basis:100%}
+}
+@media(max-width:760px) {
+  .wb-library-nav[data-library-current] {gap:0 2px}
+  .wb-library-nav[data-library-current] a[data-library-link] {padding:0 6px; font-size:13px; min-height:36px}
+}
+@media(max-width:440px) {
+  .wb-library-nav[data-library-current] {gap:0;justify-content:space-between}
+  .wb-library-nav[data-library-current] a[data-library-link] {padding-inline:3px}
+  #mainContent[data-page="lootdrop"] #iaTopbar {padding-inline:8px; gap:4px 12px}
+  #mainContent[data-page="lootdrop"] .wb-library-nav[data-library-current] a[data-library-link] {padding-inline:2px}
+}
+@media(max-width:348px) {
+  .wb-library-nav[data-library-current] a[data-library-link] {font-size:12px; padding-inline:1px}
+}

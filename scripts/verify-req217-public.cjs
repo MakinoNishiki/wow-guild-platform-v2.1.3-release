@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const pages = require('../js/publicSearchPages.js');
 const origin = process.env.WB_REVIEW_URL || 'http://127.0.0.1:56817';
 const publicOrigin = 'https://wow.ddctl.com';
-const headings = {home:'魔兽管家', decor:'魔兽世界家宅家具图鉴', rankings:'排行榜', fonts:'国服字体管理器', tactics:'乌拉特克战术规划器', trial:'雾中的车辙'};
+const headings = {lootdrop:'副本掉落', sets:'套装一览', home:'魔兽管家', decor:'魔兽世界家宅家具图鉴', rankings:'排行榜', fonts:'国服字体管理器', tactics:'乌拉特克战术规划器', trial:'雾中的车辙'};
 
 async function verifyHeading(page, title) {
   await page.getByRole('heading', {level:1, name:title, exact:true}).waitFor();
@@ -29,7 +29,7 @@ async function verify() {
       assert.equal(await staticPage.title(), info.title);
       assert.equal(await staticPage.locator('meta[name="description"]').getAttribute('content'), info.description);
       assert.equal(await staticPage.locator('link[rel="canonical"]').getAttribute('href'), publicOrigin + info.path);
-      const mainTitle = info.route ? '#page-' + key + '.page.active h1' : 'h1';
+      const mainTitle = info.route ? '#page-' + (key==='sets'?'lootdrop':key) + '.page.active h1' : 'h1';
       assert.ok(await staticPage.locator(mainTitle).isVisible(), key);
       await verifyHeading(staticPage, headings[key]);
       if (key === 'home') {
@@ -37,7 +37,7 @@ async function verify() {
         const beforeAuth = await intro.evaluate(element =>
           Boolean(element.compareDocumentPosition(document.getElementById('authOverlay')) & Node.DOCUMENT_POSITION_FOLLOWING));
         assert.ok(beforeAuth, '首页产品介绍应先于登录表单出现在源码');
-        assert.equal(await intro.getByRole('link', {name:'排团队战术'}).getAttribute('href'), pages.tactics.path);
+        assert.equal(await intro.locator('a[href="/raid-planner/"]').getAttribute('href'), pages.tactics.path);
         assert.match(await intro.innerText(), /装备心愿单.*公会大厅.*家宅图鉴/s);
         assert.match(info.description, /查副本掉落.*官方蓝帖.*职业与专精测试/);
         assert.match(await intro.innerText(), /官方蓝帖.*时光徽章.*职业测试/);
@@ -58,7 +58,7 @@ async function verify() {
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(origin);
     await verifyHeading(page, headings.home);
-    await page.locator('#page-home').getByRole('link', {name:'排团队战术'}).click();
+    await page.locator('#homeModules a[href="/raid-planner/"]').first().click();
     await verifyHeading(page, headings.tactics);
     await page.getByRole('link', {name:'返回魔兽管家首页'}).click();
     await page.locator('#iaLoginBtn').click();
@@ -76,6 +76,8 @@ async function verify() {
     await page.locator('#feedbackBtn').click();
     await page.locator('#homeModules [data-home-module="drops"]').click();
     await verifyHeading(page, '副本掉落');
+    await page.waitForURL(origin + pages.lootdrop.path);
+    await page.locator('[data-ia-tab="home"]').click();
     await page.locator('[data-ia-tab="personal"]').click();
     await verifyHeading(page, '个人档案');
     await page.goto(origin + '/#/house/decor');
@@ -104,6 +106,7 @@ async function verify() {
     await verifyHeading(page, headings.rankings);
     await page.locator('[data-ia-tab="home"]').click();
     await page.locator('#homeModules a[href="/font-manager/"]').click();
+    await page.locator('#pickGame').waitFor({state:'visible'});
     await page.locator('#pickFonts').waitFor({state:'visible'});
     await verifyHeading(page, headings.fonts);
     await page.waitForFunction(() => window.testVisits.length > 0);

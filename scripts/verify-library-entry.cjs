@@ -1,0 +1,124 @@
+'use strict';
+// Local integration fixture only. Spy on page/event names; never request a production URL.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const origin='http://127.0.0.1:'+Number(process.argv[2]||55957);
+
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome'});
+  try {
+    const p=await browser.newPage({viewport:{width:1366,height:864}});
+    p.setDefaultTimeout(7000);
+    const errors=[], events=[];
+    p.on('pageerror',err=>errors.push(err.message));
+    await p.route('**/*',route=>{
+      const req=route.request(),url=new URL(req.url());
+      if(url.origin!==origin)return route.abort();
+      if(url.pathname==='/__local/events'&&req.method()==='POST')events.push(req.postDataJSON());
+      return route.continue();
+    });
+    const total=(page,event='page_view')=>events.filter(e=>e.event===event&&e.page==='index:'+page).length;
+    const click=s=>p.locator(s).click();
+    const link=key=>'[data-library-link="'+key+'"]';
+    const nav=async key=>{
+      const bar=p.locator('[data-library-current]:visible');
+      await bar.locator(link(key)+'[aria-current=page]').waitFor();
+      assert.equal(await bar.locator('[aria-current]').count(),1);
+      assert.deepEqual(await bar.locator('a').evaluateAll(a=>a.map(x=>x.pathname)),['collection','loot','sets','terms','trading-post'].map(x=>'/library/'+x+'/'));
+      assert(new URL(p.url()).pathname.startsWith('/library/'+key+'/'),p.url());
+      assert.equal(await p.locator('.wb-home-link:visible').count(),1);
+    };
+    const active=async key=>{
+      await nav(key==='sets'?'sets':'loot');
+      await p.locator(key==='sets'?'#dpx-setList > :first-child':'#dpx-sources [aria-pressed=true][data-source="'+key+'"]').first().waitFor();
+      assert.equal(await p.getAttribute('#iaLibraryLink','aria-current'),'true');
+      assert.equal(new URL(p.url()).hash,'');
+      assert.equal(new URL(p.url()).searchParams.get('view'),key==='dungeon'?'dungeon':null);
+      assert.equal(await p.locator('h1').innerText(),key==='sets'?'套装一览':'副本掉落');
+      assert.equal(await p.locator('#dpFilterBar:visible').count(),0);
+    };
+    const open=href=>p.goto(origin+href,{waitUntil:'domcontentloaded'});
+    const reload=async key=>{await p.reload({waitUntil:'domcontentloaded'});await active(key);};
+    const bad=[];
+    p.on('response',res=>{if(res.url().startsWith(origin)&&res.status()>=400)bad.push([res.status(),res.url()])});
+    await open('/#/home');
+    assert.equal(await p.locator('#homeTermsTab,#homeAllTerms').count(),0);
+    await click('#iaLibraryLink');
+    await nav('collection');
+    await click(link('terms'));
+    await nav('terms');
+    await p.locator('.wt-card').first().waitFor();
+    assert.equal(await p.innerText('.wt-jobs [aria-pressed=true]'),'战士');
+    assert.equal(total('terms','terms_class'),0);
+    assert.equal(total('terms'),1);
+    await click('.wt-card[href$="/100/"]');
+    await nav('terms');
+    await click('main > a[href="/library/terms/"]');
+    await p.locator('.wt-card').first().waitFor();
+    await click(link('sets'));
+    await active('sets');
+    await click(link('loot'));
+    await active('raid');
+    await p.goBack();await active('sets');
+    await p.goForward();await active('raid');
+    await click('#dpx-sources [data-source=dungeon]');
+    await reload('dungeon');
+    await click(link('sets'));
+    await reload('sets');
+    await click('.ia-tab[data-ia-tab=home]');
+    await p.locator('#homeModules:visible').waitFor();
+    assert.equal(new URL(p.url()).searchParams.has('view'),false);
+    assert.equal(await p.getAttribute('#iaLibraryLink','aria-current'),null);
+    await p.goBack(); await active('sets');
+    await p.goForward(); await p.locator('#homeModules:visible').waitFor();
+    await click('#homeModules [data-home-module=drops]');
+    await active('raid');
+    await click(link('trading-post')); await nav('trading-post');
+    await click(link('collection')); await nav('collection');
+    await click(link('loot')); await active('raid');
+    for(const [url,key] of [['/?view=sets#/lootdrop','sets'],['/index.html?lootView=classic#/team/lootdrop','raid'],
+      ['/?view=dungeon#page-lootdrop','dungeon'],['/data.html?view=sets','sets'],['/library/loot','raid']]) {
+      const before=total('lootdrop');
+      await open(url);await active(key);
+      assert.equal(new URL(p.url()).searchParams.has('lootView'),false);
+      await p.waitForTimeout(180);
+      assert.equal(total('lootdrop')-before,1,url+' 应仅计一次 PV');
+    }
+    await open('/collection/?from=share#/item/281056/311706');
+    await nav('collection');
+    assert.equal(new URL(p.url()).hash,'#/item/281056/311706');
+    await open('/trading-post/?from=share#shop/2026-12/248733');
+    await nav('trading-post');
+    await p.locator('#detail').getByText('冰霜女王的寒冰短刀',{exact:true}).first().waitFor();
+    const item='/?item=268265&target=331&difficulty=normal&from=qq&lootView=classic#/lootdrop';
+    await open(item);
+    await active('raid');
+    assert.match(await p.innerText('#dpx-info'),/亚基克星藏骨匣/);
+    await reload('raid');
+    const params=new URL(p.url()).searchParams;
+    assert.deepEqual(['item','target','from','difficulty'].map(k=>params.get(k)),['268265','331','qq','normal']);
+    await click('.wb-home-link:visible');
+    await p.locator('#homeModules:visible').waitFor();
+    assert(!new URL(p.url()).searchParams.has('item'));
+    await p.goBack(); await active('raid');
+    assert.match(await p.innerText('#dpx-info'),/亚基克星藏骨匣/);
+    await open('/data.html?item=999999999');
+    await p.getByText(/没有找到链接中的装备/).waitFor();
+    await click('a:text("查看全部掉落")');await active('raid');
+    await p.route('**/js/lootExplorer.js*',r=>r.abort(),{times:1});
+    await open(item);
+    await p.getByText('重试',{exact:true}).first().waitFor();
+    assert.equal(await p.locator('#dpFilterBar:visible').count(),0);
+    await click('#dpMain button');await active('raid');
+    assert.match(await p.innerText('#dpx-info'),/亚基克星藏骨匣/);
+    assert.equal(total('collection','library_terms'),1);
+    assert.equal(total('terms','library_sets'),1);
+    assert.equal(total('lootdrop','library_shop'),1);
+    assert.equal(total('trading-post','library_collection'),1);
+    assert.equal(total('collection','library_drops'),1);
+    assert.equal(total('home','home_drops_click'),1);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(bad,[]);
+    console.log('PASS 首页、词条、图鉴、掉落、套装、商栈、详情、回退、刷新、旧链单次 PV、资源故障重试与五栏统计');
+  } finally {await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

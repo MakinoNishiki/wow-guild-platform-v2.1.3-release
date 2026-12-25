@@ -19,7 +19,7 @@ function replica(target=path.join(process.env.LOCALAPPDATA,'WoWButler/releases/r
   return function serve(req,res,url) {
     let file=files.get(url);
     if(!file && handle(req,res,url))return;
-    if(/^\/(css\/main[.]css|js\/track[.]js|assets\/brand\/(wb-shield[.]svg|favicon-32[.]png)|js\/vendor\/three-r180\/[a-zA-Z.0-9-]+[.]js)$/.test(url))file=path.join(root,url);
+    if(/^\/(css\/(?:main|wb-home-link|library-nav)[.]css|js\/(?:track|libraryNav)[.]js|assets\/brand\/(wb-shield[.]svg|favicon-32[.]png)|js\/vendor\/three-r180\/[a-zA-Z.0-9-]+[.]js)$/.test(url))file=path.join(root,url);
     if(!file || !fs.existsSync(file))return res.writeHead(404).end();
     res.writeHead(200,{'Content-Type':type[path.extname(file)],'Content-Length':fs.statSync(file).size});
     if(req.method==='HEAD')return res.end();
@@ -29,9 +29,11 @@ function replica(target=path.join(process.env.LOCALAPPDATA,'WoWButler/releases/r
 module.exports=replica;
 if(require.main===module){
   const serve=replica(process.argv[3]);
+  const {libraryRoute}=require('../lib/library-routes.cjs');
   http.createServer((req,res)=>{
-    const url=req.url.split('?')[0];
-    if(url==='/')return res.writeHead(302,{Location:'/collection/'}).end();
+    const url=libraryRoute(req,res,req.url.split('?')[0]);
+    if(!url)return;
+    if(url==='/')return res.writeHead(302,{Location:'/library/collection/'}).end();
     if(url==='/api/track')return res.writeHead(204).end();
     serve(req,res,url);
   }).listen(Number(process.argv[2]||55876),'127.0.0.1');

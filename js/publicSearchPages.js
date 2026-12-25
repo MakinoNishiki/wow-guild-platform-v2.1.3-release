@@ -4,6 +4,14 @@ const PublicSearchPages = {
     path: '/', route: '#/home', title: '魔兽管家｜魔兽世界玩家的冒险手册与公会大厅',
     description: '魔兽管家是魔兽世界玩家的工具站和公会大厅。查副本掉落、排团队战术、管理装备心愿单，也能看官方蓝帖、查时光徽章价格、逛家宅和体验职业与专精测试。'
   },
+  lootdrop: {
+    path: '/library/loot/', route: '#/lootdrop', label:'副本掉落', title: '副本掉落｜团队副本与大秘境｜魔兽管家',
+    description: '按赛季、首领和装备部位查询团队副本与大秘境掉落，浏览装备属性和外观。'
+  },
+  sets: {
+    path: '/library/sets/', route: '#/lootdrop', label:'套装一览', title: '套装一览｜职业套装与专精效果｜魔兽管家',
+    description: '按赛季、职业和专精查询套装部件与套装效果。'
+  },
   decor: {
     path: '/housing-decor', route: '#/house/decor', title: '魔兽世界家宅家具图鉴｜获取方式与价格｜魔兽管家',
     description: '查询魔兽世界家宅家具的获取方式、商人和参考价格，按来源、风格或摆放环境筛选装饰，把想收集的家具加入方案单。'

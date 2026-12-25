@@ -1,6 +1,6 @@
 // On-demand retail preview. A single clock drives the avatar and optional light layers.
-import {createMotion} from './motion.js?v=20261216.240';
-import {fetchPreview,paintCustom,switchTexture} from './custom.js?v=20261216.240';
+import {createMotion} from './motion.js?v=20261225.7';
+import {fetchPreview,paintCustom,switchTexture} from './custom.js?v=20261225.7';
 import {makeEffects} from './effects.js?v=20261216.240';
 import * as T from '/js/vendor/three-r180/three.module.js';
 import { GLTFLoader } from '/js/vendor/three-r180/GLTFLoader.js';

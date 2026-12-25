@@ -14,7 +14,7 @@ function visit(url,{sink,beacon=true,prerendering=false,referrer='',activePage}=
   const listeners={};
   const location=new URL(url);
   const document={readyState:'complete',referrer,prerendering,addEventListener(key,cb){listeners[key]=cb;},
-    getElementById:id=>activePage&&id==='page-'+activePage?{classList:{contains:name=>name==='active'}}:null};
+    getElementById:id=>activePage&&id==='mainContent'?{dataset:{page:activePage}}:null};
   const window={switchPage:name=>'switched '+name,__wbTrackTestSink:sink};
   vm.runInNewContext(script,{
     window,location,document,Blob,URL,URLSearchParams,
@@ -26,7 +26,7 @@ function visit(url,{sink,beacon=true,prerendering=false,referrer='',activePage}=
 }
 
 test('副本掉落直达时，无论路由和采集谁先完成都只记一次正确页面的浏览',()=>{
-  for(const hash of ['#/lootdrop','#/team/lootdrop']){
+  for(const hash of ['#/lootdrop','#/team/lootdrop','library/loot/','library/sets/']){
     for(const activePage of [undefined,'lootdrop']){
       const events=[];
       const {window,log}=visit('http://127.0.0.1:55000/'+hash,{activePage,sink:event=>events.push(event)});
@@ -38,6 +38,22 @@ test('副本掉落直达时，无论路由和采集谁先完成都只记一次�
       assert.deepEqual(events.map(e=>[e.event,e.page]),[['page_view','index:lootdrop'],['lootdrop_search','index:lootdrop']]);
       assert.equal(log.requests.length+log.beacons.length,0);
     }
+  }
+});
+
+test('资料库五栏目切换仅记录来源页和动作，其他页面和预览操作不采集',async()=>{
+  const actions=['library_collection','library_drops','library_sets','library_terms','library_shop'];
+  for(const [path,page] of [['/library/collection/','index:collection'],['/library/trading-post/','index:trading-post'],
+    ['/library/loot/','index:lootdrop'],['/library/sets/','index:lootdrop'],['/library/terms/','index:terms'],
+    ['/library/terms/spell/49184/','index:terms'],['/#/home'],['/guides/'],['/blue-news/']]){
+    const {window,log}=visit(publicOrigin+path);
+    for(const event of actions){
+      window.WBTrack.event(event,{item:268265,keyword:'private'});
+      window.WBTrack.event(event,{preview:true});
+    }
+    const sent=await Promise.all(log.beacons.map(async b=>JSON.parse(await b.blob.text())));
+    assert.deepEqual(sent.filter(r=>r.event!=='page_view').map(r=>[r.page,r.event,r.props]),
+      page?actions.map(event=>[page,event,{}]):[],path);
   }
 });
 
@@ -67,7 +83,8 @@ test('本机、设计稿、预览域、未发布路径不写访客牌、不产�
   for(const origin of ['http://localhost:5000','http://127.0.0.1:55791','http://[::1]:5000',
     'https://trial.localhost','http://192.168.0.5:5000','https://preview.ddctl.com',
     'https://wow.ddctl.com.test','https://wow.ddctl.com:5000','http://wow.ddctl.com','file://']){
-    for(const path of ['/','/blue-news/','/guides/','/collection/','/trial/','/trading-post/','/data.html','/font-manager/']){
+    for(const path of ['/','/blue-news/','/guides/','/collection/','/trial/','/trading-post/','/data.html','/font-manager/',
+      '/library/collection/','/library/trading-post/','/library/loot/','/library/sets/','/library/terms/']){
       const {window,log}=visit(origin+path+'?utm_source=qq#/home');
       assert.equal(window.switchPage('home'),'switched home');
       window.WBTrack.pageView('index:trial',{entry:'trial_invite'});
@@ -99,6 +116,39 @@ test('目录筛选、翻页、关联技能悬浮卡和技能或天赋跳转只�
   }
 });
 
+test('分享仅在蓝帖和攻略上报 8 类操作，直达正文不重复计浏览，不带文章内容',async()=>{
+  const id='abc35f74-918a-4169-98cc-4123bf577704';
+  const news='/blue-news/post/'+'a'.repeat(32)+'/', guide='/guides/post/'+id+'/';
+  const names='open link copy poster download fallback error receive'.split(' ').map(k=>'article_share_'+k);
+  for(const [path,page] of [[news+'?from=share','index:blue-news'],[guide+'?from=share','index:guides'],['/guides/#post/'+id,'index:guides']]){
+    const {window,log}=visit(publicOrigin+path);
+    if(page==='index:guides')window.WBTrack.pageView(page);
+    const props={title:'private',url:path,id,author:'private',text:'private',error:'private'};
+    for(const event of names){
+      window.WBTrack.event(event,{...props,preview:true});
+      window.WBTrack.event(event,{...props,test:'t55'});
+      window.WBTrack.event(event,props);
+    }
+    window.WBTrack.event('article_share_unknown',props);
+    const sent=await Promise.all(log.beacons.map(async b=>JSON.parse(await b.blob.text())));
+    assert.deepEqual(sent.map(r=>[r.page,r.event,r.props]),['page_view',...names].map(event=>[page,event,{}]));
+    assert.doesNotMatch(JSON.stringify(sent),/private|abc35f74|\/post\//);
+  }
+  for(const path of ['/#/home','/library/terms/','/library/collection/']){
+    const {window,log}=visit(publicOrigin+path);
+    const before=log.beacons.length;
+    for(const event of names)window.WBTrack.event(event);
+    assert.equal(log.beacons.length,before,path);
+  }
+  for(const url of ['http://127.0.0.1:55000'+guide,'https://preview.ddctl.com'+news,
+    publicOrigin+'/guides/post/private/',publicOrigin+guide+'preview/',publicOrigin+guide.slice(0,-1)]){
+    const {window,log}=visit(url);
+    window.WBTrack.pageView('index:guides');
+    for(const event of names)window.WBTrack.event(event);
+    assert.deepEqual(log,{beacons:[],requests:[],storage:0},url);
+  }
+});
+
 test('职业攻略页面只由路由记浏览，专区、首页、词条双向入口按页面隔离，均无附加参数',async()=>{
   for(const path of ['/guides/','/guides/index.html']){
     const {window,log}=visit(publicOrigin+path+'#post/private');
@@ -115,11 +165,13 @@ test('职业攻略页面只由路由记浏览，专区、首页、词条双向�
   }
   const {window,log}=visit(publicOrigin+'/#/home');
   window.WBTrack.event('guide_read');
-  window.WBTrack.event('home_terms_tab',{keyword:'private'});
+  for(const event of ['home_terms_tab','home_guides_tab','home_terms_entry'])window.WBTrack.event(event,{keyword:'private'});
+  window.WBTrack.event('home_guides_entry');
+  window.WBTrack.event('home_guides_write');
   window.WBTrack.event('home_guides_post',{article:'private'});
   const sent=await Promise.all(log.beacons.map(async b=>JSON.parse(await b.blob.text())));
   assert.deepEqual(sent.map(r=>[r.page,r.event,r.props]),
-    ['home_terms_tab','home_guides_post'].map(event=>['index:home',event,{}]));
+    ['home_guides_entry','home_guides_write','home_guides_post'].map(event=>['index:home',event,{}]));
 });
 
 test('公开页面渠道、试炼邀请、SPA 切换与发送失败降级保持原口径',async()=>{
@@ -163,7 +215,7 @@ test('正式主壳内的预览和测试事件不留访客牌，返回首页继�
 
 test('浏览器预渲染等实际打开才记浏览，不把测试回调变成生产开关',()=>{
   const events=[];
-  const {window,log,activate}=visit(publicOrigin+'/collection/',{sink:e=>events.push(e),prerendering:true});
+  const {window,log,activate}=visit(publicOrigin+'/library/collection/',{sink:e=>events.push(e),prerendering:true});
   window.WBTrack.pageView('index:collection');
   window.WBTrack.event('collection_item');
   assert.equal(log.storage,0);
@@ -199,17 +251,17 @@ test('Chrome 验证默认禁报、显式隔离和同域请求头', {
   });
   const p=await context.newPage();
   for(const origin of ['http://127.0.0.1:55000','https://preview.ddctl.com',publicOrigin+'/design-plans']){
-    await p.goto(origin+'/collection/');
+    await p.goto(origin+'/library/collection/');
     await p.click('button');
     assert.equal(await p.evaluate(()=>localStorage.getItem('wb_vid')),null);
   }
   await p.exposeFunction('__wbTrackTestSink',e=>data.push(e));
-  await p.goto('http://127.0.0.1:55000/collection/');
+  await p.goto('http://127.0.0.1:55000/library/collection/');
   await p.click('button');
   assert.equal(data.length,1);
   assert.equal(network.length,0);
   for(const suffix of ['?preview=1','?private=1']){
-    await p.goto(publicOrigin+'/collection/'+suffix);
+    await p.goto(publicOrigin+'/library/collection/'+suffix);
     await Promise.all([p.waitForResponse(publicOrigin+'/api/track'),p.click('button')]);
   }
   assert.equal(data.length,1);
@@ -220,7 +272,7 @@ test('Chrome 验证默认禁报、显式隔离和同域请求头', {
     if(row.headers['sec-fetch-site'])assert.equal(row.headers['sec-fetch-site'],'same-origin');
     if(row.headers.origin)assert.equal(row.headers.origin,publicOrigin);
   }
-  assert.equal(network[0].headers.referer,publicOrigin+'/collection/?preview=1');
+  assert.equal(network[0].headers.referer,publicOrigin+'/library/collection/?preview=1');
   assert.equal(network[1].headers.referer,undefined);
   t.diagnostic('Chrome '+browser.version()+'，默认预览请求 0，隔离回调 1，同域采集 2，所有请求已拦截');
 });

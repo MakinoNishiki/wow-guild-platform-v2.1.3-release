@@ -35,6 +35,35 @@ for(const [id,bad] of [[86949,190319],[79096,1784],[5211,449182],[387046,115069]
   assert.ok(!m(id).parts.some(p=>Object.values(p.links||{}).includes(bad)));
 }
 const learned=id=>pack.bySpell.get(String(id)).learn;
+// BUG-174: compare the actual headline, API reference and nested tooltip.
+const {entry,resolve}=require('../../lib/terms/index.cjs');
+function checkExecute(id,passive,expected) {
+  const row=pack.bySpell.get(String(id));
+  assert.equal(row.mechanics.facts.cooldownMs,6000);
+  const panel=(title,body)=>'<section><h2>'+title+'</h2>'+body+'</section>';
+  const {heading,main}=spellPage(row,entry(row),pack,panel);
+  const stats=resolve([row.ref]).items[0].entry.stats;
+  assert.match(stats,expected);
+  assert.equal(entry(row,1,{compact:true}).stats,undefined);
+  const parent=pack.bySpell.get(String(passive));
+  const html=spellPage(parent,entry(parent),pack,panel).main;
+  assert.ok(html.includes(stats));
+  if(id===163201){
+    assert.doesNotMatch(heading,/基础冷却|受急速影响/);
+    assert.match(heading,/独立冷却<\/dt><dd>无</);
+    assert.match(heading,/武器需点强化斩杀/);
+    assert.match(main,/公共冷却/);
+    assert.match(main,/未点.*6 秒/);
+    assert.ok(!stats.includes('狂怒'));
+  }else{
+    assert.match(heading,/基础冷却.*6 秒.*受急速影响/);
+    assert.doesNotMatch(stats,/无独立冷却/);
+    assert.match(stats,/毁灭.*4\.5 秒/);
+    assert.ok(main.includes('href="/library/terms/spell/206315/"'));
+  }
+}
+for(const source of [316405,397708])checkExecute(163201,source,/武器.*强化斩杀.*防护.*10 级.*无独立冷却.*未点.*6 秒/);
+checkExecute(5308,316402,/6 秒.*受急速影响/);
 assert.equal(learned(109132).level,'3 级习得');
 assert.equal(learned(1272844).source,'武僧 · 酒仙、踏风 · 影踪派英雄天赋');
 assert.equal(learned(319158).rank,'技能等级 2');
@@ -49,6 +78,8 @@ const forward=new Set(),reverse=new Set();
 const levels={active:0,passive:0,unconfirmed:0,ranks:0,parents:0,replacements:0};
 const stats={rows:0,ranged:0,numeric:0,partial:0,withTextDifference:0,inline:0,modifiers:0};
 const pages=[];
+const calculations={skills:0,segments:0,formulas:0,perSpec:0,partial:0};
+const hasSteps=pack.rows.some(row=>row.mechanics.parts.some(p=>p.calculations));
 for(const row of pack.rows){
   const id=Number(row.ref.id),v=m(id);
   const {main,heading}=spellPage(row,{},pack,(title,content)=>'<section><h2>'+title+'</h2>'+content+'</section>');
@@ -78,6 +109,42 @@ for(const row of pack.rows){
     for(const r of ranges)assert.ok(heading.includes(r.label+'</dt><dd>'+(r.min?r.min+'–':'')+r.max+' 码'));
   }
   const markup=main.split('<template data-wt-peeks>')[0];
+  assert.equal(markup.match(/<details class="wt-origin">/g)?.length,1);
+  const origin=entry(row).origin;
+  assert.ok(markup.includes(origin)&&origin.includes(row.ref.version));
+  assert.equal(origin.endsWith('本站换算'),body(id).includes('〔'));
+  assert.equal(!!entry(row).partial,!!v.partial);
+  assert.ok(!entry(row,1,{compact:true}).origin);
+  if(hasSteps){
+    const count=body(id).match(/〔/g)?.length||0;
+    const items=v.parts.flatMap(p=>p.calculations?.flatMap(g=>g.items)||[]);
+    assert.equal(items.length,count);
+    assert.equal(markup.match(/class="wt-step"/g)?.length||0,count);
+    const equations=[...markup.matchAll(/<p class="wt-working">([^<]+)<\/p>/g)].map(m=>m[1]);
+    assert.deepEqual(equations,items.map(t=>t.equation));
+    calculations.skills+=Number(count>0);
+    calculations.partial+=Number(count>0&&v.partial);
+    calculations.formulas+=count;
+    for(const p of v.parts)if(p.calculations){
+      calculations.segments++;
+      for(const g of p.calculations)calculations.perSpec+=g.items.length*g.specs.length;
+    }
+    if(id===163201)assert.match(markup,/上限.*2 × 242\.125% ≈ 484\.25%.*260798/);
+    if(id===5308)assert.match(markup,/385\.268% \+ 385\.268% ≈ 770\.54%.*280849.*163558/);
+    if(id===774)assert.match(markup,/92\.4% × 4 ≈ 369\.6%.*12 秒 ÷ 3 秒 = 4 跳/);
+    if(id===49020)assert.match(markup,/222024.*66198.*1264082.*1264083/);
+    if(id===1079)assert.match(markup,/1 连击点 · 8 秒.*5 连击点 · 24 秒/);
+    if(id===357208)assert.equal(markup.match(/蓄力 III · /g)?.length,4);
+    if(id===26573)assert.ok(markup.includes('向上取整'));
+    if(id===15407)assert.ok(markup.includes('138.138% × 6 ≈ 828.83%'));
+    if(id===1259790)assert.ok(markup.includes('104.314% × 4 ≈ 417.26%'));
+    if(id===108416)assert.match(markup,/100% × 2\.5 ≈ 250%.*固定倍率/);
+    if(id===76808)assert.ok(markup.includes('1 点精通 × 2.45%'));
+  }else if(pack.version==='12.1.7.71586'){
+    if(id===163201)assert.match(markup,/260798.*242\.125% × 2 ≈ 484\.25%.*上限/);
+    if(id===5308)assert.match(markup,/280849.*163558.*385\.268% \+ 385\.268% ≈ 770\.54%/);
+    if(id===774)assert.match(markup,/92\.4% × 4 跳 ≈ 369\.6%/);
+  }
   const text=markup.replace(/<[^>]*>/g,'').replaceAll('&amp;','&').replaceAll('&#39;',"'").replaceAll('&quot;','"');
   assert.doesNotMatch(body(id),/¤|\$|undefined|NaN|Infinity|[0-9]若干|〕%/,row.ref.id);
   for(const p of v.parts){
@@ -92,6 +159,10 @@ for(const row of pack.rows){
   for(const src of v.mentions||[])reverse.add(src+'→'+id);
   for(const i of markup.matchAll(/src="\/api\/terms\/icons\/([^"]+)"/g))assert.ok(pack.icons.has(i[1]));
   const expected=new Set(v.mentions||[]);
+  for(const rule of v.timing?.rules||[]){
+    assert.ok(markup.includes('href="/library/terms/spell/'+rule.id+'/"'));
+    expected.delete(rule.id);
+  }
   for(const x of v.conditions||[])expected.delete(x);
   for(const edge of row.learningLinks||[])expected.delete(edge.id);
   for(const t of v.facts?.modifiers||[])expected.delete(t.id);
@@ -113,6 +184,18 @@ for(const row of pack.rows){
   pages.push({id,main,heading});
 }
 assert.deepEqual(forward,reverse);
+if(hasSteps){
+  assert.deepEqual(calculations,{skills:660,segments:771,formulas:981,perSpec:1261,partial:30});
+  const {checkCalculations}=require('../../lib/terms/provenance.cjs');
+  const part=()=>structuredClone(m(49020).parts[0]);
+  for(const corrupt of [p=>delete p.calculations,p=>p.calculations[0].specs.push(71),
+    p=>p.calculations[0].items.pop(),p=>p.calculations[0].items[0].equation='0 ≈ 5%',
+    p=>p.calculations[0].items[0].sources=['<script>']]){
+    const p=part();corrupt(p);
+    assert.throws(()=>checkCalculations(p,49020),/公式/);
+  }
+  console.log('PASS derivations',calculations);
+}
 if(pack.version==='12.1.7.71586')assert.deepEqual(levels,{active:286,passive:195,unconfirmed:97,ranks:35,parents:30,replacements:44});
 console.log('PASS',levels);
 if(pack.version==='12.1.7.71586')assert.deepEqual(stats,{rows:3834,ranged:352,numeric:3567,partial:194,withTextDifference:518,inline:2512,modifiers:251});

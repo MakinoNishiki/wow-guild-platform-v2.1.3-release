@@ -1,0 +1,43 @@
+/* Shared masthead link. Independent page styles must not turn it into a tab. */
+:is(a[href],button).wb-home-link:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 8px;
+  flex: none;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  cursor: pointer;
+  color: #f0c060;
+  font: 600 14px/1.45 "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  white-space: nowrap;
+  text-decoration: none;
+  background: #26231d;
+  border: 1px solid #77613a;
+  border-radius: 5px;
+}
+:is(a[href],button).wb-home-link::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  box-sizing: border-box;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: rotate(45deg);
+}
+:is(a[href],button).wb-home-link:is(:hover,:focus-visible) {
+  color: #ffdf90;
+  border-color: currentColor;
+  background: #383022;
+}
+:is(a[href],button).wb-home-link:focus-visible {
+  outline: 2px solid #f0c060;
+  outline-offset: 2px;
+}
+:is(a[href],button).wb-home-link:active {
+  background: #191713;
+  box-shadow: inset 0 1px 3px #0008;
+}

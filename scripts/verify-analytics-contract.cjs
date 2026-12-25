@@ -13,27 +13,52 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
   assert.ok(array,'未找到接收清单 TRACK_EVENTS');
   const accepted = JSON.parse(array[1]);
   assert.ok(accepted.length && accepted.includes('page_view'));
-  const labels = read('js/analyticsBreakdown.js').match(/const ANX_EVENT_LABEL\s*=\s*\{([^}]+)\}/);
+  const breakdown = read('js/analyticsBreakdown.js');
+  const labels = breakdown.match(/const ANX_EVENT_LABEL\s*=\s*\{([^}]+)\}/);
   assert.ok(labels,'未找到访问统计的事件中文名称');
   const named = [...labels[1].matchAll(/(\w+)\s*:\s*['"][^'"]*[\u4e00-\u9fff][^'"]*['"]/g)].map(match=>match[1]);
   for(const [key,names] of [['登记表',documented],['接收清单',accepted],['统计中文名称',named]]) {
     assert.equal(new Set(names).size,names.length,key+' 有重复事件');
     assert.deepEqual(names.sort(),accepted.sort(),key+'与服务端接收清单不一致');
   }
+  const history = breakdown.match(/const ANX_RETIRED_EVENT_LABEL\s*=\s*\{([^}]+)\}/);
+  assert.ok(history,'未找到历史事件名称');
+  const retired = [...history[1].matchAll(/(\w+)\s*:\s*['"][^'"]*（历史）['"]/g)].map(match=>match[1]);
+  assert.equal(new Set(retired).size,retired.length,'历史事件名称重复');
+  for(const event of retired)assert.ok(!accepted.includes(event),'已下线的事件仍在接收 '+event);
+  for(const event of ['home_guides_tab','home_terms_tab','home_terms_entry']){
+    assert.ok(retired.includes(event),'旧首页事件须保留历史名称 '+event);
+  }
   // Scan literal names in the public clients. Dynamic names still need scenario tests.
   const clients = ['js/app.js','js/auth-email/view.js','js/blueNews.js','js/decorData.js','js/homeTools.js','js/homeLayout.js','js/wbTerms.js',
     'js/personAttendance.js','js/portalHome.js','js/tradingPostHome.js','js/raidReview.js','js/homeCalendar.js','js/wowToken.js',
-    'js/track.js','js/lootExplorer.js','font-manager/font-install-panel.js','design-plans/req219-tactics/roster-import.js',
-    'design-plans/req228-collection/analytics.js','guides/metrics.js',
+    'js/track.js','js/libraryNav.js','js/lootExplorer.js','font-manager/font-install-panel.js','design-plans/req219-tactics/roster-import.js',
+    'design-plans/req228-collection/analytics.js','guides/metrics.js','guides/app.js','js/articleShare.js',
     'design-plans/req231-trading-post/shop.js','design-plans/req229-dressing-room/room.js',
     'design-plans/req229-dressing-room/looks.js'];
   const sent = new Set();
   for(const file of clients) {
     const src=read(file);
+    const articlePage = file==='js/blueNews.js' || file==='guides/app.js';
+    if (articlePage) {
+      // 两个宿主页各自确认分享回流，并将分享面板的动作接到同一组空参数事件。
+      assert.ok(/WBTrack\??\.event\(\s*['"]article_share_['"]\s*\+\s*\w+\s*,\s*\{\s*\}\s*\)/.test(src),file+' 缺少分享操作上报');
+      assert.ok(/WBTrack\??\.event\(\s*['"]article_share_receive['"]\s*,\s*\{\s*\}\s*\)/.test(src),file+' 缺少分享回流上报');
+    }
+    if (file==='js/libraryNav.js') {
+      assert.match(src,/WBTrack\??\.event\(metric\)/,'资料库栏目点击缺少统计');
+      const links = [...src.matchAll(/\[\s*'([a-z-]+)',\s*'[^']+',\s*'(library_[a-z_]+)'\s*\]/g)];
+      const metrics = links.map(([,key,name])=>[key,name]);
+      assert.deepEqual(Object.fromEntries(metrics),{
+        collection:'library_collection',loot:'library_drops',sets:'library_sets',terms:'library_terms','trading-post':'library_shop'
+      },'资料库导航和目标事件不一致');
+      assert.equal(metrics.length,5,'资料库导航重复登记');
+      for(const [,name] of metrics)sent.add(name);
+    }
     if (file==='guides/metrics.js') {
       assert.match(src,/WBTrack\?\.event\(events\[action\]\[0\],\{\}\)/,'攻略事件须只发送动作名');
       const defs=[...src.matchAll(/:\s*\['(guide_[a-z_]+)','([^']+)'\]/g)];
-      assert.equal(defs.length,47,'攻略动作表覆盖不全');
+      assert.equal(defs.length,48,'攻略动作表覆盖不全');
       for(const [,key,label] of defs) {
         assert.ok(labels[1].includes(key+":'"+label+"'"),'攻略动作和看板名称不一致 '+key);
         assert.ok(!sent.has(key),'攻略动作名重复 '+key);
@@ -49,10 +74,10 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
         sent.add('lootdrop_'+action);
       }
     }
+    const prefix = file==='js/articleShare.js' ? 'article_share_' : src.match(/WBTrack\??\.event\(['"](\w+)['"]\s*\+/)?.[1];
     for(const [,kind,event] of src.matchAll(/(WBTrack\??\.event\(|\btrack\(|\bnewsEvent\(|\bevent:)\s*['"]([a-z][a-z0-9_]*)['"]\s*(?=[,)}])/g)) {
-      if (kind==='track(' && file==='js/blueNews.js') continue; // action in blue_news_interaction
-      const prefix = kind==='track(' && src.match(/WBTrack\??\.event\(['"](\w+)['"]\s*\+/);
-      const name = prefix ? prefix[1]+event : event;
+      if (kind==='track(' && articlePage) continue; // blue_news_interaction 或 guides/metrics.js
+      const name = kind==='track(' && prefix ? prefix+event : event;
       assert.ok(accepted.includes(name),file+' 上报了未登记事件 '+name);
       sent.add(name);
     }

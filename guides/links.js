@@ -20,15 +20,16 @@ function resolve(href){
  const host=u.hostname.replace(/^(www|m)\./,'');
  if(u.origin===location.origin||u.origin==='https://wow.ddctl.com'){
   const path=u.pathname.replace(/index\.html$/,'')+u.hash;
-  const post=path.match(/^\/(?:guides\/?)?#\/?(?:guides\/)?post\/([\w-]+)(?:\?|$)/);
+  const post=path.match(/^\/guides\/post\/([a-f0-9-]{36})\/$/)||path.match(/^\/(?:guides\/?)?#\/?(?:guides\/)?post\/([\w-]+)(?:\?|$)/);
   if(post){
    const article=api.find(post[1]);
+   if(!article&&api.catalogPending?.())return {title:'查看职业攻略',summary:'',site:'职业攻略',local:true,pending:true};
    return article?{title:article.title,summary:api.brief(article),image:api.cover(article,'home'),site:'职业攻略 · '+article.by,local:true}:
     {title:'攻略暂不可用',summary:'仅展示已公开的攻略信息。',site:'职业攻略',local:true};
   }
   const mod=modules.find(([re])=>re.test(path));
   const item=path.match(/^\/collection\/?#\/item\/(\d+)(?:\/(\d+))?/);
-  return {local:true,title:(mod?.[1]||'魔兽管家')+(item?' · 物品 '+item[1]:''),summary:mod?.[2]||'前往魔兽管家查看此页面。',site:'魔兽管家',image:'<img class="brand-symbol" src="../../assets/brand/logo_B_64.png" alt="">'};
+  return {local:true,title:(mod?.[1]||'魔兽管家')+(item?' · 物品 '+item[1]:''),summary:mod?.[2]||'前往魔兽管家查看此页面。',site:'魔兽管家',image:'<img class="brand-symbol" src="/assets/brand/logo_B_64.png" alt="">'};
  }
  const site=({'bilibili.com':'哔哩哔哩','b23.tv':'哔哩哔哩','youtube.com':'YouTube','youtu.be':'YouTube','douyin.com':'抖音','v.douyin.com':'抖音','nga.cn':'NGA','ngabbs.com':'NGA'})[host]||host;
  const bv=host==='bilibili.com'&&u.pathname.match(/^\/video\/(BV[\w]{10})(?:\/|$)/)?.[1];
@@ -56,7 +57,8 @@ function decorate(root){
   const summary=info.local?info.summary:a.dataset.summary||info.summary;
   const markup=(info.image||'<span class="symbol" aria-hidden="true">'+(info.player?'▷':'↗')+'</span>')+
     '<span class="card-info"><b>'+api.esc(title)+'</b><span>'+api.esc(summary)+'</span><small>'+api.esc(info.site)+' ↗</small></span>';
-  if(a.innerHTML!==markup&&!a.querySelector('.card-info'))a.innerHTML=markup;
+  if(a.innerHTML!==markup&&(!a.querySelector('.card-info')||a.hasAttribute('data-waiting-guide')))a.innerHTML=markup;
+  a.toggleAttribute('data-waiting-guide',!!info.pending);
  }
 }
 function bind(root,signal){

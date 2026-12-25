@@ -1,7 +1,7 @@
-import {slots,unpackLook,setupLooks} from './looks.js?v=20261216.240';
+import {slots,unpackLook,setupLooks} from './looks.js?v=20261225.7';
 import {handFits,twoHanded,setHandSources} from './game.js?v=20261216.240';
-import {fetchPreview,readCustom,resolveCustom} from './custom.js?v=20261216.240';
-import {createFittingView} from './viewer.js?v=20261220.268';
+import {fetchPreview,readCustom,resolveCustom} from './custom.js?v=20261225.7';
+import {createFittingView} from './viewer.js?v=20261225.7';
 
 let previousCharacter;
 const option=(v,t)=>new Option(t,String(v));

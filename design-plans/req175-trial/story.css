@@ -60,7 +60,10 @@ main.reading-act {
 @media (max-width: 760px) { :is(.scene-camera, .turn-sheet) img { object-position: center 52%; } }
 
 .controls { justify-content: flex-end; }
-.brand { text-decoration: none; }
+.brand { text-decoration: none; margin-right: auto; }
+@media (max-width: 430px) {
+  header .brand span { display: none; }
+}
 .brand:focus-visible, .letter button:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
 .cover-page {
   display: grid; align-content: center; padding: clamp(12px, 2.4vw, 32px);

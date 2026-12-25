@@ -4,6 +4,8 @@ window.GuideCompose=({record,rights,declarationIssue,classes,variants,main,forma
  const {id,doc:meta}=record,db={draft:meta.text||''},client=GuideClient,author=client.name;
  const refs=meta.references||[];
  let revision=record.revision,blocked=record.conflict,sequence=0,flight,dirty=!!record.local,retries=0;
+ let unavailable=record.unavailable;
+ const conflictMessage=()=>unavailable?'原稿不可访问，已保留本机稿，请另存为新稿':'云端已有更新，已保留本机稿';
  const tags=new Set(meta.tags||[meta.scene].filter(Boolean));
  const tools=[['undo','↶','撤销'],['redo','↷','重做'],['paragraph','¶','正文'],['heading','H₂','标题'],['subheading','H₃','小标题'],['bold','B','加粗'],['quote','❝','引用'],['bullet','☷','列表']];
  const group=(label,values)=>'<div class="tag-field"><span>'+label+'</span>'+values.map(v=>'<button data-label="'+v+'" aria-pressed="'+tags.has(v)+'">'+v+'</button>').join('')+'</div>';
@@ -81,7 +83,7 @@ window.GuideCompose=({record,rights,declarationIssue,classes,variants,main,forma
  }
  talents(meta.spec);
  function state(){
-  $('#offline').textContent=navigator.onLine?'本机备份 · 自动同步':'离线编辑 · 联网后自动同步';
+  $('#offline').textContent=blocked?'仅保存在本机':navigator.onLine?'本机备份 · 自动同步':'离线编辑 · 联网后自动同步';
   $('#submit').disabled=pending||blocked||!navigator.onLine;
   $('#saveDraft').textContent=blocked?'另存为新稿':'保存草稿';
   $('#saveDraft').disabled=pending;
@@ -126,7 +128,7 @@ window.GuideCompose=({record,rights,declarationIssue,classes,variants,main,forma
   if(!dirty)return;
   if(box.isConnected&&location.hash==='#editor')history.replaceState(null,'','#editor/'+id);
   failed=!client.recovery.put({id,revision,doc:work,updated:Date.now(),local:true});
-  saved.textContent=failed?'本机空间不足，请立即同步':blocked?'云端已有更新，已保留本机稿':'已保存到本机';
+  saved.textContent=failed?'本机空间不足，请立即同步':blocked?conflictMessage():'已保存到本机';
  }
  async function sync(manual=false){
   clearTimeout(autoTimer);
@@ -148,7 +150,8 @@ window.GuideCompose=({record,rights,declarationIssue,classes,variants,main,forma
     }else persist();
     return true;
    }catch(e){
-    blocked=e.status===409;
+    unavailable=revision>0&&[403,404].includes(e.status);
+    blocked=unavailable||e.status===409;
     persist();state();
     if(!blocked)saved.textContent=failed?'保存失败，请勿离开':'已备份 · 云端未确认';
     if(!blocked&&navigator.onLine&&(!e.status||e.status>=500)&&retries<3&&box.isConnected){
@@ -190,7 +193,7 @@ window.GuideCompose=({record,rights,declarationIssue,classes,variants,main,forma
   finally{pending=false;if(box.isConnected)state();}
  }
  state();preview();
- saved.textContent=blocked?'云端已有更新，已保留本机稿':dirty?'已恢复本机备份':revision?'已读取云端稿件':'未命名草稿';
+ saved.textContent=blocked?conflictMessage():dirty?'已恢复本机备份':revision?'已读取云端稿件':'未命名草稿';
  if(record.note)tip('审阅意见 · '+record.note);
  if(dirty){track('restore');autoTimer=setTimeout(()=>sync(),1000);}
  window.addEventListener('online',()=>{state();sync();},opt);

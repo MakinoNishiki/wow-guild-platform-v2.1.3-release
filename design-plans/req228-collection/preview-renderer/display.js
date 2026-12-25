@@ -4,7 +4,7 @@ import * as T from '/js/vendor/three-r180/three.module.js';
 import {GLTFLoader} from '/js/vendor/three-r180/GLTFLoader.js';
 import {OrbitControls} from '/js/vendor/three-r180/OrbitControls.js';
 import {makeEffects} from './wardrobe/effects.js?v=20261220.268';
-import {fetchPreview} from './wardrobe/custom.js?v=20261216.240';
+import {fetchPreview} from './wardrobe/custom.js?v=20261225.7';
 
 async function resources(itemId,signal,quick) {
   const cache=new Map();
@@ -28,7 +28,7 @@ async function resources(itemId,signal,quick) {
     for(const task of cache.values())task.then(v=>v.close?.(),()=>{});
   }
   try {
-    const index=quick?import('./quick.js?v=20261220.268').then(m=>m.effects()):read('wardrobe/effects/index.json');
+    const index=quick?import('./quick.js?v=20261225.7').then(m=>m.effects()):read('wardrobe/effects/index.json');
     index.catch(()=>{});
     const src=await read('models/'+itemId+'.glb');
     model=(await new GLTFLoader().parseAsync(src,'')).scene;

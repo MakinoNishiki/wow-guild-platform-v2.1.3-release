@@ -1,5 +1,5 @@
 // Only the current selection is shared. No saved names, other looks or account data.
-const publicLook=['/trading-post/','/collection/'].some(path=>location.pathname.startsWith(path));
+const publicLook=['/library/trading-post/','/library/collection/','/trading-post/','/collection/'].includes(location.pathname);
 import {exportGame,importGame} from './game.js?v=20261216.240';
 // The first ten positions are in existing WB1 shares and local saves.
 const originalSlots=10;
@@ -122,8 +122,14 @@ export function setupLooks(panel,{snapshot,inspect,apply,checkGame,title,notify,
       value=packLook(look);
       what='搭配码';
       if(kind==='link') {
+        const item=panel.closest('[data-loot-share]')?.dataset.lootShare;
         const url=new URL(location.href);
         url.search='';
+        if(location.pathname==='/loot-appearance/appearance.html' && item){
+          const target=new URL(item,location.origin);
+          url.pathname=target.pathname;
+          url.search=target.search;
+        }
         url.hash=url.hash.split('?')[0]+'?look='+value;
         value=url.href;what=publicLook?'分享链接':'本机链接';
       }

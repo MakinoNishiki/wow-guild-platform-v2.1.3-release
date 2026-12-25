@@ -10,7 +10,7 @@ for (const name of ['index.html', 'shop.js', 'shop.css', 'display.js', 'archive-
   .filter(name => /^(?:\d{4}-\d{2}|archive-20(?:24|25|26))\.json$/.test(name)).map(name=>'data/'+name)]) {
   files.set('/'+name,path.join(__dirname,name));
 }
-for (const name of ['js/tradingPostPicks.js','js/decorModelViewer.js',...['three.module','three.core','GLTFLoader','OrbitControls','BufferGeometryUtils']
+for (const name of ['css/wb-home-link.css','js/tradingPostPicks.js','js/decorModelViewer.js',...['three.module','three.core','GLTFLoader','OrbitControls','BufferGeometryUtils']
   .map(n=>'js/vendor/three-r180/'+n+'.js'),'css/main.css','css/portal-home.css','assets/brand/wb-shield.svg','assets/brand/favicon-32.png',
   'assets/icons/nav/lootdrop.svg','assets/icons/nav/decor.svg']) {
   files.set('/'+name,path.join(root,name));
@@ -68,6 +68,12 @@ http.createServer((req,res)=>{
   if (!file || !['GET','HEAD'].includes(req.method)) return res.writeHead(404).end();
   fs.readFile(file,(err,data)=>{
     if (err) return res.writeHead(404).end();
+    if(file.endsWith('index.html')) {
+      // This single-module preview has neither the library router nor sibling pages.
+      data=Buffer.from(data.toString('utf8')
+        .replaceAll('="/trading-post/', '="')
+        .replace(/^.*(?:library-nav\.css|libraryNav\.js|class="wb-library-nav").*$/gm,''));
+    }
     if(file.endsWith('.mp4')) {
       const range=req.headers.range;
       const match=range&&/^bytes=(\d+)-(\d*)$/.exec(range);

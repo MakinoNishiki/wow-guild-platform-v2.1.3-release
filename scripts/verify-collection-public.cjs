@@ -212,21 +212,27 @@ async function checkSplit(catalog,wardrobe,effects,preview,files){
 }
 
 async function checkApp() {
-  const html = (await read('')).toString();
+  const legacy=await fetch(new URL('/collection/?from=share',origin),{redirect:'manual',signal:AbortSignal.timeout(10000)});
+  assert.equal(legacy.status,302);
+  assert.equal(legacy.headers.get('location'),'/library/collection/?from=share');
+  assert.match(legacy.headers.get('cache-control')||'',/no-store/);
+  const html = (await read('/library/collection/')).toString();
   assert.match(html,/id="collection-home"[^>]*href="\/#\/home"/);
-  assert.match(html,/返回首页/);
+  assert.match(html,/aria-label="返回魔兽管家首页"/);
+  assert.match(html,/data-library-current="collection"/);
+  assert.match(html,/src="\/js\/libraryNav\.js\?v=/);
   assert.match(html,/data-scope="illusions"/);
   assert.doesNotMatch(html,/本机预览|本次体验统计|127\.0\.0\.1|全部掉落/);
   const home = (await read('/')).toString();
-  assert.match(home,/id="iaLibraryLink"[^>]*href="\/collection\/"/);
-  assert.match(home,/data-home-module="collection"[^>]*id="homeCollectionLink"[^>]*href="\/collection\/"/);
+  assert.match(home,/id="iaLibraryLink"[^>]*href="\/library\/collection\/"/);
+  assert.match(home,/data-home-module="collection"[^>]*id="homeCollectionLink"[^>]*href="\/library\/collection\/"/);
   const {modules} = await json('/api/portal/home');
   assert(Array.isArray(modules) && modules.length>=2 && modules.length<=8);
   // The card may be disabled by the administrator. The library must always be reachable.
   console.log('首页资料库入口、返回路径通过，幻化功能卡'+(modules.includes('collection')?'已启用':'未勾选'));
   const scripts = new Map();
-  const version = html.match(/src="collection\.js\?v=([0-9.]+)"/)?.[1];
-  assert(version && html.includes('src="analytics.js?v='+version+'"'));
+  const version = html.match(/src="\/collection\/collection\.js\?v=([0-9.]+)"/)?.[1];
+  assert(version && html.includes('src="/collection/analytics.js?v='+version+'"'));
   await each(['collection.js','analytics.js','collection.css','illusion-panel.js','illusion-panel.css','illusion-viewer.js',
     'illusion-geometry.js','illusion-surface.js','wardrobe/room.js','wardrobe/looks.js','wardrobe/game.js','wardrobe-search.js','clothes.js',...(options.split?['quick.js','display.js','wardrobe/motion.js','wardrobe/viewer.js','wardrobe/effects.js']:[])],async file=>{
     const code = (await read(file+'?v='+version)).toString();
@@ -239,6 +245,15 @@ async function checkApp() {
   assert.match(scripts.get('illusion-panel.js'),/data\.deferred/);
   assert.match(scripts.get('illusion-viewer.js'),/illusions\/fx-/);
   assert.match(scripts.get('wardrobe/game.js'),/13,15,17,21,26/);
+  // Check what a returning browser imports, not just the fresh version fetched above.
+  if(options.split) {
+    for(const [name,source] of scripts) {
+      for(const [,file,v] of source.matchAll(/['"]\.\/(?:wardrobe\/)?((?:clothes|display|quick|room|viewer|motion|custom|looks)\.js)(?:\?v=([\d.]+))?['"]/g))
+        assert.equal(v,version,name+' 缓存版本不一致 '+file);
+    }
+    const custom=await read('wardrobe/custom.js?v='+version);
+    assert.match(custom.toString(),/import\.meta\.url/,'试衣间素材路径须与模块一致');
+  }
   const game = scripts.get('wardrobe/room.js').match(/game\.js\?v=[0-9.]+/)?.[0];
   assert(game && scripts.get('wardrobe/looks.js').includes(game),'Incompatible game and picker modules');
   for(const file of ['release-inventory.json','preview.cjs','package-assets.cjs','seasons.cjs']) {

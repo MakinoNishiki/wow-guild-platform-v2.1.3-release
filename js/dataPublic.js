@@ -242,8 +242,9 @@
     // 赛季下拉：默认 is_current，无 is_current 取最新
     renderSeasonOptions();
     // BUG-160 同一数据入口，查询和套装共用原词表、职业规则与折叠记忆。
-    if (root !== document && window.WBLootExplorer && window.WBLootRewards &&
-        new URLSearchParams(location.search).get('lootView') !== 'classic') {
+    if (root !== document) {
+      root.classList.add('dp-exploring');
+      if (!window.WBLootExplorer || !window.WBLootRewards) return showError('掉落查询组件未加载，请重试');
       try {
         explorer = window.WBLootExplorer.mount({
           host: main, state, esc, matchesFit, renderTierSets, bindTierFilters, toggleCollapse,
@@ -251,8 +252,8 @@
         });
         return;
       } catch (error) {
-        console.warn('[lootdrop] 新版查询初始化失败，保留原版浏览', error);
-        root.classList.remove('dp-exploring');
+        console.warn('[lootdrop] 查询初始化失败', error);
+        return showError('掉落查询初始化失败，请重试');
       }
     }
     renderFitFilters();

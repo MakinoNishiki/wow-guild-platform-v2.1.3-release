@@ -71,13 +71,36 @@
       .find(r => Number(r.official_item_id) === itemId && (!link.has('season') ||
         state.seasons.some(s => s.id === r.season_id && s.name === link.get('season'))));
     if (target) state.seasonId = target.season_id;
-    let source = target?.source || 'raid';
+    const fromView = view => view === 'dungeon' ? 'dungeon' : 'raid';
+    let source = target?.source || fromView(link.get('view'));
     let revealed = target?.id;
     const searchFolds = new Set();
     let instance = target?.instance_name || '';
     let selected = target ? source + '-' + target.id : '';
     let requestedTarget = target && link.get('target');
-    let rows = [], filtered = [], inSets = !target && link.get('view') === 'sets';
+    let rows = [], filtered = [], inSets = !link.has('item') && (location.pathname === '/library/sets/' || link.get('view') === 'sets');
+    function selectView(view) {
+      inSets = view === 'sets';
+      if (!inSets && source !== view) {
+        source = view;
+        instance = $('boss').value = '';
+      }
+    }
+    // A shared item takes priority on entry. Once the visitor changes tabs
+    // it must not override their new choice on reload or on a copied link.
+    function syncView() {
+      if (location.pathname !== '/library/loot/' && location.pathname !== '/library/sets/' && location.hash !== '#/lootdrop') return;
+      const url = new URL(location.href);
+      url.pathname = inSets ? '/library/sets/' : '/library/loot/';
+      url.hash = '';
+      if (!inSets && source === 'dungeon') url.searchParams.set('view', 'dungeon');
+      else url.searchParams.delete('view');
+      if (url.searchParams.has('item')) {
+        url.searchParams.delete('item');
+        url.searchParams.delete('target');
+      }
+      if (url.href !== location.href) history.replaceState(history.state, '', url);
+    }
     let collection;
     let searchTimer, previousSearch = '', savedTop = null, active = true;
     const icon = (url, label) => '<span class="icon">' +
@@ -158,11 +181,11 @@
       const anchor = $('appearance');
       if (!anchor || !collection) return;
       const row = filtered.find(x => x.uid === selected);
-      if (!row || (row.origin !== 'journal' && row.origin !== 'estimate') || row.source !== 'raid' || row.instance !== collection.raid) return;
-      const item = collection.items.find(x => x.id === row.id && x.boss === row.boss);
-      const variant = item?.variants?.find(v => v.difficulty === row.difficulty && (v.glb || v.tryOn) && v.appearance);
+      if (!row || (row.origin !== 'journal' && row.origin !== 'estimate') || row.source !== 'raid') return;
+      const item = collection.items.find(x => x.id === row.id && (x.raid || collection.raid) === row.instance && x.boss === row.boss);
+      const variant = item?.variants?.find(v => v.difficulty === row.difficulty && (v.glb || v.tryOn));
       if (!Number.isSafeInteger(variant?.source) || variant.source < 1) return;
-      anchor.href = '/collection/#/item/' + row.id + '/' + variant.source;
+      anchor.href = '/library/collection/#/item/' + row.id + '/' + variant.source;
       anchor.hidden = false;
       anchor.onclick = () => track('appearance');
     }
@@ -349,9 +372,13 @@
       });
       const pools = {raid:matches.filter(x => x.source === 'raid'), dungeon:matches.filter(x => x.source === 'dungeon')};
       const other = source === 'raid' ? 'dungeon' : 'raid';
-      if (searching && q && !pools[source].length && pools[other].length) source = other;
+      if (searching && q && !pools[source].length && pools[other].length) {
+        source = other;
+        syncView();
+      }
       const pool = pools[source];
-      $('sources').innerHTML = Object.entries(sources).map(([key, label]) =>
+      $('sources').hidden = inSets;
+      $('sources').innerHTML = Object.entries(sources).filter(([key]) => key !== 'sets').map(([key, label]) =>
         '<button type="button" data-source="' + key + '"' + pressed(key === (inSets ? 'sets' : source)) + '>' +
         label + (pools[key] ? '<small>' + pools[key].length + '</small>' : '') + '</button>').join('');
       $('sets').hidden = !inSets;
@@ -397,12 +424,8 @@
     $('sources').onclick = event => {
       const btn = event.target.closest('[data-source]');
       if (!btn || btn.getAttribute('aria-pressed') === 'true') return;
-      const next = btn.dataset.source;
-      inSets = next === 'sets';
-      if (!inSets && next !== source) {
-        source = next;
-        instance = $('boss').value = '';
-      }
+      selectView(btn.dataset.source);
+      syncView();
       render();
       tabFocus();
       if (inSets) track('sets');
@@ -535,6 +558,18 @@
     checks('primary',['力量','敏捷','智力']);
     checks('second',['爆击','急速','精通','全能']);
     refresh();
+    if (inSets) track('sets');
+    if (link.has('item') && !target) {
+      const warning = document.createElement('p');
+      warning.className = 'dp-error-text';
+      warning.setAttribute('role','status');
+      warning.textContent = '没有找到链接中的装备，请核对赛季和物品编号。';
+      const reset = document.createElement('a');
+      reset.href = '/library/loot/';
+      reset.textContent = '查看全部掉落';
+      warning.append(' ',reset);
+      host.prepend(warning);
+    }
     // 使用已对外开放的图鉴索引。图片和模型不参与掉落查询，索引暂不可用也可查看属性。
     fetch('/collection/catalog.json').then(r => r.ok ? r.json() : null).then(catalog => {
       if (!Array.isArray(catalog?.items)) return;
@@ -575,6 +610,13 @@
       activate() {
         if (active) return;
         active = true;
+        const params = new URLSearchParams(location.search);
+        const view = location.pathname === '/library/sets/' || params.get('view') === 'sets' ? 'sets' : fromView(params.get('view'));
+        if (!params.has('item') && view !== (inSets ? 'sets' : source)) {
+          selectView(view);
+          savedTop = null;
+          render();
+        }
         if (window.LootAppearance) showDetails();
         requestAnimationFrame(() => {
           if (!active) return;

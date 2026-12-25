@@ -45,6 +45,7 @@ async function browser(origin) {
     assert.equal(await p.locator('.wt-mark',{hasText:'虚空之火'}).count(),1);
     await echo.hover();
     assert.match(await p.innerText('.wt-tip'),/50% → 30%/);
+    assert.equal(await p.locator('.wt-tip-origin a').getAttribute('href'),sources[0].original);
     await p.keyboard.press('Escape');await p.locator('.wt-tip').waitFor({state:'hidden'});
     await echo.focus();
     await p.keyboard.press('Enter');
@@ -55,7 +56,8 @@ async function browser(origin) {
     await p.locator('aside a[href*="spell/49184"]').click();
     assert.doesNotMatch(await p.innerText('article'),/50%|30%/);
     await p.locator('aside a[href*="set_effect"]').click();
-    await p.locator('article [data-wt-source]').first().click();
+    assert.equal(await p.locator('article [data-wt-source][target="_blank"]').first().getAttribute('href'),sources[1].original);
+    await p.locator('article [data-wt-source][href^="/blue-news/"]').first().click();
     await p.waitForURL(origin+paths[1]+'#wb-effect-'+effects[1].id);
     await echo.waitFor();
     assert.equal(await p.locator('.wt-mark').count(),3);
@@ -203,7 +205,9 @@ async function run(){
     for (const row of notes(sources[i].slug))assert.equal(lines.filter(s=>s==='<li>'+row.line+'</li>').length,1);
   }
   assert.equal(search('凛风冲击').items.length,2);
-  assert.deepEqual(search('49184',{branch:'live',specId:'251'}).items,[skill]);
+  const compactSkill=entry(frost,1,{compact:true});
+  assert.ok(!('costs' in compactSkill)&&!('stats' in compactSkill));
+  assert.deepEqual(search('49184',{branch:'live',specId:'251'}).items,[compactSkill]);
   assert.deepEqual(search('Howling Blast',{type:'set_effect',seasonId:'3'}).items,[current]);
   assert.equal(search('49184',{specId:'102'}).items.length,0);
   const refs=[skill.ref,old.ref,current.ref,old.ref,{...current.ref,branch:'live'},{...skill.ref,variant:'x'},null,{...skill.ref,id:49184}];
@@ -214,7 +218,8 @@ async function run(){
   const api=(suffix,opt)=>fetch(origin+'/api/terms/'+suffix,opt);
   const post=refs=>api('resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refs})});
   assert.deepEqual(await (await post(refs)).json(),parsed);
-  assert.deepEqual(await (await api('search?q=49184&branch=live')).json(),{items:[skill],hasMore:false});
+  assert.deepEqual(await (await api('search?q=49184&branch=live')).json(),{items:[compactSkill],hasMore:false});
+  assert.deepEqual(parsed.items[0].entry,skill);
   assert.equal((await post(Array(51).fill(null))).status,400);
   assert.equal((await api('resolve')).status,405);
   assert.equal((await api('resolve',{method:'POST',body:'{}'})).status,415);
@@ -224,6 +229,13 @@ async function run(){
     const row=await fetch(origin+item.href);assert.equal(row.status,200);
     const html=await row.text();
     // Spell numbers, school coefficients and inline skill names have semantic markup.
+    if(item.ref.type==='set_effect'){
+      const i=sources.findIndex(s=>s.revision===item.ref.revision);
+      assert.equal(item.original.replace(/\/t\/[a-z0-9-]+\//,'/t/'),urls[i]);
+      assert.equal(html.match(/href="(https:\/\/us\.forums\.blizzard\.com[^"]+)"/)?.[1],item.original);
+      for(const s of sources)assert.ok(html.includes('href="'+s.original+'" target="_blank" rel="noopener noreferrer"'));
+      assert.ok(!html.includes('国服客户端'));
+    }
     const text=html.split('<template data-wt-peeks>')[0].replace(/<[^>]+>/g,'');
     assert.ok(text.includes(item.summary));
   }

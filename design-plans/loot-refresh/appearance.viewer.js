@@ -27,7 +27,7 @@ async function read(url){
 // or set of character meshes just to render the small single-item preview.
 async function mannequin(row){
   const [{createFittingView},{avatar,human=avatar,defaults,layers}]=await Promise.all([
-    import('./wardrobe/viewer.js'),read(row.sample?'mannequin/'+row.sample+'.json':'mannequin.json')
+    import('./wardrobe/viewer.js?v=20261225.7'),read(row.sample?'mannequin/'+row.sample+'.json':'mannequin.json')
   ]);
   const robe=human.equipment[row.key].shapes.some(x=>x>1301&&x<1400);
   const [center,height,angle]={
@@ -50,7 +50,7 @@ async function mannequin(row){
   return {reset:()=>scene.view('reset'),zoom:n=>scene.view(n<1?'in':'out'),destroy:()=>controller.abort()};
 }
 async function show(row){
-  const create=row.fixed||row.sample?()=>mannequin(row):row.glb?(await import('./display.js')).createViewer:(await import('./clothes.js')).garment;
+  const create=row.fixed||row.sample?()=>mannequin(row):row.glb?(await import('./display.js?v=20261225.7')).createViewer:(await import('./clothes.js?v=20261225.7')).garment;
   if(signal.aborted)return;
   view=await create({host:$('ap-host'),itemId:row.key,metadata:row,signal,onError:fail});
   if(signal.aborted||failed){view?.destroy();return}
@@ -96,20 +96,22 @@ function legacyLooks(room){
 async function fit(row,query){
   if(!row.tryOn)throw Error('Not wearable');
   const code=new URLSearchParams(query).get('look');
+  const mode={随机:'lfr',普通:'normal',英雄:'heroic',史诗:'mythic'}[row.difficulty];
+  const difficulty=embedded&&mode?'&difficulty='+mode:'';
+  const entry=(embedded?'/library/loot/':'/')+'?item='+row.id+difficulty;
   if(code&&parent===window){
     // Shared links enter the host even when opened directly in a new tab.
     // Keep WB1 data in the fragment; only the public item ID reaches the server.
-    const mode={随机:'lfr',普通:'normal',英雄:'heroic',史诗:'mythic'}[row.difficulty];
-    const difficulty=embedded&&mode?'&difficulty='+mode:'';
-    location.replace('/?item='+row.id+difficulty+location.hash);
+    location.replace(entry+location.hash);
     return;
   }
   const [{openRoom},{attachWardrobeSearch},gear]=await Promise.all([
-    import('./wardrobe/room.js'),import('./wardrobe-search.js'),read('gear.json')
+    import('./wardrobe/room.js?v=20261225.7'),import('./wardrobe-search.js?v=20261225.7'),read('gear.json')
   ]);
   if(signal.aborted)return;
   openRoom(row.key,row.name,'副本掉落 · '+row.difficulty,code,tell);
   const room=$('wardrobe');
+  if(embedded)room.dataset.lootShare=entry;
   const state=new MutationObserver(()=>{
     if(room.dataset.state==='error')tell('failed');
     if(room.dataset.state==='ready'){
@@ -131,7 +133,7 @@ async function fit(row,query){
   room.addEventListener('close',()=>{
     state.disconnect();
     if(parent!==window)tell('close');
-    else location.replace('/?item='+row.id);
+    else location.replace(entry);
   },{once:true});
   room.querySelector('[data-restore-look]').textContent='还原外观';
   room.querySelector('.wr-head span').title=room.querySelector('.wr-head span').textContent;

@@ -3,7 +3,7 @@
 const jobs=new Map();
 function read(path) {
   if(!jobs.has(path)){
-    const task=fetch('wardrobe/'+path,{priority:'high'}).then(async res=>{
+    const task=fetch(new URL('wardrobe/'+path,import.meta.url),{priority:'high'}).then(async res=>{
       if(!res.ok)throw Error('无法加载试穿资料 '+path);
       const value=await res.json();
       if(path==='quick/index.json'&&(!value?.items||value?.characters?.length!==52))throw Error('体型索引不完整');

@@ -1,6 +1,7 @@
 'use strict';
 // Read-only. Sample the application and all three independent loot asset groups.
 const assert = require('node:assert/strict');
+const origin = 'https://wow.ddctl.com';
 const sha = data=>require('node:crypto').createHash('sha256').update(data).digest('hex');
 const samples = {
   "/assets/loot-art/v1/608210.png": "406243a241752d7c34f50564ebb090149071803f05aeebd6d280174e5ce60ff7",
@@ -25,11 +26,29 @@ const samples = {
   "/loot-appearance/wardrobe/motion/1-0.bin": "b2f788752228e79e6d6212eef151c0b7a61c17822311bf43f6c4a09740839afc"
 };
 async function get(path) {
-  const r=await fetch('https://wow.ddctl.com'+path,{redirect:'error',signal:AbortSignal.timeout(35000)});
+  const r=await fetch(origin+path,{redirect:'error',signal:AbortSignal.timeout(35000)});
   assert.equal(r.status,200,path+' '+r.status);
   const bytes=Buffer.from(await r.arrayBuffer());
   if(samples[path])assert.equal(sha(bytes),samples[path],path);
   return bytes;
+}
+async function checkEntries(){
+  const {page,redirect}=require('./verify-library-page.cjs')(origin);
+  const item='?item=281056&difficulty=heroic&from=share';
+  await redirect('/data.html'+item,'/library/loot/'+item);
+  await redirect('/data.html?view=sets&from=share','/library/sets/?view=sets&from=share');
+  for(const section of ['loot','sets']){
+    const html=await page(section,{
+      '/js/lootExplorer.js':/\/library\/collection\/#\/item\//,
+      '/js/publicSearchPages.js':/\/library\/sets\//,
+      '/css/loot-explorer.css':/\.dp-explorer\b/
+    });
+    assert.ok(html.includes('rel="canonical" href="'+origin+'/library/'+section+'/"'),section+' 主地址错误');
+    assert.match(html,/<div\b(?=[^>]*id="page-lootdrop")(?=[^>]*class="[^"]*\bactive\b)/,section+' 未激活掉落查询');
+    assert.equal(html.match(/<h1\b[^>]*>([^<]*)<\/h1>/)?.[1],section==='sets'?'套装一览':'副本掉落',section+' 首屏标题错误');
+    for(const [tag] of html.matchAll(/<div\b[^>]*class="dp-(?:season|filterbar)"[^>]*>/g))
+      assert.match(tag,/\bhidden\b/,section+' 首屏暴露了旧版筛选');
+  }
 }
 async function verify(){
   const paths=Object.keys(samples);
@@ -37,7 +56,10 @@ async function verify(){
   await Promise.all([worker(),worker(),worker()]);
   console.log('掉落配图、八种货币、试衣间索引、动作和模型校验通过');
   if(process.argv.includes('--media-only'))return;
+  await checkEntries();
   const html=(await get('/')).toString();
+  assert.match(html,/data-home-module="drops"[^>]*href="\/library\/loot\/"/);
+  assert.match(html,/href="\/library\/trading-post\/"[^>]*data-shop-entry="all"/);
   for(const file of ['js/lootUpgrades.js','js/lootUpgradeStats.js','js/lootUpgradeEffects.js','js/lootRewards.js',
     'js/lootExplorer.js','css/loot-explorer.css','/loot-appearance/appearance.js','/loot-appearance/appearance.css']){
     assert.ok(html.includes('"'+file+'?v='),file);

@@ -13,8 +13,10 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const admin = crypto.randomUUID();
 const home = 'index:home', shop = 'index:trading-post';
 const archive = 'index:blue-news', terms = 'index:terms';
+const articlePages = [archive,'index:guides'];
+const articleEvents = 'open link copy poster download fallback error receive'.split(' ').map(k=>'article_share_'+k);
 const homeTools = ['home_tools_open','home_tools_click','home_tools_edit','home_tools_save',
-  'home_tools_reset','home_terms_entry','home_news_expand','home_news_collapse'];
+  'home_tools_reset','home_news_expand','home_news_collapse'];
 const termActions = ['terms_search','terms_resolve','terms_card','terms_detail','terms_change','terms_source','terms_error'];
 const termFilters = ['terms_class','terms_spec','terms_kind','terms_hero','terms_page'];
 const termLinks = ['terms_spell_peek','terms_spell_link','terms_talent_link'];
@@ -27,6 +29,13 @@ const pagesFor = event => termPageOnly.includes(event) ? [terms] : termActions.i
   event.startsWith('news_archive_') ? [archive] : [home];
 const eventRows = names => names.flatMap(event => pagesFor(event).map(page => ({event,page,props:{},vid:'reader'})));
 const lootdrop = 'index:lootdrop';
+const libraryLinks = [
+  ['collection','library_collection','index:collection'],
+  ['loot','library_drops',lootdrop],
+  ['sets','library_sets',lootdrop],
+  ['trading-post','library_shop',shop],
+  ['terms','library_terms',terms]
+];
 const lootLabels = {
   lootdrop_search:'搜索有结果', lootdrop_empty:'搜索无结果',
   lootdrop_detail:'查看装备详情', lootdrop_copy:'复制物品编号',
@@ -102,7 +111,7 @@ test('本地、预览域、设计稿及冲突来源不占用正式上报配额�
   }
   await send({});
   await send({host:'wow.ddctl.com:443',origin:live,'x-forwarded-proto':'https'},'192.168.0.1');
-  await send({'sec-fetch-site':'same-origin',referer:live+'/collection/'},'NGA.BBS.CN');
+  await send({'sec-fetch-site':'same-origin',referer:live+'/library/collection/'},'NGA.BBS.CN');
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(rows.map(r=>r.ref_dom),[null,null,'nga.bbs.cn']);
 });
@@ -135,6 +144,30 @@ test('双栏首页、蓝帖、词条限制事件所属页面，不保留关键�
   invalid.push({event:'terms_unknown',page:terms},{event:'home_tools_unknown',page:home},
     {event:'news_archive_unknown',page:archive});
   for(const event of termPageOnly)invalid.push({event,page:'index:guides'},{event,page:terms,props:{preview:true}});
+  for(let i=0;i<invalid.length;i+=50)assert.deepEqual(await collect(invalid.slice(i,i+50)),[]);
+});
+
+test('资料库五个栏目入口仅接收资料库内的操作，不保留参数',async()=>{
+  const rows=pages=>pages.flatMap(page=>libraryLinks.map(([,event])=>({event,page,props:{q:'private',id:268265}})));
+  const valid=rows(['index:collection',terms,shop,lootdrop]);
+  assert.deepEqual((await collect(valid)).map(r=>[r.event,r.page,r.props]),valid.map(r=>[r.event,r.page,{}]));
+  assert.deepEqual(await collect(rows([home,archive,'index:guides','index:decor'])),[]);
+  assert.deepEqual(await collect(valid.map(r=>({...r,props:{preview:true}}))),[]);
+});
+
+test('分享接收端只保留蓝帖与攻略的 8 个动作，不收正文、地址、错误详情或预览数据',async()=>{
+  assert.deepEqual(registered.filter(k=>k.startsWith('article_share_')).sort(),articleEvents.slice().sort());
+  const props={title:'private',slug:'private',id:'private',link:'private',text:'private',error:'private'};
+  const rowsFor=pages=>pages.flatMap(page=>articleEvents.map(event=>({page,event,props})));
+  const valid=rowsFor(articlePages);
+  const stored=await collect(valid);
+  assert.deepEqual(stored.map(r=>[r.page,r.event,r.props]),valid.map(r=>[r.page,r.event,{}]));
+  const invalid=[
+    ...rowsFor([home,terms,shop]),
+    ...valid.map(r=>({...r,props:{...props,preview:true}})),
+    ...valid.map(r=>({...r,props:{...props,test:'t55'}})),
+    ...articlePages.map(page=>({page,event:'article_share_unknown'}))
+  ];
   for(let i=0;i<invalid.length;i+=50)assert.deepEqual(await collect(invalid.slice(i,i+50)),[]);
 });
 
@@ -214,7 +247,7 @@ test('幻化图鉴预览不发送事件，公开页单次浏览仅一次，试�
   run('/');
   run('/design-plans/req228-collection/');
   assert.deepEqual(seen,[]);
-  run('/collection/');
+  run('/library/collection/');
   assert.deepEqual(seen,['index:collection','collection_season','collection_instance','collection_page','collection_save','collection_import']);
 });
 
@@ -248,6 +281,68 @@ test('副本掉落只收主站对应页面的动作，不存搜索词、筛选�
   ]),[]);
 });
 
+// 用真实的重定向、导航和统计脚本。轻量页面只模拟各模块首次挂载，独立于本机素材和外部站点。
+async function checkLibraryNavigation(t,{browser,replay,query,top}){
+  const {libraryRoute}=require('../../lib/library-routes.cjs');
+  const server=require('node:http').createServer((req,res)=>{
+    const path=new URL(req.url,'http://localhost').pathname;
+    const target=libraryRoute(req,res,path);
+    if(!target)return;
+    if(['/js/track.js','/js/libraryNav.js'].includes(path))
+      return res.writeHead(200,{'Content-Type':'text/javascript'}).end(read(path.slice(1)));
+    const link=libraryLinks.find(([key])=>path==='/library/'+key+'/');
+    if(!link)return res.writeHead(404).end();
+    const [key,,owner]=link;
+    // 词条页由 track.js 自动记浏览，掉落页由 switchPage，图鉴与商栈由首次展示上报。
+    const open=owner===terms?'':owner===lootdrop?"switchPage('lootdrop')":"WBTrack.pageView('"+owner+"')";
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(
+      '<nav data-library-current="'+key+'"></nav><script>window.switchPage=()=>{}</script>'+
+      '<script src="/js/track.js"></script><script src="/js/libraryNav.js"></script>'+
+      '<script>addEventListener("DOMContentLoaded",()=>{'+open+'})</script>');
+  });
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+  const origin='http://127.0.0.1:'+server.address().port;
+  const page=await browser.newPage(),seen=[],expected=[];
+  try{
+    page.setDefaultTimeout(6000);
+    await page.exposeFunction('__wbTrackTestSink',r=>seen.push(r));
+    await page.goto(origin+'/library/terms/');
+    let source=terms;
+    expected.push(['page_view',source]);
+    for(const [key,event,owner] of libraryLinks){
+      await page.click('[data-library-link="'+key+'"]');
+      await page.waitForURL(origin+'/library/'+key+'/');
+      expected.push([event,source],['page_view',owner]);
+      source=owner;
+    }
+    for(const [old,key] of [['/collection/#/items/','collection'],['/trading-post/#shop/2026-12','trading-post'],
+      ['/data.html','loot'],['/data.html?view=sets','sets'],['/library/terms','terms']]){
+      const response=await page.goto(origin+old);
+      const from=response.request().redirectedFrom();
+      assert.ok(from&&!from.redirectedFrom(),old+' 应只重定向一次');
+      assert.equal(new URL(page.url()).pathname,'/library/'+key+'/');
+      assert.equal(new URL(page.url()).hash,new URL(origin+old).hash);
+      expected.push(['page_view',libraryLinks.find(([id])=>id===key)[2]]);
+    }
+    await page.evaluate(()=>new Promise(requestAnimationFrame));
+    assert.deepEqual(seen.map(r=>[r.event,r.page]),expected);
+    const saved=await replay(seen);
+    assert.deepEqual(saved.map(r=>[r.event,r.page]),expected);
+    await query('index');
+    for(const [,event] of libraryLinks){
+      const row=top.locator('tr:has(span[title="'+event+'"])');
+      const [label,count]=await row.locator('td').allTextContents();
+      assert.match(label,/资料库/);
+      assert.equal(count,'1',event);
+    }
+    t.diagnostic('资料库五次跨栏目点击各入榜一次，初始页面与五次跳转、五个旧入口共 11 次浏览。');
+  }finally{
+    await page.close();
+    server.close();
+    server.closeAllConnections();
+  }
+}
+
 async function checkLootdrop(t,{browser,page,db,replay,query,top},fitting=false) {
   // 两个预览均只读本机，试穿含一次打开分享的独立页面浏览。
   const {WB_LOOT_PORT,WB_LOOT_D1_PORT}=process.env;
@@ -262,7 +357,7 @@ async function checkLootdrop(t,{browser,page,db,replay,query,top},fitting=false)
   const allowed = fitting ? {...lootLabels,...fittingLabels} : lootLabels;
   assert.ok(clicks.every(r=>r.page===lootdrop && (r.event==='page_view'||Object.hasOwn(allowed,r.event))));
   assert.ok(clicks.every(r=>r.vid && !Object.keys(r.props).length));
-  const pv = fitting ? 2 : 1;
+  const pv = fitting ? 2 : port ? 3 : 1; // 浏览器实测依次打开掉落、套装、掉落。
   assert.equal(clicks.filter(r=>r.event==='page_view').length,pv,'查询、切档、详情及试穿不可重复计浏览');
   await replay(clicks);
   const stored = await db.query('SELECT event,page,props FROM analytics_events ORDER BY id');
@@ -471,10 +566,10 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
     await visitor.click('[data-ia-tab=home]');
     await visitor.click('[data-home-module=ranks]');
     await visitor.waitForSelector('#page-rankings.active');
-    await visitor.route(root+'/collection/',route=>route.fulfill({contentType:'text/html',body:'<title>图鉴</title>'}));
+    await visitor.route(root+'/library/collection/',route=>route.fulfill({contentType:'text/html',body:'<title>图鉴</title>'}));
     await visitor.click('[data-ia-tab=home]');
     await visitor.click('#iaLibraryLink');
-    await visitor.waitForURL(root+'/collection/');
+    await visitor.waitForURL(root+'/library/collection/');
     await visitor.close();
     const expectedCards=[['home_drops_click','点击首页副本掉落卡'],['home_rankings_click','点击首页排行榜卡'],['library_entry','从顶栏打开资料库']];
     const cards=rows.filter(r=>expectedCards.some(([event])=>event===r.event));
@@ -505,7 +600,9 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
     if(process.env.WB_SHOP_SCREEN) await panel.screenshot({path:process.env.WB_SHOP_SCREEN});
   }
   await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
+  await checkLibraryNavigation(t,{browser,replay,query,top});
   await require('./guide-analytics.cjs')({t,read,registered,termActions,page,db,query,replay,collect,top});
+  await require('./article-share-analytics.cjs')({t,read,articlePages,articleEvents,page,db,query,replay,top});
   {
     const port=process.env.WB_NEWS_FILTER_PORT;
     const news=port ? await require('./news-filter-clicks.cjs')(browser,'http://127.0.0.1:'+port) : eventRows(newsActions);
@@ -590,8 +687,8 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
     await query('all');
     assert.equal(await value('入口点击'),'1');
     await page.getByText('生成带渠道标记的链接').click();
-    await page.locator('[data-share-path]').selectOption('/collection/');
-    assert.equal(await page.locator('[data-share-url]').inputValue(),'https://wow.ddctl.com/collection/?utm_source=qq');
+    await page.locator('[data-share-path]').selectOption('/library/collection/');
+    assert.equal(await page.locator('[data-share-url]').inputValue(),'https://wow.ddctl.com/library/collection/?utm_source=qq');
     await query(home);
     assert.equal(await looks.count()+await illusions.count(),0);
     assert.equal(await info.locator('dd').count(),1);

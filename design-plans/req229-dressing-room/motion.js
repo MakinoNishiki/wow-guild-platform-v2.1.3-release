@@ -1,7 +1,7 @@
 // Character-local pose player. No RAF here: the caller sets the exact instant
 // displayed, including while the camera moves or clothes change on a still.
 import * as T from '/js/vendor/three-r180/three.module.js';
-import {fetchPreview} from './custom.js?v=20261216.240';
+import {fetchPreview} from './custom.js?v=20261225.7';
 
 export async function animationData(id,signal,idle=false) {
   const response=await fetchPreview(idle?'wardrobe/quick/idle.bin':'wardrobe/motion/'+id+'.bin',signal);

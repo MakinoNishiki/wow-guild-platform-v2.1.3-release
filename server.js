@@ -12,6 +12,7 @@ const { templateResponse } = require('./lib/auth-email/templates.cjs');
 const {isResourceChunk}=require('./lib/resources/routes.cjs');
 const {createPortalRoutes,isPortalImageUpload}=require('./lib/portal/routes.cjs');
 const searchPages = require('./js/publicSearchPages.js');
+const {libraryRoute} = require('./lib/library-routes.cjs');
 const searchOrigin = 'https://wow.ddctl.com';
 const publicSearchPaths = new Map(Object.entries(searchPages).map(([key, page]) => [page.path, key]));
 const { createTokenMarket, MARKETS: tokenMarkets, HOURS: tokenHours } = require("./lib/wowToken.cjs");
@@ -408,6 +409,8 @@ function isJsonRequest(req) {
 // ------------------------------------------------------------
 const trackPolicy = require('./js/track.js');
 const TRACK_EVENTS = [
+  "article_share_open", "article_share_link", "article_share_copy", "article_share_poster",
+  "article_share_download", "article_share_fallback", "article_share_error", "article_share_receive",
   "guide_job", "guide_spec", "guide_filter", "guide_search",
   "guide_empty", "guide_suggest",
   "guide_read", "guide_video", "guide_like", "guide_unlike", "guide_save",
@@ -415,14 +418,14 @@ const TRACK_EVENTS = [
   "guide_format", "guide_frame", "guide_card", "guide_outlink", "guide_parse",
   "guide_parse_fail", "guide_declare", "guide_invalid", "guide_create", "guide_draft",
   "guide_auto", "guide_restore", "guide_image", "guide_cover", "guide_insert",
-  "guide_preview", "guide_submit", "guide_discard", "guide_approve", "guide_reject",
+  "guide_preview", "guide_submit", "guide_discard", "guide_discard_local", "guide_approve", "guide_reject",
   "guide_publish", "guide_revise", "guide_withdraw", "guide_reference", "guide_conflict",
   "guide_failure", "guide_composer", "guide_reading", "guide_drafts", "guide_review",
-  "guide_post", "home_guides_entry", "home_guides_post", "home_guides_write", "home_guides_tab",
-  "home_terms_tab", "terms_guide",
+  "guide_post", "home_guides_entry", "home_guides_post", "home_guides_write",
+  "terms_guide",
   "terms_class", "terms_spec", "terms_kind", "terms_hero", "terms_page",
   "terms_spell_peek", "terms_spell_link", "terms_talent_link",
-  "news_home_product", "news_home_ptr", "news_home_days", "news_home_reset", "news_home_all", "news_home_matches", "news_home_article", "news_home_empty", "news_home_error", "news_home_retry", "news_archive_product", "news_archive_source", "news_archive_stage", "news_archive_days", "news_archive_reset", "news_archive_page", "news_archive_empty", "home_tools_open", "home_tools_click", "home_tools_edit", "home_tools_save", "home_tools_reset", "home_terms_entry", "home_news_expand", "home_news_collapse", "terms_search", "terms_resolve", "terms_card", "terms_detail", "terms_change", "terms_source", "terms_error",
+  "news_home_product", "news_home_ptr", "news_home_days", "news_home_reset", "news_home_all", "news_home_matches", "news_home_article", "news_home_empty", "news_home_error", "news_home_retry", "news_archive_product", "news_archive_source", "news_archive_stage", "news_archive_days", "news_archive_reset", "news_archive_page", "news_archive_empty", "home_tools_open", "home_tools_click", "home_tools_edit", "home_tools_save", "home_tools_reset", "home_news_expand", "home_news_collapse", "terms_search", "terms_resolve", "terms_card", "terms_detail", "terms_change", "terms_source", "terms_error",
   "page_view", "user_register", "guild_create", "guild_join", "attendance_save", "loot_assign", "wishlist_add", "smart_import",
   "decor_plan_add", "decor_plan_save", "decor_plan_export_text",
   "decor_plan_create", "decor_plan_switch", "decor_plan_export_image",
@@ -437,7 +440,7 @@ const TRACK_EVENTS = [
   "lootdrop_model", "lootdrop_model_color", "lootdrop_try_on", "lootdrop_body",
   "lootdrop_look_save", "lootdrop_look_share", "lootdrop_look_receive", "lootdrop_look_import",
   "lootdrop_slot_search", "lootdrop_slot_empty", "lootdrop_slot_pick", "lootdrop_model_fail", "lootdrop_try_fail",
-  "library_entry", "library_drops", "library_sets", "library_shop",
+  "library_entry", "library_collection", "library_terms", "library_drops", "library_sets", "library_shop",
   "home_drops_click", "home_rankings_click", "collection_page_size", "collection_home",
   "collection_season", "collection_instance", "collection_page",
   "collection_entry", "collection_scope", "collection_filter", "collection_search",
@@ -1680,17 +1683,19 @@ function serveFile(res, filePath, req, searchKey) {
       }
       if (searchKey && searchKey !== 'home') {
         const page = searchPages[searchKey];
+        const panel = searchKey === 'sets' ? 'lootdrop' : searchKey;
         data = data.toString('utf8')
           .replace(/<title>[^<]*<\/title>/, '<title>' + page.title + '</title>')
           .replace(/(<meta name="description" content=")[^"]*/, '$1' + page.description)
           .replace(/(<link rel="canonical" href=")[^"]*/, '$1' + searchOrigin + page.path)
           .replace('class="page active" id="page-home"', 'class="page" id="page-home"')
-          .replace('class="page" id="page-' + searchKey + '"', 'class="page active" id="page-' + searchKey + '"')
+          .replace('class="page" id="page-' + panel + '"', 'class="page active" id="page-' + panel + '"')
           .replace(/<h[12] data-page-heading="([^"]+)"([^>]*)>([\s\S]*?)<\/h[12]>/g, (_, key, attrs, body) => {
-            const tag = key === searchKey ? 'h1' : 'h2';
+            const tag = key === panel ? 'h1' : 'h2';
+            if (key === 'lootdrop' && key === panel) body = page.label;
             return `<${tag} data-page-heading="${key}"${attrs}>${body}</${tag}>`;
           })
-          .replace('id="pageTitle">首页', 'id="pageTitle">' + (searchKey === 'decor' ? '家宅图鉴' : '排行榜'));
+          .replace('id="pageTitle">首页', 'id="pageTitle">' + (page.label || (searchKey === 'decor' ? '家宅图鉴' : '排行榜')));
       }
       res.writeHead(200, headers);
       res.end(data);
@@ -1729,6 +1734,7 @@ const handleTradingPost = require('./lib/trading-post/routes.cjs').createTrading
 // Public spec artwork and access-controlled uploads live outside the checkout.
 const guideRoot = process.env.WB_PORTAL_RESOURCE_ROOT;
 const handleGuides = require('./lib/guides/routes.cjs')({
+  origin:searchOrigin,
   mediaRoot:process.env.WB_GUIDE_MEDIA_ROOT || (guideRoot && path.join(guideRoot, 'guides', 'media')),
   artRoot:process.env.WB_GUIDE_ART_ROOT || (guideRoot && path.join(guideRoot, 'guides', 'art')),
   auth:verifyTokenCached,write:supabaseRestWrite,body:readBody,signingKey:getServiceRoleKey,serveFile
@@ -1856,6 +1862,8 @@ const server = http.createServer(async (req, res) => {
   if (await handleHousingBuilds(req, res, corsHeaders, urlPath)) return;
   if (await handleResources(req, res, corsHeaders, urlPath)) return;
   if (await handlePortal(req, res, corsHeaders, urlPath)) return;
+  urlPath = libraryRoute(req, res, urlPath);
+  if (!urlPath) return;
   if (handleTradingPost(req, res, urlPath)) return;
   if (await handleGuides(req, res, corsHeaders, urlPath)) return;
   if (await handleTerms(req, res, urlPath)) return;
@@ -2002,7 +2010,7 @@ const server = http.createServer(async (req, res) => {
           props = {};
         }
         if (body.event.startsWith('home_tools_') || body.event.startsWith('news_home_') ||
-            ['home_terms_entry','home_news_expand','home_news_collapse'].includes(body.event)) {
+            ['home_news_expand','home_news_collapse'].includes(body.event)) {
           if(body.page !== 'index:home') return;
           props = {};
         }
@@ -2016,10 +2024,10 @@ const server = http.createServer(async (req, res) => {
         if (body.event === 'library_entry') {
           if (!body.page.startsWith('index:') || body.page === 'index:collection') return;
           props = {};
-        } else if (body.event.startsWith('collection_') || body.event.startsWith('library_')) {
+        } else if (body.event.startsWith('collection_')) {
           if (body.page !== (body.event === 'collection_entry' ? 'index:home' : 'index:collection')) return;
           props = {};
-        } else if (body.page === 'index:collection' && body.event !== 'page_view') return;
+        } else if (!scoped && body.page === 'index:collection' && body.event !== 'page_view') return;
         if (body.event.startsWith('shop_')) {
           const home = body.event === 'shop_visible' || body.event === 'shop_entry';
           if (body.page !== (home ? 'index:home' : 'index:trading-post')) return;

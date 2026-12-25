@@ -1,6 +1,13 @@
 (() => {
 'use strict';
 const $=s=>document.querySelector(s),main=$('#main'),client=GuideClient;
+const publicId=$('meta[name="guide-id"]')?.content;
+const routeHash=()=>publicId?'#post/'+publicId:location.hash;
+// Links from a standalone article return to the normal hash router, with a clean URL.
+function normalizeLinks(root){
+ if(publicId)root.querySelectorAll('a[href^="#"]').forEach(a=>a.href='/guides/'+a.hash);
+}
+normalizeLinks($('header'));
 const {read,cloudCrud,recovery}=client;
 const empty=()=>({likes:[],saved:{},folders:['默认收藏夹'],history:[]});
 let searchTimer,closeEditor,db=empty(),timer,page,id,from='',tab='saved',folder='',query='',cls='',spec='',scene='';
@@ -9,10 +16,11 @@ const insights=GuideInsights,track=insights.count;
 const all=()=>posts,find=key=>posts.find(a=>a.id===key);
 const feed=GuideFeed({all,artRoot:document.querySelector('meta[name="guide-art"]')?.content,track,filter:()=>({cls,spec}),select:()=>{query=scene=model='';},currentPage:()=>page});
 const {specs,classes,variants,options,brief,meta,numbers,cover,row,selector,esc}=feed;
-GuideLinks.setup({find,brief,cover,esc});
+let catalogPending=false;
+GuideLinks.setup({find,brief,cover,esc,catalogPending:()=>catalogPending});
 const date=d=>new Date(d).toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
-const link=(href,name)=>'<a class="action" href="'+(href==='home'?'/#/home':'#'+esc(href))+'">‹ '+name+'</a>';
-const login=()=>location.assign('/?auth=login&returnTo='+encodeURIComponent('/guides/'+location.hash));
+const link=(href,name)=>'<a class="action" href="#'+esc(href)+'">‹ '+name+'</a>';
+const login=()=>location.assign('/?auth=login&returnTo='+encodeURIComponent('/guides/'+routeHash()));
 $('#login').onclick=login;
 function bindTip(refs,surface){
  binding?.abort();binding=new AbortController();
@@ -85,7 +93,7 @@ function guides(){
  if(spec)track('spec');
  const group=all().filter(a=>!cls||a.cls===cls);
  const label=cls?cls+(spec?' · '+spec:'')+'攻略':'职业攻略';
- main.innerHTML=head(label,'创作者专区',link('home','返回首页'))+
+ main.innerHTML=head(label,'创作者专区')+
  '<section class="panel browse"><div class="chooser"></div><div class="toolbar"><select id="cls" aria-label="职业"><option value="">全部职业</option>'+options(classes,cls)+'</select><select id="spec" aria-label="专精"><option value="">全部专精</option>'+options((cls?variants(cls):specs).map(s=>cls?s.spec:s.cls+' · '+s.spec),cls?spec:'')+'</select><select id="scene" aria-label="场景"><option value="">全部场景</option>'+options(insights.scenes,scene)+'</select><select id="model" aria-label="战斗模型"><option value="">全部模型</option>'+options(insights.models,model)+'</select><button id="clear">重置</button></div>'+
  '<div class="lookup"><input aria-label="搜索攻略" placeholder="搜关键词、引用、作者或公开 UID" autocomplete="off" aria-controls="suggestions" value="'+esc(query)+'" id="query"><div id="suggestions" hidden></div><a href="#search" class="action" id="global">攻略搜索</a></div>'+
  '<div id="results"></div></section>';
@@ -216,13 +224,54 @@ function restoreReading(article,turn){
   anchor.scrollIntoView({block:'center'});
  });
 }
+const shareButton='<button type="button" data-article-share aria-haspopup="dialog"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/></svg>分享</button>';
+function shareTrack(action){
+ try{window.WBTrack?.event('article_share_'+action,{});}catch{}
+}
+function bindShare(a,turn){
+ let busy=false;
+ $('.post').addEventListener('click',async e=>{
+  if(busy||!e.target.closest('[data-article-share]'))return;
+  busy=true;
+  const buttons=main.querySelectorAll('[data-article-share]');
+  buttons.forEach(b=>b.setAttribute('aria-disabled','true'));
+  try{
+   // The article may have expired or been withdrawn while the reader was on this page.
+   const {article}=await read('post',{id:a.id});
+   if(turn!==serial)return;
+   if(!article||article.id!==a.id||article.versionId!==a.versionId){
+    tip('攻略已变更，请核对最新内容后再分享。');
+    return render();
+   }
+   const data=window.guideShareData(article,$('meta[name="guide-origin"]')?.content);
+   const art=$('meta[name="guide-art"]')&&specs.some(s=>s.no===article.specId)?'/guides/art/'+article.specId+'.webp':'';
+   await window.WBArticleShare.open({...data,url:data.url+'?from=share',art,track:shareTrack});
+  }catch(error){
+   if(turn!==serial)return;
+   shareTrack('error');
+   if(error.status===404)return render();
+   tip('暂时无法分享，请稍后重试。');
+  }finally{
+   busy=false;
+   buttons.forEach(b=>b.removeAttribute('aria-disabled'));
+  }
+ });
+}
+let received=false;
+function receiveShare(article){
+ if(received||publicId!==article.id||new URLSearchParams(location.search).get('from')!=='share')return;
+ received=true;
+ try{window.WBTrack?.event('article_share_receive',{});}catch{}
+}
 function post({article:a,comments}){
  const postId=id,turn=serial;
+ const recommendations=()=>all().filter(b=>b.id!==postId).slice(0,2).map(b=>'<a class="action" href="#post/'+b.id+'">'+esc(b.title)+'</a>').join('');
  const back=from==='search'?link('search','返回搜索'):from==='author'?link('author/'+a.uid,'返回作者页'):from==='mine'?link('mine','返回我的阅读'):link(guideRoute.slice(1)||'guides','返回专区');
- main.innerHTML='<div class="crumb">'+back+'</div><div class="layout"><article class="post panel">'+meta(a)+'<h1>'+esc(a.title)+'</h1><div class="muted">'+date(a.publishedAt)+' 更新</div><div id="metrics"></div>'+rights(a)+format(a.text,a.rich)+
+ main.innerHTML='<div class="crumb">'+back+'</div><div class="layout"><article class="post panel">'+meta(a)+'<h1>'+esc(a.title)+'</h1><div class="line muted"><span>'+date(a.publishedAt)+' 更新</span>'+shareButton+'</div><div id="metrics"></div>'+rights(a)+format(a.text,a.rich)+
  '<div class="actions" id="actions"></div><div id="picker"></div><section class="comments"><h2>讨论</h2><div id="thread"></div><form id="say"><textarea maxlength="1000" aria-label="评论" required placeholder="写下你的打法或疑问"></textarea><div class="line"><small>请围绕攻略内容友好交流</small><button class="primary">发表评论</button></div></form></section></article>'+
- '<aside class="panel side"><h2>'+(a.origin==='reprint'?'发布者':'关于作者')+'</h2>'+(a.uid?'<a class="action" href="#author/'+a.uid+'">'+esc(a.by)+' · UID '+a.uid+'</a>':esc(a.by))+'<p class="muted">'+(a.origin==='reprint'?'本篇为授权转载，原作署名见文章开头。':'作者声明为原创。')+'</p><h2>继续阅读</h2>'+all().filter(b=>b.id!==id).slice(0,2).map(b=>'<a class="action" href="#post/'+b.id+'">'+esc(b.title)+'</a>').join('')+'<a class="action" href="#guides">全部攻略</a></aside></div>';
+ '<aside class="panel side"><h2>'+(a.origin==='reprint'?'发布者':'关于作者')+'</h2>'+(a.uid?'<a class="action" href="#author/'+a.uid+'">'+esc(a.by)+' · UID '+a.uid+'</a>':esc(a.by))+'<p class="muted">'+(a.origin==='reprint'?'本篇为授权转载，原作署名见文章开头。':'作者声明为原创。')+'</p><h2>继续阅读</h2><div id="more-guides">'+recommendations()+'</div><a class="action" href="#guides">全部攻略</a></aside></div>';
  bindTip(a.references);
+ bindShare(a,turn);
  restoreReading(a,turn);
  document.title=a.title+' · 职业攻略';
  async function refresh(){
@@ -239,7 +288,8 @@ function post({article:a,comments}){
  }
  function actions(){
   const liked=db.likes.includes(id),fav=db.saved[id];
-  $('#actions').innerHTML='<button id="like" aria-pressed="'+liked+'">'+(liked?'♥ 已赞':'♡ 点赞')+'</button><button id="save" aria-pressed="'+!!fav+'">'+(fav?'★ 已收藏 · '+esc(fav):'☆ 收藏')+'</button><a class="action" href="#mine">我的阅读</a>';
+  $('#actions').innerHTML='<button id="like" aria-pressed="'+liked+'">'+(liked?'♥ 已赞':'♡ 点赞')+'</button><button id="save" aria-pressed="'+!!fav+'">'+(fav?'★ 已收藏 · '+esc(fav):'☆ 收藏')+'</button><a class="action" href="#mine">我的阅读</a>'+shareButton;
+  normalizeLinks($('#actions'));
   $('#like').onclick=run($('#like'),()=>change(liked?'unlike':'like'));
   $('#save').onclick=()=>{
    if(!client.actor)return login();
@@ -269,7 +319,39 @@ function post({article:a,comments}){
   if(text===field.value)field.value='';
   await refresh();
  });
- $('#metrics').innerHTML=numbers(a);actions();thread();
+ // Opening an article must not depend on other articles or the reader's account.
+ async function loadReadingState(){
+  const state=$('#reading-state');
+  state.textContent='正在读取点赞和收藏…';
+  try{
+   const me=await read('mine');
+   if(turn!==serial)return;
+   db={...empty(),...me};
+   $('a.admin').hidden=!db.admin;
+   actions();
+  }catch{
+   if(turn!==serial)return;
+   state.innerHTML='<button type="button">重新读取点赞和收藏</button>';
+   state.firstChild.onclick=loadReadingState;
+  }
+ }
+ $('#metrics').innerHTML=numbers(a);thread();
+ if(publicId&&client.actor){
+  $('#actions').innerHTML='<span class="muted" id="reading-state" role="status"></span>'+shareButton;
+  loadReadingState();
+ }else actions();
+ if(publicId){
+  catalog().then(rows=>{
+   if(turn!==serial)return;
+   posts=rows;catalogPending=false;
+   const more=$('#more-guides');
+   more.innerHTML=recommendations();normalizeLinks(more);
+   const body=main.querySelector('.post .bodytext');
+   if(body?.querySelector('[data-waiting-guide]')){
+    GuideLinks.decorate(body);GuideMedia.hydrate(body);
+   }
+  }).catch(()=>{ /* Keep the generic article links and the link back to the guide list. */ });
+ }
  let visitor=crypto.randomUUID();
  try{visitor=localStorage.getItem('wb.guides.visitor')||visitor;localStorage.setItem('wb.guides.visitor',visitor);}catch{}
  cloudCrud('view',{id,visitor},'read').then(({recorded})=>{
@@ -280,22 +362,30 @@ const labels={draft:'草稿',pending:'待审阅',approved:'待发布',live:'已�
 function controls(record,review){
  const {id,state,hasPublic,local}=record;
  const button=(key,name)=>'<button data-do="'+key+'">'+name+'</button>';
- const anchor=(to,name)=>'<a class="action" href="#'+to+'/'+id+'">'+name+'</a>';
+ const anchor=(to,name)=>'<a class="action" href="#'+to+'/'+esc(id)+'">'+name+'</a>';
+ if(local&&!review)return '<div class="tools">'+anchor('editor','恢复本机稿')+button('discardLocal','删除本机备份')+'</div>';
  return '<div class="tools">'+(review?anchor('inspect','查看稿件'):
- (local||['draft','returned'].includes(state)?anchor('editor',local?'恢复本机稿':'继续编辑'):
+ (['draft','returned'].includes(state)?anchor('editor','继续编辑'):
  button('revise',['pending','approved'].includes(state)?'撤回送审并编辑':'修订')))+
  (hasPublic?(record.expired?'':anchor('post','查看公开版'))+button('withdraw',record.expired?'移除过期版本':'撤下公开版'):'')+
- (!review&&!hasPublic&&['draft','returned'].includes(state)?button('delete','删除草稿'):'')+'</div>';
+ (!review&&!hasPublic&&['draft','returned'].includes(state)?button('delete','删除云端草稿'):'')+'</div>';
 }
 function bindActions(list,review){
  main.querySelectorAll('[data-do]').forEach(b=>b.onclick=run(b,async(e,turn)=>{
   const item=list.find(v=>v.id===b.closest('[data-record]').dataset.record);
   const {id,revision}=item,op=b.dataset.do;
   if(op==='withdraw'&&!confirm('立即撤下公开版本和关联词条？'))return;
-  if(op==='delete'&&!confirm('删除这篇草稿及本机恢复副本？'))return;
+  if(op==='discardLocal'){
+   if(!item.local||review||!confirm('只删除本机备份《'+(item.title||'未命名攻略')+'》？未同步的修改会丢失，云端稿件不受影响。'))return;
+   if(recovery.get(id)?.updated!==item.updated)throw Error('本机备份已变化，请刷新草稿箱后再操作。');
+   recovery.clear(id);
+   if(recovery.get(id))throw Error('本机备份删除失败，请重试。');
+   track('discardLocal');
+   return render();
+  }
+  if(op==='delete'&&(item.local||!revision||!confirm('删除云端草稿《'+(item.title||'未命名攻略')+'》？')))return;
   if(op==='revise'&&['pending','approved'].includes(item.state)&&!confirm('撤回本次送审？修改后需要重新提交。'))return;
-  if(revision||op!=='delete')await cloudCrud(op,{id,revision,review},op==='delete'?'discard':op);
-  if(op==='delete')recovery.clear(id);
+  await cloudCrud(op,{id,revision,review},op==='delete'?'discard':op);
   if(turn!==serial)return;
   if(op==='revise')location.hash='editor/'+id;
   else await render();
@@ -304,9 +394,15 @@ function bindActions(list,review){
 function workspace(rows,review=false){
  if(!review){
   for(const cached of recovery.list()){
-   const row=rows.find(r=>r.id===cached.id);
-   if(row)Object.assign(row,{local:true,title:cached.doc.title});
-   else rows.unshift({...cached,state:'draft',title:cached.doc.title});
+   // Never pair a local title with a newer server revision or its destructive actions.
+   const index=rows.findIndex(r=>r.id===cached.id);
+   const backup={...cached,local:true,state:'draft',title:cached.doc.title};
+   if(index<0)rows.unshift(backup);
+   else{
+    const cloud=rows[index];
+    backup.note='云端第 '+cloud.revision+' 版《'+(cloud.title||'未命名攻略')+'》 · '+labels[cloud.state]+'。恢复或删除本机备份后可操作云端稿件。';
+    rows[index]=backup;
+   }
   }
  }else rows.sort((a,b)=>Number(!['pending','approved'].includes(a.state))-Number(!['pending','approved'].includes(b.state)));
  main.innerHTML=head(review?'审阅池':'草稿箱',review?'内容管理　/　人工审阅':'创作中心　/　我的稿件',review?link('guides','返回专区'):'<a class="action primary" href="#editor">＋ 写攻略</a>')+
@@ -351,7 +447,11 @@ async function getWork(key){
  let row;
  if(cached&&!cached.revision)return cached;
  try{row=await read('work',{id:key});}
- catch(e){if(cached&&(!e.status||e.status>=500))return cached;throw e;}
+ catch(e){
+  if(cached&&[403,404].includes(e.status))return {...cached,conflict:true,unavailable:true};
+  if(cached&&(!e.status||e.status>=500))return cached;
+  throw e;
+ }
  if(cached)return {...cached,conflict:cached.revision!==row.revision&&!(row.state==='draft'&&row.revision===cached.revision+1)};
  if(!['draft','returned'].includes(row.state))throw Error('请先在草稿箱撤回送审或开始修订。');
  return row;
@@ -373,17 +473,18 @@ async function render(){
  clearTimeout(searchTimer);closeEditor?.();closeEditor=null;
  binding?.abort();GuideEquipment.clear();GuideMedia.release();
  const prev=page;
- [page,id]=location.hash.slice(1).split('/');
+ [page,id]=routeHash().slice(1).split('/');
  if(!['guides','post','mine','editor','drafts','search','author','review','inspect'].includes(page))page='guides';
  if(page==='post'&&prev!=='post')from=prev;
  document.body.classList.toggle('writing',page==='editor');
- document.title='职业攻略 · 魔兽管家';
+ const reading=publicId&&$('#public-reading');
+ if(!reading)document.title='职业攻略 · 魔兽管家';
  const current=({inspect:'review',post:'guides',search:'guides',author:'guides'})[page]||page;
  document.querySelectorAll('header a').forEach(a=>{
   if(a.hash==='#'+current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
  });
  $('a.admin').hidden=true;$('#login').hidden=!!client.actor;
- main.innerHTML='<p role="status" class="muted">正在读取…</p>';
+ if(!reading)main.innerHTML='<p role="status" class="muted">正在读取…</p>';
  try{
   if(lastView!==page+'/'+(id||'')){
    lastView=page+'/'+(id||'');
@@ -394,7 +495,8 @@ async function render(){
    $('#continue').onclick=login;return;
   }
   const writing=page==='editor'||page==='drafts';
-  const [me,rows]=await Promise.all([client.actor?read('mine').catch(e=>{if(!writing)throw e;}):null,
+  catalogPending=!!publicId;
+  const [me,rows]=publicId?[null,[]]:await Promise.all([client.actor?read('mine').catch(e=>{if(!writing)throw e;}):null,
    ['drafts','review'].includes(page)?[]:catalog().catch(e=>{if(!writing)throw e;return [];})]);
   if(turn!==serial)return;
   db={...empty(),...me};posts=rows;
@@ -418,16 +520,24 @@ async function render(){
    const review=page==='inspect';
    const data=await read(review?'inspect':'post',{id});
    if(turn!==serial)return;
-   if(review)inspect(data);else {post(data);track('post');}
+   if(review)inspect(data);else {post(data);track('post');receiveShare(data.article);}
   }else{
    ({guides,mine,search,author})[page]();
    if(page==='mine')track('reading');
   }
-  GuideMedia.hydrate(main);window.scrollTo(0,0);
+  GuideMedia.hydrate(main);
+  if(!reading)window.scrollTo(0,0);
  }catch(e){
   if(turn!==serial)return;
+  if(reading?.isConnected&&(!e.status||e.status>=500)){
+   if(!$('#retry'))reading.insertAdjacentHTML('beforeend','<button id="retry" type="button">重新加载插图与互动</button>');
+   $('#retry').onclick=render;
+   return;
+  }
   main.innerHTML=head('暂时无法打开','职业攻略',link('guides','返回专区'))+'<section class="panel"><p>'+esc(e.message)+'</p><button id="retry">重新读取</button> <a class="action" href="#drafts">草稿箱</a></section>';
   $('#retry').onclick=render;
+ }finally{
+  if(turn===serial)normalizeLinks(main);
  }
 }
 document.addEventListener('error',e=>{

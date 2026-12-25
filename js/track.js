@@ -14,6 +14,8 @@
     var path = url.pathname;
     return /^\/(?:index\.html|decor\.html|data\.html|housing-decor|rankings)?$/.test(path) ||
       /^\/(?:trial|raid-planner|font-manager|collection|trading-post|guides)\/(?:index\.html)?$/.test(path) ||
+      /^\/guides\/post\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/$/.test(path) ||
+      /^\/library\/(?:collection|loot|sets|trading-post)\/$/.test(path) ||
       /^\/library\/terms\/(?:(?:spell|set_effect|encounter|item)\/[A-Za-z0-9_.-]+\/)?$/.test(path) ||
       /^\/blue-news\/(?:(?:retail|forever|post\/[a-f0-9]{32})\/)?$/.test(path);
   }
@@ -39,7 +41,12 @@
 
   // 端上和接收端共用。true 只记次数，false 拒绝跨页，其他事件走原有规则。
   function guideAndTermAction(page, event) {
-    if (/^home_guides_/.test(event) || event === "home_terms_tab") return page === "index:home";
+    if (/^article_share_/.test(event)) return (page === "index:blue-news" || page === "index:guides") &&
+      /^article_share_(open|link|copy|poster|download|fallback|error|receive)$/.test(event);
+    if (/^home_(guides_tab|terms_tab|terms_entry)$/.test(event)) return false;
+    if (/^library_(collection|terms|drops|sets|shop)$/.test(event))
+      return ["index:collection","index:terms","index:lootdrop","index:trading-post"].includes(page);
+    if (/^home_guides_/.test(event)) return page === "index:home";
     if (/^guide_/.test(event)) return page === "index:guides";
     if (/^terms_(search|resolve|card|detail|change|source|error)$/.test(event))
       return ["index:terms","index:blue-news","index:guides"].includes(page);
@@ -91,8 +98,9 @@
     var p = location.pathname || "";
     if (p.startsWith("/library/terms/")) return "index:terms";
     if (p.startsWith("/guides/")) return "index:guides";
-    if (p.startsWith("/collection/")) return "index:collection";
-    if (p.startsWith("/trading-post/")) return "index:trading-post";
+    if (p === "/library/loot/" || p === "/library/sets/") return "index:lootdrop";
+    if (p === "/library/collection/" || p.startsWith("/collection/")) return "index:collection";
+    if (p === "/library/trading-post/" || p.startsWith("/trading-post/")) return "index:trading-post";
     if (p.startsWith("/blue-news/")) return "index:blue-news";
     if (p.indexOf("decor.html") !== -1) return "decor";
     if (p.indexOf("data.html") !== -1) return "data";
@@ -201,7 +209,7 @@
     var p = derivePage();
     // 直达副本掉落时，云端初始化有时早于采集脚本。只补已经切入、包装器未捕获的首条浏览。
     if (!currentPage && p === "index:lootdrop" &&
-        document.getElementById?.("page-lootdrop")?.classList?.contains("active")) {
+        document.getElementById?.("mainContent")?.dataset?.page === "lootdrop") {
       reportPageView(p);
     }
     // 任务书 #59 WP3（同上授权勘定）：index 壳不发 boot 缺省 PV——WP1 起落地必经 iaApplyRoute→switchPage，
@@ -209,7 +217,7 @@
     // decor/data 壳（含 WP3 重定向壳）无 switchPage，维持 boot 自动 PV（旧口径 decor/data 不断）
     var entry = document.getElementById?.('homeCollectionLink');
     if (entry) entry.addEventListener('click', function (e) {
-      if (!e.defaultPrevented && entry.getAttribute('href') === '/collection/' &&
+      if (!e.defaultPrevented && entry.getAttribute('href') === '/library/collection/' &&
           (currentPage || derivePage()) === 'index:home') window.WBTrack?.event('collection_entry');
     });
     if (p === "decor" || p === "data" || p === "index:blue-news" || p === "index:terms") reportPageView();

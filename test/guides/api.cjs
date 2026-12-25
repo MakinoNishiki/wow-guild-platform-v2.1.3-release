@@ -11,9 +11,32 @@ async function test(){
  };
  const get=(op,data={},role='',code=200)=>expect(code,role,op,data,'GET');
  const id=randomUUID(),img='photo-'+randomUUID();
+ const pathname='/guides/post/'+id+'/';
+ async function share(status,title=''){
+  const response=await fetch(t.origin+pathname+'?from=share&key=private-param',{headers:{Authorization:'Bearer staff'}});
+  assert.equal(response.status,status);checks++;
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  const html=await response.text();
+  assert.doesNotMatch(html,/private-param|private-record|fake-nga|00001234567890123456|example\.org|测试技能|photo-|UID 10081/);
+  if(status===200){
+   assert.ok(html.includes('<title>'+title+' · 职业攻略 · 魔兽管家</title>'));
+   assert.ok(html.includes('<meta property="og:title" content="'+title+'">'));
+   assert.ok(html.includes('<link rel="canonical" href="https://wow.ddctl.com'+pathname+'">'));
+   assert.ok(html.includes('<meta property="og:image" content="https://wow.ddctl.com/assets/brand/logo_B_256.png">'));
+   assert.ok(html.includes('<meta name="author" content="原作（授权转载）">'));
+   assert.doesNotMatch(html,/仅限站内摘要/);
+   assert.ok(html.includes('<meta property="article:section" content="武器战士">'));
+   assert.ok(html.includes('<meta name="guide-id" content="'+id+'">'));
+   assert.ok(html.includes('src="/guides/app.js?'));
+  }else{
+   assert.doesNotMatch(html,/原始标题|私有修订|原作|og:|twitter:|canonical|<script/);
+   assert.match(html,/返回职业攻略/);
+  }
+  return html;
+ }
  const ref={type:'spell',id:'test',branch:'live',edition:'retail',version:'v1',revision:'r1',variant:'local-test'};
  const blocks=[{id:'p7',tag:'p',children:['🌙<测试>',{tag:'ref',key:'r1',text:'测试技能',ref},{tag:'ref',key:'r2',text:'测试技能',ref}]}];
- const doc={blocks,title:'原始标题',cls:'战士',spec:'武器',specId:71,origin:'reprint',source:'https://example.org/guide',credit:'原作'};
+ const doc={blocks,title:'原始标题',deck:'仅限站内摘要',cls:'战士',spec:'武器',specId:71,origin:'reprint',source:'https://example.org/guide',credit:'原作'};
  const compiled=buildDocument(doc);
  assert.equal(compiled.references[0].start,6);assert.equal(compiled.references[1].start,10);assert.ok(compiled.rich.includes('&lt;测试&gt;'));
  assert.throws(()=>buildDocument({...doc,blocks:[{id:'p',tag:'p',children:[{tag:'a',href:'javascript:void(0)'}]}]}));
@@ -42,11 +65,13 @@ async function test(){
    return data;
   };
   await work('save',{doc});
+  await share(404);
   await get('work',{id},'other',403);await get('inspect',{id},'staff',403);
   await work('save',{doc},'other',403);assert.ok((await expect(200,'author','save',{id,revision:0,doc})).replayed);
   await work('save',{doc:{...doc,title:'冲突'},revision:0},'author',409);
   await get('post',{id},'',404);
   await work('submit');
+  await share(404);
   await get('media',{id:img},'staff');
   await work('publish',{},'staff',400);
   const checks3={checks:[true,true,true]};
@@ -59,7 +84,12 @@ async function test(){
   assert.equal((await get('inspect',{id},'staff')).attribution.biliId,'00001234567890123456');
   assert.ok(!(await get('work',{id},'author')).attribution);
   assert.equal((await get('catalog')).rows.length,0);
+  await share(404);
   await work('publish',{},'staff');
+  await share(200,'原始标题');
+  const head=await fetch(t.origin+pathname,{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
+  assert.equal((await fetch(t.origin+pathname,{method:'POST'})).status,405);
+  assert.equal((await fetch(t.origin+'/guides/post/invalid/')).status,404);
   const old=(await get('catalog')).rows[0];assert.equal(old.uid,'10081');assert.ok(!old.rich);
   const {article}=await get('post',{id});assert.deepEqual(article.references,compiled.references);
   assert.ok(!/private-record|fake-nga|00001234567890123456/.test(JSON.stringify(article)));
@@ -84,10 +114,12 @@ async function test(){
   await other('uncomment',{commentId});await other('clear');await other('unlike');await other('remove');
   assert.deepEqual((await t.db.query('select prefs from public.guide_readers where user_id=$1',[uid])).rows[0].prefs,['战士']);
   await work('revise');await work('save',{doc:{...doc,title:'私有修订',blocks:[{tag:'p',id:'p1',children:['新稿']}]}});
+  assert.doesNotMatch(await share(200,'原始标题'),/私有修订|新稿/);
   assert.equal((await get('queue',{},'staff')).rows[0].title,old.title);
   assert.equal((await get('inspect',{id},'staff')).doc.title,old.title);
   await work('submit');assert.equal((await get('post',{id})).article.title,old.title);
   await work('approve',{...checks3,evidence:'ok',expiry:'2099-01-01'},'staff');await work('publish',{},'staff');
+  await share(200,'私有修订');
   const updated=(await get('references')).rows[0];assert.notEqual(updated.versionId,old.versionId);assert.deepEqual(updated.references,[]);
   // A popular older post, revised more recently, must stay below the newer first publication.
   const older=randomUUID();
@@ -95,10 +127,11 @@ async function test(){
    select $1,$2,'live',published,public_revision,first_published_at-interval '1 day',now(),5000 from guide_posts where id=$3`,[older,uid,id]);
   assert.deepEqual((await get('catalog',{},'other')).rows.map(row=>row.id),[id,older]);
   await t.db.query("update guide_posts set expires_at=now()-interval '1 hour'");
+  await share(404);
   assert.equal((await get('catalog')).rows.length,0);assert.equal((await get('references')).rows.length,0);
   assert.equal((await get('drafts',{},'author')).rows[0].expired,true);
   await get('post',{id},'',404);await get('media',{id:img},'',404);
-  await work('withdraw',{},'staff');await work('revise');await work('delete');
+  await work('withdraw',{},'staff');await share(404);await work('revise');await work('delete');await share(404);
   assert.equal((await get('drafts',{},'author')).rows.length,0);
   console.log('OK · '+checks+' HTTP assertions · SQL twice, RLS, state, anchors, expiry, privacy, interactions');
  }finally{await t.close();}

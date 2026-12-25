@@ -29,10 +29,10 @@ module.exports = async function clicks(browser) {
     await page.waitForSelector('#homeHeadlines .headline');
     const rows=await page.locator('#homeHeadlines .headline').count();
     assert.ok(rows>0&&rows<=15);
-    const bounds=await page.evaluate(()=>['homeModules','homeTradingPost','homeNews'].map(id=>{
-      const el=document.getElementById(id).getBoundingClientRect();return [el.top,el.bottom,el.width];
-    }));
-    assert.ok(bounds[0][1]<=bounds[1][0] && bounds[1][1]<=bounds[2][0] && bounds[1][2]===bounds[2][2]);
+    const [tools,news,guides,shop]=await page.evaluate(()=>['homeModules','homeNews','homeReading','homeTradingPost']
+      .map(id=>document.getElementById(id).getBoundingClientRect().toJSON()));
+    assert.ok(tools.bottom<=news.top && tools.bottom<=guides.top && news.right<=guides.left);
+    assert.ok(guides.bottom<=shop.top && guides.left===shop.left && guides.width===shop.width);
     const calendar=page.locator('#calendarPanel');
     assert.equal(await calendar.isVisible(),false);
     await page.locator('#calendarToggle').hover();
@@ -49,6 +49,9 @@ module.exports = async function clicks(browser) {
     assert.equal(count('shop_visible'),1);
     await click('#homeTradingPost a[data-shop-entry=all]');
     await page.locator('#catalog .good').first().waitFor();
+    assert.equal(new URL(page.url()).pathname,'/library/trading-post/');
+    assert.equal(await page.getAttribute('[data-library-link][aria-current="page"]','data-library-link'),'trading-post');
+    assert.equal(await page.getAttribute('#homeLink','href'),'/#/home');
     await page.fill('#search','寒冰短刀');
     const card=page.locator('#catalog .good').filter({hasText:'冰霜女王的寒冰短刀'}).first();
     await card.click();
@@ -79,7 +82,7 @@ module.exports = async function clicks(browser) {
     await page.evaluate(()=>{window.rejectCopy=false});
     await click('[data-share="link"]');
     const url=await page.evaluate(()=>window.copied);
-    assert.ok(url.startsWith(origin+'/trading-post/#shop/') && url.includes('?look=WB1.'));
+    assert.ok(url.startsWith(origin+'/library/trading-post/#shop/') && url.includes('?look=WB1.'));
     await page.fill('[data-input]','bad-code');
     await click('[data-inspect]');
     assert.equal(await page.locator('[data-apply]').isVisible(),false);
@@ -97,8 +100,10 @@ module.exports = async function clicks(browser) {
     assert.equal(await page.inputValue('#search'),'寒冰短刀');
     await page.selectOption('#month','2025-12');
     await page.waitForFunction(()=>location.hash.includes('2025-12') && document.querySelector('#heading').textContent.includes('2025'));
-    await page.goto(url);
+    // Existing shared outfits keep the full hash, including WB1, when the route moves.
+    await page.goto(url.replace('/library/trading-post/','/trading-post/'));
     await ready();
+    assert.equal(page.url(),url);
     await click('[data-exit]');
     await page.goto(url.split('look=')[0]+'look=bad');
     await ready();
@@ -108,6 +113,7 @@ module.exports = async function clicks(browser) {
     if(demos){
       await click('[data-exit]');
       await page.goto(origin+'/trading-post/#shop/2026-09/206268');
+      assert.equal(page.url(),origin+'/library/trading-post/#shop/2026-09/206268');
       await click('.toy-demo summary');
       assert.equal(count('shop_demo'),0);
       await page.locator('.toy-demo video').evaluate(async v=>{await v.play();v.pause();await v.play()});

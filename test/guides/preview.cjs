@@ -22,7 +22,7 @@ function serveFile(res,file){
  res.writeHead(200,{'Content-Type':({'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'})[path.extname(file)]||'application/octet-stream'});
  res.end(fs.readFileSync(file));
 }
-async function create({port=0,realSdk=false,sharedRoot=process.env.GUIDE_TERMS_ROOT||root}={}){
+async function create({port=0,realSdk=false,realTrack=false,sharedRoot=process.env.GUIDE_TERMS_ROOT||root,origin:publicOrigin}={}){
  const db=await database();
  for(const [i,user] of Object.values(accounts).entries()){
   await db.query('insert into auth.users values($1,$2,$3)',[user.id,JSON.stringify(user.app_metadata),JSON.stringify(user.user_metadata)]);
@@ -39,7 +39,7 @@ async function create({port=0,realSdk=false,sharedRoot=process.env.GUIDE_TERMS_R
  };
  const handler=require('../../lib/guides/routes.cjs')({
   auth:async key=>Object.hasOwn(accounts,key)?accounts[key]:null,signingKey:()=>'test',body,serveFile,
-  mediaRoot,artRoot:process.env.GUIDE_TEST_ART||'',sharedRoot,write
+  mediaRoot,artRoot:process.env.GUIDE_TEST_ART||'',sharedRoot,write,origin:publicOrigin
  });
  const terms=fs.existsSync(path.join(sharedRoot,'lib/terms/routes.cjs'))&&require(path.join(sharedRoot,'lib/terms/routes.cjs')).createTermRoutes(sharedRoot,{write});
  const server=http.createServer(async(req,res)=>{
@@ -47,6 +47,7 @@ async function create({port=0,realSdk=false,sharedRoot=process.env.GUIDE_TERMS_R
   try{
    if(await handler(req,res,{},p))return;
    if(terms&&await terms(req,res,p))return;
+   if(realTrack&&p==='/js/track.js'){serveFile(res,path.join(root,'js/track.js'));return;}
    if(realSdk&&p==='/js/cloud.js'){serveFile(res,path.join(root,'js/cloud.js'));return;}
    if(realSdk&&['/api/supabase-config','/api/auth-email-config'].includes(p)){
     res.writeHead(200,{'Content-Type':'application/json'});
@@ -65,8 +66,9 @@ async function create({port=0,realSdk=false,sharedRoot=process.env.GUIDE_TERMS_R
      [...roles,'guest'].map((k,i)=>'<a style="padding:12px" href="/guides/#'+['editor','review','mine','guides'][i]+'" onclick="localStorage.testRole=\''+k+'\'">'+['作者','审阅员','读者','游客'][i]+'</a>').join('')+
      '<div id="wbHomeGuides" '+(process.env.GUIDE_TEST_ART?'data-art-root="/guides/art/"':'')+'></div><script src="/js/iconMap.js"></script><script src="/js/wbRaidSpecs.js"></script><script src="/guides/home.js"></script>');return;
    }
-   if(/^\/(?:assets\/[\w./-]+|js\/(?:wbTerms|iconMap|wbRaidSpecs)\.js|css\/(?:wb-terms|main)\.css)$/.test(p)&&!p.includes('..')){
-    serveFile(res,path.join(/wbTerms|wb-terms|wb-shield/.test(p)?sharedRoot:root,p));return;
+   if(/^\/(?:assets\/[\w./-]+|js\/(?:wbTerms|iconMap|wbRaidSpecs|articleShare|libraryNav|vendor\/qrcode)\.js|css\/(?:wb-terms|main|article-share|wb-home-link|library-nav)\.css)$/.test(p)&&!p.includes('..')){
+    // The writing shell still needs its home link CSS when term services are absent.
+    serveFile(res,path.join(/wbTerms|wb-terms|wb-shield|libraryNav|library-nav/.test(p)?sharedRoot:root,p));return;
    }
    res.writeHead(404);res.end();
   }catch(e){console.error(e);res.writeHead(500);res.end();}

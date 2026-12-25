@@ -27,6 +27,16 @@ test('发布前检查覆盖登记、上报、接收及中文展示，任何一�
     assert.throws(()=>verify(file=>file==='guides/metrics.js'
       ? read(file).replace(marker,'unregistered') : read(file)),marker);
   }
+  for(const source of ['guides/app.js','js/blueNews.js']){
+    for(const marker of [/'article_share_'|"article_share_"/g,/article_share_receive/g]){
+      assert.throws(()=>verify(file=>file===source ? read(file).replace(marker,"'unknown'") : read(file)),source);
+    }
+  }
+  for(const action of ['open','link','copy','poster','download','fallback','error']){
+    const marker=new RegExp(`\\btrack\\(\\s*['"]${action}['"]`,'g');
+    assert.throws(()=>verify(file=>file==='js/articleShare.js'
+      ? read(file).replace(marker,"track('unregistered'") : read(file)),action);
+  }
   for(const action of ['class','spec','kind','hero','page','spell_peek','spell_link','talent_link']){
     const marker=new RegExp(`\\btrack\\(\\s*['"]${action}['"]`,'g');
     assert.throws(()=>verify(file=>file==='js/wbTerms.js'

@@ -1,7 +1,7 @@
 // 仅公开页装载。自动悬停、视角、返回等高频操作留在本机，搜索词和搭配内容不经此接口。
 (function () {
   'use strict';
-  if (location.pathname !== '/collection/') return;
+  if (!['/library/collection/','/collection/'].includes(location.pathname)) return;
   let opened = false;
   window.WBCollectionTrack = function (action) {
     switch (action) {

@@ -10,11 +10,14 @@
   <link rel="icon" href="/assets/brand/favicon-32.png">
   <link rel="stylesheet" href="/css/main.css?v=20261216.240">
   <link rel="stylesheet" href="/css/portal-home.css?v=20261216.240">
-  <link rel="stylesheet" href="shop.css?v=20261216.240">
-  <link rel="stylesheet" href="wardrobe/room.css?v=20261216.240">
+  <link rel="stylesheet" href="/trading-post/shop.css?v=20261225.7">
+  <link rel="stylesheet" href="/trading-post/wardrobe/room.css?v=20261216.240">
+  <link rel="stylesheet" href="/css/wb-home-link.css?v=20261225.7">
+  <link rel="stylesheet" href="/css/library-nav.css?v=20261225.7">
   <script defer src="/js/tradingPostPicks.js?v=20261216.240"></script>
-  <script defer src="/js/track.js?v=20261219.254"></script>
-  <script defer src="shop.js?v=20261216.240"></script>
+  <script defer src="/js/track.js?v=20261225.7"></script>
+  <script defer src="/js/libraryNav.js?v=20261225.7"></script>
+  <script defer src="/trading-post/shop.js?v=20261225.7"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -24,8 +27,9 @@
   </svg>
   <header class="mast">
     <div class="wrap">
-      <a href="/#/home" class="brand"><img width="27" height="27" src="/assets/brand/wb-shield.svg" alt="">魔兽管家</a>
-      <nav aria-label="页面"><a id="homeLink" href="/#/home">首页</a></nav>
+      <span class="brand"><img width="27" height="27" src="/assets/brand/wb-shield.svg" alt="">魔兽管家</span>
+      <a id="homeLink" class="wb-home-link" aria-label="返回魔兽管家首页" href="/#/home">首页</a>
+      <nav class="wb-library-nav" aria-label="资料库栏目" data-library-current="trading-post"></nav>
       <span class="review">国服正式服</span>
     </div>
   </header>

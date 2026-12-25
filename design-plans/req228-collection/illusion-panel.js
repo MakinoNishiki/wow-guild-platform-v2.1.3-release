@@ -153,7 +153,7 @@ export function mountIllusions(catalog,track,requested,catalogBuild,onChange,qui
       const img=new Image(38,38);
       img.alt='';
       img.loading='lazy';
-      img.src='illusions/'+row.icon+'.webp';
+      img.src=new URL('illusions/'+row.icon+'.webp',import.meta.url).href;
       img.onerror=()=>img.hidden=true;
       const title=document.createElement('b');
       title.textContent=row.name;
@@ -210,11 +210,11 @@ export function mountIllusions(catalog,track,requested,catalogBuild,onChange,qui
     }
     try{
       const [data,{createIllusionViewer}]=await Promise.all([
-        fetch(quick?'illusions/first.json':'illusion-preview.json',{signal}).then(response=>{
+        fetch(new URL(quick?'illusions/first.json':'illusion-preview.json',import.meta.url),{signal}).then(response=>{
           if(!response.ok)throw Error('Missing illusion data');
           return response.json();
         }),
-        import('./illusion-viewer.js?v=20261220.263')
+        import('./illusion-viewer.js?v=20261225.7')
       ]);
       if(signal.aborted)return;
       const verified=verifiedRows(catalog,data);

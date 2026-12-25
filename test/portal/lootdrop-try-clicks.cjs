@@ -63,7 +63,8 @@ module.exports=async (browser,port)=>{
     await share.evaluate(el=>el.ownerDocument.defaultView.rejectCopy=false);
     await share.click();
     const href=await share.evaluate(el=>el.ownerDocument.defaultView.copied);
-    assert.ok(href.startsWith(origin+'/')&&href.includes('?look=WB1.'));
+    assert.ok(href.startsWith(origin+'/library/loot/?item=268245&difficulty=heroic#/room/')&&href.includes('?look=WB1.'));
+    assert(!new URL(href).search.includes('WB1.'));
     await room.locator('[data-input]').fill(href);
     await room.locator('[data-inspect]').click();
     await room.locator('[data-apply]').click();
