@@ -1,0 +1,100 @@
+#iaTopbar .portal-service.wb245-unread{color:var(--gold)}
+#iaTopbar .wb245-new{display:inline-flex;align-items:center;font:700 11px/16px "Microsoft YaHei",sans-serif;background:#f3c25c;color:#32220d;padding:0 4px;border-radius:3px;margin-left:5px;vertical-align:1px}
+#iaTopbar .wb245-new.urgent{background:#ff927d;color:#39140f}
+#stackHead:has(.wb245-feature) strong{margin-right:0;white-space:nowrap}
+#stackHead:has(.wb245-feature)>button{white-space:nowrap}
+.wb245-feature,.wb245-urgent{display:flex;align-items:center;gap:7px;font-size:13px;min-width:0}
+.wb245-feature{height:24px;margin-right:auto;max-width:calc(100% - 260px);padding:0 0 0 12px;border-left:1px solid #3b434d;line-height:1.5}
+.wb245-feature a,.wb245-urgent a{display:flex;align-items:center;min-width:0;gap:7px;text-decoration:none;color:#e2ebf3;outline-offset:3px}
+.wb245-feature a b,.wb245-urgent a b{white-space:nowrap;font-weight:600;display:inline-flex;align-items:center;gap:5px;color:var(--gold)}
+.wb245-feature a span,.wb245-urgent a span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wb245-feature a:hover span,.wb245-urgent a:hover span{color:var(--gold);text-decoration:underline}
+.wb245-feature a svg,.wb245-urgent a svg{flex:none;color:var(--gold)}
+#stackHead .wb245-feature button,.wb245-urgent button{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:4px;padding:0;background:none;cursor:pointer;border:none;color:#98a7b9}
+#stackHead .wb245-feature button:hover,.wb245-urgent button:hover{background:#343d4a;color:white}
+#stackHead .wb245-feature :focus-visible,.wb245-urgent :focus-visible{outline:2px solid #ffcb62}
+.wb245-urgent{margin:0 auto 14px;max-width:960px;width:100%;min-height:40px;background:linear-gradient(100deg,#361f22,#21191e);border:1px solid #76423d;border-radius:6px;padding:6px 10px 6px 14px}
+.wb245-urgent a{flex:1;gap:12px}.wb245-urgent a b,.wb245-urgent a svg{color:#ffa18d}.wb245-urgent a i{font-style:normal;margin-left:auto;color:#ffb5a1;white-space:nowrap}
+@media(min-width:1050px){.wb245-urgent{max-width:1136px}}
+@media(max-width:600px){
+ #stackHead:has(.wb245-feature){flex-wrap:wrap;height:auto}#stackHead:has(.wb245-feature)>strong{margin-right:auto}
+ #stackHead .wb245-feature{order:3;flex-basis:100%;max-width:100%;border:0;padding:0;justify-content:space-between}
+ .wb245-urgent a i{display:none}.wb245-urgent a{gap:6px}.wb245-urgent{padding-left:9px}
+}
+
+#wbUpdateBadge[hidden], #wbUrgent[hidden], #wbFeature[hidden], #page-changelog [hidden] {display:none!important}
+#wbUrgent{grid-area:urgent}
+@media(min-width:1050px){
+  #page-home.active:has(#wbUrgent:not([hidden])){
+    grid-template-areas:"urgent urgent" "hero event" "head head" "cards cards" "blue guides" "blue shop";
+    grid-template-rows:auto auto auto auto auto 1fr;
+  }
+}
+#wbFeature>button,#wbUrgent>button {font:18px/1 Arial,sans-serif}
+#page-changelog{max-width:1056px;margin-inline:auto;padding-bottom:40px}
+#page-changelog :is(a,button,summary):focus-visible,.wu-card a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#page-changelog a:not(.wu-action),.wu-reader{color:var(--gold);text-decoration:none;font-size:14px}
+#page-changelog a:hover,.wu-reader:hover{text-decoration:underline}
+.wu-heading>div,.wu-archive,.wu-meta,#wbUpdateTabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wu-heading h2{font:700 24px/1.45 var(--ws-book,serif);color:#fff4da;margin:0}
+#mainContent[data-page="changelog"] > .topbar {display:none}
+.wu-heading h2:before{content:"";border-left:1px solid #425160;margin-right:14px}
+#wbUpdateLogs .changelog-card{overflow-wrap:anywhere}
+#wbUpdateLogs .changelog-card:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#wbUpdateLogs .changelog-card:not([role]){cursor:default;border-color:var(--border-color);box-shadow:none}
+#wbUpdateLogs .changelog-header{flex-wrap:wrap;gap:6px}
+@media(max-width:800px){
+  #wbUpdateLogs .changelog-timeline:before{left:6px}
+  #wbUpdateLogs .changelog-item{padding-left:22px;margin-bottom:18px}
+  #wbUpdateLogs .changelog-dot{left:0;width:14px;height:14px;top:3px}
+  #wbUpdateLogs .changelog-date{position:static;width:auto;text-align:left;line-height:20px;margin-bottom:6px}
+  #wbUpdateLogs .changelog-card{padding:12px}
+  #wbUpdateLogs .changelog-details ul{padding-left:8px}
+  #wbUpdateLogs .changelog-version{white-space:normal}
+}
+.wu-heading p{margin:0 0 0 auto;color:#b2c0d3;font-size:13px}
+#wbUpdateTabs{border-bottom:1px solid #343c47;gap:26px;margin:14px 0 20px}
+#page-changelog #wbUpdateTabs a{font-weight:600;font-size:15px;padding:8px 1px 12px;margin-bottom:-1px;color:#b2c0d3;border-bottom:2px solid transparent}
+#page-changelog #wbUpdateTabs a:is([aria-current],:hover){color:var(--gold);border-color:var(--gold);text-decoration:none}
+#wbLogVersion{background:#11171e;border:1px solid #404e5e;border-radius:5px;padding:8px 12px;font:inherit;color:#e1e8f1;max-width:100%}
+#wbUpdateLogs .card-header{gap:12px;flex-wrap:wrap}
+#wbUpdateLogs .filter-bar{flex-wrap:wrap;margin:0}
+.wu-card,.wu-past,.wu-empty{overflow-wrap:anywhere;padding:0;position:relative;isolation:isolate;overflow:hidden;background:#141e29;border:1px solid #445466;border-radius:9px;color:#e5edf6;font-size:14px;line-height:1.6}
+.wu-card:before,.wu-card:after{content:"";position:absolute;inset:0;z-index:-1}
+.wu-card:before{background:var(--wu-art) no-repeat right 33% / auto 128%;filter:brightness(1.18)}
+.wu-card:after{background:linear-gradient(98deg,#15222d 12%,rgba(17,28,39,.97) 35%,rgba(17,28,39,.77) 55%,rgba(17,28,39,.04) 80%),linear-gradient(0deg,#060a1277,transparent 50%)}
+.wu-copy{padding:clamp(24px,3.2vw,40px);width:min(65%,660px)}
+.wu-meta{font-size:13px;line-height:1.55;color:#bacae1;gap:10px}
+.wu-badge{font:600 12px/1.75 sans-serif;color:var(--gold);background:#4b361e77;border:1px solid #8b6939;border-radius:4px;padding:0 7px}
+.wu-meta span{font-size:13px}
+.wu-card .wu-copy h2{font:700 clamp(23px,2.4vw,32px)/1.4 var(--ws-book,serif);color:#f7f9fc;letter-spacing:.02em;margin:14px 0 9px}
+.wu-copy p,.wu-past p{margin:0;color:#c7d4e2;line-height:1.85;font-size:15px;white-space:pre-line}
+.wu-card .wu-action,.wu-past .wu-action,.wu-copy small{display:inline-flex;gap:14px;align-items:center;justify-content:center;margin-top:20px;color:var(--gold);font-size:14px;text-decoration:none;font-weight:600;white-space:nowrap}
+.wu-card .wu-action{background:linear-gradient(105deg,#ffd575,#dfaa42);padding:8px 17px;color:#211700;border-radius:5px}
+.wu-card .wu-action:hover{filter:brightness(1.1)}
+.wu-archive{margin:28px 0 14px;justify-content:space-between}
+.wu-archive h2{font-size:19px;color:#f6f3eb}
+.wu-past{display:flex;gap:20px;justify-content:space-between;align-items:center;border-color:#303d49;background:#151c24;padding:20px 24px;margin-bottom:12px}
+.wu-past h3{color:#f2f5fa;font-size:17px;margin:8px 0 4px}
+.wu-past p{font-size:14px}
+.wu-past .wu-action{margin:0}
+.wu-empty{padding:22px}
+.wu-empty button,.wu-related summary,.wu-review button{cursor:pointer;background:transparent;color:var(--gold);border:0;font:inherit}
+.wu-related{margin:12px 0;font-size:13px}
+.wu-related summary{width:fit-content;color:#b9c9dc}
+.wu-related summary:hover{color:var(--gold)}
+.wu-related>div{margin-top:10px;border-left:2px solid #846937;background:#18212b;padding:12px 16px}
+.wu-related span{color:#b1c5d8}.wu-related h4{margin:5px 0;color:#f1d393}.wu-related p{margin:0;color:#c7d4e2}
+.wu-past .wu-related{margin-bottom:0}
+.wu-review{position:fixed;bottom:14px;right:18px;background:#152331;color:#eef4ff;box-shadow:0 2px 12px #0009;border:1px solid #806639;border-radius:6px;padding:10px 15px;font-size:13px;z-index:250}
+.wu-review button{margin-left:14px}.wu-reader{margin-left:auto}
+.ua-mini .wu-copy{width:78%;padding:18px}
+.ua-mini .wu-card h2{font-size:20px;margin:9px 0}
+.ua-mini .wu-copy p{font-size:14px}
+.ua-mini .wu-card:after{background:linear-gradient(98deg,#15222d 15%,#111c27de 60%,#111c2722)}
+@media(max-width:750px){
+ .wu-heading p{flex-basis:100%;margin:0}.wu-past{align-items:flex-start;flex-direction:column;gap:12px}
+ .wu-card:after{background:linear-gradient(95deg,#15222dfc 8%,#111c27d9 72%,#111c2755)}
+ .wu-card .wu-copy{padding:19px;width:100%}.wu-past{padding:17px}
+ .wu-card .wu-copy h2{font-size:22px}.wu-copy p{font-size:14px}
+}

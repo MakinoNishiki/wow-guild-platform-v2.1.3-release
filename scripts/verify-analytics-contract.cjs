@@ -30,7 +30,7 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
     assert.ok(retired.includes(event),'旧首页事件须保留历史名称 '+event);
   }
   // Scan literal names in the public clients. Dynamic names still need scenario tests.
-  const clients = ['js/app.js','js/auth-email/view.js','js/blueNews.js','js/decorData.js','js/homeTools.js','js/homeLayout.js','js/wbTerms.js',
+  const clients = ['js/updates.js','js/app.js','js/auth-email/view.js','js/blueNews.js','js/decorData.js','js/homeTools.js','js/homeLayout.js','js/wbTerms.js',
     'js/personAttendance.js','js/portalHome.js','js/tradingPostHome.js','js/raidReview.js','js/homeCalendar.js','js/wowToken.js',
     'js/track.js','js/libraryNav.js','js/lootExplorer.js','js/lootHistory.js','font-manager/font-install-panel.js','design-plans/req219-tactics/roster-import.js',
     'design-plans/req228-collection/analytics.js','guides/metrics.js','guides/app.js','js/articleShare.js',
@@ -73,6 +73,21 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
       for(const [,action] of events[1].matchAll(/:\s*['"]([a-z][a-z0-9_]*)['"]/g)) {
         sent.add('lootdrop_'+action);
       }
+    }
+    if(file==='js/updates.js'){
+      const admin=read('js/updatesAdmin.js'),portal=read('js/portalAdmin.js');
+      assert.match(src,/actions\.has\(action\).*WBTrack\?\.event\(action,\{\}\)/);
+      assert.ok(portal.includes("window.WBUpdates.track('admin_'+key)")&&admin.includes("track(action)"));
+      const map=src.match(/const actions=new Set\(\[([^\]]+)\]/);
+      assert.ok(map,'缺少管家更新动作定义');
+      for(const [,event] of map[1].matchAll(/'(update_\w+)'/g)){
+        const key=event.replace(/^update_(admin_)?/,'');
+        const call=event.startsWith('update_admin_')?admin:src+read('js/app.js');
+        if(/^home_[abs]$/.test(key))assert.ok(call.includes("track('home_'+item.level.toLowerCase())"));
+        else assert.ok(call.includes("'"+key+"'")||call.includes('"'+key+'"'),'缺少公告操作 '+key);
+        sent.add(event);
+      }
+      continue;
     }
     const prefix = file==='js/lootHistory.js' ? 'lootdrop_' : file==='js/articleShare.js' ? 'article_share_' : src.match(/WBTrack\??\.event\(['"](\w+)['"]\s*\+/)?.[1];
     for(const [,kind,event] of src.matchAll(/(WBTrack\??\.event\(|\btrack\(|\bnewsEvent\(|\bevent:)\s*['"]([a-z][a-z0-9_]*)['"]\s*(?=[,)}])/g)) {

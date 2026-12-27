@@ -1,8 +1,8 @@
 // REQ-226. Drafts and schedules use verified site-admin requests and cloudCrud readback.
 (() => {
   'use strict';
-  const names = {banners:'广告与排期',modules:'首页功能卡',reports:'家宅举报',analytics:'访问统计',library:'素材与版本',data:'游戏数据中心'};
-  const groups = [['首页运营',['banners','modules']],['数据统计',['analytics']],['内容管理',['reports']],['站点资料',['library','data']]];
+  const names = {banners:'广告与排期',modules:'首页功能卡',updates:'公告管理',reports:'家宅举报',analytics:'访问统计',library:'素材与版本',data:'游戏数据中心'};
+  const groups = [['首页运营',['banners','modules','updates']],['数据统计',['analytics']],['内容管理',['reports']],['站点资料',['library','data']]];
   const moduleNames = {trial:'职业与专精测试',fonts:'字体管理器',planner:'战术规划器',review:'团本复盘',drops:'副本掉落',collection:'幻化图鉴',token:'时光徽章',news:'官方蓝帖',wishlist:'装备心愿单',ranks:'排行榜'};
   let restorePanel;
   const modalId = 'portalCampaignModal';
@@ -40,11 +40,25 @@
   }
   async function write(operation,payload){
     if(payload.owner!==uid())throw Error('账号已切换');
+    if(operation==='updates')return request('updates',payload.input);
     const {owner,receipt,operation:previousOperation,...fields}=payload;
     return request('command',{...fields,action:operation});
   }
   async function readBack(payload){
     if(payload.owner!==uid())throw Error('账号已切换');
+    if(payload.operation==='updates'){
+      const {id,action,expectedRevision}=payload.input;
+      const data=await request('updates');
+      const found=list=>list.rows.find(row=>row.id===id);
+      const receipt=found(payload.receipt),row=found(data);
+      const saved=action==='delete' ? !receipt&&!row :
+        row&&receipt&&row.revision===receipt.revision&&row.revision===expectedRevision+1&&
+        ['title','body','level','art','target','at'].every(k=>row[k]===receipt[k])&&
+        JSON.stringify(row.refs)===JSON.stringify(receipt.refs);
+      if(!saved)
+        throw Object.assign(Error('公告已发生变化，请核对最新版本'),{status:409});
+      return data;
+    }
     const latest=await request('state');
     if(!payload.receipt||latest.revision<payload.receipt.revision||latest.revision<=payload.expectedRevision)throw Error('尚未读到此次保存，请重试');
     const sameList=(first,second)=>JSON.stringify(first)===JSON.stringify(second);
@@ -84,6 +98,19 @@
     unmount();actor=uid();section=next;chrome();
     window.addEventListener('beforeunload',protectChanges);
     const pane=host().querySelector('.pa-content');
+    if(section==='updates'){
+      host().querySelector('.pa-heading').insertAdjacentHTML('beforeend','<a class="wu-reader" href="#/updates" target="_blank" rel="noopener">查看玩家页 ↗</a>');
+      const stamp=version;
+      const commit=async input=>{
+        if(!current(stamp))throw Error('请重新进入公告管理');
+        const result=await cloudCrud('portalAdmin','updates',{owner:actor,input},{silentError:true});
+        if(!current(stamp))throw Error('请重新进入公告管理');
+        window.WBUpdates.changed();
+        return result.row;
+      };
+      await window.WBUpdatesAdmin.mount(pane,{request,commit,track:key=>window.WBUpdates.track('admin_'+key)});
+      return;
+    }
     if(section==='reports'){HousingCommunity.mountAdmin(pane);return;}
     if (section === 'library') {
       const panel = document.getElementById('resourceAdminBody');
@@ -119,6 +146,7 @@
     if(form)form.replaceChildren();
   }
   function unmount(){
+    if(section==='updates')window.WBUpdatesAdmin.unmount();
     ++version;clearTimeout(revisionTimer);
     window.removeEventListener('beforeunload',protectChanges);
     if(document.getElementById(modalId)?.classList.contains('show'))closeModal(modalId);
@@ -127,12 +155,13 @@
     host()?.replaceChildren();
   }
   function canLeave(){
+    if(section==='updates')return !window.WBUpdatesAdmin.busy()&&(!window.WBUpdatesAdmin.dirty()||confirm('公告尚未保存，确定放弃吗？'));
     if(section==='library')return window.ResourceAdmin.canLeave();
     if(pending||editor?.busy)return false;
     return !(modulesDirty||editor?.dirty)||confirm('内容未保存，确定放弃吗？');
   }
   function protectChanges(event){
-    if(modulesDirty||pending||editor?.dirty||editor?.busy||(section==='library'&&window.ResourceAdmin.isDirty())){event.preventDefault();event.returnValue='';}
+    if((section==='updates'&&(window.WBUpdatesAdmin.dirty()||window.WBUpdatesAdmin.busy()))||modulesDirty||pending||editor?.dirty||editor?.busy||(section==='library'&&window.ResourceAdmin.isDirty())){event.preventDefault();event.returnValue='';}
   }
   function draw(){
     if(!state||!allowed())return;

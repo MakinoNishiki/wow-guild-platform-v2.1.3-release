@@ -1,5 +1,34 @@
 // 全站访问统计与本地交互稿共用的只读排行和来源明细。
 const ANX_EVENT_LABEL = {
+  update_home_b:'普通更新标新',
+  update_home_a:'重点提醒展示',
+  update_home_s:'紧急提醒展示',
+  update_home_open:'从首页提醒进入',
+  update_home_close:'关闭本次提醒',
+  update_highlights:'打开本期亮点',
+  update_logs:'打开完整日志',
+  update_read:'首次查看本期公告',
+  update_related:'展开关联日志',
+  update_cta:'打开本期跳转页面',
+  update_past:'打开往期跳转页面',
+  update_version:'按版本筛选日志',
+  update_filter:'按类型筛选日志',
+  update_detail:'切换日志详情',
+  update_retry:'重新读取公告',
+  update_admin_save:'保存草稿',
+  update_admin_publish:'立即发布',
+  update_admin_withdraw:'撤回公告',
+  update_admin_schedule:'预约发布',
+  update_admin_cancel:'取消预约',
+  update_admin_delete:'删除草稿或已撤公告',
+  update_admin_preview:'查看发布预览',
+  update_admin_try:'试跳目标页面',
+  update_admin_error:'公告操作失败',
+  update_admin_copy:'复制为草稿',
+  update_admin_search:'查询跳转目标',
+  update_admin_select:'选择跳转目标',
+  update_admin_open:'切换公告',
+  update_admin_new:'新建公告',
   article_share_open:'打开文章分享面板', article_share_link:'成功复制文章链接',
   article_share_copy:'成功复制文章标题和链接', article_share_poster:'预览文章海报',
   article_share_download:'发起文章海报下载', article_share_fallback:'显示文章手动复制框',
@@ -117,7 +146,7 @@ const ANX_TAB_LABEL = {
   'raid-review':'团本复盘',
   personal:'个人生涯', characters:'我的角色', guild:'公会战报', 'guild-settings':'公会资料', 'guild-permissions':'成员权限', 'blue-news':'官方蓝帖',
   dashboard: '仪表盘', members: '成员管理', attendance: '考勤记录', loot: '装备分配',
-  wishlist: '心愿单', reports: '统计报表', data: '数据管理', changelog: '更新日志',
+  wishlist: '心愿单', reports: '统计报表', data: '数据管理', changelog: '管家更新', 'update-admin':'公告管理',
   lootdrop: '副本掉落', decor: '家宅图鉴', datacenter: '数据中心', login: '登录墙',
   // 任务书 #60 WP1：新 IA 页签四键（旧键原样保留，历史数据兼容展示）
   home: '首页', 'team-guide': '团队引导', 'decor-plan': '方案单', community: '家宅分享', rankings: '排行榜', 'font-manager': '字体管理器', 'raid-planner': '战术规划器', trial: '职业与专精测试'
@@ -324,7 +353,17 @@ function anxTermActions(catalog=false) {
 function anxHomeAndTermsHtml(d, page) {
   const labels = prefix => Object.fromEntries(Object.entries(ANX_EVENT_LABEL).filter(([k]) => k.startsWith(prefix)));
   const terms = anxTermActions();
+  const player = Object.fromEntries(Object.entries(labels('update_')).filter(([k])=>!/^update_(admin|home)_/.test(k)));
   return anxActivityPanelHtml(d, page, {
+    key:'index:changelog', title:'管家更新', summary:'本期亮点和完整日志',
+    actions:player, entry:labels('update_home_'),
+    context:page==='index:home'?'展示按同一页面内的同一期提醒计一次。':'本期亮点和完整日志共用原更新日志的访问口径。首次查看按浏览器记录。',
+    note:()=> '关闭只影响本浏览器。跳转按点击次数统计，不代表已经使用目标功能。'
+  }) + anxActivityPanelHtml(d, page, {
+    key:'index:update-admin',title:'公告管理',actions:labels('update_admin_'),
+    context:'仅统计后台操作，不计入玩家浏览量。勾选排除超管访问时，相应操作也会被排除。',
+    note:()=> '保存与发布在回读核对成功后计数。预约统计提交次数，不代表已到发布时间。'
+  }) + anxActivityPanelHtml(d, page, {
     key:'index:home', title:'首页常用工具', summary:'首页',
     actions:{...labels('home_tools_'),home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖'},
     note:()=> '调整只在当前浏览器保存。保存和还原按成功回读次数统计。'

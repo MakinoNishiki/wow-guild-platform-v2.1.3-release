@@ -1,0 +1,91 @@
+/* REQ-245 – 网站管理内的独立公告编辑器，沿用管理后台按钮、标签和表单。 */
+.ua {
+  container-type:inline-size;
+  margin-block:1rem 2rem;
+  font-size:.875rem;
+  line-height:1.5;
+}
+.ua [hidden] {display:none!important}
+.ua .btn {justify-content:center; font-family:inherit; font-size:.8125rem}
+.ua .btn:active {transform:scale(.97)}
+.ua :is(button,summary,a):focus-visible,
+.ua :is(.uc-input,.uc-select):focus {outline:2px solid var(--gold); outline-offset:2px}
+.ua .ua-grid {display:grid; grid-template-columns:minmax(13rem,27%) minmax(0,1fr); gap:1rem; align-items:start}
+.ua .ua-grid[aria-busy=true] {cursor:progress; pointer-events:none}
+.ua :is(aside,.ua-editor,dialog) {min-width:0; background:var(--bg-secondary); border-radius:.5rem; border:1px solid var(--border-color)}
+.ua aside {display:grid; gap:.625rem; padding:.625rem}
+.ua [data-do=new] {color:var(--gold)}
+.ua-list {display:grid; gap:.375rem; min-width:0; max-height:min(42rem,72vh); overflow:auto}
+.ua-list:empty {display:none}
+.ua .up-row {
+  display:grid; gap:.375rem; grid-template-columns:auto minmax(0,1fr);
+  align-items:center; color:var(--text-primary); background:transparent;
+  border:1px solid transparent; border-radius:.375rem; font:inherit;
+  text-align:left; cursor:pointer; padding:.625rem;
+}
+.ua .up-row:hover {background:var(--bg-card)}
+.ua .up-row:focus-visible {outline-offset:-2px}
+.ua .up-row[aria-pressed=true],.ua-rec button[aria-pressed=true] {
+  border-color:var(--gold-dark); color:var(--gold);
+  background:color-mix(in srgb,var(--gold) 9%,var(--bg-secondary));
+}
+.ua .up-row time,.ua .ua-head small,.ua fieldset small,.ua .ua-lock,.ua .ua-path code {
+  font-size:.75rem; color:var(--text-secondary); font-weight:400; font-variant-numeric:tabular-nums;
+}
+.ua .up-row time {justify-self:end; white-space:nowrap}
+.ua .up-row strong {grid-column:1/-1; font-size:.8125rem; overflow-wrap:anywhere; font-weight:600; text-wrap:balance}
+.ua-editor {padding:1.125rem}
+.ua :is(.ua-head,.ua-dest>label,.ua-rec,.ua-actions,.ua-plan,.ua-head>div,.ua-path) {
+  display:flex; flex-wrap:wrap; align-items:center; gap:.5rem
+}
+.ua .ua-head {justify-content:space-between; gap:.375rem}
+.ua .ua-head h3 {margin:0; font-size:1.125rem; font-weight:600; line-height:1.2}
+.ua .ua-head>div {justify-content:flex-end}
+.ua :is(.ua-error,.ua-conflict,.ua-lock,.ua-result):not(:empty) {margin-block:.625rem; font-size:.8125rem}
+.ua :is(.ua-error,.ua-result,.ua-rec,.ua-conflict):empty {display:none}
+.ua .ua-result {color:var(--success)}
+.ua :is(.ua-error,.ua-invalid) {color:#ff9187}
+.ua :is(.ua-conflict,.ua-full,#up-count,[data-do=home]) {color:var(--gold)}
+.ua form,.ua fieldset,.ua-dest {display:grid; gap:.875rem; grid-template-columns:minmax(0,1fr); min-width:0; padding:0; border:none; margin:0}
+.ua form {margin-top:1rem}
+.ua form label {display:grid; gap:.3125rem; font-size:.8125rem; min-width:0}
+.ua form label>span {display:flex; justify-content:space-between; gap:.5rem}
+.ua form :is(.uc-input,.uc-select) {
+  min-width:0; padding:.5rem .625rem; background:var(--bg-primary);
+  color-scheme:dark; font-family:inherit; font-size:.875rem; line-height:1.4; caret-color:var(--gold)
+}
+.ua form textarea {resize:vertical; min-height:4.5rem}
+.ua fieldset:disabled :is(input,select,textarea,label) {cursor:default}
+.ua .up-pick {background:var(--bg-primary); border:1px solid var(--border-color); border-radius:.375rem}
+.ua .up-pick summary {padding:.5rem .75rem; font-size:.8125rem; cursor:pointer}
+.ua .up-pick>div {max-height:11rem; overflow:auto; padding:.25rem .75rem; border-top:1px solid var(--border-color)}
+.ua .up-pick label {display:flex; gap:.5rem; padding-block:.3125rem; align-items:center; cursor:pointer; overflow-wrap:anywhere}
+.ua .up-pick .ua-log-filter {padding:.375rem .75rem; border-top:1px solid var(--border-color); flex-wrap:wrap; cursor:default}
+.ua .ua-log-filter select {width:auto; font-size:.8125rem; padding:.25rem .5rem}
+.ua .up-pick input {margin:0; accent-color:var(--gold); flex-shrink:0}
+.ua .up-pick small {white-space:nowrap}
+.ua .ua-dest {gap:.5rem}
+.ua .ua-dest>label {display:flex; gap:.625rem}
+.ua .ua-rec button {white-space:normal; text-align:left; overflow-wrap:anywhere}
+.ua :is(.ua-search,.ua-options) {display:grid; gap:.625rem; grid-template-columns:minmax(9rem,2fr) minmax(0,3fr)}
+.ua .ua-path {justify-content:space-between; border-left:2px solid var(--gold-dark); background:var(--bg-primary); padding:.5rem .75rem}
+.ua .ua-path>div {display:grid; gap:.125rem; min-width:0; flex:1 1 12rem; overflow-wrap:anywhere}
+.ua .ua-path code {color:#c0d7f4; font-family:inherit}
+.ua .ua-path a {color:var(--gold); text-decoration:none}
+.ua .ua-mini {container-type:inline-size}
+.ua :is(.ua-actions,.ua-plan) {justify-content:flex-end; align-items:flex-end}
+.ua .ua-actions [data-do=delete] {margin-inline-end:auto}
+.ua dialog {margin:auto; padding:1.125rem; width:min(65rem,94vw); max-height:95dvh; color:var(--text-primary)}
+.ua dialog .ua-head {margin-bottom:1rem}
+.ua dialog::backdrop {background:#02060bc9}
+@container (max-width:46rem) {
+  .ua .ua-grid {grid-template-columns:minmax(0,1fr); gap:.75rem}
+  .ua aside {display:flex; gap:.375rem}
+  .ua-list {display:flex; overflow-x:auto}
+  .ua .up-row {min-width:11.5rem; max-width:11.5rem; padding:.375rem .5rem}
+  .ua .up-row strong {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+}
+@container (max-width:28rem) {
+  .ua .ua-editor {padding:.75rem}
+  .ua :is(.ua-options,.ua-search) {grid-template-columns:minmax(0,1fr)}
+}

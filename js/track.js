@@ -41,6 +41,10 @@
 
   // 端上和接收端共用。true 只记次数，false 拒绝跨页，其他事件走原有规则。
   function guideAndTermAction(page, event) {
+    if (/^update_admin_/.test(event)) return page === 'index:update-admin';
+    if (/^update_home_/.test(event)) return page === 'index:home';
+    if (/^update_/.test(event)) return page === 'index:changelog';
+    if (page === 'index:update-admin') return false;
     if (/^article_share_/.test(event)) return (page === "index:blue-news" || page === "index:guides") &&
       /^article_share_(open|link|copy|poster|download|fallback|error|receive)$/.test(event);
     if (/^home_(guides_tab|terms_tab|terms_entry)$/.test(event)) return false;
@@ -63,6 +67,10 @@
   // Only explicit loopback test harnesses may examine events in memory.
   // They never fall through to the HTTP collector, even when their callback fails.
   var live = publicPage(location);
+  if (new URLSearchParams(location.search).has('noticePreview')) {
+    window.WBTrack = {event:function(){},pageView:function(){}};
+    return;
+  }
   var isolated = !live && /^(?:127\.0\.0\.1|\[::1\]|(?:[a-z0-9-]+\.)*localhost)$/.test(location.hostname) &&
     typeof window.__wbTrackTestSink === "function" ? window.__wbTrackTestSink : null;
   if (!live && !isolated) {
@@ -111,6 +119,7 @@
     m = h.match(/^#\/team\/([a-z-]+)$/);
     if (m) return "index:" + m[1];
     if (h === "#/lootdrop") return "index:lootdrop";
+    if (h === "#/updates" || h === "#/changelog") return "index:changelog";
     if (h === "#/home") return "index:home";
     if (h === "#/team" || h === "#/team/") return "index:team-guide";
     return "index:home";
@@ -234,6 +243,10 @@
     event: function (name, props) {
       try {
         var page = currentPage || derivePage();
+        if (/^update_admin_/.test(name)) {
+          if (location.hash !== '#/admin/updates' || !window.MasterData?.isSuperadmin()) return;
+          page = 'index:update-admin';
+        }
         if (document.prerendering || preview || previewEvent(page, name, props)) return;
         var scoped = guideAndTermAction(page, name);
         if (scoped === false) return;

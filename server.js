@@ -409,6 +409,14 @@ function isJsonRequest(req) {
 // ------------------------------------------------------------
 const trackPolicy = require('./js/track.js');
 const TRACK_EVENTS = [
+  "update_home_b", "update_home_a", "update_home_s", "update_home_open",
+  "update_home_close", "update_highlights", "update_logs", "update_read",
+  "update_related", "update_cta", "update_past", "update_version",
+  "update_filter", "update_detail", "update_retry", "update_admin_save",
+  "update_admin_publish", "update_admin_withdraw", "update_admin_schedule", "update_admin_cancel",
+  "update_admin_delete", "update_admin_preview", "update_admin_try", "update_admin_error",
+  "update_admin_copy", "update_admin_search", "update_admin_select", "update_admin_open",
+  "update_admin_new",
   "article_share_open", "article_share_link", "article_share_copy", "article_share_poster",
   "article_share_download", "article_share_fallback", "article_share_error", "article_share_receive",
   "guide_job", "guide_spec", "guide_filter", "guide_search",
@@ -472,7 +480,10 @@ function publicTrackRequest(headers) {
       (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin') ||
       (headers.origin && headers.origin !== trackPolicy.publicOrigin)) return false;
   if (!headers.referer) return true;
-  try { return trackPolicy.publicPage(new URL(headers.referer)); }
+  try {
+    const url = new URL(headers.referer);
+    return !url.searchParams.has('noticePreview') && trackPolicy.publicPage(url);
+  }
   catch { return false; }
 }
 
@@ -1729,6 +1740,9 @@ const handleResources = require('./lib/resources/routes.cjs').createResourceRout
   legacyRoot:process.env.WB_RESOURCE_LEGACY_ROOT||'',
 });
 const handleHousingSupplies = require('./lib/housingSupplyRoutes.cjs')({auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody});
+const updateServices={auth:verifyTokenAsync,get:supabaseRestGet,write:supabaseRestWrite,body:readBody};
+const updateTargets=require('./lib/updates/targets.cjs').createUpdateTargets(updateServices);
+const handleUpdates=require('./lib/updates/routes.cjs').createUpdateRoutes({...updateServices,...updateTargets});
 const handlePortal = createPortalRoutes({
   auth:verifyTokenAsync,get:supabaseRestGet,write:supabaseRestWrite,body:readBody,
   root:process.env.WB_PORTAL_RESOURCE_ROOT || process.env.WB_RESOURCE_ROOT || '',legacyRoot:process.env.WB_RESOURCE_LEGACY_ROOT || '',
@@ -1865,6 +1879,8 @@ const server = http.createServer(async (req, res) => {
   if (await handlePeople(req, res, corsHeaders, urlPath)) return;
   if (await handleHousingBuilds(req, res, corsHeaders, urlPath)) return;
   if (await handleResources(req, res, corsHeaders, urlPath)) return;
+  if (await handleUpdates(req, res, corsHeaders, urlPath)) return;
+  if (await updateTargets.handleTargets(req, res, corsHeaders, urlPath)) return;
   if (await handlePortal(req, res, corsHeaders, urlPath)) return;
   urlPath = libraryRoute(req, res, urlPath);
   if (!urlPath) return;

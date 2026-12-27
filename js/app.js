@@ -52,7 +52,8 @@ const releaseArticleShare = {version:'v3.18.0',date:'2026-12-25'};
 const releaseNine = {version:'v3.19.0',date:'2026-12-25'};
 const releaseLooksNine = {version:'v3.19.1',date:'2026-12-27'};
 const releaseLooksCheck = {version:'v3.19.2',date:'2026-12-27'};
-const APP_VERSION = releaseLooksCheck.version;
+const releaseUpdates = {version:'v3.20.0',date:'2026-12-27'};
+const APP_VERSION = releaseUpdates.version;
 
 let appData = {
   members: [],
@@ -2366,7 +2367,7 @@ const pageTitles = {
   wishlist: '心愿单',
   reports: '统计报表',
   data: '数据管理',
-  changelog: '更新日志',
+  changelog: '管家更新',
   rankings: '排行榜',
   'raid-review': '团本复盘',
   datacenter: '数据中心',
@@ -2569,7 +2570,8 @@ function switchPage(pageName, routeHash) {
   if (pageName === 'wishlist') {
     wishlistRender();
   }
-  if (pageName === 'changelog') {
+  window.WBUpdates?.route(pageName,routeHash);
+  if (pageName === 'changelog' && routeHash !== '#/updates') {
     changelogRender();
   }
   if (pageName === 'analytics') renderAnalytics(document.getElementById('analyticsPanel'));
@@ -2620,7 +2622,7 @@ function switchPage(pageName, routeHash) {
   // team-guide 不写 hash——路由守卫落引导卡时保留用户目标 hash 不改写（如 '#/team/members'）；
   // 与 iaApplyRoute 间经 iaLastHash 防环（hash 相同则不触发二次路由）。
   if (typeof iaSetHash === 'function' && pageName !== 'team-guide') {
-    iaSetHash(['community','decor','personal','rankings','site-admin','raid-review'].includes(pageName) && routeHash ? routeHash : iaKeyToHash(pageName));
+    iaSetHash(['community','decor','personal','rankings','site-admin','raid-review','changelog'].includes(pageName) && routeHash ? routeHash : iaKeyToHash(pageName));
     iaPaintRoute(pageName, iaTabOfPage(pageName));
   }
 }
@@ -2898,10 +2900,12 @@ function iaApplyRoute() {
     page = iaIsLoggedIn() ? h.split('/').at(-1) : 'personal'; tab = 'personal';
   } else if (['#/rankings', '#/rankings/hall-cn', '#/rankings/keystone'].includes(h) || /^#\/rankings\/pvp\/(2v2|3v3|battlegrounds|shuffle|blitz)$/.test(h)) {
     page = 'rankings'; tab = page;
-  } else if (/^#\/admin(?:\/(?:banners|modules|reports|analytics|library|data))?$/.test(h) && window.MasterData?.isSuperadmin()) {
+  } else if (/^#\/admin(?:\/(?:banners|modules|updates|reports|analytics|library|data))?$/.test(h) && window.MasterData?.isSuperadmin()) {
     page = 'site-admin'; tab = page;
   } else if (h === '#/analytics' && anxCanView()) {
     page = 'analytics'; tab = page;
+  } else if (h === '#/updates') {
+    page = tab = 'changelog';
   } else if (h === '#/changelog' || h === '#/lootdrop') {
     page = h.slice(2); tab = page;
   } else if (h === '#/house' || h === '#/house/') {
@@ -9294,6 +9298,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req245-highlights',...releaseUpdates,type:'feature',typeLabel:'新增功能',title:'管家更新上线本期亮点',summary:'点顶栏「管家更新」查看本期和往期亮点，从公告直接打开相关功能。',details:[]},
+  {id:'req245-home',...releaseUpdates,type:'improve',typeLabel:'功能优化',title:'首页按重要程度提醒更新',summary:'普通更新只标新，重点消息放在常用工具旁，紧急提醒显示在横幅上方。关闭后仍能从顶栏回看。',details:[]},
+  {id:'req245-focus',...releaseUpdates,type:'fix',typeLabel:'修复BUG',title:'编辑公告时保留输入内容',summary:'刷新公告列表或预约到时时保留当前输入。标题回车进入说明，发布需点击按钮。',details:[]},
+  {id:'req245-admin',...releaseUpdates,type:'refactor',typeLabel:'模块调整',title:'公告与完整日志分别维护',summary:'完整日志仍可按分类和版本查询。网站管理可以选择日志、核对跳转页面、预览首页和分批发布。',details:[]},
     {id:'bug192-look-glow',...releaseLooksCheck,type:'fix',typeLabel:'修复BUG',title:'修复灭世者的喷口等装备的光效闪烁',summary:'旋转、放大或试穿时，肩甲尖端、头盔和腰带上的发光纹理保持稳定，火焰照常流动。',details:[]},
     {id:'bug191-look-layers',...releaseLooksCheck,type:'improve',typeLabel:'功能优化',title:'更多副本装备可以查看动态光效',summary:'根据装备配色和角色体型补上附加流光、粒子与拖尾，试穿时可开关光效查看差别。',details:[]},
     {id:'bug191-look-parts',...releaseLooksCheck,type:'fix',typeLabel:'修复BUG',title:'修复侏儒试穿投币式束腰缺件',summary:'恢复侏儒与机械侏儒体型一的腰带，修正同组胸甲、手铠和腿铠显示了其他部位的问题。',details:[]},
@@ -11985,6 +11993,8 @@ function changelogRender() {
   if (!timeline) return;
   
   let items = changelogData.filter(item => item.id !== 'req224-replay' || window.MasterData?.isSuperadmin());
+  const version = document.getElementById('wbLogVersion')?.value;
+  if (version) items = items.filter(item => item.version === version);
   
   // 按类型筛选
   if (currentChangelogFilter !== 'all') {
@@ -12008,12 +12018,12 @@ function changelogRender() {
     <div class="changelog-item">
       <div class="changelog-date">${item.date}</div>
       <div class="changelog-dot dot-${item.type}"></div>
-      <div class="changelog-card" onclick="changelogToggle('${item.id}')">
+      <div class="changelog-card" ${item.details.length ? 'role="button" tabindex="0" aria-expanded="false" onclick="changelogToggle(this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click()}"' : ''}>
         <div class="changelog-header">
           <div class="changelog-title">${item.title}</div>
           <div style="display:flex;align-items:center;gap:8px;">
             <span class="changelog-version">${item.version}</span>
-            <span class="changelog-toggle">▼</span>
+            ${item.details.length ? '<span class="changelog-toggle" aria-hidden="true">▼</span>' : ''}
           </div>
         </div>
         <div class="changelog-tags">
@@ -12032,6 +12042,7 @@ function changelogRender() {
 
 function changelogFilter(type) {
   currentChangelogFilter = type;
+  window.WBUpdates?.logAction('filter');
   
   // 更新筛选按钮状态
   document.querySelectorAll('#page-changelog .filter-btn').forEach(btn => {
@@ -12041,22 +12052,10 @@ function changelogFilter(type) {
   changelogRender();
 }
 
-function changelogToggle(id) {
-  const cards = document.querySelectorAll('.changelog-card');
-  cards.forEach(card => {
-    // 不直接通过id匹配，而是找被点击的那个
-  });
-  
-  // 通过event.target找到最近的card
-  // 因为onclick直接传id，我们重新找
-  const allCards = document.querySelectorAll('.changelog-card');
-  allCards.forEach(card => {
-    const title = card.querySelector('.changelog-title')?.textContent;
-    const item = changelogData.find(d => d.title === title);
-    if (item && item.id === id) {
-      card.classList.toggle('expanded');
-    }
-  });
+function changelogToggle(card) {
+  if (!card?.classList.contains('changelog-card')) return;
+  card.setAttribute('aria-expanded', String(card.classList.toggle('expanded')));
+  window.WBUpdates?.logAction('detail');
 }
 
 // ==================== 初始化 ====================
@@ -16673,7 +16672,7 @@ function renderAnalytics(panel) {
     ['index:home', '主站·首页'], ['index:trading-post', '主站·商栈'], ['index:collection', '主站·幻化图鉴'],
     ['index:blue-news', '主站·官方蓝帖'], ['index:terms', '主站·技能与套装词条'], ['index:guides', '主站·职业攻略'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
     ['index:attendance', '主站·考勤记录'], ['index:loot', '主站·装备分配'], ['index:wishlist', '主站·心愿单'],
-    ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·更新日志'],
+    ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·管家更新'], ['index:update-admin', '后台·公告管理'],
     ['index:datacenter', '主站·数据中心'], ['index:lootdrop', '主站·副本掉落'], ['index:decor', '主站·家宅图鉴'],
     ['index:decor-plan', '主站·方案单'], ['index:community', '主站·家宅分享'], ['index:rankings', '主站·排行榜'],
     ['index:font-manager', '主站·字体管理器'], ['index:raid-planner', '主站·战术规划器'], ['index:raid-review', '主站·团本复盘'], ['index:trial', '主站·职业与专精测试']]
