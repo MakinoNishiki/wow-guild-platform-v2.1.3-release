@@ -15,8 +15,8 @@ from urllib.error import HTTPError
 from urllib import parse, request
 from urllib.parse import urlsplit
 
-from pilot import atomic, coverage_fields, reviewed_floor, run, snapshot_data
-from richtext import sanitize_article, reviewed_video
+from pilot import atomic, coverage_fields, record, reviewed_floor, run, snapshot_data
+from richtext import REVIEWED_LINKS, sanitize_article, reviewed_video
 from translation import TranslationQueue, complete, reviewed_translation
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,6 +56,10 @@ def publication_rows(items, queue=None, held=None):
             if translated:
                 timed = reviewed_video(payload['bodyHtml'], translated['bodyHtml']) if edition else None
                 translated['bodyHtml'] = timed or sanitize_article(translated['bodyHtml'], url)
+                # For a reviewed outbound destination, keep the exact link count in both languages.
+                if (url in REVIEWED_LINKS and
+                        translated['bodyHtml'].count('<a href=') != payload['bodyHtml'].count('<a href=')):
+                    translated = {}
             if not complete(translated):
                 print('Held for Chinese edition:', url, flush=True)
                 if held is not None:
@@ -133,8 +137,17 @@ def recover_reviewed(db, catalog, limit=6):
         edition = catalog[url]
         key = (url, edition['digest'])
         # An older reviewed version may still be in the history of a newer post.
-        if db.execute('SELECT 1 FROM revisions WHERE url=? AND digest=?', key).fetchone():
-            continue
+        cached = db.execute('SELECT seq,payload FROM revisions WHERE url=? AND digest=? '
+                            'ORDER BY seq DESC LIMIT 1', key).fetchone()
+        if cached:
+            # A pre-fix general-board item may have the right text under the wrong product.
+            # Only recheck the latest one, under the same source and withdrawal gates as a gap.
+            if edition.get('product') != 'forever':
+                continue
+            old = json.loads(cached[1])
+            if (old.get('product') != 'retail' or old.get('stage') == 'ptr'
+                    or db.execute('SELECT 1 FROM revisions WHERE url=? AND seq>?', (url, cached[0])).fetchone()):
+                continue
         failed = retries.get(key)
         if failed and failed[0] > now:
             reason = failed[1]
@@ -160,9 +173,7 @@ def recover_reviewed(db, catalog, limit=6):
                         raise ValueError('public_identity_mismatch')
                     if old.get('digest') != item['digest'] and old.get('digest') not in edition.get('previousTranslations', {}):
                         raise ValueError('unknown_public_revision')
-                last = db.execute('SELECT coalesce(max(seq),0) FROM revisions WHERE url=?', (url,)).fetchone()[0]
-                db.execute('INSERT INTO revisions(url,seq,digest,seen_at,payload) VALUES (?,?,?,?,?)',
-                           (url, last+1, item['digest'], now, json.dumps(item, ensure_ascii=False)))
+                record(db, item, now)
                 db.execute('DELETE FROM review_retry WHERE url=?', (url,))
                 results['recovered'].append(dict(url=url, digest=item['digest']))
                 continue

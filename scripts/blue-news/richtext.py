@@ -10,6 +10,15 @@ IMAGE_HOSTS = ('blizzard.com', 'blizzard.cn', 'blz-contentstack.com', 'battle.ne
                'bnetcmsus-a.akamaihd.net', 'netease.com', 'blzstatic.cn', 'blzstatic.com')
 
 
+# Hand-reviewed official product destinations. Only preserve an exact pair present
+# in the post. Forum redirects, arbitrary query strings and attributes stay stripped.
+REVIEWED_LINKS = {
+    'https://us.forums.blizzard.com/en/wow/t/2347306/106':
+        'https://gear.blizzard.com/products/wowccl0012-world-of-warcraft-forever-collectors-edition'
+        '?utm_source=partner&utm_medium=blog&utm_campaign=wowforever-ce-restock',
+}
+
+
 def image_url(value, base):
     try:
         url = urljoin(base, value)
@@ -52,6 +61,11 @@ class ArticleParser(HTMLParser):
                           attrs.get('data-video-start-time') or '0')
         elif tag == 'a' and self.video:
             self.video_links.append(attrs.get('href'))
+        elif (tag == 'a' and not self.detail_only and 'a' not in self.stack
+              and self.base in REVIEWED_LINKS and attrs.get('href') == REVIEWED_LINKS[self.base]):
+            href = html.escape(REVIEWED_LINKS[self.base], quote=True)
+            self.parts.append(f'<a href="{href}" target="_blank" rel="noopener noreferrer">')
+            self.stack.append('a')
         elif tag == 'div' and self.detail_only:
             self.depth += 1
         elif tag == 'br':

@@ -324,9 +324,21 @@ def official_post(post):
             and post.get('primary_group_name') in ('community-manager', 'blizzard', 'developer', 'wow-developer'))
 
 
+def forum_product(product, topic):
+    """US General Discussion also carries explicitly branded Forever announcements."""
+    if topic.get('category_id') != 171:
+        return product
+    title = topic.get('title') or ''
+    if (re.search(r'\b(?:World of Warcraft|WoW)[®™]?\s*:\s*Forever\b', title, re.I)
+            and not re.search(r'\b(?:Midnight|Classic|Retail)\b', title, re.I)):
+        return 'forever'
+    return 'retail'
+
+
 def forum_item(product, topic, post):
     if not official_post(post):
         return None
+    product = forum_product(product, topic)
     topic_id = topic['id']
     url = f"{FORUM}/t/{topic_id}/{post['post_number']}"
     markup = sanitize_article(post['cooked'], url)
@@ -355,8 +367,9 @@ def reviewed_floor(url, edition):
     topic = json.loads(fetch(url + '.json'))
     category = topic.get('category_id')
     product = edition['product']
-    boards = {'forever': (346, 347, 348, 352), 'retail': (171, ptr.CATEGORY)}
-    if topic.get('id') != topic_id or category not in boards.get(product, ()):
+    boards = {'forever': (346, 347, 348, 352, 171), 'retail': (171, ptr.CATEGORY)}
+    if (topic.get('id') != topic_id or category not in boards.get(product, ())
+            or forum_product(product, topic) != product):
         raise ValueError('wrong_topic_or_category')
     post = next((p for p in topic['post_stream']['posts']
                  if p.get('topic_id') == topic_id and p.get('post_number') == number), None)
@@ -509,9 +522,14 @@ def record(db, item, now):
         return
     if not previous or previous[1] != item['digest']:
         db.execute('INSERT INTO revisions VALUES (?,?,?,?,?)', (item['url'], previous[0]+1 if previous else 1, item['digest'], now, json.dumps(item, ensure_ascii=False)))
-    elif item.get('stage') == 'ptr' and json.loads(previous[2]).get('stage') != 'ptr':
-        db.execute('UPDATE revisions SET payload=? WHERE url=? AND seq=?',
-                   (json.dumps(item, ensure_ascii=False), item['url'], previous[0]))
+    else:
+        # A verified correction to classification is not a new text revision.
+        old = json.loads(previous[2])
+        reclassified = (item.get('source') == '美服蓝帖' and item['product'] == 'forever'
+                        and old.get('product') == 'retail')
+        if old.get('stage') != 'ptr' and (item.get('stage') == 'ptr' or reclassified):
+            db.execute('UPDATE revisions SET payload=? WHERE url=? AND seq=?',
+                       (json.dumps(item, ensure_ascii=False), item['url'], previous[0]))
 
 
 def run(out, game, watch, *, unattended=False):

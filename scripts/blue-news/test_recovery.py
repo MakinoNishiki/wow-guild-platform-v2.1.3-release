@@ -37,6 +37,42 @@ class RecoveryTests(unittest.TestCase):
     def run_check(self, **options):
         return publish.recover_reviewed(self.db, self.catalog, **options)
 
+    def test_only_reviewed_gear_link_survives_cleaning_and_publication(self):
+        url = pilot.FORUM + '/t/2347306/106'
+        href = ('https://gear.blizzard.com/products/wowccl0012-world-of-warcraft-forever-collectors-edition'
+                '?utm_source=partner&amp;utm_medium=blog&amp;utm_campaign=wowforever-ce-restock')
+        raw = '<p><strong><a href="' + href + '">Pre-purchase now</a></strong></p>'
+        clean = sanitize_article(raw, url)
+        self.assertIn('href="' + href + '" target="_blank" rel="noopener noreferrer"', clean)
+        self.assertEqual(sanitize_article(clean, url), clean)
+        for bad in [raw.replace('https:', 'http:'), raw.replace('.com/', '.com.example/'),
+                    raw.replace('restock', 'restock&amp;redirect=test'), raw.replace('gear.', 'user@gear.')]:
+            self.assertNotIn('<a ', sanitize_article(bad, url))
+        self.assertNotIn('<a ', sanitize_article(raw, self.url))
+        item = dict(url=url, product='forever', date='2026-09-24', title='WoW: Forever',
+                    source='美服蓝帖', digest='test', bodyHtml=clean)
+        tr = dict(title='预购', summary='补货公告', bodyHtml=clean.replace('Pre-purchase now', '立即预购'))
+        catalog = {url: dict(product='forever', digest='test', translation=tr)}
+        with patch('publish.Path.read_text', return_value=json.dumps(catalog)):
+            row, = publish.publication_rows([item])
+            self.assertEqual(row['payload']['translation']['bodyHtml'], tr['bodyHtml'])
+            # Reviewed text alone cannot turn a link-free original into an outbound link.
+            item['bodyHtml'] = '<p>Pre-purchase now</p>'
+            self.assertEqual(list(publish.publication_rows([item])), [])
+
+    def test_reviewed_edition_corrects_wrong_latest_product_without_waiting_for_rescan(self):
+        topic = self.topics[self.url]
+        topic.update(category_id=171, title='WoW: Forever launch')
+        item = pilot.forum_item('retail', topic, topic['post_stream']['posts'][0])
+        self.catalog[self.url].update(product='forever', digest=item['digest'])
+        pilot.record(self.db, dict(item, product='retail'), 1234)
+        self.assertEqual(len(self.run_check()['recovered']), 1)
+        self.assertEqual(self.run_check(), dict(recovered=[], pending=[]))
+        self.fetch.assert_called_once_with(self.url+'.json')
+        row, = pilot.snapshot_data(self.db, {})['items']
+        self.assertEqual((row['product'],row['revision']), ('forever',1))
+        self.assertEqual(self.db.execute('SELECT seen_at FROM revisions').fetchone(), (1234,))
+
     def test_unseen_mid_thread_floor_is_durable_and_idempotent(self):
         self.assertEqual(len(self.run_check()['recovered']), 1)
         self.assertEqual(self.run_check(), dict(recovered=[], pending=[]))

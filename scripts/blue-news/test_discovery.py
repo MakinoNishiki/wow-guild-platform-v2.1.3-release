@@ -71,6 +71,46 @@ class CatchUp(unittest.TestCase):
         self.db.close()
         self.db = sqlite3.connect(self.dir/'pilot.sqlite3')
 
+    def test_general_board_forever_edition_is_consistent_on_every_pass(self):
+        self.topic['title'] = '[Updated 9/24] Pre-Purchase the World of Warcraft®: Forever Collector’s Edition'
+        self.sweep()
+        self.sweep(300)
+        rows = pilot.snapshot_data(self.db, {})['items']
+        self.assertEqual(len(rows), 2)
+        self.assertEqual({r['product'] for r in rows}, {'forever'})
+        for row in rows:
+            with patch.object(pilot, 'fetch', self.fetch):
+                self.assertEqual(pilot.reviewed_floor(row['url'], row)['product'], 'forever')
+                with self.assertRaisesRegex(ValueError, 'wrong_topic_or_category'):
+                    pilot.reviewed_floor(row['url'], dict(row, product='retail'))
+            discovery.refresh_floor(self.db, row['url'], 'forever', 'standard', NOW + 310, self.fetch)
+        self.assertTrue(all(r['revision'] == 1 for r in pilot.snapshot_data(self.db, {})['items']))
+        self.posts[49]['cooked'] = '<p>Updated</p>'
+        discovery.refresh_floor(self.db, pilot.FORUM+'/t/88/49', 'forever', 'standard', NOW + 320, self.fetch)
+        self.assertEqual(sorted((x['product'], x['revision']) for x in pilot.snapshot_data(self.db, {})['items']),
+                         [('forever', 1), ('forever', 2)])
+
+    def test_old_general_label_can_be_corrected_without_fabricating_an_edit(self):
+        self.topic['title'] = 'WoW: Forever launch'
+        current = pilot.forum_item('retail', self.topic, self.posts[49])
+        pilot.record(self.db, dict(current, product='retail'), NOW)
+        discovery.setup(self.db)
+        discovery.refresh_floor(self.db, current['url'], 'retail', 'standard', NOW + 20, self.fetch)
+        row, = pilot.snapshot_data(self.db, {})['items']
+        self.assertEqual((row['product'], row['revision'], row['digest']), ('forever', 1, current['digest']))
+
+    def test_forever_title_needs_an_explicit_product_on_general_discussion(self):
+        for title, board, expected in [
+                ('WoW: Forever Collector’s Edition', 171, 'forever'),
+                ('World of Warcraft: Forever launch', 171, 'forever'),
+                ('WoW: Forever and Midnight', 171, 'retail'),
+                ('Classic vs WoW: Forever', 171, 'retail'),
+                ('Waiting forever for rewards', 171, 'retail'),
+                ('WoW: Forever', 353, 'retail')]:
+            with self.subTest(title=title, board=board):
+                topic = dict(self.topic, title=title, category_id=board)
+                self.assertEqual(pilot.forum_item('retail', topic, self.posts[49])['product'], expected)
+
     def test_old_child_pin_needs_no_new_reply_or_parent_hint(self):
         self.topic = dict(id=88,category_id=347,bumped_at='2026-10-29T16:17:57Z',
                           title='The Forever Podcast',pinned=True)

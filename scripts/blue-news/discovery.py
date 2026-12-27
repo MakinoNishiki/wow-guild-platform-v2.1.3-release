@@ -177,7 +177,9 @@ def refresh_floor(db, url, product, stage, now, fetch):
     tid, number = map(int, url.split('/')[-2:])
     topic = json.loads(fetch(url+'.json'))
     board = 353 if stage == 'ptr' else 171 if product == 'retail' else 346
-    if topic.get('id') != tid or topic.get('category_id') not in BOARDS[board]:
+    general_forever = (board == 346 and topic.get('category_id') == 171
+                       and pilot.forum_product('retail', topic) == 'forever')
+    if topic.get('id') != tid or (topic.get('category_id') not in BOARDS[board] and not general_forever):
         raise ValueError('wrong_board')
     p = next((p for p in topic['post_stream']['posts'] if p.get('topic_id')==tid
               and p.get('post_number')==number), None)
