@@ -1,14 +1,16 @@
 'use strict';
 // Read-only. Use --origin http://127.0.0.1:PORT for a local production replica.
-// --media-only checks the resource mount independently. --full also fetches all
-// 50 deferred effects, unique icons and 939 covers. Never posts analytics.
+// --media-only checks the resource mount independently. --split checks the
+// approved nine seasons, including every illusion. --full also reads every
+// outfit shard, cover, icon, weapon, motion and equipment FX layer/texture.
+// Use --legacy-split for the previous 489-item split pack. Never posts analytics.
 const assert = require('node:assert/strict');
 const {createHash} = require('node:crypto');
 const {parseArgs} = require('node:util');
 
 const {values: options} = parseArgs({options:{
   origin:{type:'string',default:'https://wow.ddctl.com'},
-  full:{type:'boolean'}, split:{type:'boolean'}, 'media-only':{type:'boolean'},
+  full:{type:'boolean'}, split:{type:'boolean'}, 'legacy-split':{type:'boolean'}, 'media-only':{type:'boolean'},
   review:{type:'string'}, 'all-effects':{type:'boolean'}
 }});
 const origin = new URL(options.origin);
@@ -19,7 +21,11 @@ const base = new URL('/collection/', origin);
 const review=options.review&&new URL(options.review);
 if(review)assert(review.protocol==='http:' && review.hostname==='127.0.0.1' &&
   review.origin!==origin.origin && review.href===review.origin+'/', 'Expected a distinct loopback review URL');
-const allFX=!!(review||options.full||options['all-effects']);
+assert(!(options.split&&options['legacy-split']), 'Choose exactly one release');
+const nine=!!options.split;
+const split=nine||options['legacy-split'];
+const assetVersion='20261227.3';
+const allFX=!!(split||review||options.full||options['all-effects']);
 const hashes=new Map();
 const digest=data=>createHash('sha256').update(data).digest('hex');
 const samples = {
@@ -39,14 +45,61 @@ const samples = {
   'wardrobe/assets/a-000000670eaa523a5bee19a776263159884ab25fbc14c581e59a0822f52dd0ff.glb':'000000670eaa523a5bee19a776263159884ab25fbc14c581e59a0822f52dd0ff',
   'wardrobe/motion/37-0.bin':'02d050fa081fcbbd128f8b19d14a9a84a2615b99f7857c8e01e08c1369795bf2'
 };
-// Opt-in until the split pack is released. A rollback must still pass the
-// previous checks, but cannot silently pass the candidate check or vice versa.
-if(options.split)Object.assign(samples,{
+// Select a release explicitly. Never infer a rollback from the response.
+if(split)Object.assign(samples,{
   'catalog.json':'998be5bd0dff138439c5221f264aa536fd90980011e463712d827c385fd91587',
   'wardrobe/effects/index.json':'1b06a2596b6ef97bcdf65859c25de00b9372de472295a317b9929a6fb59acf56',
   'wardrobe/quick/index.json':'02bc5a7972e6ecd4d396494021207959a3ebbfe112234d9575b867b1b2048547',
   'wardrobe/quick/idle.bin':'a82a822125f4a971ce85a0f4f0e10e527497820f99c416a5c28446e1118a3dd9',
   'illusions/first.json':'2d4b73bc90d39ca84c5b5f214fdb5f8fe497d455ddd3e4ffddd3744afcaf7d83'
+});
+// Nine-season indexes and model/FX pairs for the individual raid tiers.
+// The final drape manifest includes all eight regenerated weapon animations.
+if(nine)Object.assign(samples,{
+  'catalog.json':'9727bdac83d8988c2102655dc57cf8952c172d37b991eb3a4ef38ba1f4d67c46',
+  'wardrobe/index.json':'ea526d2717ff5eefb8dd68b9a5483f86421f481ed51df0ee42eec68f36653916',
+  'wardrobe/effects/index.json':'16cd08ec5be9b3a11dd1c448cab891e3efca003d34012d5fd88d803a29210adb',
+  'wardrobe/quick/index.json':'41e5fbe2d801e89ce23900bf113ef970018f5669e532351b0c568186706360ea',
+  'wardrobe/quick/idle.bin':'7cc839fb8f43fdc02b1f67a30b64869f8ec75dba6f2405e9ddd37bd51cd2cc91',
+  'wardrobe/motion/37-0.bin':'83c5cf6577af6286d065fe643cb43bfdd3eb63c5ef03b11496cb428e6f64c723',
+  'models/1311707.glb':'d1f16ea8fd91feb59d6bcb9f824f41116c07279b61d5567f65706c7333abd708',
+  'models/1311585-motion.webp':'66ba1cd52076afd8cf7052a4b2f94b8a12d38e936b492c20b7ca2d54c0972f2e',
+  'models/1311586-motion.webp':'e54dfb0edcdc8e9fea564261fe036be08b28eab6488d03765da797e4a4b9c99d',
+  'models/1311587-motion.webp':'4b429fabf6f7d767fafe6c7239f278b8f79ec5688f7c305fb8326b592818897a',
+  'models/1311588-motion.webp':'4c4e5e8a5d478bd4595f316da39b9ea20bd320b7ff3a0899a15494ad3af76e07',
+  'models/1311704-motion.webp':'96e41a07cd9dfabfd05ac17df7da8d7fef7a1dcaff7f47bdb93167b74849af02',
+  'models/1311705-motion.webp':'453a052c219cd86331a1dce7a6fb01770f50b82176b18bc25f8d2336e1a9350e',
+  'models/1311706-motion.webp':'cf7b34793f606a32a64d7395087aad2429a983e0d35577d4892452b500fe1e49',
+  'models/1311707-motion.webp':'f0324de9dd65ff075f4bf9048e92a50fb7419a6f3b037e7ff62e1f52d3a47c53',
+  'icons/4510280.png':'01f9f7cde5fcff20365a13590599bed0258f916aa92315c57e4b9da3d00335b7',
+  'models/1182641.jpg':'cae84fa178c0f400952d209ad239c6bdce29a7e9cdc3c53ac34f132f9651303d',
+  'wardrobe/assets/a-a27a40bf379c843bfa6f716d975376413e189e1047a11d6159ca2755c9ed684d.glb':'a27a40bf379c843bfa6f716d975376413e189e1047a11d6159ca2755c9ed684d',
+  'wardrobe/assets/effects/4507980-1182641.json':'fecf599febc81707d4bf6874850a86a73101d9b81caba85a119e49a9d725be47',
+  'wardrobe/assets/effects/4507980-1198982.json':'fecf599febc81707d4bf6874850a86a73101d9b81caba85a119e49a9d725be47',
+  'wardrobe/assets/effects/7133440-7456172.json':'fc6d2938187750ce3507bd9b9ed2df9c70c522fd8c1832fa2331465570a27656',
+  'wardrobe/assets/effects/5425162-1194521.json':'7a57562e0a078739dd2023b629fc7673fd78887992f1f9c7a384ef23c7f75d35',
+  'wardrobe/assets/effects/t-7456178.webp':'ee641c7836589fcd70484bdda3e962edf5e073fd2434fa26d9f3b00f1e3108a4',
+  'models/1096084.glb':'d7e647e2d4579390c14980a535de863bbb72081ed9892404756112591e7b45d5',
+  'models/1303911.glb':'2da81c601f192902c16f9f24481486ff0cc79605297eb4013b137f51f5fc48a6',
+  'wardrobe/assets/effects/7133429-1303911.json':'2c3397c8893e121dcc9d890b66ec5597ffa7677cc3aa803f77679e6cb2b8ae11',
+  'models/1293127.glb':'adfc64ac600c55ba1a54f2b951df5f77142ef2e5f423215f7118cc38e2c4dc8c',
+  'wardrobe/assets/effects/6214702-1293127.json':'ee5a48da06394dc81cd48d0a64706a86b6b415643fdf866358b0529970d25c28',
+  'models/1293149.glb':'1f90e4cf9f26cf48f238bde9d15c70c5d31f2ea5bea2c4dbdb4fd67a3e683c5b',
+  'wardrobe/assets/effects/6214710-1293149.json':'25ea43a8f82a5bb96886ae65d7257621b492cbc4bb655cc9ffb0b3b98ac62140',
+  'models/1293155.glb':'a0abf931bc610dbd34211485e78920fef16600766e9acca78804fead5f650075',
+  'wardrobe/assets/effects/6214697-1293155.json':'c12d08d69fc77eade62464650f95add34bb9b55e89e08c346ba7ccdce194c11e',
+  'models/1293125.glb':'08d1cc3a0e0606b292d04d60ebd1962e9f6c768110c850ae7754a06ec306fe32',
+  'wardrobe/assets/effects/6214701-1293125.json':'4d19f5f0e90aa362574de44c61dfb43586769365947ca5d38d7ff825ee53b04c',
+  'models/1230520.glb':'80887573698d60d3ac77045b1402e782a0d835f885c26e2bb702923d3d66eff7',
+  'wardrobe/assets/effects/5676866-1230520.json':'b30b615a4f678b278235b3463bcabd38879003dba9eef0dac920691efcdbfaba',
+  'models/1221174.glb':'4ef98b2c9a095fb2b87020ca11f1c7095e350959cc6e692275d8fa2e3d4deecd',
+  'wardrobe/assets/effects/5242002-1221174.json':'9dd9a7fa9c296d8509898eb8f70540294f432d0b54c50f4a40dbf02e1763887a',
+  'models/1183388.glb':'a53dd939a5ccba28ad5fa9565b4800ee53ca8ba0c708e4c62c4a92d817a3db03',
+  'wardrobe/assets/effects/4529661-1183388.json':'067c6dc68936eb1805047e2bbc6bcef69696ddd79cc23a0eeefb8a8bed7cef27',
+  'models/1191034.glb':'d199c566d9aa2a93d879be53007e169e668bebee4afa8ba89e841ac77b92e6c1',
+  'wardrobe/assets/effects/4993931-1191034.json':'65359ed4345a9b5fe77e142ff125ff7f14ce8688f115fb819da9d9b0e30682c2',
+  'models/1185494.glb':'9c051859ad147205edd6f9ff823ef9d76ca91644ecb250c477bae8132c692803',
+  'wardrobe/assets/effects/4674088-1185494.json':'026f537389c1ae7a8734e3fb8e730bb9022d074544663f0e4339492b132a29b7'
 });
 // Retry transient transport failures only. Never forgive a bad content digest.
 async function download(url,file) {
@@ -73,21 +126,25 @@ async function download(url,file) {
 async function read(file) {
   const url = new URL(file,base);
   assert.equal(url.origin,origin.origin);
+  if(nine&&url.pathname.startsWith(base.pathname)&&!url.search)url.searchParams.set('v',assetVersion);
   const {resp,data}=await download(url,file);
   assert(data.length,file+' empty');
   if(samples[file]) assert.equal(digest(data),samples[file],file+' release mismatch');
+  if(file.endsWith('.json')||nine&&options.full)hashes.set(file,digest(data));
   if(file.endsWith('.json')){
-    const hash=digest(data);
     if(review){
-      const other=await fetch(new URL(file,review),{redirect:'error',signal:AbortSignal.timeout(60000)});
+      const other=await fetch(new URL(file,nine?new URL('/collection/',review):review),{redirect:'error',signal:AbortSignal.timeout(60000)});
       assert.equal(other.status,200,'Review missing '+file);
-      assert.equal(digest(Buffer.from(await other.arrayBuffer())),hash,'Review differs from release: '+file);
+      assert.equal(digest(Buffer.from(await other.arrayBuffer())),hashes.get(file),'Review differs from release: '+file);
     }
-    hashes.set(file,hash);
   }
   if(file.endsWith('.jpg')) assert.equal(data.readUInt16BE(0),0xffd8,file);
   if(file.endsWith('.png')) assert.equal(data.readUInt32BE(0),0x89504e47,file);
   if(file.endsWith('.webp')) assert.equal(data.toString('ascii',8,12),'WEBP',file);
+  if(file.endsWith('.glb')){
+    assert.equal(data.toString('ascii',0,4),'glTF',file);
+    assert.equal(data.readUInt32LE(8),data.length,file);
+  }
   if(url.pathname.endsWith('.js')) assert.match(resp.headers.get('content-type')||'',/javascript/,file);
   if(url.pathname.endsWith('.css')) assert.match(resp.headers.get('content-type')||'',/text\/css/,file);
   return data;
@@ -99,41 +156,66 @@ async function each(files,check) {
 }
 const json = async file => JSON.parse(await read(file));
 
+// Counts are per season/category. A reused drop has multiple locations but
+// must appear only once in the distinct equipment/appearance indexes.
+const seasons=[
+  ['mid2',142,3,562,168],['mid1',142,4,565,171],
+  ['tww3',136,1,538,156],['tww2',134,1,529,173],['tww1',132,1,525,174],
+  ['df4',257,3,1022,148],['df3',134,1,533,169],['df2',133,1,532,162],['df1',120,1,477,184]
+];
+
 function checkEquipment(catalog,wardrobe,effects,files) {
   assert.equal(catalog.build,wardrobe.build);
   assert.equal(catalog.build,effects.build);
-  assert.deepEqual(catalog.seasons,['S2','S1']);
+  assert.deepEqual(catalog.seasons,nine?seasons.map(r=>r[0]):['S2','S1']);
+  if(nine)assert.equal(catalog.gearBuild,'12.1.7.71586');
   const gear = new Map(catalog.wardrobeItems.map(o=>[o.key,o]));
   const hands = new Map(effects.hands.map(o=>[o.id,o.source]));
   const bodies = new Map(wardrobe.characters.map(b=>[b.id,b]));
   assert.equal(bodies.size,52);
   assert.equal(gear.size,catalog.wardrobeItems.length);
-  assert.equal(catalog.items.length,489);
-  assert.equal(new Set(catalog.items.map(o=>o.id)).size,489);
-  for(const [season,category,count,places,colors] of [
+  assert.equal(catalog.items.length,nine?2393:489);
+  assert.equal(new Set(catalog.items.map(o=>o.id)).size,catalog.items.length);
+  const counts=nine?seasons.flatMap(([s,n,r,v,d])=>[[s,'团队副本',n,r,v],[s,'地下城',d,8,d]]):[
     ['S1','团队副本',76,4,301],['S1','地下城',170,8,170],
     ['S2','团队副本',77,3,302],['S2','地下城',166,8,166]
-  ]) {
-    const rows = catalog.items.filter(o=>o.season===season && o.category===category);
-    assert.deepEqual([rows.length,new Set(rows.map(o=>o.raid)).size,rows.flatMap(o=>o.variants).length],
+  ];
+  const locations=o=>nine?o.locations:[o];
+  for(const [season,category,count,places,colors] of counts) {
+    const match=l=>l.season===season && l.category===category;
+    const rows=catalog.items.filter(o=>locations(o).some(match));
+    const raids=new Set(rows.flatMap(locations).filter(match).map(o=>o.raid));
+    assert.deepEqual([rows.length,raids.size,rows.flatMap(o=>o.variants).length],
       [count,places,colors],season+' '+category);
   }
   const slots = new Set('双手 单手 头部 胸部 手部 腿部 副手物品 副手 远程 脚部 腕部 背部 腰部 肩部'.split(' '));
-  const keys = new Set();
+  const keys = new Set(), appearances=new Set();
   let fits = 0;
   for(const item of catalog.items) {
-    assert(slots.has(item.slot) && item.name && item.boss && item.raid && Number.isInteger(item.icon),'Non-appearance or missing source '+item.id);
+    assert(slots.has(item.slot) && item.name && locations(item).length && locations(item).every(l=>
+      l.boss && l.raid && catalog.seasons.includes(l.season) && ['团队副本','地下城'].includes(l.category)) &&
+      Number.isInteger(item.icon),'Non-appearance or missing source '+item.id);
     files.add('icons/'+item.icon+(item.expanded?'.png':'.webp'));
-    assert.deepEqual(item.variants.map(v=>v.difficulty),item.variants.length===1?['基础']:catalog.difficulties,item.name);
-    for(const {key,source,tryOn,poster,glb} of item.variants) {
+    const difficulties=nine&&item.id===228844?['普通','英雄','史诗']:catalog.difficulties;
+    assert.deepEqual(item.variants.map(v=>v.difficulty),item.variants.length===1?['基础']:difficulties,item.name);
+    for(const {key,source,tryOn,poster,glb,motion,plain,lit,cloth,appearance,bodyCount} of item.variants) {
       assert(tryOn && poster && key===1000000+source && !keys.has(key),item.name+' '+key);
       keys.add(key);
       files.add('models/'+key+'.jpg');
+      if(nine){
+        assert(Number.isInteger(appearance)&&appearance>0,item.name);
+        appearances.add(appearance);
+        if(glb)files.add('models/'+key+'.glb');
+        if(motion)files.add('models/'+key+'-motion.webp');
+        if(plain)files.add('models/'+key+'-plain.jpg');
+        if(lit&&!cloth)files.add('models/'+key+'-lit.jpg');
+      }
       const entry = gear.get(key);
       assert.equal(entry?.id,item.id,'Missing fitting-room key '+key);
       if(glb) assert.equal(hands.get(key),source,'Weapon '+key);
       else assert.equal(wardrobe.items[key]?.source,source,'Armor '+key);
       const available = new Set(entry.bodies || bodies.keys());
+      if(nine)assert.equal(available.size,bodyCount,'Body count '+key);
       assert(available.size>0,'No body for '+key);
       for(const id of available) {
         const body = bodies.get(id);
@@ -142,9 +224,10 @@ function checkEquipment(catalog,wardrobe,effects,files) {
       fits+=available.size;
     }
   }
-  assert.equal(keys.size,939);
-  assert.equal(fits,48382);
-  console.log('S1、S2 共 7 团本和 16 地下城，489 件、939 色、52 体型，已开放 48,382 种配色与体型组合');
+  assert.equal(keys.size,nine?5776:939);
+  assert.equal(fits,nine?297512:48382);
+  if(nine)assert.equal(appearances.size,4283);
+  console.log(catalog.seasons.length+' 季，'+catalog.items.length+' 件、'+keys.size+' 色、52 体型，已开放 '+fits+' 种配色与体型组合');
 }
 
 async function checkIllusions(catalog,index,preview,files) {
@@ -179,17 +262,22 @@ async function checkSplit(catalog,wardrobe,effects,preview,files){
   assert.equal(catalog.quick,1);
   const quick=await json('wardrobe/quick/index.json');
   assert.equal(quick.characters.length,52);
-  assert.deepEqual(quick.items,wardrobe.items);
-  const bodies=wardrobe.characters.filter((c,i)=>options.full||i===0||c.id==='1-0');
-  await each(bodies,async c=>{
+  for(const key of ['items','build','defaults','offers'])assert.deepEqual(quick[key],wardrobe[key]);
+  for(const c of wardrobe.characters){
     const header=quick.characters.find(h=>h.id===c.id);
     assert.deepEqual(header.available,Object.keys(c.equipment).map(Number));
+    if(nine)files.add('wardrobe/motion/'+c.id+'.bin');
+  }
+  const bodies=wardrobe.characters.filter((c,i)=>options.full||i===0||c.id==='1-0'||nine&&c.id==='37-0');
+  await each(bodies,async c=>{
     assert.deepEqual(await json('wardrobe/quick/'+c.id+'.json'),c);
   });
   const small=require('../design-plans/req228-collection/quick-illusions.cjs').split(preview);
   await each([...small.keys()].filter(url=>allFX||url.endsWith('/first.json')),async url=>{
     assert.deepEqual(await json(url),small.get(url),url);
   });
+  assert.equal([...hashes.keys()].filter(f=>f.startsWith('illusions/fx-')).length,82);
+  console.log('83 款幻象的首包与 82 个分片全部通过');
   const layers=new Set(),images=new Set();
   const audited=catalog.items.flatMap(item=>item.variants.map(v=>{
     const fx=effects.refs.raid[v.key];
@@ -199,16 +287,29 @@ async function checkSplit(catalog,wardrobe,effects,preview,files){
     for(const m of mats)for(const image of [m.env,m.emissive])if(image)images.add(image);
     return !!fx.layers||mats.some(m=>m.emissive);
   }));
-  assert.equal(audited.filter(Boolean).length,457);
+  const lit=audited.filter(Boolean).length;
+  assert.equal(lit,nine?2533:457);
+  if(nine)assert.equal(layers.size,20060);
+  const layerFiles=[...layers].map(key=>'wardrobe/assets/effects/'+key+'.json');
+  await each(layerFiles.filter(f=>options.full||samples[f]),async f=>{
+    const list=await json(f);
+    assert(list.length,f);
+    for(const layer of list)for(const img of layer.images)images.add(img.file);
+  });
+  for(const f of Object.keys(samples))if(f.startsWith('wardrobe/assets/effects/')&&f.endsWith('.json'))
+    assert(hashes.has(f),'Not referenced by equipment: '+f);
   if(options.full){
-    await each([...layers],async key=>{
-      const list=await json('wardrobe/assets/effects/'+key+'.json');
-      assert(list.length);
-      for(const layer of list)for(const img of layer.images)images.add(img.file);
-    });
+    if(nine){
+      assert.equal(images.size,2005);
+      assert.equal(aggregate(layerFiles),'7d63a1cfb1063cfb1314c8f7d14edff42fcb8707fe7b189d2a72dbcf9a6e2537','equipment effect content changed');
+    }
     for(const name of images)files.add('wardrobe/assets/effects/'+name);
   }
-  console.log('已核对拆分数据、939 种装备配色和 457 种光效记录',bodies.length,'个体型');
+  console.log('已核对拆分数据、'+audited.length+' 种装备配色和 '+lit+' 种光效记录，体型分片 '+bodies.length+' 个，光效层文件 '+layerFiles.filter(f=>hashes.has(f)).length+' 个');
+}
+
+function aggregate(files) {
+  return digest(JSON.stringify(Array.from(files,f=>[f,hashes.get(f)]).sort()));
 }
 
 async function checkApp() {
@@ -233,22 +334,41 @@ async function checkApp() {
   const scripts = new Map();
   const version = html.match(/src="\/collection\/collection\.js\?v=([0-9.]+)"/)?.[1];
   assert(version && html.includes('src="/collection/analytics.js?v='+version+'"'));
+  if(nine)assert.equal(version,assetVersion,'Page must use the verified collection asset version');
   await each(['collection.js','analytics.js','collection.css','illusion-panel.js','illusion-panel.css','illusion-viewer.js',
-    'illusion-geometry.js','illusion-surface.js','wardrobe/room.js','wardrobe/looks.js','wardrobe/game.js','wardrobe-search.js','clothes.js',...(options.split?['quick.js','display.js','wardrobe/motion.js','wardrobe/viewer.js','wardrobe/effects.js']:[])],async file=>{
+    'illusion-geometry.js','illusion-surface.js','wardrobe/room.js','wardrobe/looks.js','wardrobe/game.js','wardrobe-search.js','clothes.js',
+    ...(split?['quick.js','display.js','wardrobe/motion.js','wardrobe/viewer.js','wardrobe/effects.js']:[]),
+    ...(nine?['wardrobe/store-effects.js','wardrobe/monk-eyes.js','wardrobe/omega.js','wardrobe/monk-ribbons.js',
+      'wardrobe/head-trims.js','wardrobe/armor-trims.js','wardrobe/weapon-drape.js']:[])],async file=>{
     const code = (await read(file+'?v='+version)).toString();
     assert(code.length>200,file);
     scripts.set(file,code);
   });
   assert.match(scripts.get('collection.js'),/gear-season/);
   assert.match(scripts.get('collection.js'),/gear-instance/);
+  if(nine){
+    assert(scripts.get('quick.js').includes('?v='+assetVersion),'Collection must request versioned assets');
+    for(const [owner,module,fn] of [
+      ['effects','monk-eyes','addMonkEyes'],['effects','omega','addOmega'],['effects','omega','bindOmegaRing'],
+      ['viewer','monk-ribbons','bindRibbons'],['viewer','head-trims','bindCrest'],
+      ['viewer','armor-trims','bindTrims'],['viewer','weapon-drape','bindWeaponDrape']
+    ]){
+      const source=scripts.get('wardrobe/'+owner+'.js');
+      assert(source.includes('./'+module+'.js?v='+version)&&source.includes(fn+'('),'Missing effect hook '+fn);
+      assert(scripts.get('wardrobe/'+module+'.js').includes('export function '+fn+'('),'Missing export '+fn);
+    }
+  }
   assert.match(scripts.get('analytics.js'),/collection_season/);
   assert.match(scripts.get('illusion-panel.js'),/data\.deferred/);
   assert.match(scripts.get('illusion-viewer.js'),/illusions\/fx-/);
   assert.match(scripts.get('wardrobe/game.js'),/13,15,17,21,26/);
   // Check what a returning browser imports, not just the fresh version fetched above.
-  if(options.split) {
+  if(split) {
+    const imports=nine
+      ? /['"]\.\/(?:wardrobe\/)?((?:clothes|display|quick|room|viewer|motion|custom|looks|effects|store-effects|monk-eyes|omega|monk-ribbons|head-trims|armor-trims|weapon-drape)\.js)(?:\?v=([\d.]+))?['"]/g
+      : /['"]\.\/(?:wardrobe\/)?((?:clothes|display|quick|room|viewer|motion|custom|looks)\.js)(?:\?v=([\d.]+))?['"]/g;
     for(const [name,source] of scripts) {
-      for(const [,file,v] of source.matchAll(/['"]\.\/(?:wardrobe\/)?((?:clothes|display|quick|room|viewer|motion|custom|looks)\.js)(?:\?v=([\d.]+))?['"]/g))
+      for(const [,file,v] of source.matchAll(imports))
         assert.equal(v,version,name+' 缓存版本不一致 '+file);
     }
     const custom=await read('wardrobe/custom.js?v='+version);
@@ -260,7 +380,7 @@ async function checkApp() {
     const r = await fetch(new URL(file,base),{method:'HEAD',redirect:'error',signal:AbortSignal.timeout(10000)});
     assert.equal(r.status,404,file);
   }
-  console.log('图鉴页面、两季与复合幻象脚本、试衣间及私有文件边界通过');
+  console.log('图鉴页面、赛季与复合幻象脚本、试衣间及私有文件边界通过');
 }
 
 async function test() {
@@ -275,11 +395,15 @@ async function test() {
     assert.equal(digest(JSON.stringify(shards)),'0191313f8e16522d63a14f8c199eb2d874fc1ff504c93599101a850a53b49c94','unexpected illusion effect data');
     if(review)console.log('预览与发布目录的 '+hashes.size+' 份索引和特效包逐一一致');
   }
-  if(options.split)await checkSplit(catalog,wardrobe,effects,preview,files);
+  if(split)await checkSplit(catalog,wardrobe,effects,preview,files);
   const media = Object.keys(samples).filter(f=>!f.endsWith('.json'));
   if(options.full) media.push(...files);
   await each(new Set(media),read);
-  console.log(options.full?'所有图标及 939 张外观封面通过':'装备图标、封面、模型、动作与复用资源抽样摘要通过');
+  if(nine&&options.full){
+    assert.equal(files.size,10555);
+    assert.equal(aggregate(files),'30c01665a6d7078b7abbede4eb7ae368fa281b4d7873497b7c97039ab5bf92b0','equipment media content changed');
+  }
+  console.log(options.full?'全部图标、封面及关联媒体通过，共 '+files.size+' 份':'装备图标、封面、模型、动作与复用资源抽样摘要通过');
   if(!options['media-only']) await checkApp();
 }
 test().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,7 +1,11 @@
 // On-demand retail preview. A single clock drives the avatar and optional light layers.
-import {createMotion,animationData} from './motion.js?v=20261225.7';
-import {fetchPreview,paintCustom,switchTexture} from './custom.js?v=20261225.7';
-import {makeEffects} from './effects.js?v=20261220.268';
+import {createMotion,animationData} from './motion.js?v=20261227.3';
+import {fetchPreview,paintCustom,switchTexture} from './custom.js?v=20261227.3';
+import {makeEffects} from './effects.js?v=20261227.3';
+import {bindRibbons,hasRibbons} from './monk-ribbons.js?v=20261227.3';
+import {bindCrest} from './head-trims.js?v=20261227.3';
+import {bindTrims} from './armor-trims.js?v=20261227.3';
+import {bindWeaponDrape} from './weapon-drape.js?v=20261227.3';
 import * as T from '/js/vendor/three-r180/three.module.js';
 import { GLTFLoader } from '/js/vendor/three-r180/GLTFLoader.js';
 import { OrbitControls } from '/js/vendor/three-r180/OrbitControls.js';
@@ -119,6 +123,24 @@ export function createFittingView(host,signal,onLost,state,crop=null) {
   };
   orbit.addEventListener('change',render);
   let height=2, width=1, bottom=0, portrait=false, revision=0, active, wardrobe, load, bodyMap, capeMap;
+  const trims=[];
+  function clearTrims(){
+    for(const trim of trims)trim.dispose();
+    trims.length=0;
+  }
+  function bindOutfit(body,bodyId){
+    if(!rig||!extras.some(x=>hasRibbons(x.id)||x.root.userData.wbTies))return;
+    rig.apply(0,'stand',extras,upright);
+    const ribbons=bindRibbons(T,extras,fx,rig,body);
+    if(ribbons)trims.push(ribbons);
+    for(const item of extras){
+      const {id,root,point}=item;
+      if(!root.userData.wbTies)continue;
+      const trim=point!=null?bindWeaponDrape(T,id,root,fx?.root,point):
+        bindCrest(T,item,fx?.root,rig,bodyId)||bindTrims(T,id,root,fx?.root);
+      if(trim)trims.push({update:()=>trim.update(root.matrix),dispose:()=>trim.dispose()});
+    }
+  }
   let rigTask,rig,fx,extras=[],request=0,last=0,loading=true,upright=false,actions=[];
   const scrub=host.closest('dialog')?.querySelector('.wr-time input');
   function stop() { cancelAnimationFrame(request);last=0;request=0 }
@@ -131,6 +153,7 @@ export function createFittingView(host,signal,onLost,state,crop=null) {
     if(act?.duration>0) state.time%=act.duration;
     if(playing&&scrub&&scrub.offsetParent) scrub.value=state.time;
     rig?.apply(state.editing?0:state.time,state.editing?'stand':state.action,extras,upright);
+    for(const trim of trims)trim.update();
     fx?.step(state.time,rig,state.fx);
     canvas.dataset.pose=state.action;
     canvas.dataset.fx=String(state.fx&&!!fx?.count);
@@ -140,7 +163,7 @@ export function createFittingView(host,signal,onLost,state,crop=null) {
   }
   document.addEventListener('visibilitychange',()=>tick(),{signal});
   function recycle() {
-    stop();fitHeld=null;fx?.dispose();fx=null;rig?.dispose();rig=null;rigTask=null;
+    stop();fitHeld=null;clearTrims();fx?.dispose();fx=null;rig?.dispose();rig=null;rigTask=null;
     extras=[];group.clear();wardrobe?.abort();
   }
   function snapshot() {
@@ -253,7 +276,7 @@ export function createFittingView(host,signal,onLost,state,crop=null) {
         return null;
       })]);
     if(token!==revision||signal.aborted) {nextFX?.dispose();return}
-    fx?.dispose();fx=nextFX;rig=nextRig;
+    clearTrims();fx?.dispose();fx=nextFX;rig=nextRig;
     upright=!!custom?.upright;
     if((!rig&&(state.quick||hands.length))||(upright&&!rig?.hasUpright)) throw Error('缺少角色动作数据');
     actions=rig?.getActions(upright)??[];
@@ -292,7 +315,9 @@ export function createFittingView(host,signal,onLost,state,crop=null) {
     fx?.bindMaterials?.();
     group.clear();group.add(body,...mounts);
     if(fx)group.add(fx.root);
+    bindOutfit(body,character.id);
     rig?.apply(state.editing?0:state.time,state.editing?'stand':state.action,extras,upright);
+    for(const trim of trims)trim.update();
     const wasFitted=!!fitHeld;
     fitHeld=fx?.fitHeld?.()||null;
     // Use only referenced, visible vertices. Body variants share a single position buffer.

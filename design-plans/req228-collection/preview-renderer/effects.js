@@ -44,9 +44,13 @@ function layeredMesh(layer,textures,updates) {
   g.setAttribute('uv',new T.InterleavedBufferAttribute(interleaved,2,3));
   if(layer.uv2) g.setAttribute('flowUV',new T.Float32BufferAttribute(layer.uv2,2));
   g.setIndex(layer.indices);
-  const uniforms={atlas:{value:textures[0]},flow:{value:textures[1]||textures[0]},
+  const uniforms={tint:{value:new T.Vector3(...(layer.tint||[1,1,1]))},atlas:{value:textures[0]},flow:{value:textures[1]||textures[0]},
     strength:{value:1},offset1:{value:new T.Vector2()},offset2:{value:new T.Vector2()}};
   const additive=layer.blend>2;
+  // Manaforge uses the same coloured ramp at two UVs. Multiplying colour
+  // AND opacity twice crushes the middle of the blade to near-black.
+  const omega=layer.uv2&&layer.blend===4&&[16401,32789].includes(layer.shader)&&
+    layer.images[0].file===layer.images[1]?.file&&/^t-63779(?:2[135678]|3[01])\.webp$/.test(layer.images[0].file);
   const material=new T.ShaderMaterial({
     uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
     // The canvas floats over a CSS backdrop. Black texels of an additive
@@ -60,12 +64,14 @@ function layeredMesh(layer,textures,updates) {
       uniform sampler2D atlas,flow;
       uniform vec2 offset1,offset2;
       uniform float strength;
+      uniform vec3 tint;
       void main(){
         vec4 color=texture2D(atlas,v+offset1);
         vec4 glint=texture2D(flow,v2+offset2);
         float opacity=color.a*strength;
-        ${textures.length>1?(layer.uv2?'opacity*=glint.a; color.rgb*=glint.rgb;':'opacity*=.38+.62*glint.a; color.rgb*=.6+glint.rgb;'):''}
-        gl_FragColor=vec4(color.rgb,opacity);
+        ${omega?'opacity*=.24+.56*glint.a; color.rgb*=.52+1.25*glint.rgb;':
+          textures.length>1?(layer.uv2?'opacity*=glint.a; color.rgb*=glint.rgb;':'opacity*=.38+.62*glint.a; color.rgb*=.6+glint.rgb;'):''}
+        gl_FragColor=vec4(color.rgb*tint,opacity);
         #include <colorspace_fragment>
         ${additive?`gl_FragColor.rgb*=opacity;
           gl_FragColor.a=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b));`:''}
@@ -76,10 +82,12 @@ function layeredMesh(layer,textures,updates) {
     uniforms.offset2.value.set(sample(b?.move,t,1,0),sample(b?.move,t,2,0));
     uniforms.strength.value=sample(layer.alpha,t,1,1)*(layer.uv2?1:additive?.8:1);
   });
-  return new T.Mesh(g,material);
+  const mesh=new T.Mesh(g,material);
+  mesh.userData.energySurface=!!omega;
+  return mesh;
 }
 
-export async function makeEffects(character,entries,refs,load,signal) {
+export async function makeEffects(character,entries,refs,load,signal,enhance) {
   const updates=[],anchors=[],maps=new Map(),root=new T.Group();
   function dispose(){
     root.removeFromParent();
@@ -103,6 +111,8 @@ export async function makeEffects(character,entries,refs,load,signal) {
   try {
     for(const {id,layers,images,point} of bundles) {
       const part=new T.Group();
+      part.userData.appearance=id;
+      part.userData.point=point;
       part.matrixAutoUpdate=false;
       anchors.push({point,part});root.add(part);
       for(const [i,layer] of layers.entries()) {
@@ -116,7 +126,9 @@ export async function makeEffects(character,entries,refs,load,signal) {
           return maps.get(file);
         });
         const mesh=layeredMesh(layer,textures,updates);
+        mesh.userData.layer=i;
         part.add(mesh);
+        enhance?.(T,id,part,mesh,layer,updates,character.id);
         if(!i&&(id===249738||id===249728)) motes(mesh,part,updates);
       }
     }

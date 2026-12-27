@@ -7,26 +7,50 @@ const {chromium} = require('playwright-core');
 
 async function equipment(page) {
   await page.waitForSelector('#library');
-  assert.match(await page.innerText('#overview'), /23 个副本\s*·\s*489 件装备\s*·\s*939 种外观配色/);
+  assert.match(await page.innerText('#overview'), /71 个副本\s*·\s*2393 件装备\s*·\s*5776 条配色记录/);
   const season = page.locator('#gear-season');
   const instance = page.locator('#gear-instance');
   const count = page.locator('.season-picker > span');
-  assert.equal(await count.innerText(), '489 件装备');
-  for (const [code, total, raids, name, quantity] of [
-    ['S2', 243, 3, '烈毒之渊', 61],
-    ['S1', 246, 4, '艾杰斯亚学院', 20]
-  ]) {
+  assert.equal(await count.innerText(), '2393 件装备');
+  // Shared items count once in the full index and once in each matching season.
+  const seasons = [
+    ['mid2',310,730,3,'烈毒之渊',126],
+    ['mid1',313,736,4,'艾杰斯亚学院',20],
+    ['tww3',292,694,1,'法力熔炉：欧米伽',136],
+    ['tww2',307,702,1],
+    ['tww1',306,699,1],
+    ['df4',405,1170,3],
+    ['df3',303,702,1],
+    ['df2',295,694,1],
+    ['df1',304,661,1,'化身巨龙牢窟',120]
+  ];
+  assert.deepEqual(await season.locator('option').evaluateAll(list=>list.map(o=>o.value)),
+    ['',...seasons.map(([key])=>key)]);
+  // The narrow list defers 3D until the user opens an item. Avoid downloading
+  // the first outfit of every filter on slower deployment runners.
+  const desktop=page.viewportSize();
+  await page.setViewportSize({width:840,height:desktop.height});
+  await page.locator('#detail').waitFor({state:'hidden'});
+  await page.selectOption('#gear-size','10');
+  for (const [code, total, colours, raids, name, quantity] of [...seasons.slice(2),...seasons.slice(0,2)]) {
     await season.selectOption(code);
     assert.equal(await count.innerText(), total+' 件装备');
-    assert.equal(await instance.locator('optgroup[label="团队副本"] option').count(), raids);
-    assert.equal(await instance.locator('optgroup[label="地下城"] option').count(), 8);
+    assert.equal((await page.innerText('#overview')).replace(/\s+/g,' '),
+      (raids+8)+' 个副本 · '+total+' 件装备 · '+colours+' 条配色记录');
+    assert.equal(await instance.locator('optgroup[label="团队副本"] option:not([value="@raid"])').count(), raids);
+    assert.equal(await instance.locator('optgroup[label="大秘境地下城"] option:not([value="@dungeon"])').count(), 8);
+    assert.equal(new URL(page.url()).searchParams.get('era'),code);
+    console.log('PASS',code,total,'件装备',colours,'条配色记录');
+    if (!name) continue;
     await instance.selectOption(name);
     assert.equal(await count.innerText(), quantity+' 件装备');
     const places = await page.locator('#tiles .gear-place').allTextContents();
-    assert(places.length && places.every(s => s===code+' · '+name), '副本筛选与卡片来源不一致');
-    console.log('PASS', code, total, name, quantity);
+    const label=await season.locator('option:checked').innerText();
+    assert(places.length && places.every(s => s===label+' · '+name), name+' 副本筛选与卡片来源不一致');
   }
+  // End with the Academy in Midnight S1, where this returning wrist is found.
   await page.fill('#search', '193714');
+  await page.setViewportSize(desktop);
   await page.click('#tiles [data-item="193714"]');
   await page.waitForSelector('#model-actions:not([hidden]), #retry-model:not([hidden])');
   assert(await page.locator('#model-actions').isVisible(),await page.innerText('#model-note'));
@@ -35,14 +59,35 @@ async function equipment(page) {
   await page.waitForSelector('#wardrobe[data-state="ready"] .wr-model canvas');
   assert.equal(await page.inputValue('[data-slot="腕部"]'), '1180829');
   assert(await page.locator('#wr-race option[value="37"]').evaluate(option=>option.disabled));
-  await page.click('[data-exit]');
   console.log('PASS 193714 试穿、腕部映射与受限体型');
+  // Dress both additions on one body, keeping the existing wrist. Reopening
+  // the room per item would fetch the same motion archive multiple times.
+  const ready=page.locator('#wardrobe[data-state="ready"]');
+  const preview=ready.locator('.wr-model canvas');
+  for(const [slot,id,difficulty,key] of [
+    ['主手','237737','史诗','1293150'],['头部','200363','英雄','1182641']
+  ]){
+    await ready.locator('.wrs-open[aria-label^="'+slot+'"]').click();
+    await page.fill('.wrs-bar input',id);
+    await page.locator('.wrs-option').filter({hasText:difficulty}).click();
+    await preview.waitFor();
+    assert.equal(await ready.locator('[data-slot="'+slot+'"]').inputValue(),key);
+    assert.equal(await ready.locator('[data-slot="腕部"]').inputValue(),'1180829');
+    const toggle=ready.locator('input[data-fx]:visible').first();
+    await toggle.uncheck();
+    assert.equal(await preview.getAttribute('data-fx'),'false');
+    await toggle.check();
+    assert.equal(await preview.getAttribute('data-fx'),'true');
+    console.log('PASS',id,'试穿配色与光效开关');
+  }
+  await page.click('[data-exit]');
+  await season.selectOption('');
 }
 
 // Compare actual browser screenshots, including the WebGL compositor. Do not
 // patch the renderer, inject a substitute canvas or write captures into Git.
-async function compareFrames(page, frames, inset=0) {
-  return page.evaluate(async ({images,inset}) => {
+async function compareFrames(page, frames, inset=0, region=null) {
+  return page.evaluate(async ({images,inset,region}) => {
     const pixels = await Promise.all(images.map(async data => {
       const img = new Image();
       img.src = 'data:image/png;base64,'+data;
@@ -53,6 +98,10 @@ async function compareFrames(page, frames, inset=0) {
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0);
       // Equipment controls and changing subtitles overlap the canvas.
+      if(region) {
+        const [x,y,w,h]=region;
+        return ctx.getImageData(x*img.width,y*img.height,w*img.width,h*img.height).data;
+      }
       return ctx.getImageData(0, inset, img.width, img.height-2*inset).data;
     }));
     return pixels.slice(1).map(other => {
@@ -65,27 +114,31 @@ async function compareFrames(page, frames, inset=0) {
       }
       return n;
     });
-  }, {images:frames.map(png => png.toString('base64')),inset});
+  }, {images:frames.map(png => png.toString('base64')),inset,region});
 }
 
 async function seasonalEquipment(page) {
-  // Both seasons must reach the actual drawing surface, even if an old
-  // sample catalogue or a proxy still serves HTTP 200 with a valid image.
-  for(const [item,source] of [[273793,308597],[249313,296089]]){
-    const url = new URL(page.url());
-    url.hash='/item/'+item+'/'+source;
-    await page.goto(url.href);
-    await page.waitForFunction(id=>document.querySelector('#item-number')?.textContent==='物品 ID '+id,item);
+  // Search by source to select the exact colour without downloading the entire
+  // catalogue again. Check the blade tip and the eye area, not just any glow.
+  for(const [item,source,region,min] of [
+    [273793,308597,null,32],[249313,296089,null,32],
+    [237737,293150,[.65,.15,.35,.7],220],[200363,182641,[.44,.48,.16,.1],20]
+  ]){
+    await page.fill('#search',String(source));
+    assert.equal(new URL(page.url()).hash,'#/item/'+item+'/'+source);
     const canvas=page.locator('#model canvas');
     await page.waitForSelector('#light:visible,#retry-model:visible');
-    assert(await page.isVisible('#light'),item+' '+await page.innerText('#model-note'));
+    assert(await page.isVisible('#light:enabled[aria-pressed="true"]'),item+' '+await page.innerText('#model-note'));
+    const icon=page.locator('#detail-icon');
+    await icon.evaluate(img=>img.decode());
+    assert(await icon.isVisible(),item+' 缺少装备图标');
     const on=await canvas.screenshot();
     await page.click('#light');
     const off=await canvas.screenshot();
     await page.click('#light');
     const restored=await canvas.screenshot();
-    const [changed,drift]=await compareFrames(page,[on,off,restored],54);
-    assert(changed>32&&drift<changed/10,item+' 光效缺失或无法复原 '+changed+'/'+drift);
+    const [changed,drift]=await compareFrames(page,[on,off,restored],54,region);
+    assert(changed>min&&drift<changed/10,item+' 光效缺失或无法复原 '+changed+'/'+drift);
     console.log('PASS',item,'装备光效开关和复原',changed,drift);
   }
 }
@@ -143,6 +196,15 @@ async function main() {
     });
     const page = await context.newPage();
     const errors = [];
+    // A stale loader can bind a new outfit to last release's skeleton even
+    // when the unversioned URL currently happens to serve the right bytes.
+    const assets = new Set();
+    page.on('request', req => {
+      const url = new URL(req.url());
+      if (url.origin !== base.origin || !/^\/collection\/.*\.(?:glb|bin|webp|jpg|png|json)$/.test(url.pathname)) return;
+      assets.add(url.pathname);
+      if (url.searchParams.get('v') !== '20261227.3') errors.push('旧缓存地址 '+url.pathname);
+    });
     page.on('requestfailed', req=>{
       const url=new URL(req.url());
       if(req.failure()?.errorText!=='net::ERR_ABORTED' && url.origin===base.origin && url.pathname.startsWith('/collection/'))
@@ -181,7 +243,9 @@ async function main() {
     await page.goto(base.origin+'/collection/'+shared,{waitUntil:'domcontentloaded'});
     await page.waitForSelector('#library');
     assert.equal(page.url(),base.origin+'/library/collection/'+shared);
+    assert(assets.has('/collection/wardrobe/quick/idle.bin') && assets.has('/collection/wardrobe/effects/index.json'));
     assert.deepEqual(errors, []);
+    console.log('PASS',assets.size,'个图鉴资源请求使用同一版本');
     console.log('PASS',enabled?'首页功能卡':'顶栏资料库','进入图鉴并返回首页',base.origin);
   } finally {
     await browser.close();

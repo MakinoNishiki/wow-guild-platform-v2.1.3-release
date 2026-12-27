@@ -1,5 +1,5 @@
-import {createFittingView} from './wardrobe/viewer.js?v=20261225.7';
-import {fetchPreview} from './wardrobe/custom.js?v=20261225.7';
+import {createFittingView} from './wardrobe/viewer.js?v=20261227.3';
+import {fetchPreview} from './wardrobe/custom.js?v=20261227.3';
 
 // Same character and materials as the wardrobe, with a per-slot camera target.
 const frames={
@@ -23,7 +23,7 @@ function read(){
   return data;
 }
 export async function garment({host,itemId,metadata,signal,onError,capture=false,quick=false}){
-  const [index,effects,human]=await (quick?import('./quick.js?v=20261225.7').then(m=>m.garmentData()):read());
+  const [index,effects,human]=await (quick?import('./quick.js?v=20261227.3').then(m=>m.garmentData()):read());
   signal.throwIfAborted();
   const body=human||index.characters.find(c=>c.id==='1-0');
   const slot=metadata.slot;
@@ -36,7 +36,15 @@ export async function garment({host,itemId,metadata,signal,onError,capture=false
   const stop=new AbortController();
   signal.addEventListener('abort',()=>stop.abort(),{once:true});
   const robe=slot==='胸部'&&body.equipment[itemId].shapes?.some(x=>x>1301&&x<1400);
-  const view=createFittingView(host,stop.signal,onError,state,robe?{center:.50,height:1.03,angle:1.36}:frames[slot]);
+  // The old head crop used the top of the rigid mesh. Free-standing
+  // chains can lift it above the face, while emissive tails lay outside it.
+  const frame=robe?{center:.50,height:1.03,angle:1.36}:frames[slot];
+  const crest={
+    237610:[.744,.48],212011:[.961,.57],200345:[.892,.52],
+    237536:[.905,.56],237637:[.905,.56],271519:[.85,.49]
+  }[metadata.id];
+  const view=createFittingView(host,stop.signal,onError,state,
+    crest?{center:crest[0],height:crest[1],angle:frame.angle}:frame);
   try{
     const output=await view.dress(body,ids,null,[],effects.refs);
     signal.throwIfAborted();

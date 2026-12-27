@@ -1,13 +1,31 @@
 // Gallery only. Share immutable responses within the page. The room mutates
 // its picker, so it always receives a new copy of the menu and hand list.
+// Static files live at the module's address (/collection/), even when the
+// current page is /library/collection/. Keep the bundle together on cutover.
+export const asset=file=>new URL(file+'?v=20261227.3',import.meta.url).href;
 const jobs=new Map();
+let expectedKeys;
+export function registerGear(rows) {
+  expectedKeys=new Set(rows.flatMap(row=>row.variants.map(v=>String(v.key))));
+}
 function read(path) {
   if(!jobs.has(path)){
-    const task=fetch(new URL('wardrobe/'+path,import.meta.url),{priority:'high'}).then(async res=>{
+    const task=fetch(asset('wardrobe/'+path),{priority:'high'}).then(async res=>{
       if(!res.ok)throw Error('无法加载试穿资料 '+path);
       const value=await res.json();
       if(path==='quick/index.json'&&(!value?.items||value?.characters?.length!==52))throw Error('体型索引不完整');
-      if(path==='effects/index.json'&&Object.keys(value?.refs?.raid||{}).length!==939)throw Error('装备光效索引不完整');
+      if(path==='effects/index.json'){
+        // The poster renderer can start without the gallery. In that case
+        // validate against its own catalog, not a previous release's count.
+        if(!expectedKeys){
+          const catalog=await fetch(asset('catalog.json'));
+          if(!catalog.ok)throw Error('无法核对装备光效');
+          registerGear((await catalog.json()).items);
+        }
+        const refs=value?.refs?.raid||{};
+        if(!expectedKeys.size||Object.keys(refs).length!==expectedKeys.size||
+            [...expectedKeys].some(k=>!refs[k]))throw Error('装备光效索引不完整');
+      }
       return value;
     });
     jobs.set(path,task);

@@ -73,7 +73,8 @@ module.exports=async (browser,libraryEvents)=>{
     const expanded=!!await page.locator('#gear-season').count();
     if(seasons)assert.ok(expanded,'两季预览必须显示赛季选择');
     if(expanded){
-      await page.selectOption('#gear-season','S2');
+      const midnight=await page.locator('#gear-season option[value="mid2"]').count()?'mid2':'S2';
+      await page.selectOption('#gear-season',midnight);
       await page.selectOption('#gear-size','10');
       await page.selectOption('#gear-page','20');
       assert.equal(await page.locator('#tiles .tile').count(),10);
@@ -98,7 +99,12 @@ module.exports=async (browser,libraryEvents)=>{
     await page.selectOption('#fx-source',{index:1});
     await page.click('[data-scope="looks"]');
     await page.selectOption('#kind','武器');
-    await page.click('#tiles [data-item="281056"]');
+    // The nine-season index puts 281056 first. Selecting the already active
+    // tile correctly emits no event, so exercise a real switch in both orders.
+    const firstActive=await page.getAttribute('#tiles [aria-pressed="true"]','data-item');
+    const nextWeapon=firstActive==='281056'?'280799':'281056';
+    await page.click('#tiles [data-item="'+nextWeapon+'"]');
+    assert.equal(await page.getAttribute('#tiles [aria-pressed="true"]','data-item'),nextWeapon);
     await page.waitForSelector('#model-actions');
     await page.click('#light');
     await page.waitForSelector('#sources');

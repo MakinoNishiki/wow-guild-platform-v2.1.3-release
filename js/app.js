@@ -50,7 +50,8 @@ const releaseGuides = { version:'v3.16.0', date:'2026-12-21' };
 const releaseSpellCosts = {version:'v3.17.1',date:'2026-12-22'};
 const releaseArticleShare = {version:'v3.18.0',date:'2026-12-25'};
 const releaseNine = {version:'v3.19.0',date:'2026-12-25'};
-const APP_VERSION = releaseNine.version;
+const releaseLooksNine = {version:'v3.19.1',date:'2026-12-27'};
+const APP_VERSION = releaseLooksNine.version;
 
 let appData = {
   members: [],
@@ -9292,6 +9293,12 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+    {id:'bug190-collection-trims',...releaseLooksNine,type:'fix',typeLabel:'修复BUG',title:'发带和挂饰自然垂落',summary:'调整幻化图鉴中 38 件装备的发带、辫子、流苏和武器挂件。试穿时它们随角色姿势调整方向，发光部分也跟着移动。',details:[]},
+    {id:'req228-nine-looks',...releaseLooksNine,type:'feature',typeLabel:'新增功能',title:'试穿九个赛季的副本装备',summary:'从巨龙时代第一赛季到至暗之夜第二赛季，按赛季和副本查看武器、护甲与职业套装，切换配色和角色体型。',details:[]},
+    {id:'req228-nine-sources',...releaseLooksNine,type:'improve',typeLabel:'功能优化',title:'同款装备的不同来源可一起看',summary:'同一件装备在多个赛季或团本掉落时，可以展开查看对应的首领与套装兑换物。',details:[]},
+    {id:'req228-nine-links',...releaseLooksNine,type:'fix',typeLabel:'修复BUG',title:'查看外观时保留团本难度',summary:'从副本掉落打开图鉴时定位到对应配色，旧收藏也能打开。部分体型缺素材时会显示说明。',details:[]},
+    {id:'bug189-collection-light',...releaseLooksNine,type:'fix',typeLabel:'修复BUG',title:'幻化图鉴显示完整的发光武器',summary:'调整武器预览取景，让法力熔炉系列的发光刃身完整入画，补上悟拳凝视的眼部微光。',details:[]},
+    {id:'req228-nine-nav',...releaseLooksNine,type:'refactor',typeLabel:'模块调整',title:'从套装部件直接查看外观',summary:'展开套装部件可以进入对应装备的试衣间。切换图鉴、副本掉落和套装一览时保留赛季。',details:[]},
     {id:'req238-9-pool',...releaseNine,type:'feature',typeLabel:'新增功能',title:'查阅九个赛季的副本掉落与职业套装',summary:'从巨龙时代第一赛季到至暗之夜第二赛季，按团本或大秘境查看装备。套装按专精展示两件套和四件套效果。',details:[]},
     {id:'req238-9-attrs',...releaseNine,type:'improve',typeLabel:'功能优化',title:'按当季装等对照装备面板',summary:'对照主副属性、护甲、武器面板和饰品机制。历史换算值和实际掉落范围分开标注。',details:[]},
     {id:'bug188-season',...releaseNine,type:'fix',typeLabel:'修复BUG',title:'校正至暗之夜两个赛季的套装说明',summary:'分别核对每季的专精法术和套装部件，补齐第一赛季兑换物的掉落来源。',details:[]},

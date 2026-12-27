@@ -1,3 +1,4 @@
+import {asset} from './quick.js?v=20261227.3';
 const $=selector=>document.querySelector(selector);
 
 // Builds can differ. Never infer an effect from a shared model or a similar name.
@@ -153,7 +154,7 @@ export function mountIllusions(catalog,track,requested,catalogBuild,onChange,qui
       const img=new Image(38,38);
       img.alt='';
       img.loading='lazy';
-      img.src=new URL('illusions/'+row.icon+'.webp',import.meta.url).href;
+      img.src=asset('illusions/'+row.icon+'.webp');
       img.onerror=()=>img.hidden=true;
       const title=document.createElement('b');
       title.textContent=row.name;
@@ -210,11 +211,11 @@ export function mountIllusions(catalog,track,requested,catalogBuild,onChange,qui
     }
     try{
       const [data,{createIllusionViewer}]=await Promise.all([
-        fetch(new URL(quick?'illusions/first.json':'illusion-preview.json',import.meta.url),{signal}).then(response=>{
+        fetch(asset(quick?'illusions/first.json':'illusion-preview.json'),{signal}).then(response=>{
           if(!response.ok)throw Error('Missing illusion data');
           return response.json();
         }),
-        import('./illusion-viewer.js?v=20261225.7')
+        import('./illusion-viewer.js?v=20261227.3')
       ]);
       if(signal.aborted)return;
       const verified=verifiedRows(catalog,data);

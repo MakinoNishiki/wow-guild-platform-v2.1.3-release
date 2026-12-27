@@ -277,6 +277,9 @@
           url.searchParams.delete('piece');
       }
       if(url.href!==location.href)history.replaceState(history.state,'',url);
+      for(const a of document.querySelectorAll('[data-library-link="collection"]')){
+        a.href='/library/collection/?era='+era;
+      }
       for(const a of document.querySelectorAll('[data-library-link="loot"],[data-library-link="sets"]')){
         a.href='/library/'+a.dataset.libraryLink+'/?era='+era+(spec?'&spec='+spec:'');
       }
@@ -307,15 +310,19 @@
       }
     }
     function appearance(a,catalog,row){
-      if(!key().startsWith('mid') || (row.source==='raid' && key()==='mid2'))return false;
-      const item=catalog.items.find(x=>x.id===row.id && x.season==='S'+key().slice(-1) &&
-        x.raid===row.instance && x.boss===row.boss);
-      const difficulty=row.source==='raid'?({lfr:'随机团队',normal:'普通',heroic:'英雄',mythic:'史诗'})[selection?.difficulty]:'基础';
-      const variant=item?.variants?.find(v=>v.difficulty===difficulty && (v.glb || v.tryOn));
+      const era=key();
+      const item=catalog.items.find(x=>x.id===row.id && x.locations?.some(p=>
+        p.season===era && p.raid===row.instance && p.boss===row.boss));
+      if(!item)return false;
+      // The current journal and the historical upgrade picker use different difficulty sources.
+      const wanted=row.source==='raid'?(rules[era]?difficulty[selection?.difficulty]:row.difficulty):'基础';
+      const variant=item.variants.find(v=>v.difficulty===wanted) ||
+        (item.variants.length===1 && item.variants[0].difficulty==='基础' ? item.variants[0] : null);
+      if(!variant?.glb && !variant?.tryOn)return false;
       if(!Number.isSafeInteger(variant?.source)||variant.source<1)return false;
-      a.href='/library/collection/#/item/'+row.id+'/'+variant.source;
-      a.textContent='查看'+difficulty+'外观 ↗';
-      a.setAttribute('aria-label','在新标签页查看'+difficulty+'外观');
+      a.href='/library/collection/?era='+era+'&raid='+encodeURIComponent(row.instance)+'#/item/'+row.id+'/'+variant.source;
+      a.textContent='查看'+variant.difficulty+'外观 ↗';
+      a.setAttribute('aria-label','在新标签页查看'+variant.difficulty+'外观');
       a.hidden=false;
       a.onclick=()=>track('appearance');
       return true;
@@ -423,6 +430,7 @@
         const attrs=row?stats.inline(pairs)+stats.inline(secondary,true)+(row.armor?'<span class="attr">护甲 '+row.armor+'</span>':''):'';
         return '<details class="hx-piece" data-id="'+p.id+'"'+(previousOpen.has(String(p.id)) || (!container.querySelector('.hx-set') && String(p.id)===link.get('piece'))?' open':'')+'><summary><img width="44" height="44" alt="" src="/hist/pieces/'+p.icon+'.png"><span><small>'+
           slot+' · ID '+p.id+'</small><b>'+esc(p.name)+'</b><span class="hx-line">'+attrs+'</span></span><span class="hx-boss">'+esc(boss||'来源待核')+'</span></summary><div>'+
+          '<a class="hx-look" target="_blank" rel="noopener" href="/library/collection/?era='+k+'#/item/'+p.id+'" aria-label="在新标签页试穿'+esc(p.name)+'">查看外观与试穿 ↗</a>'+
           tokens.map(t=>'<a class="hx-token" href="/library/loot/?era='+key()+'&amp;spec='+artId+'&amp;item='+t.id+'&amp;raid='+encodeURIComponent(t.raid)+'">'+
           esc(t.raid+' / '+t.boss+'　'+t.name)+' · ID '+t.id+' →</a>').join('')+'</div></details>';
       }).join('');
@@ -461,6 +469,7 @@
       if(edge<0 || edge+selected.offsetWidth>rail.clientWidth)
         rail.scrollLeft=selected.offsetLeft-(rail.clientWidth-selected.offsetWidth)/2;
       container.onclick=e=>{
+        if(e.target.closest('.hx-look')){track('appearance');return;}
         const b=e.target.closest('button');
         if(!b || b.getAttribute('aria-pressed')==='true')return;
         let selector;

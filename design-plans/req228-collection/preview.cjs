@@ -53,6 +53,7 @@ for(const f of ['room.css','room.js','looks.js','game.js','custom.js','motion.js
 if(enhanced) {
   files.set('/wardrobe/store-effects.js',files.get('/wardrobe/effects.js'));
   files.set('/wardrobe/effects.js',path.join(__dirname,'raid-effects.js'));
+  for(const name of ['omega.js','monk-eyes.js','monk-ribbons.js','head-trims.js','armor-trims.js','weapon-drape.js'])files.set('/wardrobe/'+name,path.join(__dirname,name));
   files.set('/wardrobe/fit.js',path.join(__dirname,'fit.js'));
   files.set('/clothes.js',path.join(__dirname,'clothes.js'));
 }

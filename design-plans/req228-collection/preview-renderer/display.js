@@ -1,10 +1,11 @@
 // Handheld appearance viewer and offline card renderer share the same geometry,
 // motion of the texture layers, initial camera and lighting. Never loaded by the grid.
+import {bindWeaponDrape} from './wardrobe/weapon-drape.js?v=20261227.3';
 import * as T from '/js/vendor/three-r180/three.module.js';
 import {GLTFLoader} from '/js/vendor/three-r180/GLTFLoader.js';
 import {OrbitControls} from '/js/vendor/three-r180/OrbitControls.js';
-import {makeEffects} from './wardrobe/effects.js?v=20261220.268';
-import {fetchPreview} from './wardrobe/custom.js?v=20261225.7';
+import {makeEffects} from './wardrobe/effects.js?v=20261227.3';
+import {fetchPreview} from './wardrobe/custom.js?v=20261227.3';
 
 async function resources(itemId,signal,quick) {
   const cache=new Map();
@@ -28,7 +29,7 @@ async function resources(itemId,signal,quick) {
     for(const task of cache.values())task.then(v=>v.close?.(),()=>{});
   }
   try {
-    const index=quick?import('./quick.js?v=20261225.7').then(m=>m.effects()):read('wardrobe/effects/index.json');
+    const index=quick?import('./quick.js?v=20261227.3').then(m=>m.effects()):read('wardrobe/effects/index.json');
     index.catch(()=>{});
     const src=await read('models/'+itemId+'.glb');
     model=(await new GLTFLoader().parseAsync(src,'')).scene;
@@ -57,40 +58,85 @@ export async function createViewer({host,itemId,metadata,signal,onError,capture=
   const edge=new T.DirectionalLight(0x8adbff,2.6);
   key.position.set(3,5,4);edge.position.set(-1,2,-3);
   scene.add(key,edge,new T.HemisphereLight(0xe1eeff,0x9e9ab8,2.1));
-  const box=new T.Box3(),vertex=new T.Vector3(),samples=[];
-  object.traverse(o=>{
-    // Translucent ice extends past the solid part. Include its silhouette
-    // when fitting the frame, but exclude low-opacity glare billboards.
-    if(!o.isMesh||o.material.blending===T.CustomBlending)return;
+  const box=new T.Box3(),vertex=new T.Vector3(),samples=[],halos=[];
+  const drape=bindWeaponDrape(T,itemId,model,effect?.root,1);
+  let tilt=.115;
+  const shield=metadata.type==='盾牌', reverse=shield||metadata.type==='弓';
+  const orient=phase=>pivot.rotation.set((reverse?-.25:.59)+.38*Math.sin(phase),
+    (reverse?Math.PI:0)+.19*Math.sin(phase),(shield?-1.46:tilt)+.045*Math.sin(phase),'ZXY');
+  if(drape){
+    // Measure in the relaxed pose, keeping the sampled coordinates local.
+    const size=new T.Box3().setFromObject(model,true).getSize(vertex);
+    tilt=size.x>2.2*size.y?.215:.115;
+    orient(0);pivot.updateMatrix();drape.update(pivot.matrix);
+    pivot.rotation.set(0,0,0);
+  }
+  // BUG-189: a Manaforge blade can be entirely additive. Measure its indexed
+  // geometry at the mount, not just the hilt. Exclude free-moving particles.
+  object.updateWorldMatrix(true,true);
+  object.traverseVisible(o=>{
+    if(!o.isMesh||o.isSprite||o.userData.previewParticle)return;
+    const soft=o.material.blending===T.CustomBlending&&!o.userData.energySurface;
     const {index,attributes}=o.geometry;
-    for(const i of new Set(index.array)){
+    let glowCenter;
+    if(o.userData.glowBounds){
+      o.geometry.computeBoundingBox();
+      glowCenter=o.geometry.boundingBox.getCenter(new T.Vector3());
+    }
+    const indices=index?new Set(index.array):Array(attributes.position.count).keys();
+    for(const i of indices){
       vertex.fromBufferAttribute(attributes.position,i);
-      box.expandByPoint(vertex);
-      samples.push(vertex.clone());
+      if(glowCenter)vertex.lerp(glowCenter,1-o.userData.glowBounds);
+      vertex.applyMatrix4(o.matrixWorld);
+      if(soft)halos.push(vertex.clone());
+      else {box.expandByPoint(vertex);samples.push(vertex.clone())}
     }
   });
   const center=box.getCenter(new T.Vector3());
   object.position.copy(center).negate();
   for(const v of samples)v.sub(center);
+  for(const v of halos)v.sub(center);
   const long=box.max.x-box.min.x;
-  const tilt=long/(box.max.y-box.min.y)>2.2?.285:.115;
-  const shield=metadata.type==='盾牌', reverse=shield||metadata.type==='弓';
-  const orient=phase=>pivot.rotation.set((reverse?-.25:.59)+.38*Math.sin(phase),
-    (reverse?Math.PI:0)+.19*Math.sin(phase),(shield?-1.46:tilt)+.045*Math.sin(phase),'ZXY');
-  // Fit the full orbit to avoid zoom pumping or slicing the ends of the silhouette.
-  const bounds=new T.Box3();
-  for(const phase of [0,Math.PI/2,Math.PI*1.5]){
-    orient(phase);
-    for(const point of samples) bounds.expandByPoint(vertex.copy(point).applyQuaternion(pivot.quaternion));
+  if(!drape)tilt=long/(box.max.y-box.min.y)>2.2?.215:.115;
+  // Keep a fixed fit while the texture plays. Reproject only when the player
+  // changes the orbit or resizes the stage. Explicit zoom remains independent.
+  const lastRotation=new T.Quaternion(0,0,0,0),inverse=new T.Quaternion();
+  const orientation=new T.Quaternion(),saved=new T.Quaternion();
+  let ratio=0,topMargin=.62,bottomMargin=.73;
+  function fit(){
+    if(!ratio||lastRotation.equals(camera.quaternion))return;
+    inverse.copy(camera.quaternion).invert();
+    lastRotation.copy(camera.quaternion);
+    saved.copy(pivot.quaternion);
+    let half=0,outer=0;
+    for(const phase of capture&&!metadata.expanded?[0,Math.PI/2,-Math.PI/2]:[0]){
+      orient(phase);
+      orientation.multiplyQuaternions(inverse,pivot.quaternion);
+      for(const point of samples){
+        const {x,y}=vertex.copy(point).applyQuaternion(orientation);
+        // The two action groups occupy the top corners, the note the lower left.
+        const corner=x>0?.31:.6;
+        const clearance=y>0?Math.min(y/topMargin,Math.abs(x)/(corner*ratio)):x<0?-y/bottomMargin:0;
+        half=Math.max(half,Math.abs(x)/(.86*ratio),Math.abs(y)/.81,clearance);
+      }
+      for(const point of halos){
+        const {x,y}=vertex.copy(point).applyQuaternion(orientation);
+        outer=Math.max(outer,Math.abs(x)/(.95*ratio),Math.abs(y)/.92);
+      }
+    }
+    // Unrelated glare can be a single large quad with transparent corners.
+    // Only let it add padding. Never constrain the actual blade this way.
+    half=Math.max(half,Math.min(outer,half*1.18));
+    pivot.quaternion.copy(saved);
+    camera.left=-half*ratio;camera.right=half*ratio;camera.top=half;camera.bottom=-half;
+    camera.updateProjectionMatrix();
   }
-  samples.length=0;
-  const w=Math.max(-bounds.min.x,bounds.max.x),h=Math.max(-bounds.min.y,bounds.max.y);
   let renderer,controls,observer,frame=0,time=0,disposed=false;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   function destroy(){
     if(disposed)return;
     disposed=true;
-    cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();release();
+    cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();drape?.dispose();release();
     renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove();
   }
   try {
@@ -104,10 +150,11 @@ export async function createViewer({host,itemId,metadata,signal,onError,capture=
     host.appendChild(canvas);
     controls=new OrbitControls(camera,canvas);
     controls.minZoom=.65;controls.maxZoom=3.2;controls.enablePan=false;
-    function draw(){if(!disposed)renderer.render(scene,camera)}
+    function draw(){if(!disposed){fit();renderer.render(scene,camera)}}
     let lighting=true;
     const pose=(seconds,phase=0)=>{
       orient(phase);
+      if(drape){pivot.updateMatrix();drape.update(pivot.matrix)}
       effect?.step(seconds,anchor,lighting);
       draw();
     };
@@ -128,9 +175,12 @@ export async function createViewer({host,itemId,metadata,signal,onError,capture=
     const resize=()=>{
       if(!host.clientWidth||!host.clientHeight)return;
       renderer.setSize(host.clientWidth,host.clientHeight,false);
-      const ratio=host.clientWidth/host.clientHeight,half=Math.max(h/.81,w/.845/ratio);
-      camera.left=-half*ratio;camera.right=half*ratio;camera.top=half;camera.bottom=-half;
-      camera.updateProjectionMatrix();draw();
+      ratio=host.clientWidth/host.clientHeight;
+      if(host.id==='model'){
+        topMargin=T.MathUtils.clamp(1-100/host.clientHeight,.36,.72);
+        bottomMargin=T.MathUtils.clamp(1-76/host.clientHeight,.5,.78);
+      }
+      lastRotation.set(0,0,0,0);draw();
     };
     resize();reset();
     let restart;

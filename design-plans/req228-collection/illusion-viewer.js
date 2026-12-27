@@ -1,6 +1,7 @@
 // Local preview only. The model, texture atlases and particle curves live in memory.
 import * as T from '/js/vendor/three-r180/three.module.js';
 import {OrbitControls} from '/js/vendor/three-r180/OrbitControls.js';
+import {asset} from './quick.js?v=20261227.3';
 
 import {makeGeometry} from './illusion-geometry.js?v=20261220.263';
 import {makeSurface} from './illusion-surface.js?v=20261220.263';
@@ -454,7 +455,7 @@ export async function createIllusionViewer({host,data,signal,onError}) {
     // Keep the current sword live when a new bundle is offline. Prefetch and
     // user selection share a request, and only the last selection may commit.
     async function loadExtra(row){
-      const response=await fetch(new URL('illusions/fx-'+row.id+'.json',import.meta.url),{signal});
+      const response=await fetch(asset('illusions/fx-'+row.id+'.json'),{signal});
       if(!response.ok)throw Error('找不到幻象资源');
       const fx=await response.json();
       if(fx.build!==data.build||fx.id!==row.id||fx.name!==row.name||fx.visualId!==row.visualId||

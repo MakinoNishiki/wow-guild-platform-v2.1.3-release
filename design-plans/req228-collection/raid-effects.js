@@ -1,7 +1,19 @@
 // Loaded only by the enhanced dossier. The public storefront has its own module.
 import * as T from '/js/vendor/three-r180/three.module.js';
-import {makeEffects as accessoryLayers} from './store-effects.js?v=20261217.2';
+import {makeEffects as accessoryLayers} from './store-effects.js?v=20261227.3';
 import {applyFit} from './fit.js?v=20261217.2';
+import {addMonkEyes} from './monk-eyes.js?v=20261227.3';
+import {addOmega,bindOmegaRing,glowBounds} from './omega.js?v=20261227.3';
+
+// The tip of Terros's blade is carried by the additive layers as well.
+const terros=new Set([1183265,1181162,1183263,1183264]);
+function enhanceLayer(three,id,part,mesh,layer,updates,bodyId){
+  addMonkEyes(three,id,part,mesh,layer,updates,bodyId);
+  if(terros.has(+id))mesh.userData.energySurface=true;
+  mesh.userData.glowBounds=glowBounds(id,layer);
+  if(layer.omega)mesh.renderOrder=-1;
+  if(layer.omegaParticles)addOmega(three,part,updates,layer.omegaParticles);
+}
 
 function weight(track,seconds){
   if(!track?.length) return 1;
@@ -23,17 +35,25 @@ function texture(image,linear=false){
 }
 // Fit a sphere about the orbit target once when framing the outfit.
 // Every orientation sees the same field of view, including after a wheel zoom.
-function handFraming(entries,context,raid){
+function handFraming(entries,context,raid,parts){
   const points=[];
+  function measure(mesh,matrix){
+    if(!mesh.isMesh||mesh.userData.previewParticle)return;
+    const {index,attributes:{position}}=mesh.geometry;
+    const indices=index?new Set(index.array):Array(position.count).keys();
+    for(const j of indices)points.push(new T.Vector3().fromBufferAttribute(position,j).applyMatrix4(matrix));
+  }
   entries.forEach(({id,point},i)=>{
     if(point==null||!raid[id])return;
     const hand=context.mounts[i];
     hand.updateWorldMatrix(true,true);
-    hand.traverseVisible(o=>{
-      if(!o.isMesh)return;
-      const pos=o.geometry.attributes.position;
-      for(let j=0;j<pos.count;j++)points.push(new T.Vector3().fromBufferAttribute(pos,j).applyMatrix4(o.matrixWorld));
-    });
+    hand.traverseVisible(o=>measure(o,o.matrixWorld));
+    // The rig has posed the hand, but the first effect tick is still pending.
+    // Use the matching hand matrix for this item's authored blade layers too.
+    for(const part of parts)if(part.userData.appearance===id){
+      for(const mesh of part.children)if(mesh.userData.energySurface||mesh.material.blending!==T.CustomBlending)
+        measure(mesh,hand.matrixWorld);
+    }
   });
   if(!points.length)return null;
   return (camera,target)=>{
@@ -129,9 +149,9 @@ export async function makeEffects(character,entries,refs,load,signal,context){
   const raw=new Map();
   await Promise.all([...files].map(async file=>raw.set(file,await load('effects/'+file))));
   if(signal.aborted)return;
-  const base=await accessoryLayers(character,entries,combined,load,signal);
+  const base=await accessoryLayers(character,entries,combined,load,signal,enhanceLayer);
   if(!base||signal.aborted){base?.dispose();return}
-  const restore=[],textures=new Map(),power={value:1},tracks=[];
+  const restore=[],textures=new Map(),power={value:1},tracks=[],ringUpdates=[];
   function get(file,linear){
     if(!textures.has(file))textures.set(file,texture(raw.get(file),linear));
     return textures.get(file);
@@ -145,9 +165,10 @@ export async function makeEffects(character,entries,refs,load,signal,context){
   return {
     root:base.root,
     unconfirmed:character.id==='1-0'&&entries.some(({id})=>unconfirmedHuman.has(+id)),
-    fitHeld:()=>context.body?handFraming(entries,context,raid):null,
+    fitHeld:()=>context.body?handFraming(entries,context,raid,base.root.children):null,
     get count(){return base.count+painted},
     bindMaterials(){
+      entries.forEach(({id},i)=>bindOmegaRing(context.mounts[i],id,restore,ringUpdates));
       if(context.body){
         const reset=applyFit(context.body,context.sections,character,context.selection);
         if(reset)restore.push(reset);
@@ -177,6 +198,7 @@ export async function makeEffects(character,entries,refs,load,signal,context){
     },
     step(t,motion,enabled){
       power.value=enabled?1:0;
+      for(const advance of ringUpdates)advance(enabled?t:0);
       for(const {pulse,alpha} of tracks)pulse.value=weight(alpha,t);
       base.step(t,motion,enabled);
     }
