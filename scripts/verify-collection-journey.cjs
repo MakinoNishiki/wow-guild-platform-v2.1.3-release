@@ -39,6 +39,7 @@ async function equipment(page) {
       (raids+8)+' 个副本 · '+total+' 件装备 · '+colours+' 条配色记录');
     assert.equal(await instance.locator('optgroup[label="团队副本"] option:not([value="@raid"])').count(), raids);
     assert.equal(await instance.locator('optgroup[label="大秘境地下城"] option:not([value="@dungeon"])').count(), 8);
+    await page.waitForURL(url=>url.searchParams.get('era')===code,{waitUntil:'commit',timeout:10000});
     assert.equal(new URL(page.url()).searchParams.get('era'),code);
     console.log('PASS',code,total,'件装备',colours,'条配色记录');
     if (!name) continue;
@@ -125,7 +126,13 @@ async function seasonalEquipment(page) {
     [237737,293150,[.65,.15,.35,.7],220],[200363,182641,[.44,.48,.16,.1],20]
   ]){
     await page.fill('#search',String(source));
-    assert.equal(new URL(page.url()).hash,'#/item/'+item+'/'+source);
+    // History.replaceState updates the document before Playwright necessarily
+    // receives the same-document navigation event. Verify both the visible
+    // selection and the exact address before inspecting this item's canvas.
+    const hash='#/item/'+item+'/'+source;
+    await page.waitForURL(url=>url.hash===hash,{waitUntil:'commit',timeout:10000});
+    assert.equal(new URL(page.url()).hash,hash);
+    assert.equal(await page.locator('#tiles .tile[aria-pressed="true"]').getAttribute('data-item'),String(item));
     const canvas=page.locator('#model canvas');
     await page.waitForSelector('#light:visible,#retry-model:visible');
     assert(await page.isVisible('#light:enabled[aria-pressed="true"]'),item+' '+await page.innerText('#model-note'));
@@ -165,6 +172,7 @@ async function illusions(page) {
   const scene = page.locator('#fx-scene canvas[data-illusion="80"][data-paused="true"]');
   await scene.waitFor();
   assert.equal(await page.innerText('#fx-name'), '原始火焰');
+  await page.waitForURL(url=>url.hash==='#/illusions/80',{waitUntil:'commit',timeout:10000});
   assert.equal(new URL(page.url()).hash, '#/illusions/80');
   const on = await scene.screenshot();
   await page.click('#fx-toggle');
