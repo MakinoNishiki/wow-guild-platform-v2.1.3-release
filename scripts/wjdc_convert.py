@@ -153,16 +153,21 @@ class _Parser:
             if k is None:
                 arr.append(v)
             else:
+                if k in d:
+                    raise LuaParseError("导出表键重复")
                 d[k] = v
         if arr and not d:
             return arr
         if arr:
             for idx, v in enumerate(arr, 1):
+                if idx in d:
+                    raise LuaParseError("导出表数组下标重复")
                 d[idx] = v
         return d
 
 
-def parse_saved_variables(path):
+def parse_saved_tables(path):
+    """只解析写盘数据，绝不执行 Lua。WJDCItemEvidence 与两张手册表按顶层键分开。"""
     with open(path, "r", encoding="utf-8") as f:
         text = f.read()
     # 兼容极端情况：UTF-8 BOM
@@ -174,11 +179,20 @@ def parse_saved_variables(path):
         kind, name = p.next()
         if kind != "ident":
             raise LuaParseError("顶层期望变量名，得到 %r" % name)
+        if name in data:
+            raise LuaParseError("顶层变量重复")
         p.expect("=")
         data[name] = p.parse_value()
-    if "WJDCDump" not in data:
-        raise LuaParseError("文件中找不到 WJDCDump 表——请确认传的是 WoWButlerExporter 的 SavedVariables")
-    return data["WJDCDump"]
+    return data
+
+
+def parse_saved_variables(path):
+    data = parse_saved_tables(path)
+    # 指定单文件时沿用手动导出语义，避免影响 /wjdc me。定时对账单独按扫描编号选择。
+    for key in ("WJDCDump", "WJDCAutoDump"):
+        if data.get(key) is not None:
+            return data[key]
+    raise LuaParseError("文件中找不到掉落导出表——请确认传的是 WoWButlerExporter 的 SavedVariables")
 
 
 # ============================================================
@@ -718,19 +732,28 @@ def write_character(path, me):
 # 五、主流程
 # ============================================================
 
-def check_evidence(file):
+def check_evidence(file, messages=None):
     checker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check-loot-release.cjs")
     if not os.path.isfile(checker):
         print("缺少全量核对脚本。", file=sys.stderr)
         return False
     try:
-        return subprocess.run(["node", checker, "--evidence", file], check=False).returncode == 0
+        result = subprocess.run([os.environ.get("WJDC_NODE") or "node", checker, "--evidence", file],
+                                check=False, capture_output=messages is not None,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if messages is not None:
+            if result.returncode not in (0, 2):
+                raise RuntimeError("全量核对程序不可用")
+            messages.extend(result.stdout.decode("utf-8").splitlines())
+        return result.returncode == 0
     except OSError:
+        if messages is not None:
+            raise
         print("全量核对程序不可用。", file=sys.stderr)
         return False
 
 
-def main(argv=None, *, selected=None):
+def main(argv=None, *, selected=None, messages=None):
     ap = argparse.ArgumentParser(description="WJDC 导出转换器（只产文件不落库）")
     ap.add_argument("--input", required=True, help="插件 SavedVariables 文件路径")
     ap.add_argument("--dict", required=True, help="字典导出 JSON（game_raids/game_bosses/game_dungeons）")
@@ -785,7 +808,7 @@ def main(argv=None, *, selected=None):
         json.dump(dun_load, f, ensure_ascii=False, indent=2)
 
     meta = dump.get("meta") or {}
-    evidence = {"meta": {k: meta[k] for k in ("addon", "client", "build", "run_id", "type",
+    evidence = {"meta": {k: meta[k] for k in ("addon", "client", "build", "run_id", "type", "automatic",
                                               "loot_scan", "tier_channel", "dungeon_tier_channel",
                                               "partial", "abnormal", "smoke") if k in meta},
                 "rows": [], "legacy_normal": legacy, "non_equipment": non_equipment,
@@ -843,7 +866,7 @@ def main(argv=None, *, selected=None):
     if anomalies:
         print("提示：%d 行存在缺字段异常（核对表内已标黄）" % anomalies)
     if raid_rows or dungeon_rows or args.strict:
-        verified = check_evidence(evidence_path)
+        verified = check_evidence(evidence_path) if messages is None else check_evidence(evidence_path, messages)
         problems = []
         if not verified:
             problems.append("发布基准未通过")

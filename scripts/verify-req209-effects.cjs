@@ -10,7 +10,8 @@ const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
 const context = { window: {}, Set, Object };
 vm.runInNewContext(fs.readFileSync(path.join(root, 'js/decorEffectIds.js'), 'utf8'), context);
 const good = report.rows.find(r => r.status === 'emitter_present' && r.particles.count > 0);
-const fileFor = r => path.join(root, 'scripts/decor/out/req209-effect-models', r.client_build + '-' + r.asset_id + '.bin');
+const modelRoot = process.env.WB_DECOR_EFFECT_MODELS || path.join(root, 'scripts/decor/out/req209-effect-models');
+const fileFor = r => path.join(modelRoot, r.client_build + '-' + r.asset_id + '.bin');
 const positive = fs.readFileSync(fileFor(good));
 const baseline = inspectM2(positive);
 const passed = [];
@@ -29,7 +30,15 @@ check('All 2271 unique CN model files reparse with identical hashes, counts and 
   assert.equal(seen.size, report.summary.unique_assets);
 });
 check('Published positive Set exactly matches emitter evidence; unknowns are excluded', () => {
-  assert.deepEqual([...context.window.DecorEffectIds].sort((a, b) => a - b), report.rows.filter(r => r.status === 'emitter_present').map(r => r.record_id).sort((a, b) => a - b));
+  const batch = require('./decor/emitters-1217.json');
+  assert.equal(batch.build,'12.1.7.71586');
+  assert.equal(batch.rows.length,86);
+  assert.equal(batch.rows.filter(r=>r.particles>0||r.ribbons>0).length,23);
+  for(const row of batch.rows){
+    assert(context.window.DecorEffectCheckedIds.has(row.record_id));
+    assert.equal(row.status==='emitter_present',row.particles>0||row.ribbons>0);
+  }
+  assert.deepEqual([...context.window.DecorEffectIds].sort((a, b) => a - b), report.rows.concat(batch.rows).filter(r => r.status === 'emitter_present').map(r => r.record_id).sort((a, b) => a - b));
   for (const row of report.rows.filter(r => r.status === 'unknown' || r.status === 'not_decor')) {
     assert.equal(context.window.DecorEffectIds.has(row.record_id), false);
     assert.equal(context.window.DecorEffectCheckedIds.has(row.record_id), false);
@@ -60,5 +69,6 @@ check('Three raw ribbon arrays have valid records and texture/material index ref
   for (const r of rows) assert.equal(inspectM2(fs.readFileSync(fileFor(r))).ribbon_entries.length, r.ribbons.count);
 });
 const result = { checked_at: new Date().toISOString(), passed: passed.length, checks: passed, summary: report.summary, note: 'Binary/evidence verification only; this does not claim in-game effects or browser rendering of particles.' };
-fs.writeFileSync(path.join(root, 'docs/evidence/req209-effects-20261119/verification.json'), JSON.stringify(result, null, 2) + '\n');
+const verification = process.env.WB_DECOR_EFFECT_REPORT || path.join(root, 'docs/evidence/req209-effects-20261119/verification.json');
+fs.writeFileSync(verification, JSON.stringify(result, null, 2) + '\n');
 console.log(JSON.stringify(result));

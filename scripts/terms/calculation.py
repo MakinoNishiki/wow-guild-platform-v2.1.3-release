@@ -16,6 +16,8 @@ class Calculation:
         self.labels = {}
         self.sources = []
         self.tree = None
+        self.without_versatility = False
+        self.base_only = False
 
     def record(self, key, match, unit, number):
         op, factor, other, code, index = match.groups()
@@ -46,8 +48,9 @@ class Calculation:
             code = code.lower()
             name = {'d':'持续时间', 't':'周期', 'u':'叠加上限', 'x':'连锁目标数',
                     'e':'倍率', 'a':'半径', 'r':'距离', 'i':'目标上限',
-                    'h':'触发几率', 'proccooldown':'触发冷却'}[code]
-            if code in ('t', 'x', 'a', 'e'):
+                    'h':'触发几率', 'proccooldown':'触发冷却','n':'触发次数',
+                    'b':'每点资源对应的数值','f':'弹射倍率'}[code]
+            if code in ('t', 'x', 'a', 'e', 'b', 'f'):
                 prefix += f' · 效果 {idx}'
             self.sources.append(prefix + ' ' + name + ' ' + label + (' 秒' if code in ('t','d','proccooldown') else ''))
         if op:
@@ -66,6 +69,13 @@ class Calculation:
             self.sources.append('按武器类型将攻击强度替换为折算攻击强度')
         if not self.sources:
             self.sources.append(f'法术 {self.spell} · 技能说明中的固定倍率')
+        if self.without_versatility:
+            self.sources.append('基础系数未计全能，原式中（1 + 全能加成）按 1 计算')
+        if self.spell in (35395,24275) and len(self.labels)==1:
+            # Identical neutral PvE branches share a single source trace.
+            key=next(iter(self.labels))
+            if expression in (key+' * 1',key+' * (1.0 * 1)'):
+                expression=key
         labels = {'min':'较小值', 'max':'较大值', 'abs':'绝对值', 'floor':'向下取整', 'ceil':'向上取整',
                   'STR':'100%', 'AGI':'100%', 'INT':'100%', 'SP':'100%', 'AP':'100%', 'MHP':'100%', **self.labels}
         if expression in self.labels and self.labels[expression].endswith('%'):

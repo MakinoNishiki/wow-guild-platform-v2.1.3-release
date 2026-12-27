@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {parseLua, allItems, tierIssues, latestExport, validRunId, LOOT_SCAN,
-  REVIEW_BUILD, REVIEW_ITEMS, REVIEW_LEVELS} = require('../validate-export.js');
+  REVIEW_BUILD, REVIEW_ITEMS, REVIEW_LEVELS, JOURNAL_ADDONS, acceptsJournal} = require('../validate-export.js');
 const plugin = 'WoWButlerExporter';
 const repo = path.resolve(__dirname, '../..');
 const local = (filename) => fs.readFileSync(filename, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
@@ -23,7 +23,8 @@ function clientBuild(contents) {
 
 // Never report player names, account paths, tooltips or raw parser errors.
 function sample(input, mtime, reviewed = []) {
-  const dump = typeof input === 'string' ? parseLua(input).WJDCDump : input;
+  const env = typeof input === 'string' ? parseLua(input) : null;
+  const dump = env ? env.WJDCDump || env.WJDCAutoDump : input;
   const meta = dump?.meta;
   if (!validRunId(meta?.run_id)) throw Error('meta');
   const items = allItems(dump);
@@ -51,7 +52,7 @@ function sample(input, mtime, reviewed = []) {
   }
   const build = meta.client + '.' + meta.build;
   return {
-    run: meta.run_id, modified: new Date(mtime).toISOString(),
+    run: meta.run_id, modified: new Date(mtime).toISOString(), automatic:meta.automatic === true,
     loot_scan: meta.loot_scan === LOOT_SCAN ? LOOT_SCAN : null,
     addon: /^\d+\.\d+\.\d+$/.test(meta.addon) ? meta.addon : null,
     build: /^\d+\.\d+\.\d+\.\d+$/.test(build) ? build : null,
@@ -60,7 +61,7 @@ function sample(input, mtime, reviewed = []) {
   };
 }
 
-function inspect(retail) {
+function inspect(retail, {lootOnly = false} = {}) {
   const client = clientBuild(local(path.join(retail,'..','.build.info')));
   const {build:reference, entries} = JSON.parse(local(path.join(repo,'data','loot-checks-s2.json')));
   const reviewed = Object.keys(entries).filter(key=>entries[key].item).map(Number);
@@ -71,15 +72,19 @@ function inspect(retail) {
   let installedVersion, verified = false;
   try {
     installedVersion = version(local(path.join(installed,plugin+'.toc')));
-    verified = !!addon && ['.toc','.lua','_Probe.lua'].every(ext =>
-      local(path.join(installed,plugin+ext)) === local(path.join(expected,plugin+ext)));
+    const files = ['.toc','.lua','_Probe.lua'];
+    if (acceptsJournal(addon,true)) files.push('_Auto.lua');
+    const names = files.map(ext => plugin+ext);
+    if (['1.0.32','1.0.33'].includes(addon)) names.push('SkillLevelTargets.lua', plugin+'_Skills.lua');
+    verified = acceptsJournal(addon,false) && names.every(name =>
+      local(path.join(installed,name)) === local(path.join(expected,name)));
   } catch { /* No matching installation. */ }
-  const {latest,ambiguous,unreadable} = latestExport(retail);
-  return assess({client,reference,addon,installedVersion,verified,ambiguous,unreadable,
+  const {latest,ambiguous,unreadable} = latestExport(retail, {lootOnly});
+  return assess({client,reference,addon,installedVersion,verified,ambiguous,unreadable,lootOnly,
     latest:latest && sample(latest.env.WJDCDump,latest.mtimeMs,reviewed)});
 }
 
-function assess({client,reference,addon,installedVersion,verified,latest,ambiguous,unreadable}) {
+function assess({client,reference,addon,installedVersion,verified,latest,ambiguous,unreadable,lootOnly}) {
   const reasons = [], actions = [];
   if (!verified) {
     reasons.push('正式服插件缺失或文件与仓库不一致');
@@ -88,7 +93,10 @@ function assess({client,reference,addon,installedVersion,verified,latest,ambiguo
   if (unreadable) reasons.push('发现无法解析或扫描编号无效的正式服导出');
   if (ambiguous) reasons.push('多个账号的最新扫描编号相同，未自动选择');
   if (reasons.length && verified) actions.push('先核实源文件和采集账号，不能按文件写入时间代选。');
-  const stale = !latest || latest.addon !== addon || latest.build !== client;
+  // 定时手册对账允许沿用已知旧版。样本仍标明原版本和来源，不能证明新版已采集实物。
+  const previous = lootOnly && JOURNAL_ADDONS.indexOf(latest?.addon) < JOURNAL_ADDONS.indexOf(addon);
+  const stale = !latest || !acceptsJournal(latest.addon,latest.automatic) ||
+    (latest.addon !== addon && !previous) || latest.build !== client;
   if (!latest && !ambiguous && !unreadable) reasons.push('未找到带扫描编号的正式服导出');
   if (latest) {
     if (stale) reasons.push('现有导出来自旧版或其他版本，最近写盘不能证明已经重扫');
@@ -115,7 +123,8 @@ function assess({client,reference,addon,installedVersion,verified,latest,ambiguo
   if (!reasons.length)
     actions.push('继续运行 node scripts/validate-export.js 和严格转换，对照采集说明核对全部差异。');
   return {status:reasons.length ? 'blocked' : 'ready-for-review',client,reference,
-    addon,installedVersion:installedVersion || null,verified,latest:latest || null,reasons,actions};
+    addon,installedVersion:installedVersion || null,verified,latest:latest || null,reasons,actions,
+    ambiguous:!!ambiguous,unreadable:unreadable || 0};
 }
 
 function print(r) {
@@ -135,14 +144,15 @@ function print(r) {
 
 if (require.main === module) {
   const args = process.argv.slice(2);
-  const usage = 'node scripts/wjdc/check-sample.cjs [--wow-dir <_retail_ 目录>] [--json]';
+  const usage = 'node scripts/wjdc/check-sample.cjs [--wow-dir <_retail_ 目录>] [--json] [--loot-only]';
   if (args.includes('--help')) console.log(usage);
   else {
     const json = args.includes('--json');
-    const rest = args.filter(v => v !== '--json');
+    const lootOnly = args.includes('--loot-only');
+    const rest = args.filter(v => v !== '--json' && v !== '--loot-only');
     try {
       if (rest.length && (rest.length !== 2 || rest[0] !== '--wow-dir' || !rest[1])) throw Error('args');
-      const r = inspect(rest[1] || process.env.WOW_RETAIL_DIR || 'C:/Azeroth/World of Warcraft/_retail_');
+      const r = inspect(rest[1] || process.env.WOW_RETAIL_DIR || 'C:/Azeroth/World of Warcraft/_retail_', {lootOnly});
       if (json) console.log(JSON.stringify(r)); else print(r);
       process.exitCode = r.status === 'blocked' ? 2 : 0;
     } catch {

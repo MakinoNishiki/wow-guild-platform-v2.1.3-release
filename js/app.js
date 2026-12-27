@@ -53,7 +53,8 @@ const releaseNine = {version:'v3.19.0',date:'2026-12-25'};
 const releaseLooksNine = {version:'v3.19.1',date:'2026-12-27'};
 const releaseLooksCheck = {version:'v3.19.2',date:'2026-12-27'};
 const releaseUpdates = {version:'v3.20.0',date:'2026-12-27'};
-const APP_VERSION = releaseUpdates.version;
+const releaseCatalogFix = {version:'v3.20.1',date:'2026-12-28'};
+const APP_VERSION = releaseCatalogFix.version;
 
 let appData = {
   members: [],
@@ -9298,6 +9299,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req240-furniture',...releaseCatalogFix,type:'feature',typeLabel:'新增功能',title:'家宅图鉴新增 86 件家具',summary:'查看奇闻之境、紊乱时间流和冬幕节家具，切换图片和 3D 模型。限时商品以当期轮换为准。',details:[]},
+  {id:'req248-base',...releaseCatalogFix,type:'improve',typeLabel:'功能优化',title:'更多技能可展开查看计算过程',summary:'冲锋、割裂等技能补充数值和推导。受随机浮动影响的部分技能标明基础系数。',details:[]},
+  {id:'bug175-blossom',...releaseCatalogFix,type:'fix',typeLabel:'修复BUG',title:'翡翠之花按专精区分冷却和消耗',summary:'恩护习得强化翡翠之花后、增辉选取春晖梦晓后均无独立冷却。详情和悬浮提示同步说明条件。',details:[]},
+  {id:'req240-patch',...releaseCatalogFix,type:'refactor',typeLabel:'模块调整',title:'新家具纳入加入版本排序',summary:'选择按加入版本从新到旧，集中浏览本批家具，区分缚银和时空扭曲徽章。',details:[]},
   {id:'req245-highlights',...releaseUpdates,type:'feature',typeLabel:'新增功能',title:'管家更新上线本期亮点',summary:'点顶栏「管家更新」查看本期和往期亮点，从公告直接打开相关功能。',details:[]},
   {id:'req245-home',...releaseUpdates,type:'improve',typeLabel:'功能优化',title:'首页按重要程度提醒更新',summary:'普通更新只标新，重点消息放在常用工具旁，紧急提醒显示在横幅上方。关闭后仍能从顶栏回看。',details:[]},
   {id:'req245-focus',...releaseUpdates,type:'fix',typeLabel:'修复BUG',title:'编辑公告时保留输入内容',summary:'刷新公告列表或预约到时时保留当前输入。标题回车进入说明，发布需点击按钮。',details:[]},

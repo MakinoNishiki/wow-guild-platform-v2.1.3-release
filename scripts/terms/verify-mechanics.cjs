@@ -19,6 +19,19 @@ for(const [id,min,max] of [[100,8,25],[6544,8,40],[774,0,40]]){
 }
 for(const id of [109132,23920,12294,1229376])assert.equal(m(id).facts?.range,undefined);
 includes(6544,'8码范围');
+includes(100,'攻击强度 × 21%');
+includes(391271,'提高5%，持续10秒');
+includes(205025,'下2个奥术冲击');
+includes(1943,'在24秒内');
+includes(255937,'攻击强度 × 261.12%');
+includes(22568,'5点：〔攻击强度 × 145.2%〕');
+const variable=pack.rows.filter(r=>r.summary.includes('未计随机浮动'));
+assert.equal(variable.length,13);
+for(const row of variable){
+  assert.ok(row.mechanics.partial);
+  for(const part of row.mechanics.parts.filter(p=>p.text.includes('未计随机浮动')))
+    assert.ok(part.calculations.some(g=>g.items.some(v=>v.sources.some(s=>s.includes('仅推导基础系数')))));
+}
 assert.ok(m(6544).facts.modifiers.some(t=>t.id===202163&&t.text.includes('30 秒')&&t.text.includes('70%')));
 includes(23920,'降低20%，持续5秒');assert.equal(m(23920).facts.cooldownMs,25000);
 assert.equal(m(109132).facts.charges,2);assert.equal(m(109132).facts.cooldownMs,20000);
@@ -64,6 +77,22 @@ function checkExecute(id,passive,expected) {
 }
 for(const source of [316405,397708])checkExecute(163201,source,/武器.*强化斩杀.*防护.*10 级.*无独立冷却.*未点.*6 秒/);
 checkExecute(5308,316402,/6 秒.*受急速影响/);
+{
+  const flower=pack.bySpell.get('355913');
+  const result=resolve([flower.ref]).items[0].entry;
+  const panel=(h,b)=>'<section><h2>'+h+'</h2>'+b+'</section>';
+  const {heading,main}=spellPage(flower,entry(flower),pack,panel);
+  assert.match(heading,/独立冷却.*30 秒 \/ 无/);
+  assert.match(result.stats,/湮灭.*未选春晖梦晓.*30 秒.*恩护 10 级起.*无独立冷却/);
+  assert.deepEqual(result.costs.map(r=>r.amounts.map(a=>a.text).join('')),[
+    '15% 基础法力值','2 精华 + 3.53% 基础法力值','15% 基础法力值','3 精华 + 9% 基础法力值']);
+  assert.match(result.costs[3].scope,/推算/);
+  assert.match(main,/专精、冷却与消耗.*湮灭.*30 秒.*恩护.*强化翡翠之花.*无独立冷却.*增辉（未点）.*30 秒.*春晖梦晓.*无独立冷却.*待实机核实/);
+  for(const id of ['365262','414969']){
+    const parent=pack.bySpell.get(id);
+    assert.ok(spellPage(parent,entry(parent),pack,panel).main.includes(result.stats));
+  }
+}
 assert.equal(learned(109132).level,'3 级习得');
 assert.equal(learned(1272844).source,'武僧 · 酒仙、踏风 · 影踪派英雄天赋');
 assert.equal(learned(319158).rank,'技能等级 2');
@@ -160,6 +189,7 @@ for(const row of pack.rows){
   for(const i of markup.matchAll(/src="\/api\/terms\/icons\/([^"]+)"/g))assert.ok(pack.icons.has(i[1]));
   const expected=new Set(v.mentions||[]);
   for(const rule of v.timing?.rules||[]){
+    if(!rule.id){assert.ok(v.timing.paired&&markup.includes(rule.spec));continue;}
     assert.ok(markup.includes('href="/library/terms/spell/'+rule.id+'/"'));
     expected.delete(rule.id);
   }
@@ -185,7 +215,7 @@ for(const row of pack.rows){
 }
 assert.deepEqual(forward,reverse);
 if(hasSteps){
-  assert.deepEqual(calculations,{skills:660,segments:771,formulas:981,perSpec:1261,partial:30});
+  assert.deepEqual(calculations,{skills:700,segments:820,formulas:1078,perSpec:1396,partial:33});
   const {checkCalculations}=require('../../lib/terms/provenance.cjs');
   const part=()=>structuredClone(m(49020).parts[0]);
   for(const corrupt of [p=>delete p.calculations,p=>p.calculations[0].specs.push(71),
@@ -198,7 +228,7 @@ if(hasSteps){
 }
 if(pack.version==='12.1.7.71586')assert.deepEqual(levels,{active:286,passive:195,unconfirmed:97,ranks:35,parents:30,replacements:44});
 console.log('PASS',levels);
-if(pack.version==='12.1.7.71586')assert.deepEqual(stats,{rows:3834,ranged:352,numeric:3567,partial:194,withTextDifference:518,inline:2512,modifiers:251});
+if(pack.version==='12.1.7.71586')assert.deepEqual(stats,{rows:3834,ranged:352,numeric:3595,partial:118,withTextDifference:523,inline:2512,modifiers:251});
 console.log('PASS',stats,'bidirectional references',forward.size);
 async function audit(origin){
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);

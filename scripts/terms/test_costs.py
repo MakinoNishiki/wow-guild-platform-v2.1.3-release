@@ -18,7 +18,7 @@ class Costs(unittest.TestCase):
         self.assertEqual(len(data),434)
         self.assertEqual(len(report['classes']),13)
         self.assertEqual(set(report['excluded']),{'2096','47528'})
-        self.assertEqual(sum(len(r['rows']) for r in data.values()),477)
+        self.assertEqual(sum(len(r['rows']) for r in data.values()),479)
         for k,v in data.items():
             self.assertEqual(set(v),{'rows','notes'})
             self.assertTrue(v['rows'])
@@ -53,7 +53,10 @@ class Costs(unittest.TestCase):
         self.assertEqual(fields(20484),{'基础':'2% 基础法力值','熊形态':'30 怒气'})
         self.assertIn('全部剩余法力值',str(data[365350]))
         self.assertIn('45 能量 + 1–5 连击点数',str(data[51690]))
-        self.assertIn('3 精华 + 3.53% 基础法力值',str(data[355913]))
+        self.assertEqual(fields(355913),{
+            '湮灭':'15% 基础法力值','恩护':'2 精华 + 3.53% 基础法力值',
+            '增辉（未点）':'15% 基础法力值','增辉（春晖梦晓）':'3 精华 + 9% 基础法力值'})
+        self.assertIn('推算',data[355913]['rows'][3]['note'])
         self.assertEqual(fields(49184),{'冰霜':'1 符文'})
 
 if __name__=='__main__': unittest.main()

@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isDeepStrictEqual } = require('node:util');
+const { JOURNAL_ADDONS, acceptsJournal, validRunId } = require('./check-loot-release.cjs');
 
 // ---------- 常量（判据口径，赛季更替时随步骤卡更新） ----------
 const DEFAULT_WOW_DIR = 'C:/Azeroth/World of Warcraft/_retail_';
@@ -82,6 +83,7 @@ function tokenize(src) {
           }
         } else { out += src[j]; j++; }
       }
+      if (j >= n) throw new Error('导出字符串未结束');
       toks.push({ t: 'str', v: out }); i = j + 1; continue;
     }
     if (c === '[' && src[i + 1] === '[') { const e = src.indexOf(']]', i + 2); toks.push({ t: 'str', v: e < 0 ? src.slice(i + 2) : src.slice(i + 2, e) }); i = e < 0 ? n : e + 2; continue; }
@@ -102,6 +104,11 @@ function parseLua(src) {
   let p = 0;
   const peek = () => toks[p];
   const eat = () => toks[p++];
+  function assign(table, key, value) {
+    if (!['string','number'].includes(typeof key) || key === '__proto__' || Object.hasOwn(table,key))
+      throw new Error('导出表键无效或重复');
+    table[key] = value;
+  }
   function expectSym(s) { const tk = eat(); if (!tk || tk.t !== 'sym' || tk.v !== s) throw new Error(`语法错误 @${p}: 期望 ${s}，实得 ${tk ? tk.v : 'EOF'}`); }
   function parseValue() {
     const tk = peek();
@@ -118,17 +125,17 @@ function parseLua(src) {
       const tk = peek();
       if (tk.t === 'sym' && tk.v === '[') {
         eat(); const key = parseValue(); expectSym(']'); expectSym('='); const val = parseValue();
-        (hash = hash || {})[key] = val;
+        assign(hash ||= {}, key, val);
       } else if (tk.t === 'ident' && toks[p + 1] && toks[p + 1].t === 'sym' && toks[p + 1].v === '=') {
         eat(); expectSym('='); const val = parseValue();
-        (hash = hash || {})[tk.v] = val;
+        assign(hash ||= {}, tk.v, val);
       } else {
         arr.push(parseValue());
       }
       if (peek() && peek().t === 'sym' && (peek().v === ',' || peek().v === ';')) eat();
     }
     expectSym('}');
-    if (hash) { arr.forEach((v, idx) => { hash[idx + 1] = v; }); hash.__len = arr.length; return hash; }
+    if (hash) { arr.forEach((v, idx) => assign(hash, idx + 1, v)); hash.__len = arr.length; return hash; }
     return arr;
   }
   const env = {};
@@ -136,7 +143,7 @@ function parseLua(src) {
     const tk = eat();
     if (tk.t !== 'ident') throw new Error(`语法错误 @${p}: 顶层期望变量名，实得 ${tk.v}`);
     expectSym('=');
-    env[tk.v] = parseValue();
+    assign(env, tk.v, parseValue());
   }
   return env;
 }
@@ -167,7 +174,7 @@ function allItems(dump) {
 
 // 文件本身的完整性。这里不给缺失的档位补数值，也不把空槽观察当成固定槽。
 function isReviewedScan(meta) {
-  return meta?.client+'.'+meta?.build === REVIEW_BUILD && meta?.addon === '1.0.29' &&
+  return meta?.client+'.'+meta?.build === REVIEW_BUILD && acceptsJournal(meta?.addon,meta?.automatic) &&
     meta.type === 'all' && !meta.partial && !meta.abnormal && !meta.smoke &&
     meta.loot_scan === LOOT_SCAN && meta.tier_channel === 'ej-link' &&
     meta.dungeon_tier_channel === 'ej-link' && validRunId(meta.run_id);
@@ -263,21 +270,13 @@ function diffScans(a,b) {
 }
 
 
-// 插件使用 date("%Y%m%d-%H%M%S")。验证日历时间后才能直接按字典序比较。
-function validRunId(run) {
-  if (typeof run !== 'string' || !/^\d{8}-\d{6}$/.test(run)) return false;
-  const stamp = new Date(Date.UTC(+run.slice(0,4), +run.slice(4,6)-1, +run.slice(6,8),
-    +run.slice(9,11), +run.slice(11,13), +run.slice(13,15)));
-  return stamp.toISOString().slice(0,19).replace(/[-:]/g,'').replace('T','-') === run;
-}
-
 function readExport(file) {
   return parseLua(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'));
 }
 
 // 与采样预检共用。/reload 也会重写旧数据，mtime 只用于展示。最新一跑即便
 // 中断也要留给下游核对，不向前回退。只保留选中的快照，不返回任何账号路径。
-function latestExport(retail) {
+function latestExport(retail, {lootOnly = false} = {}) {
   const root = path.join(retail,'WTF','Account');
   let newest = '', latest = null, ambiguous = false, unreadable = 0;
   for (const account of fs.readdirSync(root,{withFileTypes:true})) {
@@ -286,15 +285,32 @@ function latestExport(retail) {
     try {
       const {mtimeMs} = fs.statSync(file);
       const env = readExport(file);
-      const run = env.WJDCDump?.meta?.run_id;
-      if (!validRunId(run)) { unreadable++; continue; }
-      if (run > newest) {
-        newest = run;
-        latest = {run,env,mtimeMs};
-        ambiguous = false;
-      } else if (run === newest) {
-        ambiguous = true;
-        latest = null;
+      // 实物表独立于手册，刚安装的账号可能只有实物记录。绝不能将它作为手册扫描。
+      const evidence = env.WJDCItemEvidence;
+      const separateEvidence = [evidence, env.WJDCSkillEvidence]
+        .some(value => value && typeof value === 'object' && !Array.isArray(value));
+      if ((!env.WJDCDump && !env.WJDCAutoDump && !env.WJDCAutoState && !separateEvidence) ||
+          (env.WJDCAutoState?.status === 'done' && !env.WJDCAutoDump)) unreadable++;
+      for (const [automatic, dump] of [[false,env.WJDCDump],[true,env.WJDCAutoDump]]) {
+        if (dump == null) continue;
+        const meta = dump?.meta;
+        const run = meta?.run_id;
+        if (!validRunId(run) || automatic !== (meta.automatic === true) ||
+            (meta.automatic !== undefined && typeof meta.automatic !== 'boolean') ||
+            (automatic && (meta.type !== 'all' || !acceptsJournal(meta.addon,true) || dump.me))) {
+          unreadable++;
+          continue;
+        }
+        // 定时任务只核对全量。手动导出角色、冒烟、局部副本不会占用自动表。
+        if (lootOnly && !automatic && ['me','smoke','raid','mplus','tier'].includes(meta.type)) continue;
+        if (run > newest) {
+          newest = run;
+          latest = {run,env:{WJDCDump:dump,WJDCLastCounts:env.WJDCLastCounts},mtimeMs};
+          ambiguous = false;
+        } else if (run === newest) {
+          ambiguous = true;
+          latest = null;
+        }
       }
     } catch (e) { if (e.code !== 'ENOENT') unreadable++; }
   }
@@ -332,7 +348,7 @@ function main() {
     env = latest.env;
     console.log('[自动定位] 已按扫描编号读取最新导出。');
   }
-  const dump = env.WJDCDump;
+  const dump = env.WJDCDump || env.WJDCAutoDump;
   if (!dump) { console.error('❌ 文件内无 WJDCDump 顶级表——不是有效的导出文件'); process.exit(2); }
   const meta = tget(dump, 'meta') || {};
   const lastCounts = env.WJDCLastCounts || null;
@@ -422,7 +438,8 @@ function main() {
     if (!fileA) {
       R('V1', '⚠️', '双跑一致性：未提供跑A 文件，文件侧无法比对', ['用法：node scripts/validate-export.js 跑A.lua 跑B.lua（V16 行有 LastCounts 代理比对可参考）']);
     } else {
-      const dumpA = readExport(fileA).WJDCDump;
+      const envA = readExport(fileA);
+      const dumpA = envA.WJDCDump || envA.WJDCAutoDump;
       if (!dumpA) R('V1', '❌', '双跑一致性：跑A 文件无 WJDCDump');
       else if (tget(tget(dumpA, 'meta') || {}, 'smoke')) R('V1', '⚠️', '双跑一致性：跑A 为冒烟产物，不可与全量比对', []);
       else if (dumpA.meta?.loot_scan !== LOOT_SCAN || !validRunId(dumpA.meta?.run_id)) R('V1','❌','跑A 缺少有效扫描编号或分档合并标识');
@@ -687,7 +704,7 @@ function main() {
 }
 
 module.exports = {parseLua, allItems, tierIssues, diffScans, latestExport, validRunId, LOOT_SCAN,
-  REVIEW_BUILD, REVIEW_ITEMS, REVIEW_LEVELS};
+  REVIEW_BUILD, REVIEW_ITEMS, REVIEW_LEVELS, JOURNAL_ADDONS, acceptsJournal};
 if (require.main === module) {
   try { main(); }
   catch {

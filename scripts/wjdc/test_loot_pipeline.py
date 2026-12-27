@@ -11,6 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import wjdc_convert as convert
+from wjdc import review_latest
 
 
 def dump_of(*items):
@@ -29,6 +30,38 @@ def material(**kwargs):
 
 
 class Pipeline(unittest.TestCase):
+    def test_item_evidence_is_data_only_and_never_a_journal_or_character_export(self):
+        items = ('WJDCItemEvidence={schema=1,addon="1.0.31",build="12.1.7.71586",status="done",'
+                 'rows={["159618/305"]={id=159618,ilvl=305,effect="使用：测试"}}}')
+        journal = ('WJDCAutoDump={meta={addon="1.0.30",automatic=true,client="12.1.7",build="71586",'
+                   'run_id="20261220-123456",type="all"},raids={},dungeons={}}')
+        latest = {"automatic": True, "addon": "1.0.30", "run": "20261220-123456", "build": "12.1.7.71586"}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "test.lua"
+            path.write_text(items, encoding="utf-8-sig")
+            data = convert.parse_saved_tables(path)
+            self.assertEqual(data["WJDCItemEvidence"]["rows"]["159618/305"]["effect"], "使用：测试")
+            with self.assertRaises(convert.LuaParseError):
+                convert.parse_saved_variables(path)
+            path.write_text(items + "\n" + journal, encoding="utf-8")
+            tables = convert.parse_saved_tables(path)
+            selected = review_latest.select([tables], latest, loot_only=True)
+            self.assertEqual(selected, convert.parse_saved_variables(path))
+            self.assertEqual(set(selected), {"meta", "raids", "dungeons"})
+            for change in ({"automatic": False}, {"build": "12.1.7.71587"}, {"addon": "1.0.31"}):
+                with self.assertRaises(ValueError):
+                    review_latest.select([tables], dict(latest, **change), loot_only=True)
+            for bad in (items + "\n" + items, items.replace("ilvl=305", "ilvl=305,ilvl=308"),
+                        items + "\na=print('bad')", items.replace('effect="使用：测试"', 'effect=read')):
+                path.write_text(bad, encoding="utf-8")
+                with self.assertRaises(convert.LuaParseError):
+                    convert.parse_saved_tables(path)
+
+    def test_checker_accepts_utf8_data_over_stdin(self):
+        payload = '使用：测试'.encode('utf-8')
+        result = review_latest.node("-e", "process.stdin.pipe(process.stdout)", input=payload)
+        self.assertEqual(result.stdout, payload)
+
     def test_flat_is_mythic_only(self):
         row, missing, unscanned = convert.norm_items(dump_of(
             material(), material(ilvl_tiers={"normal": 302}),

@@ -4,6 +4,20 @@
 const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
+// CI 只取此脚本和基准，手册版本与编号规则必须保留在独立检查器内。
+// 1.0.29 只写手动表，1.0.30 开始独立写自动表。
+const JOURNAL_ADDONS = Object.freeze(['1.0.29','1.0.30','1.0.31','1.0.32','1.0.33']);
+function acceptsJournal(addon, automatic) {
+  return (automatic === undefined || typeof automatic === 'boolean') &&
+    JOURNAL_ADDONS.indexOf(addon) >= (automatic ? 1 : 0);
+}
+// 插件使用 date("%Y%m%d-%H%M%S")。验证日历时间后才能直接按字典序比较。
+function validRunId(run) {
+  if (typeof run !== 'string' || !/^\d{8}-\d{6}$/.test(run)) return false;
+  const stamp = new Date(Date.UTC(+run.slice(0,4), +run.slice(4,6)-1, +run.slice(6,8),
+    +run.slice(9,11), +run.slice(11,13), +run.slice(13,15)));
+  return stamp.toISOString().slice(0,19).replace(/[-:]/g,'').replace('T','-') === run;
+}
 const index=path.resolve(__dirname,'../data/loot-checks-s2.json');
 const approved={both:638,current:330};
 const primary=['primary','secondary'];
@@ -71,10 +85,10 @@ function check(rows,ref,meta=null){
   assert(Array.isArray(rows),'掉落结果必须为数组');
   const uncovered={effects:0,stamina:0};
   if(scan){
-    if(meta.addon!=='1.0.29')flag(0,'导出器版本与本次核对协议不符');
+    if(!acceptsJournal(meta.addon,meta.automatic))flag(0,'导出器版本与本次核对协议不符');
     if(meta.loot_scan!=='tier-union-v1'||meta.tier_channel!=='ej-link'||meta.dungeon_tier_channel!=='ej-link')
       flag(0,'缺少团本或地下城的逐档物品并集扫描证据');
-    if(!/^\d{8}-\d{6}$/.test(meta.run_id) || meta.type!=='all' || meta.partial || meta.abnormal || meta.smoke || meta.unmatched!==0)
+    if(!validRunId(meta.run_id) || meta.type!=='all' || meta.partial || meta.abnormal || meta.smoke || meta.unmatched!==0)
       flag(0,'采集范围不完整或有未匹配记录');
     if(meta.client+'.'+meta.build!==ref.build)flag(0,'客户端版本不同，须复核变动');
   }
@@ -216,5 +230,5 @@ async function main(args){
   if(args[0]==='--snapshot')return report(check(input,ref));
   return report(check(input.rows,ref,{...input.meta,unmatched:input.unmatched}));
 }
-module.exports={check,makeIndex,index,live,journalEffect,checkImages};
+module.exports={check,makeIndex,index,live,journalEffect,checkImages,JOURNAL_ADDONS,acceptsJournal,validRunId};
 if(require.main===module)main(process.argv.slice(2)).catch(e=>{console.error(e.message);process.exitCode=e.exitCode===2?2:1});

@@ -5,7 +5,8 @@ const {test} = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
-const {latestExport,validRunId,tierIssues} = require('../validate-export.js');
+const {latestExport,validRunId,tierIssues,parseLua} = require('../validate-export.js');
+const release = require('../check-loot-release.cjs');
 const {sample, clientBuild, assess, inspect} = require('./check-sample.cjs');
 const current = '12.1.7.71586';
 const info = [
@@ -93,6 +94,7 @@ test('71586 allows one measured LFR effect only for the verified necklace and so
   item.secondary_values = item.secondary_tiers.mythic;
   const row = {seg:'团本',instance:'烈毒之渊',boss:'乌拉特克',item};
   assert.deepEqual(tierIssues([row], meta), []);
+  assert.deepEqual(tierIssues([row], {...meta,addon:'1.0.31',automatic:true}), []);
   for (const changes of [{client:'12.2.0'},{build:'71535'},{type:'smoke'},{abnormal:true},
     {tier_channel:'unavailable'},{loot_scan:''},{addon:'1.0.28'},{partial:true}])
     assert.ok(tierIssues([row], {...meta,...changes}).length);
@@ -126,7 +128,7 @@ test('partial runs, invalid installation, unreadable or missing saves remain blo
   }
 });
 
-function mockAccounts(t, files) {
+function mockAccounts(t, files, plugin = {}) {
   const dir = path.resolve('mock-game','_retail_');
   const accounts = files.map((_,i) => 'account-' + i);
   const index = filename => accounts.findIndex(k => filename.includes(k));
@@ -137,7 +139,8 @@ function mockAccounts(t, files) {
     seen.push(filename);
     if (filename.endsWith('.build.info')) return info;
     if (filename.endsWith('.json')) return JSON.stringify({build:current,entries:{11:{item:'x'},12:{item:'y'},13:{public:'z'}}});
-    if (filename.endsWith('.toc')) return '## Version: 1.0.29';
+    if (filename.endsWith('.toc')) return '## Version: ' + (plugin.version || '1.0.29');
+    if (plugin.edited && filename.endsWith('_Auto.lua') && filename.includes('AddOns')) return 'local changes';
     if (index(filename) >= 0) return files[index(filename)].text;
     return 'identical plugin';
   });
@@ -179,6 +182,113 @@ test('ties across accounts never return an arbitrary latest sample', t => {
   assert.ok(result.reasons.some(r=>r.includes('最新扫描编号相同')));
   assert.ok(result.actions.every(a=>!a.includes('/wjdc all')));
   assert.ok(!/private|account|mock-game/.test(JSON.stringify(result)));
+});
+
+function automatic(id) {
+  return body(id).replace('WJDCDump','WJDCAutoDump').replace('1.0.29','1.0.30')
+    .replace('meta={','meta={automatic=true,').replace('me={name="private-user"},','');
+}
+
+const equipment = 'WJDCItemEvidence={schema=1,addon="1.0.31",build="' + current +
+  '",status="done",rows={["159618/305"]={id=159618,ilvl=305,effect="使用：private-effect"}}}';
+
+test('1.0.31 separates item evidence from the journal and rechecks all four installed files', t => {
+  const files = [{text:equipment},{text:automatic().replace('1.0.30','1.0.31')}];
+  const plugin = {version:'1.0.31'};
+  const {dir,seen} = mockAccounts(t,files,plugin);
+  const preflight = () => inspect(dir,{lootOnly:true});
+  assert.equal(parseLua(equipment).WJDCItemEvidence.rows['159618/305'].ilvl,305);
+  const result = preflight();
+  assert.equal(result.status,'ready-for-review');
+  assert.equal(result.latest.automatic,true);
+  assert.equal(result.latest.rows,2);
+  assert.equal(seen.filter(f=>f.endsWith('_Auto.lua')).length,2);
+  assert.doesNotMatch(JSON.stringify(result),/private-|159618|WJDCItemEvidence/);
+  plugin.edited = true;
+  assert.equal(preflight().verified,false);
+  plugin.edited = false;
+  for (const journal of [body(), body().replace('1.0.29','1.0.30'), automatic()]) {
+    files[1].text = journal + '\n' + equipment;
+    assert.equal(preflight().status,'ready-for-review');
+    assert.equal(inspect(dir).status,'blocked');
+    assert.equal(preflight().latest.automatic,journal.startsWith('WJDCAutoDump'));
+  }
+  for (const wrong of [automatic().replace('1.0.30','1.0.29'), automatic().replace('1.0.30','1.0.32'),
+    automatic().replace('automatic=true','automatic="true"'), body().replace('1.0.29','1.0.28'),
+    body().replace('tier-union-v1','unknown'), equipment, equipment + '\n' + equipment,
+    equipment + '\nWJDCDump = unsafe()', automatic().replace('meta={','me={name="private"},meta={')]) {
+    files[1].text = wrong;
+    assert.equal(preflight().status,'blocked');
+  }
+  assert.throws(()=>parseLua(equipment.replace('ilvl=305','ilvl=305,ilvl=308')));
+});
+
+test('release gate accepts only reviewed journal versions and genuine automatic channels', () => {
+  const ref = {build:current,entries:Object.fromEntries(Array.from({length:330},(_,i)=>[i+1,{item:'x'}]))};
+  const meta = {...parseLua(automatic()).WJDCAutoDump.meta, unmatched:0};
+  const flags = (options) => release.check([],ref,{...meta,...options}).issues.filter(x=>!x.id);
+  for (const opts of [{addon:'1.0.29',automatic:false},{addon:'1.0.30'},{addon:'1.0.31'},{addon:'1.0.32'},{addon:'1.0.33'}])
+    assert.deepEqual(flags(opts),[]);
+  for (const opts of [{addon:'1.0.29'},{addon:'1.0.34'},{automatic:'true'},{run_id:'20260229-100000'},
+    {addon:'1.0.31',partial:true},{addon:'1.0.31',build:'71587'}])
+    assert.ok(flags(opts).length);
+});
+
+test('1.0.32 accepts the new auto dump and isolates spell evidence from loot', t => {
+  const files = [{text:'WJDCSkillEvidence = {schema=1,addon="1.0.32",rows={}}'},
+    {text:automatic().replace('1.0.30','1.0.32')}];
+  const {dir,seen} = mockAccounts(t,files,{version:'1.0.32'});
+  const current = inspect(dir,{lootOnly:true});
+  assert.equal(current.status,'ready-for-review');
+  assert.equal(current.latest.addon,'1.0.32');
+  for (const file of ['SkillLevelTargets.lua','WoWButlerExporter_Skills.lua'])
+    assert.equal(seen.filter(f=>f.endsWith(file)).length,2);
+  files[1].text=automatic().replace('1.0.30','1.0.31');
+  assert.equal(inspect(dir,{lootOnly:true}).status,'ready-for-review');
+});
+
+test('1.0.33 still verifies both spell files and accepts an older compatible journal', t => {
+  const files = [{text:automatic().replace('1.0.30','1.0.33')}];
+  const {dir,seen} = mockAccounts(t, files, {version:'1.0.33'});
+  assert.equal(inspect(dir,{lootOnly:true}).status,'ready-for-review');
+  for (const file of ['SkillLevelTargets.lua','WoWButlerExporter_Skills.lua'])
+    assert.equal(seen.filter(f=>f.endsWith(file)).length,2);
+  files[0].text = automatic().replace('1.0.30','1.0.32');
+  assert.equal(inspect(dir,{lootOnly:true}).status,'ready-for-review');
+});
+
+test('1.0.30 reads a standalone auto table and verifies the additional Lua source', t => {
+  const files = [{text:automatic()}];
+  const {dir, seen} = mockAccounts(t,files,{version:'1.0.30'});
+  const result = inspect(dir,{lootOnly:true});
+  assert.equal(result.status,'ready-for-review');
+  assert.equal(result.latest.automatic, true);
+  assert.equal(seen.filter(f=>f.endsWith('_Auto.lua')).length,2);
+  files[0].text = body();
+  assert.equal(inspect(dir).status,'blocked');
+  const old = inspect(dir,{lootOnly:true});
+  assert.equal(old.status,'ready-for-review');
+  assert.equal(old.latest.automatic,false);
+  files[0].text = automatic().replace('automatic=true','automatic=false');
+  assert.equal(inspect(dir,{lootOnly:true}).unreadable,1);
+  files[0].text = 'WJDCAutoState = {status="done"}\n' + body();
+  assert.equal(inspect(dir,{lootOnly:true}).unreadable,1);
+});
+
+test('scheduled checks ignore character exports, never fall back after a partial run or a tie', t => {
+  const files = [{text:''}];
+  const {dir} = mockAccounts(t,files);
+  const latest = () => latestExport(dir,{lootOnly:true});
+  const manual = body('20261219-104026');
+  files[0].text = manual.replace('type="all"', 'type="me"') + '\n' + automatic();
+  assert.equal(latest().latest.run,'20261219-104025');
+  assert.equal(latestExport(dir).latest.run,'20261219-104026');
+  files[0].text = manual.replace('meta={', 'meta={partial=true,') + '\n' + automatic();
+  assert.equal(latest().latest.run,'20261219-104026');
+  assert.equal(inspect(dir,{lootOnly:true}).status,'blocked');
+  files[0].text = manual + '\n' + automatic('20261219-104026');
+  assert.equal(latest().ambiguous,true);
+  assert.equal(latest().latest,null);
 });
 
 test('validator hides private paths on read errors', () => {

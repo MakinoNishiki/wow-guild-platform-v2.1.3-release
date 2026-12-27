@@ -2,7 +2,11 @@
 -- 魔兽管家数据导出器 WoWButler Data Exporter（任务书 #26 WP1）
 -- 零外部依赖；只读副本手册（EJ）与角色信息；不访问网络、不碰账号数据
 -- 导出目标：SavedVariables 全局表 WJDCDump（/reload 或退出游戏后写盘）
--- 命令：/wjdc all | raid | mplus | smoke | me | probe [团本序号]
+-- 命令：/wjdc all | raid | mplus | smoke | me | probe [团本序号] | auto [on|off|status]
+-- 1.0.33（BUG-194）：保留分项停采原因，临时读数失败限次补查。
+-- 1.0.32（REQ-200）：只在休息区空闲时核实少量待证实的技能习得等级。
+-- 1.0.31（REQ-236/237）：单人休息时额外核对五件实物，独立保存，不占手册每日额度。
+-- 1.0.30（REQ-236）：自动全扫只保留最后一次完整的手册记录，与手动导出隔离。
 -- （套装效果导出于 1.0.4 移除：走顾问侧文章/OCR 管道，任务书 #26-fix4）
 -- （1.0.5：掉落新增主/副属性数值字段 primary_values/secondary_values，
 --   优先 GetItemStats，不可用回退 tooltip 解析——任务书 #28 WP1 星标数据链；
@@ -239,7 +243,24 @@
 --   基础行既有 ilvl 字段与 parseStatLines 本体零改动）
 -- ============================================================
 -- 1.0.29 BUG-160：按同首领各有效档的 ID 并集采集，分档记录多条特效、耐力和可见空槽。
-local ADDON_VERSION = "1.0.29"
+local ADDON_VERSION = "1.0.33"
+local autoJob
+
+-- 回调必须属于登记时的那一轮。冷缓存读回可能晚于取消甚至下一轮手动操作。
+local function protect(fn)
+  local owner = autoJob
+  if not owner then return fn end
+  return function()
+    if owner ~= autoJob then return end
+    local ok, reason = pcall(owner.blocked)
+    if not ok or reason then owner.stop(ok and reason or "error") return end
+    if not pcall(fn) and owner == autoJob then owner.stop("error") end
+  end
+end
+
+local function deferScan(delay, fn)
+  C_Timer.After(delay, protect(fn))
+end
 
 -- 12.1.5 兼容性适配（任务书 #77）：GetItemInfo 全局函数在 12.1.5 中被移除（调用即 attempt to call a nil value），
 -- C_Item.GetItemInfo 返回与旧 GetItemInfo 完全相同的 18 个值。优先 C_Item 命名空间，回退旧全局（向前/向后双兼容）。
@@ -252,8 +273,8 @@ local function safeGetItemInfo(itemID)
   return nil
 end
 
-local function msg(s) DEFAULT_CHAT_FRAME:AddMessage("|cffffd200[wjdc]|r " .. s) end
-local function err(s) DEFAULT_CHAT_FRAME:AddMessage("|cffff4040[wjdc]|r " .. s) end
+local function msg(s) if not autoJob then DEFAULT_CHAT_FRAME:AddMessage("|cffffd200[wjdc]|r " .. s) end end
+local function err(s) if not autoJob then DEFAULT_CHAT_FRAME:AddMessage("|cffff4040[wjdc]|r " .. s) end end
 
 local function ejAvailable()
   -- 掉落兼容位（任务书 #26-fix2）：12.x 起 EJ_GetLootInfoByIndex 移除，迁移至 C_EncounterJournal.GetLootInfoByIndex，居其一即可
@@ -263,7 +284,7 @@ local function ejAvailable()
 end
 
 -- 诊断模块共享（/wjdc probe，任务书 #26-fix3，实现见 WoWButlerExporter_Probe.lua）
-WJDCShared = { msg = msg, err = err, ejAvailable = ejAvailable }
+WJDCShared = { msg = msg, err = err, ejAvailable = ejAvailable, version = ADDON_VERSION }
 
 local function buildMeta(kind)
   local ver, build, _, iface = GetBuildInfo()
@@ -666,7 +687,7 @@ local function whenLootListFresh(fn, attempt)
     if ok and not out then
       if attempt == 1 then lootFreshStats.fresh = lootFreshStats.fresh + 1
       else lootFreshStats.waited = lootFreshStats.waited + 1 end
-      C_Timer.After(0, fn)
+      deferScan(0, fn)
       return
     end
     if attempt >= 60 then
@@ -675,12 +696,12 @@ local function whenLootListFresh(fn, attempt)
         lootFreshStats.reported = lootFreshStats.reported + 1
         err("副本手册掉落列表重建等待超 60 帧仍未就绪——按当前状态继续枚举（件数可能不全，请截图反馈顾问侧）")
       end
-      C_Timer.After(0, fn)
+      deferScan(0, fn)
       return
     end
-    C_Timer.After(0, function() whenLootListFresh(fn, attempt + 1) end)
+    deferScan(0, function() whenLootListFresh(fn, attempt + 1) end)
   else
-    C_Timer.After(0, fn)
+    deferScan(0, fn)
   end
 end
 
@@ -837,7 +858,7 @@ local function collectTiers(loot, tiers, opts, done, discovery)
         end
       end
     end
-    for _, it in ipairs(loot) do
+    local function readOne(it)
       local info = map[it.id]
       if not info then
         stats.absent = stats.absent + 1          -- 当档列表无此件（该档不掉/列表数据缺）
@@ -926,7 +947,20 @@ local function collectTiers(loot, tiers, opts, done, discovery)
         end
       end
     end
-    nextTier()
+    -- 自动扫描将同一档的提示框读取拆到多帧，手动路径仍同步完成该档。
+    local cursor = 0
+    local function readSlice()
+      if autoJob and EJ_GetDifficulty() ~= tier.id then
+        stats.switchFail = tier.key .. " 读取期间难度发生改变"
+        finish()
+        return
+      end
+      local last = autoJob and math.min(cursor + 2, #loot) or #loot
+      for i = cursor + 1, last do readOne(loot[i]) end
+      cursor = last
+      if cursor < #loot then deferScan(0.02, readSlice) else nextTier() end
+    end
+    readSlice()
   end
   scanTier = function(tier, attempt, warmed)
     local okS, eS = pcall(scanTierBody, tier, attempt, warmed)
@@ -1022,23 +1056,24 @@ end
 local function whenItemReady(itemID, fn)
   local function guarded()
     local okG, eG = pcall(fn)
+    if not okG and autoJob then autoJob.stop("error") return end
     if not okG then err("物品 " .. tostring(itemID) .. " 处理回调报错（" .. tostring(eG) .. "）——导出链中断（已扫数据已按段落表不丢，1.0.13），请 /reload 后重跑并截图反馈顾问侧（1.0.14）") end
   end
-  if isItemDataReady(itemID) then C_Timer.After(0, guarded) return end  -- D1：就绪也走下一帧，断同步递归链
+  if isItemDataReady(itemID) then deferScan(0, guarded) return end
   if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
   if Item and type(Item.CreateFromItemID) == "function" then
     local ok, item = pcall(function() return Item:CreateFromItemID(itemID) end)
     if ok and item and type(item.ContinueOnItemLoad) == "function" then
       local fired = false
-      item:ContinueOnItemLoad(function()
+      item:ContinueOnItemLoad(protect(function()
         if fired then return end
         fired = true
-        guarded()
-      end)
+        if autoJob then deferScan(0, guarded) else guarded() end
+      end))
       return
     end
   end
-  C_Timer.After(0.5, guarded)
+  deferScan(0.5, guarded)
 end
 
 -- 1.0.12（BUG-085）：四档重扫就绪门——collectTiers 前对 loot 全件预热+逐件确认就绪；
@@ -1125,6 +1160,7 @@ local function exportInstances(isRaid, label, tierOn, done, abortFlag, onProgres
   local function finalize()
     if finalized then return end
     finalized = true
+    if autoJob then return end  -- 自动扫描结束时统一恢复
     restoreLootFilter(origFilter)  -- BUG-091：还原用户过滤器态，不留全局副作用
     if origDiff then
       pcall(EJ_SetDifficulty, origDiff)  -- 还原手册难度档，不留全局副作用
@@ -1513,7 +1549,7 @@ end
 -- ---------- 命令入口 ----------
 local exporting = false  -- 导出并发锁（1.0.11）：异步链未跑完拒绝重复触发（重复触发会交错 EJ 难度档与重试队列）
 
-local function doExport(kind)
+local function doExport(kind, job)
   if kind == "me" then
     WJDCDump = { meta = buildMeta(kind), me = exportMe() }
     msg("已导出本人角色档案（" .. tostring(WJDCDump.me.name) .. "-" .. tostring(WJDCDump.me.realm) .. "），请 /reload 或退出游戏写入文件")
@@ -1538,10 +1574,33 @@ local function doExport(kind)
     err("本插件仅支持 12.x 正式服，请确认没有误装到怀旧服/其他版本")
     return
   end
-  exporting = true
   local ejTier = EJ_GetCurrentTier()
+  if job then
+    if not tierChannelAvailable() then return end
+    local snap, oldTier = captureLootFilter(), ejTier
+    local oldDifficulty = EJ_GetDifficulty()
+    local instance = EncounterJournal and EncounterJournal.instanceID
+    local encounter = EncounterJournal and EncounterJournal.encounterID
+    job.restore = function()
+      if type(oldTier) == "number" and oldTier > 0 then pcall(EJ_SelectTier, oldTier) end
+      if type(instance) == "number" and instance > 0 then
+        pcall(EJ_SelectInstance, instance)
+        if type(encounter) == "number" and encounter > 0 then pcall(EJ_SelectEncounter, encounter) end
+      end
+      if oldDifficulty then pcall(EJ_SetDifficulty, oldDifficulty) end
+      restoreLootFilter(snap)
+    end
+    -- 刚登录且从未打开手册时可能尚未选择资料片。先查当前客户端的最新一档。
+    if type(EJ_GetNumTiers) == "function" then
+      local latest = EJ_GetNumTiers()
+      if type(latest) == "number" and latest > 0 then ejTier = latest end
+    end
+    if type(ejTier) ~= "number" or ejTier <= 0 then return end
+  end
+  exporting = true
   if ejTier then pcall(EJ_SelectTier, ejTier) end  -- 只导当前资料片，旧实例一律不导
   local dump = { meta = buildMeta(kind) }
+  if job then dump.meta.automatic = true end
   -- REQ-119③：run 标记+时间戳——日志与导出文件可互查，杜绝日志对不上文件的取证困境
   msg("导出 run " .. tostring(dump.meta.run_id) .. " 开始（" .. tostring(dump.meta.time) .. "）")
   -- 四难度档通道探测（1.0.7，仅团本段用）：EJ 切档函数 + 掉落表 link 通道双条件在场才启用；
@@ -1581,7 +1640,7 @@ local function doExport(kind)
   local anyAborted = false
   local function commitPartial()
     dump.meta.partial = true
-    WJDCDump = dump
+    if not job then WJDCDump = dump end
   end
   -- 1.0.15（D6 收尾哨兵，BUG-089 谎报案的收尾半）：看门狗只读链状态计时——心跳由 doExport
   -- 自有回调闭包（段完成 done / 1.0.13 onProgress 落表）打点，exportInstances/collectTiers/
@@ -1599,7 +1658,7 @@ local function doExport(kind)
     end
     C_Timer.After(30, watchdog)
   end
-  C_Timer.After(30, watchdog)
+  if not job then C_Timer.After(30, watchdog) end
   -- 分段串行（1.0.11 异步化）：段内异常红字报告并跳段，不拖垮其他段（旧 guard 语义延续）
   -- 1.0.12（BUG-086）：每段挂 abortFlag——段级 pcall 捕获后旧链回调醒来即退出，防双推进
   local segs = {}
@@ -1647,8 +1706,10 @@ local function doExport(kind)
       watchdogArmed = false  -- 1.0.15（D6）：正常跑完解除哨兵
       dump.meta.partial = anyAborted and true or nil  -- 1.0.13：段级中断过的跑保留断链标记
       if kind == "smoke" then dump.meta.smoke = true end  -- 冒烟产物标记，防误判为全量导出
-      WJDCDump = dump
-      exporting = false
+      if not job then
+        WJDCDump = dump
+        exporting = false
+      end
       if kind ~= "smoke" then
         -- REQ-119②：逐实例计数与上次对比（SavedVariables WJDCLastCounts），不一致黄字提示
         -- （冒烟跑跳过计数对比/质量门/基线覆写——样本仅 2 实例，防污染全量基线）
@@ -1742,9 +1803,18 @@ local function doExport(kind)
           err("完整性质量门（BUG-095）：本跑拒写计数基线——" .. table.concat(violations, "；") .. "（请截图反馈顾问侧）")
         elseif anyAborted then
           msg("本跑含段级中断（meta.partial 断链标记），不覆写上次计数基线（1.0.13 既定口径）")
-        else
+        elseif not job then
           WJDCLastCounts = counts
         end
+      end
+      if job then
+        if dump.meta.partial or dump.meta.abnormal or not dump.meta.loot_scan
+           or not dump.raids or not dump.dungeons then
+          job.stop("incomplete")
+        else
+          job.stop("ready", dump)
+        end
+        return
       end
       if kind == "smoke" then
         msg("冒烟导出完成（烈毒之渊全 8 BOSS + 毒牙祭坛前 2 BOSS；不落计数基线）——绿则连跑全量 A/B，红则截图打回")
@@ -1755,6 +1825,7 @@ local function doExport(kind)
     end
     local ok, e = pcall(seg.run, nextSeg)
     if not ok then
+      if job then job.stop("error") return end
       seg.abortFlag.aborted = true  -- 防已挂出的旧链回调稍后再次驱动 nextSeg（双推进）
       anyAborted = true             -- 1.0.13（D7）：终局提交保留 meta.partial 断链标记
       beat()                        -- 1.0.15（D6）：段中断有红字有续推，属有进展，喂狗
@@ -1763,11 +1834,33 @@ local function doExport(kind)
     end
   end
   nextSeg()
+  return true
+end
+
+-- 自动任务拥有独立的取消标记。释放后所有旧定时器和物品回调均失效。
+WJDCShared.busy = function() return exporting or autoJob ~= nil end
+WJDCShared.beginAuto = function(job)
+  if exporting or autoJob then return false end
+  autoJob = job
+  local ok, started = pcall(doExport, "all", job)
+  if autoJob == job and (not ok or not started) then job.stop("error") end
+  return ok and started
+end
+WJDCShared.releaseAuto = function(job)
+  if autoJob ~= job then return end
+  autoJob = nil
+  exporting = false
 end
 
 SLASH_WJDC1 = "/wjdc"
 SlashCmdList["WJDC"] = function(input)
   local cmd = (input or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+  if WJDCShared.autoCommand and (cmd == "auto" or cmd:match("^auto%s")) then
+    WJDCShared.autoCommand(cmd:sub(5):match("^%s*(.*)"))
+    return
+  end
+  if autoJob then autoJob.stop("manual") end
+  if WJDCShared.beforeManual then WJDCShared.beforeManual() end
   local probeArg = cmd:match("^probe%s*(%S*)$")  -- 1.0.11：物品ID/团本序号之外增 hover 悬停直读
   if probeArg and (probeArg:match("^%d+$") or probeArg == "hover" or probeArg == "") then
     if WJDCProbe then WJDCProbe(probeArg) else err("诊断模块 WoWButlerExporter_Probe.lua 未加载") end

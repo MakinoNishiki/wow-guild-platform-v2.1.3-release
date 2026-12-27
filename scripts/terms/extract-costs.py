@@ -99,7 +99,7 @@ for r in table('SkillLineAbility'):
 levels={r['SpellID']:r['SpellLevel'] for r in table('SpellLevels',MECH) if not r['DifficultyID']}
 opts={r['SpellID']:r for r in table('SpellClassOptions',MECH)}
 dur={r['ID']:r['Duration'] for r in table('SpellDuration',MECH)}
-special={137384,116768,316402,316405,397708,1265570,1249625,1249833,29725,393029,1248837,1277162}
+special={414969,137384,116768,316402,316405,397708,1265570,1249625,1249833,29725,393029,1248837,1277162}
 need=set(known)|set(by)|special
 misc={r['SpellID']:r for r in selected('SpellMisc',need)}
 fx={(e['SpellID'],e['EffectIndex']+1):e for e in selected('SpellEffect',need)}
@@ -220,6 +220,31 @@ def pack(k):
         rows[0]['note']='未选强化斩杀时的基础消耗。'
         rows.append(as_row('强化斩杀','不消耗怒气','点出该天赋后，每次产生 20 怒气。'))
         notes=['点出处决者的愤怒后，斩杀额外产生 5 怒气。']
+    elif k==355913:
+        # The Preservation tooltip overrides the raw cost. Its $s2 is a
+        # display effect, not another additive modifier to SpellPower.
+        assert active=={1467,1468,1473}
+        assert {n['label']:n['value'] for n in rows}=={
+            '湮灭、增辉':'15% 基础法力值','恩护':'3 精华 + 3.53% 基础法力值'}
+        assert all(mods[k,s]==(365261,1,0,107,-3) for s in (1467,1473))
+        assert known[365262]=={1468} and levels[365262]==levels[365261]==10
+        assert '消耗$s2点精华' in raw[365262] and points(365262,2)==2
+        assert spells[414969]['sources']==[dict(classId=13,specIds=[1473],kind='trait',tree='spec')]
+        assert '消耗$s1点精华' in raw[414969]
+        # Only the third power slot is affected by Dream of Spring.
+        slot=next(e for e in by[k] if e['OrderIndex']==2)
+        assert slot['PowerType']==0 and known[slot['RequiredAuraSpellID']]=={1473}
+        assert slot['PowerCostPct']==15
+        for source,index,kind,op,amount in [(365262,1,108,11,-100),(414969,1,107,14,3),
+                                            (414969,3,108,11,-100),(414969,5,108,39,-40)]:
+            mod=fx[source,index]
+            assert hit(mod,k) and mod['Effect']==6 and mod['EffectAura']==kind
+            assert mod['EffectMiscValue'][0]==op and points(source,index)==amount
+        mana=slot['PowerCostPct']*(1+points(414969,5)/100)
+        rows=[as_row('湮灭','15% 基础法力值'),
+              as_row('恩护','2 精华 + 3.53% 基础法力值'),
+              as_row('增辉（未点）','15% 基础法力值'),
+              as_row('增辉（春晖梦晓）','3 精华 + '+fmt(mana)+'% 基础法力值','法力为推算值，待实机核实。')]
     elif k==20484:
         assert by[k][0]['RequiredAuraSpellID']==5487 and by[k][0]['ManaCost']==300
         rows=[as_row('基础','2% 基础法力值'),as_row('熊形态','30 怒气')]
@@ -255,6 +280,7 @@ for k,row in data.items():
     assert '2900000' not in str(row) and '-' not in str(row)
 def check(k,label,value):
     assert any(row['label']==label and row['value']==value for row in data[k]['rows']), (k,data[k])
+check(355913,'增辉（春晖梦晓）','3 精华 + 9% 基础法力值')
 check(774,'恢复','1.89% 基础法力值')
 check(107428,'踏风','2 真气')
 check(107428,'织雾','2.5% 基础法力值')

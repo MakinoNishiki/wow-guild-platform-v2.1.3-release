@@ -12,13 +12,27 @@ const rows = require('../../data/task083/catalog-current-2335.json').filter(row 
 const scratch = path.join(__dirname, 'out/catalog-export');
 const pad = length => (4 - length % 4) % 4;
 
-async function readTexture(source, id, cache) {
-  const file = path.join(cache, id + '.webp');
+async function readTexture(source, id, cache, coverage) {
+  const file = path.join(cache, id + coverage + '.webp');
   if (fs.existsSync(file)) return fs.readFileSync(file);
   const BLP = require(path.join(src, 'casc/blp.js'));
   const image = new BLP(await source.getFile(id, false, true, false));
   const mip = Math.min(image.mapCount - 1, Math.max(0, Math.ceil(Math.log2(Math.max(image.width, image.height) / 512))));
   const pixels = image.toUInt8Array(mip);
+  // glTF has no additive blending mode. For static previews recover coverage
+  // from additive intensity instead of drawing the black background of the quad.
+  if (coverage === '-add') {
+    for (let i = 0; i < pixels.length; i += 4) {
+      const peak = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
+      if (peak > 0) {
+        for (let j = i; j < i + 3; j++) pixels[j] = Math.round(pixels[j] * 255 / peak);
+      }
+      pixels[i + 3] = Math.round(pixels[i + 3] * peak / 255);
+    }
+  }
+  // Opaque passes can use the source alpha channel as a separate shader mask.
+  // WebP otherwise discards the visible RGB detail wherever the mask is zero.
+  if (coverage === '-opaque') for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255;
   const encoded = spawnSync('ffmpeg', ['-loglevel', 'error', '-f', 'rawvideo', '-pixel_format', 'rgba', '-video_size',
     image.scaledWidth + 'x' + image.scaledHeight, '-i', 'pipe:0', '-frames:v', '1', '-c:v', 'libwebp', '-quality', '82',
     '-compression_level', '2', '-f', 'webp', 'pipe:1'], { input: pixels, maxBuffer: 32 << 20, windowsHide: true });
@@ -27,7 +41,7 @@ async function readTexture(source, id, cache) {
   return encoded.stdout;
 }
 
-async function readGeometry(source, asset, isStructure) {
+async function readGeometry(source, asset, isStructure, select) {
   const data = await source.getFile(asset, false, true, false);
   if (isStructure) {
     const WMO = require(path.join(src, '3D/loaders/WMOLoader.js'));
@@ -54,20 +68,25 @@ async function readGeometry(source, asset, isStructure) {
   const parts = [];
   for (const [i, section] of skin.subMeshes.entries()) {
     if (!section.triangleCount) continue;
-    for (const unit of skin.textureUnits.filter(unit => unit.skinSectionIndex === i)) {
+    const candidates = skin.textureUnits.filter(unit => unit.skinSectionIndex === i);
+    for (const unit of (select ? select(model, section, candidates) : candidates)) {
       const id = model.textures[model.textureCombos[unit.textureComboIndex]]?.fileDataID;
       if (!id) continue;
       const indices = skin.triangles.slice(section.triangleStart, section.triangleStart + section.triangleCount).map(n => skin.indices[n]);
       if (indices.length !== section.triangleCount) throw new Error('invalid triangle count');
-      parts.push({ id, blend: model.materials[unit.materialIndex]?.blendingMode, indices });
+      const blend = model.materials[unit.materialIndex]?.blendingMode;
+      const additive = !!select && (blend === 4 || blend === 7);
+      const tint = additive && model.colors?.[unit.colorIndex]?.color?.values?.[0]?.[0];
+      const coverage = select && blend === 0 ? '-opaque' : additive && !unit.keepAlpha ? '-add' : '';
+      parts.push({ id, blend, indices, additive, tint, coverage });
       break;
     }
   }
   return [{ vertices: model.vertices, normals: model.normals, uv: model.uv, parts }];
 }
 
-async function exportModel(source, asset, isStructure, cache) {
-  const groups = await readGeometry(source, asset, isStructure);
+async function exportModel(source, asset, isStructure, cache, select) {
+  const groups = await readGeometry(source, asset, isStructure, select);
   return packStaticGroups(source, groups, cache);
 }
 
@@ -104,14 +123,21 @@ async function packStaticGroups(source, groups, cache) {
     const uv = group.uv.map((n, i) => i % 2 ? 1 - n : n);
     const attributes = { POSITION: accessor(group.vertices, 'VEC3', 3, true), NORMAL: accessor(group.normals, 'VEC3', 3),
       TEXCOORD_0: accessor(uv, 'VEC2', 2) };
-    for (const { id, blend, indices } of group.parts) {
-      if (!textureMap.has(id)) {
-        const bufferView = view(await readTexture(source, id, cache));
+    for (const { id, blend, indices, additive, tint, coverage = '' } of group.parts) {
+      const key = coverage ? id + coverage : id;
+      if (!textureMap.has(key)) {
+        const bufferView = view(await readTexture(source, id, cache, coverage));
         const image = doc.images.push({ bufferView, mimeType: 'image/webp' }) - 1;
-        textureMap.set(id, doc.textures.push({ extensions: { EXT_texture_webp: { source: image } } }) - 1);
+        textureMap.set(key, doc.textures.push({ extensions: { EXT_texture_webp: { source: image } } }) - 1);
       }
       const material = doc.materials.push({ doubleSided: true, alphaMode: blend > 1 ? 'BLEND' : blend === 1 ? 'MASK' : 'OPAQUE',
-        pbrMetallicRoughness: { baseColorTexture: { index: textureMap.get(id) }, metallicFactor: 0, roughnessFactor: 1 } }) - 1;
+        pbrMetallicRoughness: { baseColorTexture: { index: textureMap.get(key) }, metallicFactor: 0, roughnessFactor: 1 } }) - 1;
+      if (additive) {
+        if (!doc.extensionsUsed.includes('KHR_materials_unlit')) doc.extensionsUsed.push('KHR_materials_unlit');
+        doc.materials[material].extensions = { KHR_materials_unlit: {} };
+        if (tint?.length === 3 && tint.every(Number.isFinite))
+          doc.materials[material].pbrMetallicRoughness.baseColorFactor = [...tint.map(c => Math.max(0, Math.min(1, c)) ** 2.2), 1];
+      }
       if (indices.some(n => !Number.isInteger(n) || n >= group.vertices.length / 3)) throw new Error('invalid triangle');
       doc.meshes[0].primitives.push({ attributes, indices: accessor(indices, 'SCALAR', 1), material });
     }
@@ -158,5 +184,5 @@ async function main() {
   fs.writeFileSync(path.join(scratch, process.argv.includes('--structures') ? 'structure-errors.json' : 'errors.json'), JSON.stringify(errors, null, 2));
   if (errors.length) process.exitCode = 1;
 }
-module.exports = { packStaticGroups };
+module.exports = { packStaticGroups, exportModel };
 if (require.main === module) main().catch(e => { console.error(e); process.exitCode = 1; });

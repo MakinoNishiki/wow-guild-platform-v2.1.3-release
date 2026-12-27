@@ -1,8 +1,11 @@
-## Interface: 120000
+## Interface: 120107
 ## Title: 魔兽管家数据导出器 WoWButler Data Exporter
-## Notes: 按首领合并各难度的副本手册掉落，保留每档数值。支持单独导出本人角色档案。
-## Version: 1.0.29
+## Notes: 单人休息时自动读取手册、五件装备的实物特效和待核技能等级，进组或战斗即停止。/wjdc auto 查看状态。
+## Version: 1.0.33
 ## Author: 魔兽管家项目组
-## SavedVariables: WJDCDump, WJDCLastCounts
+## SavedVariables: WJDCDump, WJDCLastCounts, WJDCAutoDump, WJDCAutoState, WJDCItemEvidence, WJDCSkillEvidence
 WoWButlerExporter.lua
 WoWButlerExporter_Probe.lua
+SkillLevelTargets.lua
+WoWButlerExporter_Skills.lua
+WoWButlerExporter_Auto.lua
