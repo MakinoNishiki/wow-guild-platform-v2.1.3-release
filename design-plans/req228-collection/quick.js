@@ -2,7 +2,7 @@
 // its picker, so it always receives a new copy of the menu and hand list.
 // Static files live at the module's address (/collection/), even when the
 // current page is /library/collection/. Keep the bundle together on cutover.
-export const asset=file=>new URL(file+'?v=20261227.3',import.meta.url).href;
+export const asset=file=>new URL(file+'?v=20261227.5',import.meta.url).href;
 const jobs=new Map();
 let expectedKeys;
 export function registerGear(rows) {

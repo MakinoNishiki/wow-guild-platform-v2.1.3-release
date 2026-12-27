@@ -198,7 +198,7 @@ const emitterFields = {
 
 // MD20-relative offsets. These builds use 492 bytes per emitter. Read the
 // looping idle sequence (0) only. Particle-lifetime times are signed fractions.
-function emitter({ m, b, offset, extended }, i) {
+function emitter({ m, b, offset, extended }, i, gear=false) {
   const start = offset + 492 * i;
   assert(start + 492 <= b.length, 'Truncated particle record');
   const u32 = p => b.readUInt32LE(p);
@@ -209,14 +209,16 @@ function emitter({ m, b, offset, extended }, i) {
     return v;
   };
   const fraction = p => b.readInt16LE(p) / 32767;
-  const duration = m.animations[0].duration / 1000;
+  const idle = gear ? m.animations.findIndex(a=>a.id===0) : 0;
+  assert(idle>=0);
+  const duration = m.animations[idle].duration / 1000;
   const packed = u16(start + 22), flags = u32(start + 4);
   const multi = (flags & 0x10000000) !== 0;
   const textures = (multi ? [packed & 31, (packed >> 5) & 31, (packed >> 10) & 31] : [packed])
     .map(index => m.textures[index].fileDataID);
   const rows = u16(start + 48), cols = u16(start + 50);
-  assert(duration > 0 && duration <= 17 && m.animations[0].id === 0);
-  assert(textures.every(t => files.get(t)?.[0] === 'BLP2'));
+  assert(duration > 0 && duration <= (gear?300:17) && m.animations[idle].id === 0);
+  assert(textures.every(t => gear ? Number.isSafeInteger(t) && t!==0 : files.get(t)?.[0] === 'BLP2'));
   assert([rows,cols].every(n=>[1,2,4,8].includes(n)));
   const out = {
     ...extended?.[i],
@@ -231,7 +233,7 @@ function emitter({ m, b, offset, extended }, i) {
     spinSpeed: f32(start + 384), spinJitter: f32(start + 388)
   };
   const [frequency, duty, minScale, maxScale] = out.twinkle;
-  assert(frequency >= 0 && duty >= 0 && duty <= 1 && minScale > 0 && maxScale > 0);
+  assert(frequency >= 0 && duty >= 0 && duty <= 1 && (minScale > 0 || (gear && minScale===0)) && maxScale > 0);
   if (multi) {
     // Two secondary layers, signed-magnitude 6.9 UV velocity and variation.
     out.masks = textures.slice(1);
@@ -246,17 +248,30 @@ function emitter({ m, b, offset, extended }, i) {
     const p = start + field;
     if (key === 'enabled' && !u32(p + 4) && !u32(p + 12)) continue;
     assert([1,m.animations.length].includes(u32(p + 4)) && u32(p + 4) === u32(p + 12), 'Unexpected sequence count');
-    const times = u32(p + 8), values = u32(p + 16);
+    const slot=u32(p+4)===1?0:idle;
+    const times = u32(p + 8)+8*slot, values = u32(p + 16)+8*slot;
     const n = u32(times);
     if(key==='enabled'&&!n&&!u32(values))continue;
-    assert(n === u32(values) && n >= 1 && n <= (key === 'rate' ? 384 : key === 'enabled' ? 5 : key==='gravity'?121:1), 'Unexpected track: ' + key);
+    if(gear && key==='rate'&&!n&&!u32(values) && u32(p+4)>1)throw Error('no-idle-rate');
+    assert(n === u32(values) && n >= 1 && n <= (gear && ['rate','enabled','speed','lifetime'].includes(key) ? 8192 : key === 'rate' ? 384 : key === 'enabled' ? 5 : key==='gravity'?121:1), 'Unexpected track: ' + key);
     const seq=u16(p+2), period=seq===65535 ? duration : m.globalLoops[seq]/1000;
-    assert(period>0&&period<=60);
+    assert(period>0&&period<=(gear?300:60));
     // Compressed gravity has signed X/Y direction bytes and a signed Z term.
     // Only vertical acceleration occurs in this set. Preserve the signed value
     // separately; the preview maps its magnitude to model units.
     if (key === 'gravity' && flags & 0x800000) {
       const pos = u32(values + 4);
+      // In equipment models the first two bytes can encode a horizontal
+      // component. Preserve the 3D vector, in the same X,Z,-Y basis as position.
+      if(gear && Array.from({length:n},(_,j)=>u16(pos+4*j)).some(Boolean)){
+        out.force=Array.from({length:n},(_,j)=>{
+          const q=pos+4*j, x=b.readInt8(q)/128, y=b.readInt8(q+1)/128;
+          const z=Math.sqrt(Math.max(0,1-x*x-y*y)), strength=b.readInt16LE(q+2)*.04238648;
+          return [u32(u32(times+4)+4*j)/1000,x*Math.abs(strength),z*strength,-y*Math.abs(strength)];
+        });
+        out.gravity=0;out.gravityPeriod=period;
+        continue;
+      }
       const keys=Array.from({length:n},(_,j)=>{
         assert.equal(u16(pos+4*j),0,'Unexpected off-axis compressed gravity');
         return [u32(u32(times+4)+4*j)/1000,b.readInt16LE(pos+4*j+2)];
@@ -271,7 +286,11 @@ function emitter({ m, b, offset, extended }, i) {
       key === 'enabled' ? b.readUInt8(u32(values + 4) + k) : f32(u32(values + 4) + 4 * k)
     ]);
     assert(track.every(([t], k) => t <= period && (!k || t >= track[k - 1][0])));
-    if (key === 'rate') {
+    if (gear && n>1 && (key==='speed'||key==='lifetime')) {
+      out[key+'Track']=track;
+      out[key+'Period']=period;
+      out[key]=Math.max(...track.map(([,value])=>value));
+    } else if (key === 'rate') {
       out.ratePeriod=period;
       out.rateTrack = track;
       out.rate = Math.max(...track.map(([, rate]) => rate));
@@ -300,27 +319,30 @@ function emitter({ m, b, offset, extended }, i) {
   // A one-cell texture can carry a constant frame of 1 (恶魔暴君).
   if (rows * cols === 1) out.frames = [];
   // Some atlas curves span a second cycle. Wrap after interpolation.
-  assert(out.frames.every(([, index]) => index < 2 * rows * cols));
+  assert(out.frames.every(([, index]) => index < (gear?256:2) * rows * cols));
   // The bronze arc spans both centre lines of the 128px BLP. The empty
   // frame track uses this whole image, not a randomly cropped quadrant.
   if(out.texture===3937766 && !out.frames.length)out.rows=out.cols=1;
-  assert(out.lifetime > 0 && out.lifetime <= 3 && out.rate > 0 && out.rate <= 150);
+  assert(out.lifetime > 0 && out.lifetime <= (gear?60:3) && out.rate > 0 && out.rate <= (gear?500:150));
   return out;
 }
 
-function skeleton(m) {
+function skeleton(m,gear=false) {
+  const idle=gear?m.animations.findIndex(a=>a.id===0):0;
+  assert(idle>=0);
   function track(t, dimensions) {
-    const values = t.values[0];
+    const slot=t.values.length===1?0:idle;
+    const values = t.values[slot];
     if (!values?.length) return;
-    const times = t.timestamps[0];
-    assert(times.length === values.length && times.length <= 600 && t.interpolation <= 1);
+    const times = t.timestamps[slot];
+    assert(times.length === values.length && times.length <= (gear?8192:600) && t.interpolation <= 1);
     const keys = values.map((v, i) => {
       assert(v.length === dimensions && v.every(Number.isFinite));
       assert(!i || times[i] >= times[i - 1]);
       return [times[i] / 1000, ...v];
     });
-    const period = t.globalSeq === 65535 ? m.animations[0].duration : m.globalLoops[t.globalSeq];
-    return {period: (period || times.at(-1) || m.animations[0].duration) / 1000, keys};
+    const period = t.globalSeq === 65535 ? m.animations[idle].duration : m.globalLoops[t.globalSeq];
+    return {period: (period || times.at(-1) || m.animations[idle].duration) / 1000, keys};
   }
   return m.bones.map(({pivot, parentBone: parent, translation, rotation, scale}, i) => {
     assert(parent >= -1 && parent < i && pivot.every(Number.isFinite));
@@ -441,4 +463,4 @@ async function loadIllusions() {
   const {deferred,chunks}=await loadComposite(source,catalog,weapon);
   return {index:JSON.stringify({build:BUILD,weapon,textures,illusions,deferred}),chunks};
 }
-module.exports = { loadIllusions, openLocal, model, readBlade, auditClient };
+module.exports = { loadIllusions, openLocal, model, readBlade, auditClient, extendedParticles, emitter, skeleton };

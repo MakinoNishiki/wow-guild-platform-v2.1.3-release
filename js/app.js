@@ -51,7 +51,8 @@ const releaseSpellCosts = {version:'v3.17.1',date:'2026-12-22'};
 const releaseArticleShare = {version:'v3.18.0',date:'2026-12-25'};
 const releaseNine = {version:'v3.19.0',date:'2026-12-25'};
 const releaseLooksNine = {version:'v3.19.1',date:'2026-12-27'};
-const APP_VERSION = releaseLooksNine.version;
+const releaseLooksCheck = {version:'v3.19.2',date:'2026-12-27'};
+const APP_VERSION = releaseLooksCheck.version;
 
 let appData = {
   members: [],
@@ -9293,6 +9294,9 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+    {id:'bug192-look-glow',...releaseLooksCheck,type:'fix',typeLabel:'修复BUG',title:'修复灭世者的喷口等装备的光效闪烁',summary:'旋转、放大或试穿时，肩甲尖端、头盔和腰带上的发光纹理保持稳定，火焰照常流动。',details:[]},
+    {id:'bug191-look-layers',...releaseLooksCheck,type:'improve',typeLabel:'功能优化',title:'更多副本装备可以查看动态光效',summary:'根据装备配色和角色体型补上附加流光、粒子与拖尾，试穿时可开关光效查看差别。',details:[]},
+    {id:'bug191-look-parts',...releaseLooksCheck,type:'fix',typeLabel:'修复BUG',title:'修复侏儒试穿投币式束腰缺件',summary:'恢复侏儒与机械侏儒体型一的腰带，修正同组胸甲、手铠和腿铠显示了其他部位的问题。',details:[]},
     {id:'bug190-collection-trims',...releaseLooksNine,type:'fix',typeLabel:'修复BUG',title:'发带和挂饰自然垂落',summary:'调整幻化图鉴中 38 件装备的发带、辫子、流苏和武器挂件。试穿时它们随角色姿势调整方向，发光部分也跟着移动。',details:[]},
     {id:'req228-nine-looks',...releaseLooksNine,type:'feature',typeLabel:'新增功能',title:'试穿九个赛季的副本装备',summary:'从巨龙时代第一赛季到至暗之夜第二赛季，按赛季和副本查看武器、护甲与职业套装，切换配色和角色体型。',details:[]},
     {id:'req228-nine-sources',...releaseLooksNine,type:'improve',typeLabel:'功能优化',title:'同款装备的不同来源可一起看',summary:'同一件装备在多个赛季或团本掉落时，可以展开查看对应的首领与套装兑换物。',details:[]},

@@ -28,6 +28,8 @@ const samples = {
 async function get(path) {
   const r=await fetch(origin+path,{redirect:'error',signal:AbortSignal.timeout(35000)});
   assert.equal(r.status,200,path+' '+r.status);
+  if(path.startsWith('/loot-appearance/') && /\.js(?:\?|$)/.test(path))
+    assert.match(r.headers.get('content-type')||'',/javascript/i,path);
   const bytes=Buffer.from(await r.arrayBuffer());
   if(samples[path])assert.equal(sha(bytes),samples[path],path);
   return bytes;
@@ -80,6 +82,16 @@ async function verify(){
   assert.match((await get('/loot-appearance/appearance.html')).toString(),/appearance\.viewer\.js/);
   assert.match((await get('/loot-appearance/wardrobe/looks.js')).toString(),/wb\.loot\.wardrobe\.v1/);
   assert.match((await get('/loot-appearance/wardrobe/game.js')).toString(),/13,15,17,21,26/);
+  // Shared gallery modules resolve relative to the loot URL. Check the actual
+  // static dependency after the app rollout, outside the media-only preflight.
+  const display=(await get('/loot-appearance/display.js')).toString();
+  const version=display.match(/from\s*['"]\.\/wardrobe\/effects\.js\?v=([\d.]+)['"]/)?.[1];
+  assert.ok(version,'掉落 3D 缺少带版本的装备光效模块');
+  const effects=(await get('/loot-appearance/wardrobe/effects.js?v='+version)).toString();
+  assert.equal(effects.match(/from\s*['"]\.\/shader191\.js\?v=([\d.]+)['"]/)?.[1],version,
+    '掉落着色脚本与装备光效版本不一致');
+  assert.match((await get('/loot-appearance/wardrobe/shader191.js?v='+version)).toString(),
+    /export\s+function\s+bindLayerShader\b/);
   console.log('正式主壳和试穿脚本已接通');
 }
 verify().catch(e=>{console.error(e);process.exitCode=1;});

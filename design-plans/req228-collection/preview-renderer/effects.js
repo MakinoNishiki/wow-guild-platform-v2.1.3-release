@@ -37,7 +37,7 @@ function motes(mesh,parts,updates) {
   });
 }
 
-function layeredMesh(layer,textures,updates) {
+export function layeredMesh(layer,textures,updates) {
   const g=new T.BufferGeometry();
   const interleaved=new T.InterleavedBuffer(new Float32Array(layer.vertices),5);
   g.setAttribute('position',new T.InterleavedBufferAttribute(interleaved,3,0));
@@ -128,7 +128,7 @@ export async function makeEffects(character,entries,refs,load,signal,enhance) {
         const mesh=layeredMesh(layer,textures,updates);
         mesh.userData.layer=i;
         part.add(mesh);
-        enhance?.(T,id,part,mesh,layer,updates,character.id);
+        enhance?.(T,id,part,mesh,layer,updates,character.id,textures);
         if(!i&&(id===249738||id===249728)) motes(mesh,part,updates);
       }
     }

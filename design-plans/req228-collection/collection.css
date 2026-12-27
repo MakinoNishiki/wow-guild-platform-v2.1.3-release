@@ -2,7 +2,7 @@
 .collection #notice { padding:48px 20px;text-align:center }
 .raid { position:relative;isolation:isolate;overflow:hidden;border:1px solid #574441;border-radius:8px;background:#17151e }
 .raid::before,.raid::after { content:'';position:absolute;inset:0;z-index:-1 }
-.raid::before { background:url('8280897.webp?v=20261227.3') no-repeat right -319px top -215px/1010px auto }
+.raid::before { background:url('8280897.webp?v=20261227.5') no-repeat right -319px top -215px/1010px auto }
 .raid::after { background:linear-gradient(90deg,#171722 1%,#221b25 min(43%,100% - 615px),transparent 95%),
   linear-gradient(0deg,#1c101b88,transparent 60%) }
 .raid-text { padding:18px 26px 20px }

@@ -1,9 +1,9 @@
 // Local preview only. The model, texture atlases and particle curves live in memory.
 import * as T from '/js/vendor/three-r180/three.module.js';
 import {OrbitControls} from '/js/vendor/three-r180/OrbitControls.js';
-import {asset} from './quick.js?v=20261227.3';
+import {asset} from './quick.js?v=20261227.5';
 
-import {makeGeometry} from './illusion-geometry.js?v=20261220.263';
+import {makeGeometry} from './illusion-geometry.js?v=20261227.5';
 import {makeSurface} from './illusion-surface.js?v=20261220.263';
 
 function sample(track,time,col=1) {
@@ -23,7 +23,7 @@ function random(seed) {
 
 // M2Loader has already converted the bone keys and pivots into viewer space.
 // Local tracks can loop at a different speed than the idle animation.
-function makePose(bones) {
+export function makePose(bones) {
   const matrices=bones.map(()=>new T.Matrix4());
   const times=bones.map(()=>NaN);
   const translation=new T.Vector3(),pivot=new T.Vector3();
@@ -62,7 +62,7 @@ function makePose(bones) {
 
 // One billboard batch per emitter, attached in weapon space and expanded in
 // camera space. Keep the depth test so the blade can occlude the particles.
-function makeEmitter(e,anchors,textures,pose,wind) {
+export function makeEmitter(e,anchors,textures,pose,wind) {
   // The two nearly stationary air layers pivot behind the first socket.
   // Centre their swirl between the first two blade sockets. Do not shift
   // the travelling wisps or leaves, even if they use the same atlas.
@@ -197,7 +197,7 @@ function makeEmitter(e,anchors,textures,pose,wind) {
   const gravity=e.gravityZ?-e.gravityZ*.04238648:e.gravity;
   const [frequency,duty,low,high]=e.twinkle||[0,1,1,1];
   if(![frequency,duty,low,high].every(Number.isFinite)||frequency<0||duty<0||duty>1||
-    Math.min(low,high)<=0||Math.max(low,high)>70)throw Error('幻象缩放参数异常');
+    (e.gear ? low<0||high<=0||Math.max(low,high)>80 : Math.min(low,high)<=0||Math.max(low,high)>70))throw Error('幻象缩放参数异常');
   const drag=e.drag||0;
   const annulus=e.kind===2&&e.verticalRange===0&&e.horizontalRange>0&&e.width>0;
   const variable=e.rateTrack?.length>1;
@@ -218,6 +218,8 @@ function makeEmitter(e,anchors,textures,pose,wind) {
       for(let n=Math.floor(now*e.rate-offset);;n--) {
         const born=(n+offset)/e.rate,age=now-born;
         if(age>=e.lifetime)break;
+        const life=e.lifetimeTrack?sample(e.lifetimeTrack,born%e.lifetimePeriod):e.lifetime;
+        if(age>=life)continue;
         const seed=(n*anchors.length+a)*16;
         if(e.enabled) {
           let gate=0;
@@ -225,7 +227,7 @@ function makeEmitter(e,anchors,textures,pose,wind) {
           if(!e.enabled[gate][1])continue;
         }
         if(variable && random(seed)*e.rate>=sample(e.rateTrack,born%(e.ratePeriod||e.duration)))continue;
-        const t=age/e.lifetime,alpha=sample(e.alphas,t);
+        const t=age/life,alpha=sample(e.alphas,t);
         if(alpha<=0)continue;
         const phase=age*frequency+random(seed+13);
         if(phase%1>=duty)continue;
@@ -235,7 +237,8 @@ function makeEmitter(e,anchors,textures,pose,wind) {
         // Integrate velocity over the particle's age so seeking/pausing and
         // playback at different frame rates give the same position.
         const travel=drag?-Math.expm1(-drag*age)/drag:age;
-        let distance=travel*e.speed*(1+(random(seed+3)*2-1)*e.variation);
+        const velocity=e.speedTrack?sample(e.speedTrack,born%e.speedPeriod):e.speed;
+        let distance=travel*velocity*(1+(random(seed+3)*2-1)*e.variation);
         // An axial stream with zero cone angle still has a launch annulus.
         // Adding its radius to travel collapses all motes into a single line
         // and pushes the oldest ones beyond the point.
@@ -276,6 +279,12 @@ function makeEmitter(e,anchors,textures,pose,wind) {
         if(anchors[a].orient)displacement.applyQuaternion(anchors[a].orient);
         const accel=e.gravityTrack?-sample(e.gravityTrack,born%e.gravityPeriod)*.04238648:gravity;
         const drop=(drag?(age-travel)/drag:.5*age*age)*(anchors[a].unitScale||1);
+        if(e.force){
+          const phase=born%e.gravityPeriod;
+          displacement.x+=sample(e.force,phase,1)*drop;
+          displacement.y+=sample(e.force,phase,2)*drop;
+          displacement.z+=sample(e.force,phase,3)*drop;
+        }
         center.setXYZ(count,p[0]+scale*displacement.x+shiftX,
           p[1]+scale*displacement.y-accel*drop,p[2]+scale*displacement.z);
         const v=e.scaleVariation||[0,0],delta=(2*random(seed+6)-1)*v[0];

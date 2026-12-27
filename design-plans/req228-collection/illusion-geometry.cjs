@@ -165,7 +165,7 @@ function readSections(m, skin) {
   return sections;
 }
 
-function readRibbon(m, b, i) {
+function readRibbon(m, b, i, gear=false) {
   const u16 = p => b.readUInt16LE(p), u32 = p => b.readUInt32LE(p);
   const f32 = p => {
     const value = b.readFloatLE(p);
@@ -175,7 +175,7 @@ function readRibbon(m, b, i) {
   const p = u32(292) + 176 * i, duration = m.animations[0].duration;
   assert(p + 176 <= b.length && duration > 0 && u16(p + 6) === 0);
   const nMaps = u32(p + 20);
-  assert([1,3].includes(nMaps) && u32(p + 28) === 1 && u16(p + 128) === 1 && u16(p + 130) === 1);
+  assert(([1,3].includes(nMaps)||gear&&nMaps===2) && u32(p + 28) === 1 && u16(p + 128) === 1 && u16(p + 130) === 1);
   const maps = Array.from({length:nMaps}, (_,j) => m.textures[u16(u32(p + 24) + j * 2)]);
   const texture = maps[0].fileDataID;
   const material = m.materials[u16(u32(p + 32))];
@@ -185,6 +185,7 @@ function readRibbon(m, b, i) {
   function track(offset, get, fallback) {
     const q = p + offset;
     const seq = u16(q + 2), period = seq === 65535 ? duration : m.globalLoops[seq];
+    if(fallback!==undefined&&!u32(q+4)&&!u32(q+12))return fallback;
     assert(period > 0 && u16(q) <= 1 && u32(q + 4) && u32(q + 4) === u32(q + 12));
     const times = u32(q + 8), values = u32(q + 16);
     const n = u32(times);
@@ -220,6 +221,13 @@ function readRibbon(m, b, i) {
     if (alpha.keys) out.alpha = alpha;
     if (top.keys) out.top = top;
     if (bottom.keys) out.bottom = bottom;
+  } else if(gear){
+    // A duplicate reference on the same strip isn't a second ribbon.
+    assert(maps.every(t=>t.fileDataID===texture));
+    out.gravity=f32(p+124);out.blend=material.blendingMode;
+    if(alpha.keys)out.alpha=alpha;
+    if(top.keys)out.top=top;
+    if(bottom.keys)out.bottom=bottom;
   } else assert(material.blendingMode === 4 && f32(p + 124) === 0);
   assert(m.bones[out.bone] && out.opacity > 0 && out.opacity <= 1 && out.above > 0 && out.below > 0);
   assert(out.edgesPerSecond > 0 && out.lifetime > 0 && out.edgesPerSecond * out.lifetime <= 64);
@@ -238,4 +246,4 @@ async function readGeometry({ m, b }) {
   return { meshes, ribbons: Array.from({length:ribbons}, (_,i) => readRibbon(m, b, i)) };
 }
 
-module.exports = { readGeometry };
+module.exports = { readGeometry, readRibbon };

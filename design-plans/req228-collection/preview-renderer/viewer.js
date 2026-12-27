@@ -1,11 +1,11 @@
 // On-demand retail preview. A single clock drives the avatar and optional light layers.
-import {createMotion,animationData} from './motion.js?v=20261227.3';
-import {fetchPreview,paintCustom,switchTexture} from './custom.js?v=20261227.3';
-import {makeEffects} from './effects.js?v=20261227.3';
-import {bindRibbons,hasRibbons} from './monk-ribbons.js?v=20261227.3';
-import {bindCrest} from './head-trims.js?v=20261227.3';
-import {bindTrims} from './armor-trims.js?v=20261227.3';
-import {bindWeaponDrape} from './weapon-drape.js?v=20261227.3';
+import {createMotion,animationData} from './motion.js?v=20261227.5';
+import {fetchPreview,paintCustom,switchTexture} from './custom.js?v=20261227.5';
+import {makeEffects} from './effects.js?v=20261227.5';
+import {bindRibbons,hasRibbons} from './monk-ribbons.js?v=20261227.5';
+import {bindCrest} from './head-trims.js?v=20261227.5';
+import {bindTrims} from './armor-trims.js?v=20261227.5';
+import {bindWeaponDrape} from './weapon-drape.js?v=20261227.5';
 import * as T from '/js/vendor/three-r180/three.module.js';
 import { GLTFLoader } from '/js/vendor/three-r180/GLTFLoader.js';
 import { OrbitControls } from '/js/vendor/three-r180/OrbitControls.js';

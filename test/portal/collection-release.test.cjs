@@ -41,7 +41,7 @@ test('图鉴发布拒绝样板清单、缺失的按需幻象和可解析的错�
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://127.0.0.1');
     const file=url.pathname.slice('/collection/'.length);
-    if(fault&&!rollback&&url.searchParams.get('v')!=='20261227.3')return res.writeHead(400).end();
+    if(fault&&!rollback&&url.searchParams.get('v')!=='20261227.5')return res.writeHead(400).end();
     if(fault==='transient'){
       if(file==='illusions/fx-80.json'&&++requests===1)return res.writeHead(503).end();
       if(file==='catalog.json')stable++;
@@ -50,6 +50,9 @@ test('图鉴发布拒绝样板清单、缺失的按需幻象和可解析的错�
     if(fault==='no-idle'&&file==='wardrobe/quick/idle.bin')return res.writeHead(404).end();
     if(fault==='no-hero'&&file==='illusions/fx-2.json')return res.writeHead(404).end();
     if(fault==='empty-light'&&file==='wardrobe/effects/index.json')return res.end('{"refs":{"raid":{}}}');
+    if(fault==='no-shoulder-particles'&&file==='wardrobe/assets/effects/8946820-1059639.json')return res.writeHead(404).end();
+    if(fault==='no-skin'&&file==='wardrobe/assets/effects/4479149-915188426.json')return res.writeHead(404).end();
+    if(fault==='no-belt'&&file.startsWith('wardrobe/assets/a-d276b29f3896f'))return res.writeHead(404).end();
     if(fault==='no-eyes'&&file==='wardrobe/assets/effects/4507980-1182641.json')return res.writeHead(404).end();
     if(fault==='no-icon'&&file==='icons/4510280.png')return res.writeHead(404).end();
     if(fault==='wrong-motion'&&file==='models/1311588-motion.webp')return res.end('RIFF....WEBP');
@@ -84,7 +87,8 @@ test('图鉴发布拒绝样板清单、缺失的按需幻象和可解析的错�
   for(const [name,reason] of [['sample',/catalog.json release mismatch/],
     ['missing',/fx-80.json 404/],['changed',/unexpected illusion effect data/],
     ['no-idle',/idle.bin 404/],['no-hero',/fx-2.json 404/],['empty-light',/effects\/index.json release mismatch/],
-    ...(rollback?[]:[['no-eyes',/4507980-1182641.json 404/],['no-icon',/4510280.png 404/],
+    ...(rollback?[]:[['no-shoulder-particles',/8946820-1059639.json 404/],['no-skin',/4479149-915188426.json 404/],
+      ['no-belt',/a-d276b29f3896f.*glb 404/],['no-eyes',/4507980-1182641.json 404/],['no-icon',/4510280.png 404/],
       ['wrong-motion',/1311588-motion.webp release mismatch/],['wrong-drape',/1311707.glb release mismatch/]])]){
     fault=name;
     await assert.rejects(run(),error=>error.code===1&&reason.test(error.stderr),name);

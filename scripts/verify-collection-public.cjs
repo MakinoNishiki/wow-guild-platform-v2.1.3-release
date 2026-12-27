@@ -24,7 +24,7 @@ if(review)assert(review.protocol==='http:' && review.hostname==='127.0.0.1' &&
 assert(!(options.split&&options['legacy-split']), 'Choose exactly one release');
 const nine=!!options.split;
 const split=nine||options['legacy-split'];
-const assetVersion='20261227.3';
+const assetVersion='20261227.5';
 const allFX=!!(split||review||options.full||options['all-effects']);
 const hashes=new Map();
 const digest=data=>createHash('sha256').update(data).digest('hex');
@@ -56,12 +56,18 @@ if(split)Object.assign(samples,{
 // Nine-season indexes and model/FX pairs for the individual raid tiers.
 // The final drape manifest includes all eight regenerated weapon animations.
 if(nine)Object.assign(samples,{
-  'catalog.json':'9727bdac83d8988c2102655dc57cf8952c172d37b991eb3a4ef38ba1f4d67c46',
-  'wardrobe/index.json':'ea526d2717ff5eefb8dd68b9a5483f86421f481ed51df0ee42eec68f36653916',
-  'wardrobe/effects/index.json':'16cd08ec5be9b3a11dd1c448cab891e3efca003d34012d5fd88d803a29210adb',
-  'wardrobe/quick/index.json':'41e5fbe2d801e89ce23900bf113ef970018f5669e532351b0c568186706360ea',
+  'wardrobe/motion/7-0.bin':'e33ac7672dd06b328f165276d6e94e8d50b19b9edb82864e81a533bbbca01da3',
+  'wardrobe/assets/effects/4479149-915188426.json':'e7c1ca72d6957d7d7b86328fdbe273499f8935a180a7e82a41c89ea6afe4ca61',
+  'wardrobe/assets/effects/8946820-1059639.json':'6dfdfb25931c8c19ec3ad0acca428cb33d4811a92849dae09acef63496b52b19',
+  'wardrobe/assets/effects/91816793-1084352.json':'fa10d2e4d04cd7720fa4f45c5982b490d92cd5747192ce11e32287adf5ef77a3',
+  'wardrobe/assets/effects/t-464199.webp':'e66abe6efa503081844f53f1cfc1270bb93731cdfafa72c26f943a8af4301e50',
+  'wardrobe/assets/a-d276b29f3896f8983e1f446db9e55ed1978a6bdb0f7383c2bcfffbe1bcbca5f3.glb':'d276b29f3896f8983e1f446db9e55ed1978a6bdb0f7383c2bcfffbe1bcbca5f3',
+  'catalog.json':'0f358475e8824a4ae866deb511d6dc10e375e58c01fa68872934974db200610f',
+  'wardrobe/index.json':'c93443052bf97f90e27fdedcb994bcabdf2975dd7bd7be11305e7f63079de469',
+  'wardrobe/effects/index.json':'80539a9653329bc15a1dbf4fcf838d3a4b1166e20efecfab684e6598b3d57578',
+  'wardrobe/quick/index.json':'0c71efe1710482bf27afa7ae77918c52b8d2aa5b4eb20ff4d9771e0758cb2992',
   'wardrobe/quick/idle.bin':'7cc839fb8f43fdc02b1f67a30b64869f8ec75dba6f2405e9ddd37bd51cd2cc91',
-  'wardrobe/motion/37-0.bin':'83c5cf6577af6286d065fe643cb43bfdd3eb63c5ef03b11496cb428e6f64c723',
+  'wardrobe/motion/37-0.bin':'232f8805571412511ba6a85a4a11be5d9ad70a0321018e5d9788667cc60049f8',
   'models/1311707.glb':'d1f16ea8fd91feb59d6bcb9f824f41116c07279b61d5567f65706c7333abd708',
   'models/1311585-motion.webp':'66ba1cd52076afd8cf7052a4b2f94b8a12d38e936b492c20b7ca2d54c0972f2e',
   'models/1311586-motion.webp':'e54dfb0edcdc8e9fea564261fe036be08b28eab6488d03765da797e4a4b9c99d',
@@ -225,7 +231,7 @@ function checkEquipment(catalog,wardrobe,effects,files) {
     }
   }
   assert.equal(keys.size,nine?5776:939);
-  assert.equal(fits,nine?297512:48382);
+  assert.equal(fits,nine?297518:48382);
   if(nine)assert.equal(appearances.size,4283);
   console.log(catalog.seasons.length+' 季，'+catalog.items.length+' 件、'+keys.size+' 色、52 体型，已开放 '+fits+' 种配色与体型组合');
 }
@@ -268,7 +274,7 @@ async function checkSplit(catalog,wardrobe,effects,preview,files){
     assert.deepEqual(header.available,Object.keys(c.equipment).map(Number));
     if(nine)files.add('wardrobe/motion/'+c.id+'.bin');
   }
-  const bodies=wardrobe.characters.filter((c,i)=>options.full||i===0||c.id==='1-0'||nine&&c.id==='37-0');
+  const bodies=wardrobe.characters.filter((c,i)=>options.full||i===0||c.id==='1-0'||nine&&['7-0','37-0'].includes(c.id));
   await each(bodies,async c=>{
     assert.deepEqual(await json('wardrobe/quick/'+c.id+'.json'),c);
   });
@@ -278,30 +284,62 @@ async function checkSplit(catalog,wardrobe,effects,preview,files){
   });
   assert.equal([...hashes.keys()].filter(f=>f.startsWith('illusions/fx-')).length,82);
   console.log('83 款幻象的首包与 82 个分片全部通过');
-  const layers=new Set(),images=new Set();
+  const layers=new Set(),skins=new Map(),particles=new Set(),images=new Set();
   const audited=catalog.items.flatMap(item=>item.variants.map(v=>{
     const fx=effects.refs.raid[v.key];
     assert(fx,'Missing audit '+v.key);
     for(const rows of Object.values(fx.layers||{}))for(const {key} of rows)layers.add(key);
+    if(fx.skin)for(const key of new Set(Object.values(fx.skin.b))){
+      if(!skins.has(key))skins.set(key,[]);
+      skins.get(key).push(fx.skin);
+    }
+    for(const {file} of fx.particles||[])particles.add(file);
     const mats=fx.materials||[fx.material].filter(Boolean);
     for(const m of mats)for(const image of [m.env,m.emissive])if(image)images.add(image);
-    return !!fx.layers||mats.some(m=>m.emissive);
+    return !!fx.layers||!!fx.skin||!!fx.particles?.length||mats.some(m=>m.emissive);
   }));
   const lit=audited.filter(Boolean).length;
-  assert.equal(lit,nine?2533:457);
-  if(nine)assert.equal(layers.size,20060);
-  const layerFiles=[...layers].map(key=>'wardrobe/assets/effects/'+key+'.json');
+  assert.equal(lit,nine?3033:457);
+  if(nine){
+    assert.deepEqual([layers.size,skins.size,particles.size],[21476,2552,1565]);
+    // Repaired belts must be present and resolvable in both gnome body shards.
+    const meshes=new Set();
+    for(const id of ['7-0','37-0']){
+      const {equipment}=wardrobe.characters.find(c=>c.id===id);
+      for(const key of [1224963,1224964,1224965,1224966,1225329,1225334,1225335,1225336,
+        1225377,1225382,1225383,1225384,...(id==='7-0'?[1225353,1225358,1225359,1225360]:[])]){
+        const mesh=equipment[key]?.mesh;
+        assert.match(mesh,/^a-[a-f0-9]{64}\.glb$/,id+' '+key);
+        meshes.add('wardrobe/assets/'+mesh);
+      }
+    }
+    assert.equal(meshes.size,16);
+    for(const mesh of meshes)files.add(mesh);
+  }
+  const keys=new Set([...layers,...skins.keys(),...particles]);
+  const layerFiles=[...keys].map(key=>'wardrobe/assets/effects/'+key+'.json');
+  if(nine)assert.equal(layerFiles.length,25593);
   await each(layerFiles.filter(f=>options.full||samples[f]),async f=>{
-    const list=await json(f);
+    const key=f.split('/').pop().slice(0,-5),list=await json(f);
+    if(particles.has(key)){
+      assert(list.emitters.length||list.ribbons.length,f);
+      for(const id of list.textures)images.add('t-'+id+'.webp');
+      return;
+    }
     assert(list.length,f);
-    for(const layer of list)for(const img of layer.images)images.add(img.file);
+    if(skins.has(key)){
+      for(const skin of skins.get(key))for(const layer of list){
+        if(!skin.g.includes(layer.geo))continue;
+        for(const img of layer.images)images.add('t-'+(img.direct||skin.t[img.kind])+'.webp');
+      }
+    }else for(const layer of list)for(const img of layer.images)images.add(img.file);
   });
   for(const f of Object.keys(samples))if(f.startsWith('wardrobe/assets/effects/')&&f.endsWith('.json'))
     assert(hashes.has(f),'Not referenced by equipment: '+f);
   if(options.full){
     if(nine){
-      assert.equal(images.size,2005);
-      assert.equal(aggregate(layerFiles),'7d63a1cfb1063cfb1314c8f7d14edff42fcb8707fe7b189d2a72dbcf9a6e2537','equipment effect content changed');
+      assert.equal(images.size,2508);
+      assert.equal(aggregate(layerFiles),'6f693963fe55ce7e55adfa6c625ad84378fd462eca0529a49a6f507d6d4f2a7f','equipment effect content changed');
     }
     for(const name of images)files.add('wardrobe/assets/effects/'+name);
   }
@@ -339,7 +377,8 @@ async function checkApp() {
     'illusion-geometry.js','illusion-surface.js','wardrobe/room.js','wardrobe/looks.js','wardrobe/game.js','wardrobe-search.js','clothes.js',
     ...(split?['quick.js','display.js','wardrobe/motion.js','wardrobe/viewer.js','wardrobe/effects.js']:[]),
     ...(nine?['wardrobe/store-effects.js','wardrobe/monk-eyes.js','wardrobe/omega.js','wardrobe/monk-ribbons.js',
-      'wardrobe/head-trims.js','wardrobe/armor-trims.js','wardrobe/weapon-drape.js']:[])],async file=>{
+      'wardrobe/head-trims.js','wardrobe/armor-trims.js','wardrobe/weapon-drape.js',
+      'wardrobe/skin191.js','wardrobe/shader191.js','wardrobe/particles191.js']:[])],async file=>{
     const code = (await read(file+'?v='+version)).toString();
     assert(code.length>200,file);
     scripts.set(file,code);
@@ -347,15 +386,18 @@ async function checkApp() {
   assert.match(scripts.get('collection.js'),/gear-season/);
   assert.match(scripts.get('collection.js'),/gear-instance/);
   if(nine){
+    for(const file of ['illusion-viewer.js','wardrobe/particles191.js'])
+      assert(scripts.get(file).includes('/illusion-geometry.js?v='+version),file+' geometry version');
     assert(scripts.get('quick.js').includes('?v='+assetVersion),'Collection must request versioned assets');
     for(const [owner,module,fn] of [
-      ['effects','monk-eyes','addMonkEyes'],['effects','omega','addOmega'],['effects','omega','bindOmegaRing'],
+      ['effects','shader191','bindLayerShader'],['effects','skin191','prepareSkin'],
+      ['effects','particles191','prepareParticles'],['effects','monk-eyes','addMonkEyes'],['effects','omega','addOmega'],['effects','omega','bindOmegaRing'],
       ['viewer','monk-ribbons','bindRibbons'],['viewer','head-trims','bindCrest'],
       ['viewer','armor-trims','bindTrims'],['viewer','weapon-drape','bindWeaponDrape']
     ]){
       const source=scripts.get('wardrobe/'+owner+'.js');
       assert(source.includes('./'+module+'.js?v='+version)&&source.includes(fn+'('),'Missing effect hook '+fn);
-      assert(scripts.get('wardrobe/'+module+'.js').includes('export function '+fn+'('),'Missing export '+fn);
+      assert(scripts.get('wardrobe/'+module+'.js').replace('export async function','export function').includes('export function '+fn+'('),'Missing export '+fn);
     }
   }
   assert.match(scripts.get('analytics.js'),/collection_season/);
@@ -365,7 +407,7 @@ async function checkApp() {
   // Check what a returning browser imports, not just the fresh version fetched above.
   if(split) {
     const imports=nine
-      ? /['"]\.\/(?:wardrobe\/)?((?:clothes|display|quick|room|viewer|motion|custom|looks|effects|store-effects|monk-eyes|omega|monk-ribbons|head-trims|armor-trims|weapon-drape)\.js)(?:\?v=([\d.]+))?['"]/g
+      ? /['"]\.\/(?:wardrobe\/)?((?:clothes|display|quick|room|viewer|motion|custom|looks|effects|store-effects|monk-eyes|omega|monk-ribbons|head-trims|armor-trims|weapon-drape|skin191|shader191|particles191|illusion-geometry)\.js)(?:\?v=([\d.]+))?['"]/g
       : /['"]\.\/(?:wardrobe\/)?((?:clothes|display|quick|room|viewer|motion|custom|looks)\.js)(?:\?v=([\d.]+))?['"]/g;
     for(const [name,source] of scripts) {
       for(const [,file,v] of source.matchAll(imports))
@@ -400,8 +442,8 @@ async function test() {
   if(options.full) media.push(...files);
   await each(new Set(media),read);
   if(nine&&options.full){
-    assert.equal(files.size,10555);
-    assert.equal(aggregate(files),'30c01665a6d7078b7abbede4eb7ae368fa281b4d7873497b7c97039ab5bf92b0','equipment media content changed');
+    assert.equal(files.size,11074);
+    assert.equal(aggregate(files),'43f76d4f1366c623176b737decd3d29d5f6d191c9b533803681caa9f815a847f','equipment media content changed');
   }
   console.log(options.full?'全部图标、封面及关联媒体通过，共 '+files.size+' 份':'装备图标、封面、模型、动作与复用资源抽样摘要通过');
   if(!options['media-only']) await checkApp();

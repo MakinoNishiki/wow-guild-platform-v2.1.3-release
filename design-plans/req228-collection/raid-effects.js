@@ -1,13 +1,28 @@
 // Loaded only by the enhanced dossier. The public storefront has its own module.
 import * as T from '/js/vendor/three-r180/three.module.js';
-import {makeEffects as accessoryLayers} from './store-effects.js?v=20261227.3';
+import {makeEffects as accessoryLayers} from './store-effects.js?v=20261227.5';
+import {bindLayerShader} from './shader191.js?v=20261227.5';
 import {applyFit} from './fit.js?v=20261217.2';
-import {addMonkEyes} from './monk-eyes.js?v=20261227.3';
-import {addOmega,bindOmegaRing,glowBounds} from './omega.js?v=20261227.3';
+import {addMonkEyes} from './monk-eyes.js?v=20261227.5';
+import {addOmega,bindOmegaRing,glowBounds} from './omega.js?v=20261227.5';
 
 // The tip of Terros's blade is carried by the additive layers as well.
 const terros=new Set([1183265,1181162,1183263,1183264]);
-function enhanceLayer(three,id,part,mesh,layer,updates,bodyId){
+function enhanceLayer(three,id,part,mesh,layer,updates,bodyId,textures){
+  if(layer.shader191)bindLayerShader(three,mesh,layer,textures,updates);
+  // BUG-192: rigid emissive overlays can reuse the armour's exact triangles.
+  // The GLB bakes in the attachment offset, while this layer applies it at
+  // draw time. Rounding can swap their depth order every pose. Bias only
+  // this surface pass, keeping depth tests against the rest of the outfit.
+  // Shoulder, helm and belt attachments only. Exclude free-standing
+  // translucent head details and the two independent weapon overlays.
+  if(layer.blend===7 && layer.shader===16 && layer.flags===17 &&
+      layer.alpha?.length===1 && layer.alpha[0][1]===1 &&
+      [5,6,11,53].includes(part.userData.point)){
+    mesh.material.polygonOffset=true;
+    mesh.material.polygonOffsetFactor=-.25;
+    mesh.material.polygonOffsetUnits=-4;
+  }
   addMonkEyes(three,id,part,mesh,layer,updates,bodyId);
   if(terros.has(+id))mesh.userData.energySurface=true;
   mesh.userData.glowBounds=glowBounds(id,layer);
@@ -151,6 +166,20 @@ export async function makeEffects(character,entries,refs,load,signal,context){
   if(signal.aborted)return;
   const base=await accessoryLayers(character,entries,combined,load,signal,enhanceLayer);
   if(!base||signal.aborted){base?.dispose();return}
+  let skin,particles;
+  const releaseLayers=()=>{particles?.dispose();skin?.dispose();base.dispose()};
+  try{
+    const args=[character,entries,raid,load,signal,context,base.root];
+    if(context.body && context.selection?.some(id=>raid[id]?.skin)){
+      const {prepareSkin}=await import('./skin191.js?v=20261227.5');
+      if(!signal.aborted)skin=await prepareSkin(...args);
+    }
+    if(!signal.aborted && entries.some(e=>raid[e.id]?.particles)){
+      const {prepareParticles}=await import('./particles191.js?v=20261227.5');
+      if(!signal.aborted)particles=await prepareParticles(...args);
+    }
+    if(signal.aborted){releaseLayers();return}
+  }catch(e){releaseLayers();throw e}
   const restore=[],textures=new Map(),power={value:1},tracks=[],ringUpdates=[];
   function get(file,linear){
     if(!textures.has(file))textures.set(file,texture(raw.get(file),linear));
@@ -166,8 +195,9 @@ export async function makeEffects(character,entries,refs,load,signal,context){
     root:base.root,
     unconfirmed:character.id==='1-0'&&entries.some(({id})=>unconfirmedHuman.has(+id)),
     fitHeld:()=>context.body?handFraming(entries,context,raid,base.root.children):null,
-    get count(){return base.count+painted},
+    get count(){return base.count+painted+(skin?.count||0)+(particles?.count||0)},
     bindMaterials(){
+      skin?.bind();
       entries.forEach(({id},i)=>bindOmegaRing(context.mounts[i],id,restore,ringUpdates));
       if(context.body){
         const reset=applyFit(context.body,context.sections,character,context.selection);
@@ -194,13 +224,15 @@ export async function makeEffects(character,entries,refs,load,signal,context){
     dispose(){
       for(const fn of restore)fn();
       for(const map of textures.values())map.dispose();
-      base.dispose();
+      releaseLayers();
     },
     step(t,motion,enabled){
       power.value=enabled?1:0;
       for(const advance of ringUpdates)advance(enabled?t:0);
       for(const {pulse,alpha} of tracks)pulse.value=weight(alpha,t);
       base.step(t,motion,enabled);
+      skin?.step(t,enabled);
+      particles?.step(t,motion,enabled);
     }
   };
 }

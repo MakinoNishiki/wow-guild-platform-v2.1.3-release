@@ -1,4 +1,4 @@
-# WB_COLLECTION_4aa20137ccd2
+# WB_COLLECTION_37a6575e9c3c
 @wb_collection_transfer {
     method GET
     path_regexp wb_collection_transfer ^/(collection/(.*[.](json|js|css|glb|bin|html))?|js/vendor/three-r180/(three[.](module|core)|OrbitControls|GLTFLoader|BufferGeometryUtils)[.]js)$
@@ -15,7 +15,7 @@ encode @wb_collection_transfer gzip {
 }
 handle @wb_collection_assets {
     uri strip_prefix /collection
-    root * /srv/wowbutler-resources/collection-4aa20137ccd2/public
+    root * /srv/wowbutler-resources/collection-37a6575e9c3c/public
     header {
         X-Content-Type-Options nosniff
         Referrer-Policy no-referrer

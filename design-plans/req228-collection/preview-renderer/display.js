@@ -1,11 +1,11 @@
 // Handheld appearance viewer and offline card renderer share the same geometry,
 // motion of the texture layers, initial camera and lighting. Never loaded by the grid.
-import {bindWeaponDrape} from './wardrobe/weapon-drape.js?v=20261227.3';
+import {bindWeaponDrape} from './wardrobe/weapon-drape.js?v=20261227.5';
 import * as T from '/js/vendor/three-r180/three.module.js';
 import {GLTFLoader} from '/js/vendor/three-r180/GLTFLoader.js';
 import {OrbitControls} from '/js/vendor/three-r180/OrbitControls.js';
-import {makeEffects} from './wardrobe/effects.js?v=20261227.3';
-import {fetchPreview} from './wardrobe/custom.js?v=20261227.3';
+import {makeEffects} from './wardrobe/effects.js?v=20261227.5';
+import {fetchPreview} from './wardrobe/custom.js?v=20261227.5';
 
 async function resources(itemId,signal,quick) {
   const cache=new Map();
@@ -29,7 +29,7 @@ async function resources(itemId,signal,quick) {
     for(const task of cache.values())task.then(v=>v.close?.(),()=>{});
   }
   try {
-    const index=quick?import('./quick.js?v=20261227.3').then(m=>m.effects()):read('wardrobe/effects/index.json');
+    const index=quick?import('./quick.js?v=20261227.5').then(m=>m.effects()):read('wardrobe/effects/index.json');
     index.catch(()=>{});
     const src=await read('models/'+itemId+'.glb');
     model=(await new GLTFLoader().parseAsync(src,'')).scene;

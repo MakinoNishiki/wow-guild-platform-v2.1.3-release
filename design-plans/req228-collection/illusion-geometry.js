@@ -3,11 +3,12 @@ import * as T from '/js/vendor/three-r180/three.module.js';
 // Match the particle layer's additive RGB and transparent-canvas coverage.
 // The scrolling mesh combines two different UV sets. Ribbons sample only one.
 function glowMaterial(layer, textures) {
+  const alphaStrip = layer.edgesPerSecond > 0 && layer.blend === 2 && !layer.texture2;
   return new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, toneMapped: false,
-    blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor,
+    blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: alphaStrip ? T.OneMinusSrcAlphaFactor : T.OneFactor,
     blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
-    defines: layer.texture2 ? { TWO_MAPS: 1 } : {},
+    defines: layer.texture2 ? { TWO_MAPS: 1 } : alphaStrip ? { ALPHA_STRIP: 1 } : {},
     uniforms: {
       primaryMap: { value: textures.get(layer.texture) },
       secondaryMap: { value: textures.get(layer.texture2) },
@@ -52,8 +53,13 @@ function glowMaterial(layer, textures) {
         #else
           vec4 texel = texture2D(primaryMap, st);
         #endif
-        vec3 rgb = texel.rgb * tint.rgb * min(1.0, texel.a * tint.a) * 0.68;
-        gl_FragColor = vec4(rgb, max(max(rgb.r, rgb.g), rgb.b));
+        #ifdef ALPHA_STRIP
+          float alpha = min(1.0, texel.a * tint.a);
+          gl_FragColor=vec4(texel.rgb*tint.rgb*alpha,alpha);
+        #else
+          vec3 rgb = texel.rgb * tint.rgb * min(1.0, texel.a * tint.a) * 0.68;
+          gl_FragColor = vec4(rgb, max(max(rgb.r, rgb.g), rgb.b));
+        #endif
       }`
   });
 }

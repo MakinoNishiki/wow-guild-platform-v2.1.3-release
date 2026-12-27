@@ -1,5 +1,5 @@
-import {createFittingView} from './wardrobe/viewer.js?v=20261227.3';
-import {fetchPreview} from './wardrobe/custom.js?v=20261227.3';
+import {createFittingView} from './wardrobe/viewer.js?v=20261227.5';
+import {fetchPreview} from './wardrobe/custom.js?v=20261227.5';
 
 // Same character and materials as the wardrobe, with a per-slot camera target.
 const frames={
@@ -23,7 +23,7 @@ function read(){
   return data;
 }
 export async function garment({host,itemId,metadata,signal,onError,capture=false,quick=false}){
-  const [index,effects,human]=await (quick?import('./quick.js?v=20261227.3').then(m=>m.garmentData()):read());
+  const [index,effects,human]=await (quick?import('./quick.js?v=20261227.5').then(m=>m.garmentData()):read());
   signal.throwIfAborted();
   const body=human||index.characters.find(c=>c.id==='1-0');
   const slot=metadata.slot;
@@ -38,7 +38,9 @@ export async function garment({host,itemId,metadata,signal,onError,capture=false
   const robe=slot==='胸部'&&body.equipment[itemId].shapes?.some(x=>x>1301&&x<1400);
   // The old head crop used the top of the rigid mesh. Free-standing
   // chains can lift it above the face, while emissive tails lay outside it.
-  const frame=robe?{center:.50,height:1.03,angle:1.36}:frames[slot];
+  // These leg appearances share upper robe geometry with the chest. Frame
+  // the complete assembly so its glow stays in shot even when viewed alone.
+  const frame=(robe||[249978,234495,250023].includes(metadata.id))?{center:.50,height:1.03,angle:1.36}:frames[slot];
   const crest={
     237610:[.744,.48],212011:[.961,.57],200345:[.892,.52],
     237536:[.905,.56],237637:[.905,.56],271519:[.85,.49]

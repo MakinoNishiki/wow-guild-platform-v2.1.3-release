@@ -211,7 +211,7 @@ async function main() {
       const url = new URL(req.url());
       if (url.origin !== base.origin || !/^\/collection\/.*\.(?:glb|bin|webp|jpg|png|json)$/.test(url.pathname)) return;
       assets.add(url.pathname);
-      if (url.searchParams.get('v') !== '20261227.3') errors.push('旧缓存地址 '+url.pathname);
+      if (url.searchParams.get('v') !== '20261227.5') errors.push('旧缓存地址 '+url.pathname);
     });
     page.on('requestfailed', req=>{
       const url=new URL(req.url());
