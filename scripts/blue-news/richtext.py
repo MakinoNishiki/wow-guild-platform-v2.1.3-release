@@ -10,9 +10,11 @@ IMAGE_HOSTS = ('blizzard.com', 'blizzard.cn', 'blz-contentstack.com', 'battle.ne
                'bnetcmsus-a.akamaihd.net', 'netease.com', 'blzstatic.cn', 'blzstatic.com')
 
 
-# Hand-reviewed official product destinations. Only preserve an exact pair present
+# Hand-reviewed official destinations. Only preserve an exact pair present
 # in the post. Forum redirects, arbitrary query strings and attributes stay stripped.
 REVIEWED_LINKS = {
+    'https://us.forums.blizzard.com/en/wow/t/2429074/567':
+        'https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-23-2026/2403040/',
     'https://us.forums.blizzard.com/en/wow/t/2347306/106':
         'https://gear.blizzard.com/products/wowccl0012-world-of-warcraft-forever-collectors-edition'
         '?utm_source=partner&utm_medium=blog&utm_campaign=wowforever-ce-restock',

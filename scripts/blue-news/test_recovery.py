@@ -37,6 +37,27 @@ class RecoveryTests(unittest.TestCase):
     def run_check(self, **options):
         return publish.recover_reviewed(self.db, self.catalog, **options)
 
+    def test_av_hotfix_reference_is_limited_to_the_reviewed_floor_and_destination(self):
+        url = pilot.FORUM + '/t/2429074/567'
+        href = pilot.FORUM + '/t/wow-forever-hotfixes-november-23-2026/2403040/'
+        raw = f'<p>Read <a href="{href}" title="extra">today’s hotfixes update</a>.</p>'
+        clean = sanitize_article(raw, url)
+        self.assertEqual(clean, f'<p>Read <a href="{href}" target="_blank" rel="noopener noreferrer">'
+                                'today’s hotfixes update</a>.</p>')
+        self.assertEqual(sanitize_article(clean, url), clean)
+        self.assertNotIn('<a ', sanitize_article(raw, pilot.FORUM + '/t/2429074/1'))
+        for bad in [href + '?next=x', href.replace('.com/', '.com.example/'),
+                    href.replace('2403040', '2403041'), href.replace('https:', 'http:')]:
+            self.assertNotIn('<a ', sanitize_article(raw.replace(href, bad), url))
+        item = dict(url=url, product='forever', date='2026-11-25', title='Alterac Valley',
+                    source='美服蓝帖', digest='test', bodyHtml=clean)
+        zh = clean.replace('Read ', '详见').replace('today’s hotfixes update', '当天的热修记录')
+        tr = dict(title='奥特兰克山谷', summary='声望调整', bodyHtml=zh)
+        for markup, count in [(zh, 1), ('<p>仅有文字</p>', 0), (zh + zh, 0)]:
+            entry = dict(product='forever', digest='test', translation=dict(tr, bodyHtml=markup))
+            with patch('publish.Path.read_text', return_value=json.dumps({url: entry})):
+                self.assertEqual(len(list(publish.publication_rows([item]))), count)
+
     def test_only_reviewed_gear_link_survives_cleaning_and_publication(self):
         url = pilot.FORUM + '/t/2347306/106'
         href = ('https://gear.blizzard.com/products/wowccl0012-world-of-warcraft-forever-collectors-edition'
