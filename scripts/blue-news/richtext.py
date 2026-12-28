@@ -1,7 +1,9 @@
 """Produce a balanced HTML fragment for the blue-post reader."""
 import html
+import json
 import re
 from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 ALLOWED = set('h2 h3 p blockquote ul ol li table thead tbody tr th td strong img'.split())
@@ -10,9 +12,29 @@ IMAGE_HOSTS = ('blizzard.com', 'blizzard.cn', 'blz-contentstack.com', 'battle.ne
                'bnetcmsus-a.akamaihd.net', 'netease.com', 'blzstatic.cn', 'blzstatic.com')
 
 
+FORUM_TOPICS = 'https://us.forums.blizzard.com/en/wow/t/'
+FLOOR_URL = re.compile(re.escape(FORUM_TOPICS) + r'[1-9][0-9]*/[1-9][0-9]*')
+TOPIC_URL = re.compile(re.escape(FORUM_TOPICS) + r'(?:(?:[a-zA-Z0-9-]|%E2%80%93)+/)?([1-9][0-9]*)/?')
+
+
+def reviewed_topic_links(catalog):
+    """Only the editor's exact forum link to an indexed topic, never a URL from translated HTML."""
+    approved = {}
+    for source, entry in catalog.items():
+        href = entry.get('reviewedTopicLink')
+        if not isinstance(href, str) or not FLOOR_URL.fullmatch(source):
+            continue
+        match = TOPIC_URL.fullmatch(href)
+        if match and FORUM_TOPICS + match[1] + '/1' in catalog:
+            approved[source] = href
+    return approved
+
+
 # Hand-reviewed official destinations. Only preserve an exact pair present
 # in the post. Forum redirects, arbitrary query strings and attributes stay stripped.
+_catalog = Path(__file__).with_name('translations.zh-CN.json')
 REVIEWED_LINKS = {
+    **(reviewed_topic_links(json.loads(_catalog.read_text(encoding='utf8'))) if _catalog.is_file() else {}),
     'https://us.forums.blizzard.com/en/wow/t/2429074/567':
         'https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-23-2026/2403040/',
     'https://us.forums.blizzard.com/en/wow/t/2347306/106':

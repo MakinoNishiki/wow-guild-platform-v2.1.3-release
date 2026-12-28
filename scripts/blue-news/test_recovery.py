@@ -37,6 +37,39 @@ class RecoveryTests(unittest.TestCase):
     def run_check(self, **options):
         return publish.recover_reviewed(self.db, self.catalog, **options)
 
+    def test_bonus_roll_cross_references_keep_original_urls_and_link_text(self):
+        links = {
+            '/t/2296587/1': '/t/bonus-roll-bug-fix/2296109',
+            '/t/2296109/196': '/t/bonus-rolls-%E2%80%93-what-happened-and-next-steps/2296587',
+        }
+        for floor, path in links.items():
+            url, href = pilot.FORUM + floor, pilot.FORUM + path
+            raw = f'<p><a href="{href}" class="extra">Follow-up post is here</a></p>'
+            clean = sanitize_article(raw, url)
+            self.assertEqual(clean, f'<p><a href="{href}" target="_blank" rel="noopener noreferrer">'
+                                    'Follow-up post is here</a></p>')
+            self.assertEqual(sanitize_article(clean, url), clean)
+            self.assertNotIn('<a ', sanitize_article(raw, self.url))
+            self.assertNotIn('<a ', sanitize_article(raw.replace(href, href + '?x=1'), url))
+            self.assertNotIn('<a ', sanitize_article(raw.replace(href, href + '/2'), url))
+            self.assertNotIn('<a ', sanitize_article(raw.replace('https:', 'http:'), url))
+
+    def test_editorial_topic_references_require_an_exact_pair_and_catalogued_target(self):
+        from richtext import reviewed_topic_links
+        source = pilot.FORUM + '/t/12/3'
+        target = pilot.FORUM + '/t/13/1'
+        href = pilot.FORUM + '/t/example-article/13'
+        edition = {'reviewedTopicLink': href}
+        catalog = {source: edition, target: {}}
+        self.assertEqual(reviewed_topic_links(catalog), {source: href})
+        self.assertEqual(reviewed_topic_links({source: edition}), {})
+        self.assertEqual(reviewed_topic_links({source + '?x=1': edition, target: {}}), {})
+        for bad in (None, [], href + '#test', href + '?next=y', href.replace('https:', 'http:'),
+                    href.replace('.com/', '.com.example/'), href.replace('example-', '%2f'),
+                    href.replace('example-article', '..'), href.replace('13', '14')):
+            catalog[source] = {'reviewedTopicLink': bad}
+            self.assertEqual(reviewed_topic_links(catalog), {})
+
     def test_av_hotfix_reference_is_limited_to_the_reviewed_floor_and_destination(self):
         url = pilot.FORUM + '/t/2429074/567'
         href = pilot.FORUM + '/t/wow-forever-hotfixes-november-23-2026/2403040/'
