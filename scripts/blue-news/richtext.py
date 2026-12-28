@@ -33,8 +33,19 @@ def reviewed_topic_links(catalog):
 # Hand-reviewed official destinations. Only preserve an exact pair present
 # in the post. Forum redirects, arbitrary query strings and attributes stay stripped.
 _catalog = Path(__file__).with_name('translations.zh-CN.json')
+# One systemd invocation can span a deploy. Pin the approved editions and the
+# exact URL pairs together until the next worker process starts.
+_editions = json.loads(_catalog.read_text(encoding='utf8')) if _catalog.is_file() else None
+
+
+def reviewed_catalog():
+    if _editions is None:
+        raise FileNotFoundError(_catalog)
+    return _editions
+
+
 REVIEWED_LINKS = {
-    **(reviewed_topic_links(json.loads(_catalog.read_text(encoding='utf8'))) if _catalog.is_file() else {}),
+    **reviewed_topic_links(_editions or {}),
     'https://us.forums.blizzard.com/en/wow/t/2429074/567':
         'https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-23-2026/2403040/',
     'https://us.forums.blizzard.com/en/wow/t/2347306/106':

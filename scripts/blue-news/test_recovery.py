@@ -37,6 +37,35 @@ class RecoveryTests(unittest.TestCase):
     def run_check(self, **options):
         return publish.recover_reviewed(self.db, self.catalog, **options)
 
+    def test_mid_collection_deploy_cannot_mix_new_editions_with_old_link_rules(self):
+        # The worker imported the sanitizer before a deploy introduced a new reviewed link.
+        from pathlib import Path
+        href = pilot.FORUM + '/t/announcement/43'
+        self.add(43, 1)
+        topic = self.topics[self.url]
+        post = topic['post_stream']['posts'][0]
+        post['cooked'] = f'<p><a href="{href}">Next steps</a></p>'
+        item = pilot.forum_item('forever', topic, post)
+        self.assertNotIn('<a ', item['bodyHtml'])
+        with patch.dict(publish.REVIEWED_LINKS, {self.url: href}):
+            updated = pilot.forum_item('forever', topic, post)
+        self.assertNotEqual(updated['digest'], item['digest'])
+        entry = self.catalog[self.url]
+        entry.update(reviewedTopicLink=href, digest=updated['digest'])
+        entry['translation']['bodyHtml'] = f'<p><a href="{href}">后续说明</a></p>'
+        pilot.record(self.db, updated, 10)
+        with patch.object(Path, 'read_text', return_value=json.dumps(self.catalog)), \
+                patch.object(pilot, 'ptr_forum', return_value=[]), \
+                patch.object(pilot, 'refresh_reviewed_ptr', return_value=[]) as refresh:
+            list(pilot.collect_ptr(self.db))
+            editions = refresh.call_args.args[1]
+            snapshot = pilot.snapshot_data(self.db, {})['items']
+            published = list(publish.publication_rows(snapshot))
+        # The old worker must neither create a spurious retry nor publish without the link.
+        self.assertFalse(self.url in editions, 'new edition entered an old worker')
+        self.assertNotIn('translation', snapshot[0])
+        self.assertEqual(published, [])
+
     def test_bonus_roll_cross_references_keep_original_urls_and_link_text(self):
         links = {
             '/t/2296587/1': '/t/bonus-roll-bug-fix/2296109',
@@ -88,7 +117,7 @@ class RecoveryTests(unittest.TestCase):
         tr = dict(title='奥特兰克山谷', summary='声望调整', bodyHtml=zh)
         for markup, count in [(zh, 1), ('<p>仅有文字</p>', 0), (zh + zh, 0)]:
             entry = dict(product='forever', digest='test', translation=dict(tr, bodyHtml=markup))
-            with patch('publish.Path.read_text', return_value=json.dumps({url: entry})):
+            with patch('publish.reviewed_catalog', return_value={url: entry}):
                 self.assertEqual(len(list(publish.publication_rows([item]))), count)
 
     def test_only_reviewed_gear_link_survives_cleaning_and_publication(self):
@@ -107,7 +136,7 @@ class RecoveryTests(unittest.TestCase):
                     source='美服蓝帖', digest='test', bodyHtml=clean)
         tr = dict(title='预购', summary='补货公告', bodyHtml=clean.replace('Pre-purchase now', '立即预购'))
         catalog = {url: dict(product='forever', digest='test', translation=tr)}
-        with patch('publish.Path.read_text', return_value=json.dumps(catalog)):
+        with patch('publish.reviewed_catalog', return_value=catalog):
             row, = publish.publication_rows([item])
             self.assertEqual(row['payload']['translation']['bodyHtml'], tr['bodyHtml'])
             # Reviewed text alone cannot turn a link-free original into an outbound link.
@@ -131,7 +160,7 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(len(self.run_check()['recovered']), 1)
         self.assertEqual(self.run_check(), dict(recovered=[], pending=[]))
         self.fetch.assert_called_once_with(self.url+'.json')
-        with patch('pilot.Path.read_text', return_value=json.dumps(self.catalog)):
+        with patch('pilot.reviewed_catalog', return_value=self.catalog):
             row, = pilot.snapshot_data(self.db, {})['items']
         self.assertEqual((row['url'],row['revision']), (self.url,1))
         self.assertEqual(row['translation'], self.catalog[self.url]['translation'])

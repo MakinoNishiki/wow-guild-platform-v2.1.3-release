@@ -12,7 +12,7 @@ import time
 from urllib import error, parse, request, robotparser
 
 from terms import local_name, read_names
-from richtext import sanitize_article
+from richtext import reviewed_catalog, sanitize_article
 from translation import reviewed_translation
 import ptr
 
@@ -426,7 +426,7 @@ def refresh_reviewed_ptr(db, catalog):
 
 def collect_ptr(db):
     yield from ptr_forum(db)
-    catalog = json.loads(Path(__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
+    catalog = reviewed_catalog()
     yield from refresh_reviewed_ptr(db, catalog)
 
 
@@ -476,7 +476,7 @@ def atomic(path, content):
 
 def snapshot_data(db, catalog):
     items = []
-    translations = json.loads(Path(__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
+    translations = reviewed_catalog()
     for url, seq, payload in db.execute('SELECT r.url,r.seq,r.payload FROM revisions r JOIN (SELECT url,max(seq) seq FROM revisions GROUP BY url) s USING(url,seq)'):
         row = json.loads(payload)
         row.update(coverage_fields(url))

@@ -16,7 +16,7 @@ from urllib import parse, request
 from urllib.parse import urlsplit
 
 from pilot import atomic, coverage_fields, record, reviewed_floor, run, snapshot_data
-from richtext import REVIEWED_LINKS, sanitize_article, reviewed_video
+from richtext import REVIEWED_LINKS, reviewed_catalog, reviewed_video, sanitize_article
 from translation import TranslationQueue, complete, reviewed_translation
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,7 +26,7 @@ SOURCES = {'美服蓝帖': ('us.forums.blizzard.com', r'/en/wow/t/\d+/\d+'),
 
 def publication_rows(items, queue=None, held=None):
     seen = set()
-    catalog = json.loads(Path(__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
+    catalog = reviewed_catalog()
     for item in items:
         host, path = SOURCES[item['source']]
         url = item['url']
@@ -300,7 +300,7 @@ if __name__ == '__main__':
                 marker.touch()
         run(args.out, Path(os.environ.get('WOW_GAME_DIR','/nonexistent')), False, unattended=True)
         with sqlite3.connect(args.out/'pilot.sqlite3') as db:
-            catalog = json.loads(Path(__file__).with_name('translations.zh-CN.json').read_text(encoding='utf8'))
+            catalog = reviewed_catalog()
             relay = handoff.send if args.out in (Path('/var/lib/wow-butler-blue-news'), Path('/var/lib/wow-butler/blue-news')) else None
             report = collect_and_publish(db, args.out, catalog, relay)
             if report['held'] or report['discovery']['failed'] or report.get('relay','ok') != 'ok':
