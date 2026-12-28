@@ -17,6 +17,20 @@ FLOOR_URL = re.compile(re.escape(FORUM_TOPICS) + r'[1-9][0-9]*/[1-9][0-9]*')
 TOPIC_URL = re.compile(re.escape(FORUM_TOPICS) + r'(?:(?:[a-zA-Z0-9-]|%E2%80%93)+/)?([1-9][0-9]*)/?')
 
 
+NEWS_URL = re.compile(r'https://worldofwarcraft\.blizzard\.com/(?:en-us/)?news/[1-9][0-9]*/')
+
+
+def reviewed_news_links(catalog):
+    """Preserve one editor-verified official news permalink per forum floor."""
+    approved = {}
+    for source, entry in catalog.items():
+        href = entry.get('reviewedNewsLink')
+        if (isinstance(href, str) and FLOOR_URL.fullmatch(source) and NEWS_URL.fullmatch(href)
+                and not entry.get('reviewedTopicLink')):
+            approved[source] = href
+    return approved
+
+
 def reviewed_topic_links(catalog):
     """Only the editor's exact forum link to an indexed topic, never a URL from translated HTML."""
     approved = {}
@@ -46,6 +60,7 @@ def reviewed_catalog():
 
 REVIEWED_LINKS = {
     **reviewed_topic_links(_editions or {}),
+    **reviewed_news_links(_editions or {}),
     'https://us.forums.blizzard.com/en/wow/t/2429074/567':
         'https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-23-2026/2403040/',
     'https://us.forums.blizzard.com/en/wow/t/2347306/106':

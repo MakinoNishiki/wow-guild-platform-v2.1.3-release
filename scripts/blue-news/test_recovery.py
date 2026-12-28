@@ -37,6 +37,33 @@ class RecoveryTests(unittest.TestCase):
     def run_check(self, **options):
         return publish.recover_reviewed(self.db, self.catalog, **options)
 
+    def test_us_hotfix_article_links_are_scoped_to_reviewed_floors(self):
+        origin = 'https://worldofwarcraft.blizzard.com/'
+        for floor, path in [('1', 'news/24307310/'), ('56', 'en-us/news/24307310/')]:
+            url = pilot.FORUM + '/t/2402937/' + floor
+            href = origin + path
+            raw = f'<p><a href="{href}" onclick="bad()">hotfixes</a></p>'
+            safe = sanitize_article(raw, url)
+            self.assertIn(f'href="{href}" target="_blank" rel="noopener noreferrer"', safe)
+            self.assertNotIn('onclick', safe)
+            self.assertEqual(safe, sanitize_article(safe, url))
+            self.assertNotIn('<a ', sanitize_article(raw, self.url))
+            for other in (href + '?campaign=x', href + '#other', href.replace('24307310', '24307311'),
+                          href.replace('https:', 'http:'), href.replace('.com/', '.com.example/')):
+                self.assertNotIn('<a ', sanitize_article(raw.replace(href, other), url))
+
+    def test_news_review_metadata_rejects_wrong_hosts_routes_and_ambiguous_pairs(self):
+        from richtext import reviewed_news_links
+        href = 'https://worldofwarcraft.blizzard.com/news/123/'
+        example = {'reviewedNewsLink': href}
+        self.assertEqual(reviewed_news_links({self.url: example}), {self.url: href})
+        self.assertEqual(reviewed_news_links({self.url + '?x=1': example}), {})
+        self.assertEqual(reviewed_news_links({self.url: dict(example, reviewedTopicLink=href)}), {})
+        for bad in (None, {}, href + 'more', href + '?x=1', href.replace('123', '0'),
+                    href.replace('news', 'store'), href.replace('https:', 'http:'),
+                    href.replace('.com/', '.com.example/'), href.replace('news/', 'news/%2e%2e/')):
+            self.assertEqual(reviewed_news_links({self.url: {'reviewedNewsLink': bad}}), {})
+
     def test_mid_collection_deploy_cannot_mix_new_editions_with_old_link_rules(self):
         # The worker imported the sanitizer before a deploy introduced a new reviewed link.
         from pathlib import Path
