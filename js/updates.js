@@ -1,6 +1,29 @@
 // REQ-245. Only the public API can decide that a scheduled release is live.
 (() => {
   'use strict';
+  // REQ-245. The 13 class images in the existing artwork index are aliases of
+  // these defaults. Both HTTP validation and the player card use the same IDs.
+  const artwork=[
+    {key:'WARRIOR',     defaultId:73,   ids:[71,72,73]},
+    {key:'PALADIN',     defaultId:65,   ids:[65,66,70]},
+    {key:'HUNTER',      defaultId:255,  ids:[253,254,255]},
+    {key:'ROGUE',       defaultId:259,  ids:[259,260,261]},
+    {key:'PRIEST',      defaultId:256,  ids:[256,257,258]},
+    {key:'DEATHKNIGHT', defaultId:250,  ids:[250,251,252]},
+    {key:'SHAMAN',      defaultId:262,  ids:[262,263,264]},
+    {key:'MAGE',        defaultId:62,   ids:[62,63,64]},
+    {key:'WARLOCK',     defaultId:265,  ids:[265,266,267]},
+    {key:'MONK',        defaultId:268,  ids:[268,269,270]},
+    {key:'DRUID',       defaultId:102,  ids:[102,103,104,105]},
+    {key:'DEMONHUNTER', defaultId:577,  ids:[577,581,1480]},
+    {key:'EVOKER',      defaultId:1473, ids:[1467,1468,1473]}
+  ];
+  const hasArt=id=>artwork.some(group=>group.ids.includes(id));
+  const artUrl=id=>'/guides/art/'+(hasArt(id)?id:71)+'.webp';
+  if(typeof module==='object'&&module.exports){
+    module.exports={artwork,hasArt,artUrl};
+    return;
+  }
   const el=id=>document.getElementById(id);
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const date=ms=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'long',day:'numeric'}).format(ms);
@@ -22,7 +45,7 @@
     'update_past', 'update_version', 'update_filter', 'update_detail', 'update_retry',
     'update_admin_save', 'update_admin_publish', 'update_admin_withdraw', 'update_admin_schedule', 'update_admin_cancel',
     'update_admin_delete', 'update_admin_preview', 'update_admin_try', 'update_admin_error', 'update_admin_copy',
-    'update_admin_search', 'update_admin_select', 'update_admin_open', 'update_admin_new',
+    'update_admin_search', 'update_admin_select', 'update_admin_open', 'update_admin_new', 'update_admin_art',
   ]);
   const track=key=>{
     const action='update_'+key;
@@ -63,8 +86,7 @@
       esc(p.label)+' <span aria-hidden="true">→</span></a>';
   }
   function card(row,{preview=false}={}){
-    const art=[71,251,269].includes(row.art)?row.art:71;
-    return '<article class="wu-card" style="--wu-art:url(/guides/art/'+art+'.webp)"><div class="wu-copy">'+
+    return '<article class="wu-card" style="--wu-art:url('+artUrl(row.art)+')"><div class="wu-copy">'+
       meta(row,preview)+'<h2>'+esc(row.title)+'</h2><p>'+esc(row.body)+'</p>'+destination(row,preview)+'</div></article>';
   }
   function related(row){
@@ -229,5 +251,5 @@
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){reminder();refresh()}});
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()});
   setInterval(()=>{if(!document.hidden&&['home','changelog'].includes(page))refresh()},60000);
-  window.WBUpdates={route,logs,card,preview,track,changed,logAction:track};
+  window.WBUpdates={route,logs,card,preview,track,changed,logAction:track,artwork,artUrl};
 })();

@@ -29,6 +29,7 @@ const ANX_EVENT_LABEL = {
   update_admin_select:'选择跳转目标',
   update_admin_open:'切换公告',
   update_admin_new:'新建公告',
+  update_admin_art:'更换背景插画',
   article_share_open:'打开文章分享面板', article_share_link:'成功复制文章链接',
   article_share_copy:'成功复制文章标题和链接', article_share_poster:'预览文章海报',
   article_share_download:'发起文章海报下载', article_share_fallback:'显示文章手动复制框',

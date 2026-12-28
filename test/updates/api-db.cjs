@@ -5,7 +5,7 @@ const {readFile} = require('node:fs/promises');
 const path = require('node:path');
 const {randomUUID} = require('node:crypto');
 
-async function createUpdateDb({db, dataDir, adminId = randomUUID(), root = path.resolve(__dirname, '../..')} = {}) {
+async function createUpdateDb({db, dataDir, adminId = randomUUID(), root = path.resolve(__dirname, '../..'), through = 78} = {}) {
   if (!db) {
     const {PGlite} = require(process.env.WB_PGLITE_PATH || '@electric-sql/pglite');
     db = new PGlite(dataDir);
@@ -23,8 +23,12 @@ async function createUpdateDb({db, dataDir, adminId = randomUUID(), root = path.
   `);
   await db.query("INSERT INTO auth.users (id,raw_app_meta_data) VALUES($1,'{\"role\":\"superadmin\"}') " +
     "ON CONFLICT (id) DO UPDATE SET raw_app_meta_data = excluded.raw_app_meta_data", [adminId]);
-  const migrate = async () => db.exec(await readFile(path.join(root, 'sql/77_req245_updates.sql'), 'utf8'));
-  await migrate();
+  const migrate = async (last = 78) => {
+    for (const file of ['77_req245_updates.sql','78_req245_update_art.sql']) {
+      if (parseInt(file,10) <= last) await db.exec(await readFile(path.join(root, 'sql', file), 'utf8'));
+    }
+  };
+  await migrate(through);
 
   async function write(method, endpoint, params = {}) {
     if (method !== 'POST') throw Error('本机公告库只支持 RPC');

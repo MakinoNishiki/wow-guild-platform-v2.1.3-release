@@ -416,7 +416,7 @@ const TRACK_EVENTS = [
   "update_admin_publish", "update_admin_withdraw", "update_admin_schedule", "update_admin_cancel",
   "update_admin_delete", "update_admin_preview", "update_admin_try", "update_admin_error",
   "update_admin_copy", "update_admin_search", "update_admin_select", "update_admin_open",
-  "update_admin_new",
+  "update_admin_new", "update_admin_art",
   "article_share_open", "article_share_link", "article_share_copy", "article_share_poster",
   "article_share_download", "article_share_fallback", "article_share_error", "article_share_receive",
   "guide_job", "guide_spec", "guide_filter", "guide_search",

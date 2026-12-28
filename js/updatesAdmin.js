@@ -4,7 +4,6 @@
   const states = {draft:'草稿', later:'已预约', live:'已发布', held:'已撤回'};
   const colors = {draft:'grey', later:'blue', live:'green', held:'yellow'};
   const levels = {B:'普通 · 仅顶栏标新', A:'重点 · 常用工具旁', S:'紧急 · 首页顶部警示'};
-  const artwork = {71:'持斧战士', 251:'冰霜巨龙', 269:'红袍武僧'};
   const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
   const localTime = ms => new Date(ms + 8 * 3600000).toISOString().slice(0,16);
   const displayTime = ms => localTime(ms).replace('T',' ');
@@ -23,6 +22,9 @@
   async function mount(host, {request, commit, track=()=>{}}) {
     unmount();
     const logs = window.WBUpdates.logs();
+    const {artwork,artUrl}=window.WBUpdates;
+    const artClasses=Object.fromEntries(artwork.map(({key})=>[key,window.WBRaidSpecs?.className(key)||key]));
+    const artName=id=>window.WBRaidSpecs?.byId(id)?.name||'专精 '+id;
     const pages = new Map();
     const channel = typeof BroadcastChannel==='function' ? new BroadcastChannel('wb-updates-admin') : null;
     let rows=[], draft, form, fields, skew=0, reading=0, querying=0, recommending=0;
@@ -125,6 +127,24 @@
       return `<details class="up-pick"><summary>合并版本记录　<span id="up-count"></span></summary>
         ${filter}<div class="ua-picks">${logRows()}</div></details>`;
     }
+    function artStatus(group){
+      const name=artName(draft.art);
+      $('.ua-art-status').textContent=group.ids.includes(draft.art)?'已选 '+name:'当前仍为 '+name+'，点选下方图片更换';
+    }
+    function showArt(){
+      const group=artwork.find(item=>item.key===fields.artClass.value);
+      const list=$('.ua-art-list');
+      list.classList.toggle('ua-art-four',group.ids.length===4);
+      list.innerHTML=group.ids.map(id=>`<label class="ua-art-option">
+        <span class="ua-art-picture">
+          <img alt="" src="${artUrl(id)}" width="1056" height="416">
+          ${id===group.defaultId?'<small>职业默认</small>':''}
+        </span>
+        <input type="radio" name="art" value="${id}" ${draft.art===id?'checked':''}>
+        <span>${escape(artName(id).split('·').pop())}</span>
+      </label>`).join('');
+      artStatus(group);
+    }
     function edit(row,copy=false){
       clearTimeout(searchTimer);
       ++querying;
@@ -133,6 +153,7 @@
       attempt=null;
       draft={...row,refs:row.refs.slice()};
       const d=draft, readOnly=locked(), live=d.state==='live';
+      const selectedGroup=artwork.find(item=>item.ids.includes(d.art))||artwork[0];
       if(validPage(d.page))pages.set(d.target,d.page);
       sidebar();
       $('.ua-editor').innerHTML=`<div class="ua-head">
@@ -158,8 +179,12 @@
               <div class="ua-path" aria-live="polite"></div>
             </div>
             <div class="ua-options">
-              <label>背景插画<select class="uc-select" name="art">${options(artwork,d.art)}</select></label>
+              <label>插画职业<select class="uc-select" name="artClass">${options(artClasses,selectedGroup.key)}</select></label>
               <label>提醒范围<select class="uc-select" name="level">${options(levels,d.level)}</select></label>
+            </div>
+            <div class="ua-art">
+              <div class="ua-head"><span id="up-art-label">背景插画</span><small class="ua-art-status" role="status"></small></div>
+              <div class="ua-art-list" role="radiogroup" aria-labelledby="up-art-label"></div>
             </div>
           </fieldset>
           <div class="ua-head"><h3>玩家视角</h3><div>${button('preview','放大预览','btn-sm')}${button('home','预览首页 ↗','btn-sm')}</div></div>
@@ -182,6 +207,10 @@
       form.onkeydown=keyDown;
       form.oninput=input;
       form.onchange=change;
+      $('.ua-art-list').addEventListener('error',e=>{
+        if(e.target.tagName==='IMG')e.target.replaceWith('图片未加载');
+      },true);
+      showArt();
       choices([]);
       destination();
       recommend(false);
@@ -315,9 +344,18 @@
         draft.refs=Array.from(form.querySelectorAll('[name=pick]:checked'),box=>box.value);
         recommend(true);
       }else if(target===fields.target)select(target.value);
-      else if(target===fields.art||target===fields.level){
+      else if(target===fields.artClass)showArt();
+      else if(target.name==='art'&&target.checked){
+        const group=artwork.find(item=>item.key===fields.artClass.value);
+        const id=Number(target.value);
+        if(id===draft.art||!group?.ids.includes(id))return;
         changed=true;
-        draft.art=Number(fields.art.value);
+        draft.art=id;
+        artStatus(group);
+        renderPreview();
+        track('art');
+      }else if(target===fields.level){
+        changed=true;
         draft.level=fields.level.value;
         renderPreview();
       }

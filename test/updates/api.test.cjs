@@ -8,6 +8,8 @@ const {once} = require('node:events');
 const {setTimeout: delay} = require('node:timers/promises');
 const {createUpdateRoutes} = require('../../lib/updates/routes.cjs');
 const {createUpdateDb} = require('./api-db.cjs');
+const {artwork,hasArt,artUrl} = require('../../js/updates.js');
+const specs = require('../../js/wbRaidSpecs.js');
 
 const admin = '/api/portal/admin/updates';
 const player = '/api/updates';
@@ -92,7 +94,8 @@ test('匿名读与超管写路径严格分开，认证、非法字段、长度�
   for (const invalid of [
     {action:'state'}, {id:0}, {requestId:[randomUUID()]}, {expectedRevision:-1}, {expectedRevision:1.1},
     {title:' '}, {title:'一'.repeat(41)}, {title:'分\n行'}, {body:'\u0000'}, {body:'文'.repeat(181)},
-    {body:'\ud800'}, {art:'71'}, {art:99}, {level:'X'}, {target:'https://outside.invalid'},
+    {body:'\ud800'}, {art:'71'}, {art:99}, {art:'1480'}, {art:1480.5}, {art:null}, {art:'../71.webp'},
+    {level:'X'}, {target:'https://outside.invalid'},
     {target:{}}, {target:'gone'}, {target:'',action:'publish'}, {refs:'log1'},
     {refs:['log1','log1']}, {refs:['log7']}, {refs:['log1','log2','log3','log4','log5','log6']},
     {action:'schedule',at:1.5}, {action:'schedule',at:253402300800000}, {action:'schedule'}
@@ -117,12 +120,63 @@ test('即使上游快照异常，公开响应不投影草稿、预约、操作�
   assert.equal(await request(player,{method:'HEAD'}),null);
 });
 
+test('公告插画覆盖 13 个职业的 40 个独立专精，职业默认和旧图编号一致', () => {
+  const defaults = {WARRIOR:73,PALADIN:65,HUNTER:255,ROGUE:259,PRIEST:256,DEATHKNIGHT:250,
+    SHAMAN:262,MAGE:62,WARLOCK:265,MONK:268,DRUID:102,DEMONHUNTER:577,EVOKER:1473};
+  assert.deepEqual(Object.fromEntries(artwork.map(g=>[g.key,g.defaultId])), defaults);
+  const ids = artwork.flatMap(g=>g.ids);
+  assert.equal(ids.length,40);
+  assert.equal(new Set(ids).size,40);
+  for (const {key,defaultId,ids} of artwork) {
+    assert.ok(ids.includes(defaultId));
+    for (const id of ids) {
+      assert.equal(specs.byId(id).classFile,key);
+      assert.equal(artUrl(id),'/guides/art/'+id+'.webp');
+    }
+  }
+  for (const id of ['1480',undefined,0,-1,99,{},'//outside.invalid']) {
+    assert.equal(hasArt(id),false);
+    assert.equal(artUrl(id),'/guides/art/71.webp');
+  }
+});
+
 let skip = false;
 try { require.resolve(process.env.WB_PGLITE_PATH || '@electric-sql/pglite'); }
 catch (error) {
   if (process.env.WB_PGLITE_PATH) throw error;
   skip = '隔离 SQL 需仓库外的 @electric-sql/pglite 或 WB_PGLITE_PATH';
 }
+test('77 旧稿升级到 78 后保留原图、修订与幂等凭据，40 个配图可经 API 保存并公开回读', {skip}, async t => {
+  const store = await createUpdateDb({through:77});
+  t.after(store.close);
+  const {command,state,read} = await start(t,store);
+  const old = [71,251,269].map((art,i)=>announcement({art,action:i?'publish':'save'}));
+  for (const input of old) await command(input);
+  const before = (await state()).rows;
+  assert.equal(before.length,3);
+  const replaceArt = id => store.db.query('UPDATE public.portal_updates SET art=$1', [id]);
+  await assert.rejects(replaceArt(1480), {code:'23514'});
+  await store.migrate();
+  await store.migrate();
+  assert.deepEqual((await state()).rows,before);
+  for (const input of old) assert.deepEqual((await command(input)).rows,before);
+  await assert.rejects(replaceArt(99), {code:'23514'});
+  const ids = artwork.flatMap(g=>g.ids);
+  const result = await store.db.query("SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='public.portal_updates'::regclass AND conname='portal_updates_art_check'");
+  assert.deepEqual(new Set(result.rows[0].definition.match(/\d+/g).map(Number)),new Set(ids));
+  for (const art of ids) {
+    const input = announcement({art});
+    const draft = (await command(input)).rows.find(row=>row.id===input.id);
+    assert.equal(draft.art,art);
+    await command(next(draft,'publish'));
+    const live = (await read()).rows.find(row=>row.id===input.id);
+    assert.equal(live.art,art);
+    const held = (await command(next(live,'withdraw'))).rows.find(row=>row.id===input.id);
+    await command(next(held,'delete'));
+  }
+  assert.deepEqual((await state()).rows,before);
+});
+
 test('公告 SQL 与本机 HTTP 接口', {skip}, async t => {
   const store = await createUpdateDb();
   t.after(store.close);

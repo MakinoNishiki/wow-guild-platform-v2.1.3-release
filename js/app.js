@@ -55,7 +55,8 @@ const releaseLooksCheck = {version:'v3.19.2',date:'2026-12-27'};
 const releaseUpdates = {version:'v3.20.0',date:'2026-12-27'};
 const releaseCatalogFix = {version:'v3.20.1',date:'2026-12-28'};
 const releaseDecorMotion = {version:'v3.20.5',date:'2026-12-28'};
-const APP_VERSION = releaseDecorMotion.version;
+const releaseUpdateArt = {version:'v3.20.7',date:'2026-12-28'};
+const APP_VERSION = releaseUpdateArt.version;
 
 let appData = {
   members: [],
@@ -9300,6 +9301,9 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req245-art',...releaseUpdateArt,type:'feature',typeLabel:'新增功能',title:'公告背景可按职业选图',summary:'本期亮点新增专精插画，覆盖 13 个职业、40 个专精。',details:[]},
+  {id:'req245-art-preview',...releaseUpdateArt,type:'improve',typeLabel:'功能优化',title:'选图时直接预览公告效果',summary:'选择职业后可比较专精缩略图，点选后查看标题和插画的搭配。',details:[]},
+  {id:'req245-art-compat',...releaseUpdateArt,type:'refactor',typeLabel:'模块调整',title:'既有公告保留原图',summary:'职业默认图已在对应专精下标明。只切换职业不会修改已选插画。',details:[]},
   {id:'req240-fx',...releaseDecorMotion,type:'feature',typeLabel:'新增功能',title:'23 件家具支持特效预览',summary:'打开 3D 预览，查看水流、烛火等站内近似效果。火炮和龙蛋可点击触发演示。',details:[]},
   {id:'req200-values',...releaseDecorMotion,type:'improve',typeLabel:'功能优化',title:'补充职业技能的基础数值和计算过程',summary:'34 条补齐，37 条补充部分数值。奥术充能、操控时间等可直接查看层数、增益和时长。',details:[]},
   {id:'req200-descriptions',...releaseDecorMotion,type:'fix',typeLabel:'修复BUG',title:'修正聚凝痛楚与生机图腾的说明',summary:'去除缺少参数时容易误解的描述，保留有依据的机制。',details:[]},

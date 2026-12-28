@@ -1,7 +1,8 @@
 'use strict';
 
 // REQ-245 本机验收。使用仓外 v3.19.2 只读站点副本（导出 boot/serve/host/origin），
-// WB_PGLITE_PATH 指向本机 PGlite，node test/updates/preview.cjs 55986。
+// WB_PGLITE_PATH 指向本机 PGlite。配图预览用 WB_UPDATE_REPLICA=replica-art.cjs
+// 和 node test/updates/preview.cjs 55995，测试使用独立端口，旧体验站仍沿用原副本。
 // 不加载站点 .env，公告只写仓外分端口隔离库。游客入口 /?role=guest#/home。
 const fs = require('node:fs');
 const http = require('node:http');
@@ -16,7 +17,9 @@ process.argv[2] = String(port);
 process.chdir(root);
 process.env.WOW_BUTLER_SKIP_DOTENV = '1';
 const runtime = path.join(process.env.LOCALAPPDATA, 'WoWButler/preview/req245-runtime');
-const replica = require(path.join(runtime, 'replica.cjs'));
+const replicaName = process.env.WB_UPDATE_REPLICA || 'replica.cjs';
+if (!/^replica(?:-[a-z0-9-]+)?\.cjs$/.test(replicaName)) throw Error('本机副本名称不合法');
+const replica = require(path.join(runtime, replicaName));
 const origin = 'http://127.0.0.1:' + port;
 if (replica.origin !== origin) throw Error('本机站点副本地址异常');
 const adminId = '00000000-0000-4000-8000-000000000245';
