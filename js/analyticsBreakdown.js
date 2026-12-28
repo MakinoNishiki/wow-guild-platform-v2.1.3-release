@@ -67,6 +67,8 @@ const ANX_EVENT_LABEL = {
   terms_change:'查看词条变更', terms_source:'查看词条来源', terms_error:'词条读取失败',
   terms_class:'按职业筛选词条', terms_spec:'按专精筛选词条', terms_kind:'按来源或施放方式筛选词条',
   terms_hero:'按英雄天赋筛选词条', terms_page:'词条翻页',
+  decor_fx_ready:'家具特效就绪', decor_fx_play:'播放家具特效', decor_fx_pause:'暂停家具特效',
+  decor_fx_trigger:'触发家具演示', decor_fx_failed:'家具特效加载失败',
   terms_spell_peek:'展示关联技能悬浮卡', terms_spell_link:'点击正文关联技能', terms_talent_link:'点击关联天赋',
   lootdrop_search:'掉落搜索有结果', lootdrop_empty:'掉落搜索无结果',
   lootdrop_season:'切换掉落赛季', lootdrop_source:'切换掉落来源',
@@ -315,7 +317,7 @@ function anxBreakdownPanelsHtml(d, state) {
         ${anxTableHtml(['事件', '次数'], events)}
         <p class="anx-count-note">应用出战名单和应用字体的成功次数从本版上线后开始记录。</p>
       </div>${anxBannerPanelHtml(d.banners)}${anxShopPanelHtml(d, state.applied?.page)}${anxCollectionPanelHtml(d, state.applied?.page)}
-      ${anxLootdropPanelHtml(d, state.applied?.page)}${anxHomeAndTermsHtml(d, state.applied?.page)}
+      ${anxDecorEffectsHtml(d, state.applied?.page)}${anxLootdropPanelHtml(d, state.applied?.page)}${anxHomeAndTermsHtml(d, state.applied?.page)}
       ${anxArticleSharePanelHtml(d, state.applied?.page)}${anxGuidePanelHtml(d, state.applied?.page)}`;
 }
 
@@ -424,6 +426,17 @@ function anxGuidePanelHtml(d, page) {
       key, title:'攻略引用', context:'在职业攻略内查看技能与套装词条。', actions:anxTermActions(),
       note:()=> '只显示攻略页内的词条操作。'
     }) : '');
+}
+
+function anxDecorEffectsHtml(d, page) {
+  return anxActivityPanelHtml(d, page, {
+    key:'index:decor', title:'家宅图鉴特效', summary:'家宅图鉴',
+    actions:{
+      decor_fx_ready:'特效就绪', decor_fx_play:'主动播放', decor_fx_pause:'主动暂停',
+      decor_fx_trigger:'触发演示', decor_fx_failed:'特效加载失败'
+    },
+    note:()=> '浏览量覆盖整个图鉴。特效仅统计支持动态预览的家具，自动播放和切换标签页不计入主动操作。'
+  });
 }
 
 function anxLootdropPanelHtml(d, page) {

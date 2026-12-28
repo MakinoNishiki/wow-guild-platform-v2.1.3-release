@@ -618,6 +618,24 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
   }
   await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
   await checkLibraryNavigation(t,{browser,replay,query,top});
+  // 回放本机 3D 验收日志，仅传动作和页面。默认用固定计数验证同一接收分支。
+  {
+    const names=['ready','play','pause','trigger','failed'].map(k=>'decor_fx_'+k);
+    const fixture=process.env.WB_DECOR_FX_RESULT;
+    const log=fixture ? JSON.parse(fs.readFileSync(fixture,'utf8')).events.filter(row=>names.includes(row.event)) :
+      names.concat(names[2]).map(event=>({page:'index:decor',event}));
+    assert.ok(names.every(name=>log.some(row=>row.event===name)));
+    assert.ok(log.every(row=>row.page==='index:decor'));
+    assert.deepEqual(await collect(names.map(event=>({event,page:'index:home'}))),[]);
+    const captured=await replay(log.map(({event,page})=>({event,page,vid:'reader',props:{id:31705,q:'discard'}})));
+    assert.deepEqual(captured.map(r=>[r.event,r.props]),log.map(r=>[r.event,{}]));
+    const fxPanel=page.getByRole('region',{name:'家宅图鉴特效统计',exact:true});
+    await query('index:decor');
+    assert.deepEqual(await fxPanel.locator('dd').allTextContents(),names.map(name=>String(log.filter(r=>r.event===name).length)));
+    await query('index:home');
+    assert.equal(await fxPanel.count(),0);
+    t.diagnostic('图鉴特效接收、数据库和看板核对 '+log.length+' 次。');
+  }
   await require('./guide-analytics.cjs')({t,read,registered,termActions,page,db,query,replay,collect,top});
   await require('./article-share-analytics.cjs')({t,read,articlePages,articleEvents,page,db,query,replay,top});
   {

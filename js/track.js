@@ -114,6 +114,7 @@
     if (p.indexOf("data.html") !== -1) return "data";
     // 主壳首条 PV 随 switchPage 上报。路由生效前的缺省页与主站入口一致。
     var h = location.hash || "";
+    if (/^#\/house\/decor\/item\/\d+\/?$/.test(h) || (!h && p === "/housing-decor")) return "index:decor";
     var m = h.match(/^#\/house\/(decor|plan|community)$/);
     if (m) return "index:" + (m[1] === "plan" ? "decor-plan" : m[1]);
     m = h.match(/^#\/team\/([a-z-]+)$/);
@@ -216,9 +217,9 @@
   function boot() {
     wrapSwitchPage();
     var p = derivePage();
-    // 直达副本掉落时，云端初始化有时早于采集脚本。只补已经切入、包装器未捕获的首条浏览。
-    if (!currentPage && p === "index:lootdrop" &&
-        document.getElementById?.("mainContent")?.dataset?.page === "lootdrop") {
+    // 深链可能在统计脚本前就已完成路由。只补内容实际就绪、未被包装器捕获的首条浏览。
+    if (!currentPage && (p === "index:lootdrop" || p === "index:decor") &&
+        document.getElementById?.("mainContent")?.dataset?.page === p.slice(6)) {
       reportPageView(p);
     }
     // 任务书 #59 WP3（同上授权勘定）：index 壳不发 boot 缺省 PV——WP1 起落地必经 iaApplyRoute→switchPage，
@@ -252,6 +253,10 @@
         if (scoped === false) return;
         if (scoped) props = {};
         // 与接收端一致。先识别预览标记，再丢弃掉落和升级测算的全部参数。
+        if (/^decor_fx_/.test(name)) {
+          if (page !== "index:decor") return;
+          props = {};
+        }
         if (/^lootdrop_/.test(name)) {
           if (page !== "index:lootdrop") return;
           props = {};

@@ -432,6 +432,7 @@ const TRACK_EVENTS = [
   "guide_post", "home_guides_entry", "home_guides_post", "home_guides_write",
   "terms_guide",
   "terms_class", "terms_spec", "terms_kind", "terms_hero", "terms_page",
+  "decor_fx_ready", "decor_fx_play", "decor_fx_pause", "decor_fx_trigger", "decor_fx_failed",
   "terms_spell_peek", "terms_spell_link", "terms_talent_link",
   "news_home_product", "news_home_ptr", "news_home_days", "news_home_reset", "news_home_all", "news_home_matches", "news_home_article", "news_home_empty", "news_home_error", "news_home_retry", "news_archive_product", "news_archive_source", "news_archive_stage", "news_archive_days", "news_archive_reset", "news_archive_page", "news_archive_empty", "home_tools_open", "home_tools_click", "home_tools_edit", "home_tools_save", "home_tools_reset", "home_news_expand", "home_news_collapse", "terms_search", "terms_resolve", "terms_card", "terms_detail", "terms_change", "terms_source", "terms_error",
   "page_view", "user_register", "guild_create", "guild_join", "attendance_save", "loot_assign", "wishlist_add", "smart_import",
@@ -2021,6 +2022,10 @@ const server = http.createServer(async (req, res) => {
             if (!tokenHours.includes(hours)) return;
             props = {market, hours};
           }
+        }
+        if (body.event.startsWith('decor_fx_')) {
+          if (body.page !== 'index:decor') return;
+          props = {};
         }
         if (body.event.startsWith('lootdrop_')) {
           if (body.page !== 'index:lootdrop') return;

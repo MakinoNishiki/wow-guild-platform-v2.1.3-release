@@ -19,6 +19,10 @@
 .dh-model-status { color: var(--text-secondary); font-size: 12px; line-height: 1.6; margin: 8px 12px; min-height: 20px; }
 .dh-model-preview[data-state="error"] .dh-model-status { color: var(--gold); }
 .dh-model-controls { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
+.dh-model-controls [data-action="effect"] { margin-left: auto; color: var(--gold); background: var(--bg-secondary); }
 .dh-model-retry { margin: 0 12px 12px; }
 @media (max-width: 600px) { .dh-model-stage { height: 240px; } }
+@media (max-width: 480px) {
+  .dh-model-controls [data-action="effect"] { flex: 1 0 100%; }
+}
 @media (prefers-reduced-motion: reduce) { .dh-model-preview button:active:not(:disabled) { transform: none; } }

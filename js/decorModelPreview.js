@@ -6,6 +6,21 @@
   moduleUrl.search = scriptUrl.search;
   let sequence = 0;
   let runtimePromise = null, runtimeAttempt = 0;
+  // Verified subset of scripts/decor/emitters-1217.json. No effect module on catalog/image views.
+  const effectIds = new Set([
+    15295, 15296, 20937, 21103, 21878, 31584, 31690, 31693, 31702, 31703, 31704, 31705,
+    31706, 31711, 31739, 31942, 32033, 32489, 32490, 32491, 32492, 32493, 32494
+  ]);
+  let effectAttempt = 0;
+  function trackEffect(action) {
+    try {
+      if (action === 'ready') window.WBTrack?.event('decor_fx_ready', {});
+      if (action === 'failed') window.WBTrack?.event('decor_fx_failed', {});
+      if (action === 'play') window.WBTrack?.event('decor_fx_play', {});
+      if (action === 'pause') window.WBTrack?.event('decor_fx_pause', {});
+      if (action === 'trigger') window.WBTrack?.event('decor_fx_trigger', {});
+    } catch { /* Tracking must not change the preview's state. */ }
+  }
   function loadRuntime() {
     if (!runtimePromise) {
       const url = new URL(moduleUrl);
@@ -35,7 +50,54 @@
     image.onerror = () => { image.onerror = null; image.src = 'assets/decor-icons/_placeholder.png'; };
     host.appendChild(section);
     let controller = null, viewer = null, epoch = 0, destroyed = false, timeout;
-    const stop = () => { epoch++; clearTimeout(timeout); controller?.abort(); controller = null; viewer?.destroy(); viewer = null; canvasHost.replaceChildren(); };
+    let effect = null, effectTimeout;
+    const effectButton = document.createElement('button');
+    effectButton.type = 'button'; effectButton.dataset.action = 'effect';
+    function clearEffect() {
+      clearTimeout(effectTimeout); effect = null; effectButton.remove();
+      controls.setAttribute('aria-label', '模型视角');
+      delete section.dataset.effect;
+    }
+    const stop = () => {
+      epoch++; clearTimeout(timeout); clearEffect();
+      controller?.abort(); controller = null; viewer?.destroy(); viewer = null; canvasHost.replaceChildren();
+    };
+    async function loadEffect(current) {
+      const active = () => !destroyed && current === epoch && section.dataset.effect !== 'failed';
+      const fail = () => {
+        if (!active()) return;
+        clearEffect(); section.dataset.effect = 'failed';
+        status.textContent = '特效暂不可用，保留静态 3D。切回图片后可重试。';
+        trackEffect('failed');
+      };
+      const onState = (state, label) => {
+        if (!active()) return;
+        section.dataset.effect = state;
+        const [action, hint] = {
+          armed: ['触发演示', '等待触发'], playing: ['暂停特效', '播放中'],
+          paused: ['播放特效', '已暂停'], reduced: ['播放特效', '已按系统设置停播']
+        }[state];
+        effectButton.textContent = action;
+        status.textContent = `拖动旋转 · 滚轮缩放 · 站内近似演示 · ${label}（${hint}）`;
+      };
+      section.dataset.effect = 'loading'; status.textContent = '拖动旋转 · 滚轮缩放 · 正在准备特效…';
+      const url = new URL('decorParticlePreview.js', scriptUrl);
+      url.search = scriptUrl.search;
+      if (effectAttempt) url.searchParams.set('retry', effectAttempt);
+      effectTimeout = setTimeout(() => { if (active()) { effectAttempt++; fail(); } }, 8000);
+      try {
+        const { createEffect } = await import(url.href);
+        if (!active()) return;
+        const bound = await viewer.attachEffect(options => active() ? createEffect(options) : null, onState, fail);
+        if (!active() || !bound) return;
+        effect = bound; clearTimeout(effectTimeout);
+        controls.setAttribute('aria-label', '模型视角与特效');
+        controls.appendChild(effectButton);
+        trackEffect('ready');
+      } catch {
+        if (active()) { effectAttempt++; fail(); }
+      }
+    }
     const select = mode => section.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === mode)));
     const showImage = () => {
       stop(); select('image'); section.dataset.state = 'image'; image.hidden = false; canvasHost.hidden = true; controls.hidden = true; retry.hidden = true;
@@ -47,7 +109,7 @@
       status.textContent = message || '3D 暂时无法加载，已保留图片。可以重试。';
     };
     const showModel = async () => {
-      if (destroyed || !metadata) return;
+      if (destroyed || !metadata || ['loading', 'ready'].includes(section.dataset.state)) return;
       stop(); const current = epoch; controller = new AbortController(); const signal = controller.signal;
       select('model'); section.dataset.state = 'loading'; controls.hidden = true; retry.hidden = true;
       status.textContent = '正在加载 3D 模型…';
@@ -58,10 +120,12 @@
         canvasHost.hidden = false;
         const file = metadata.blendModes ? 'task084/' + row.record_id : 'catalog/' + metadata.assetId;
         const url = binding ? new URL(binding.url,location.href).href : new URL('../assets/decor-models/' + file + '.glb', scriptUrl).href;
-        const loaded = await createViewer({ host: canvasHost, url, recordId: row.record_id, metadata: { ...metadata, name: row.name }, signal, onError: message => { if (current === epoch) failure(message); } });
+        const allowEffect = effectIds.has(row.record_id);
+        const loaded = await createViewer({ host: canvasHost, url, recordId: row.record_id, metadata: { ...metadata, name: row.name }, signal, allowEffect, onError: message => { if (current === epoch) failure(message); } });
         if (destroyed || current !== epoch) { loaded.destroy(); return; }
         clearTimeout(timeout); viewer = loaded; image.hidden = true; controls.hidden = false; section.dataset.state = 'ready';
         status.textContent = '拖动旋转 · 滚轮缩放 · 可用下方按钮调整。静态外观，不含动态特效。';
+        if (allowEffect) loadEffect(current);
       } catch (error) { if (!destroyed && current === epoch && error.name !== 'AbortError') failure(); }
     };
     section.querySelector('[data-view="image"]').onclick = showImage;
@@ -70,6 +134,7 @@
     controls.onclick = e => {
       const action = e.target.closest('[data-action]')?.dataset.action;
       if (!viewer) return;
+      if (action === 'effect' && effect) trackEffect(effect.toggle());
       if (action === 'reset') viewer.reset();
       if (action === 'left') viewer.rotate(.35);
       if (action === 'right') viewer.rotate(-.35);

@@ -25,6 +25,28 @@ function visit(url,{sink,beacon=true,prerendering=false,referrer='',activePage}=
   return {window,location,log,activate(){document.prerendering=false;listeners.prerenderingchange?.();}};
 }
 
+test('图鉴列表与详情直达只统计已进入的页面，特效事件不携带物品参数',()=>{
+  for(const route of ['#/house/decor','#/house/decor/item/31705','housing-decor']){
+    for(const activePage of [undefined,'decor']){
+      const events=[];
+      const {window,log}=visit('http://127.0.0.1:55000/'+route,{activePage,sink:event=>events.push(event)});
+      if (!activePage) {
+        assert.equal(events.length,0);
+        window.switchPage('decor');
+      }
+      const names=['ready','play','pause','trigger','failed'].map(k=>'decor_fx_'+k);
+      names.forEach(name=>window.WBTrack.event(name,{id:31705,q:'test'}));
+      assert.deepEqual(events.map(e=>[e.page,e.event]),['page_view',...names].map(key=>['index:decor',key]));
+      for(const e of events.slice(1)) assert.equal(JSON.stringify(e.props),'{}');
+      window.switchPage('home');
+      window.WBTrack.event('decor_fx_failed');
+      assert.equal(events.at(-1).page,'index:home');
+      assert.equal(events.at(-1).event,'page_view');
+      assert.equal(log.requests.length+log.beacons.length,0);
+    }
+  }
+});
+
 test('副本掉落直达时，无论路由和采集谁先完成都只记一次正确页面的浏览',()=>{
   for(const hash of ['#/lootdrop','#/team/lootdrop','library/loot/','library/sets/']){
     for(const activePage of [undefined,'lootdrop']){

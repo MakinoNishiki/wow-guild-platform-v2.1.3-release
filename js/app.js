@@ -54,7 +54,8 @@ const releaseLooksNine = {version:'v3.19.1',date:'2026-12-27'};
 const releaseLooksCheck = {version:'v3.19.2',date:'2026-12-27'};
 const releaseUpdates = {version:'v3.20.0',date:'2026-12-27'};
 const releaseCatalogFix = {version:'v3.20.1',date:'2026-12-28'};
-const APP_VERSION = releaseCatalogFix.version;
+const releaseDecorMotion = {version:'v3.20.5',date:'2026-12-28'};
+const APP_VERSION = releaseDecorMotion.version;
 
 let appData = {
   members: [],
@@ -9299,6 +9300,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req240-fx',...releaseDecorMotion,type:'feature',typeLabel:'新增功能',title:'23 件家具支持特效预览',summary:'打开 3D 预览，查看水流、烛火等站内近似效果。火炮和龙蛋可点击触发演示。',details:[]},
+  {id:'req200-values',...releaseDecorMotion,type:'improve',typeLabel:'功能优化',title:'补充职业技能的基础数值和计算过程',summary:'34 条补齐，37 条补充部分数值。奥术充能、操控时间等可直接查看层数、增益和时长。',details:[]},
+  {id:'req200-descriptions',...releaseDecorMotion,type:'fix',typeLabel:'修复BUG',title:'修正聚凝痛楚与生机图腾的说明',summary:'去除缺少参数时容易误解的描述，保留有依据的机制。',details:[]},
+  {id:'req248-caveats',...releaseDecorMotion,type:'refactor',typeLabel:'模块调整',title:'未核实的数值逐项说明原因',summary:'技能详情标明缺失的触发条件、随机范围、精通和法力换算依据。',details:[]},
   {id:'req240-furniture',...releaseCatalogFix,type:'feature',typeLabel:'新增功能',title:'家宅图鉴新增 86 件家具',summary:'查看奇闻之境、紊乱时间流和冬幕节家具，切换图片和 3D 模型。限时商品以当期轮换为准。',details:[]},
   {id:'req248-base',...releaseCatalogFix,type:'improve',typeLabel:'功能优化',title:'更多技能可展开查看计算过程',summary:'冲锋、割裂等技能补充数值和推导。受随机浮动影响的部分技能标明基础系数。',details:[]},
   {id:'bug175-blossom',...releaseCatalogFix,type:'fix',typeLabel:'修复BUG',title:'翡翠之花按专精区分冷却和消耗',summary:'恩护习得强化翡翠之花后、增辉选取春晖梦晓后均无独立冷却。详情和悬浮提示同步说明条件。',details:[]},

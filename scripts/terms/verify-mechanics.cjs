@@ -25,8 +25,12 @@ includes(205025,'下2个奥术冲击');
 includes(1943,'在24秒内');
 includes(255937,'攻击强度 × 261.12%');
 includes(22568,'5点：〔攻击强度 × 145.2%〕');
+includes(1098,'当前等级加1');includes(190427,'最多4层');includes(342245,'10秒');
+includes(320962,'32.2%');includes(117014,'5.625');includes(73920,'108%');
+for(const id of [1098,190427,342245,320962,117014])assert.ok(!m(id).partial);
+for(const id of [73920,315341,390152,445034])assert.ok(m(id).partial);
 const variable=pack.rows.filter(r=>r.summary.includes('未计随机浮动'));
-assert.equal(variable.length,13);
+assert.equal(variable.length,16);
 for(const row of variable){
   assert.ok(row.mechanics.partial);
   for(const part of row.mechanics.parts.filter(p=>p.text.includes('未计随机浮动')))
@@ -207,7 +211,13 @@ for(const row of pack.rows){
   }
   if(ranges||v.facts?.cooldownMs||v.facts?.charges||v.facts?.durationMs||v.periodic||/\d/.test(body(id)))stats.numeric++;
   if(v.parts.some(p=>p.links))stats.inline++;
-  if(v.partial){stats.partial++;assert.match(text,/尚未核实|未经核实/);}
+  if(v.partial){
+    stats.partial++;assert.match(text,/尚未核实|未经核实/);
+    if (pack.version==='12.1.7.71586') {
+      assert.ok(v.pendingReason && text.includes(v.pendingReason),'缺少待核原因 '+id);
+      assert.doesNotMatch(v.pendingReason,/尚需进一步核对|暂未填写|待补充/);
+    }
+  } else assert.equal(v.pendingReason,undefined);
   if(new Set(v.parts.map(p=>p.text)).size>1)stats.withTextDifference++;
   stats.modifiers+=v.facts?.modifiers?.length||0;
   stats.rows++;
@@ -215,7 +225,7 @@ for(const row of pack.rows){
 }
 assert.deepEqual(forward,reverse);
 if(hasSteps){
-  assert.deepEqual(calculations,{skills:700,segments:820,formulas:1078,perSpec:1396,partial:33});
+  assert.deepEqual(calculations,{skills:734,segments:857,formulas:1129,perSpec:1452,partial:48});
   const {checkCalculations}=require('../../lib/terms/provenance.cjs');
   const part=()=>structuredClone(m(49020).parts[0]);
   for(const corrupt of [p=>delete p.calculations,p=>p.calculations[0].specs.push(71),
@@ -228,7 +238,7 @@ if(hasSteps){
 }
 if(pack.version==='12.1.7.71586')assert.deepEqual(levels,{active:286,passive:195,unconfirmed:97,ranks:35,parents:30,replacements:44});
 console.log('PASS',levels);
-if(pack.version==='12.1.7.71586')assert.deepEqual(stats,{rows:3834,ranged:352,numeric:3595,partial:118,withTextDifference:523,inline:2512,modifiers:251});
+if(pack.version==='12.1.7.71586')assert.deepEqual(stats,{rows:3834,ranged:352,numeric:3626,partial:84,withTextDifference:523,inline:2513,modifiers:251});
 console.log('PASS',stats,'bidirectional references',forward.size);
 async function audit(origin){
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);

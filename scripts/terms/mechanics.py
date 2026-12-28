@@ -1,18 +1,33 @@
 """Build local, version-pinned spell mechanics. No network, character or expression evaluation."""
+import argparse
 import ast
 import hashlib
 import json
 import math
 import mmap
 import re
-import sys
 from collections import defaultdict, Counter
 from pathlib import Path
 from calculation import Calculation
+from spell_review import SpellReview
 
 
-BASE = Path(sys.argv[1])
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('source',type=Path)
+parser.add_argument('--output',type=Path)
+parser.add_argument('--baseline',type=Path,help='Enable the 118-entry review against the original mechanisms package')
+parser.add_argument('--power',type=Path,help='Previously audited cost-study root')
+parser.add_argument('--refresh',action='store_true')
+args=parser.parse_args()
+BASE = args.source
 DIR = BASE / 'mechanics'
+OUT = args.output or DIR
+if args.baseline or args.power:
+    if not (args.baseline and args.output and args.power):
+        parser.error('review requires --baseline, --output and --power')
+    if any(OUT.resolve().is_relative_to(p.resolve()) for p in (BASE,args.baseline,args.power,Path(__file__).parents[2])):
+        parser.error('use an independent private output directory')
+OUT.mkdir(parents=True,exist_ok=True)
 CAT = (BASE / 'classes.json').read_bytes()
 catalog = json.loads(CAT)
 version = catalog['version']
@@ -68,6 +83,9 @@ needed = set(raw)
 # The zhCN tooltip still points at 383116, while 391271's proc is 1271964.
 # Keep the latter in the slice for the explicit trigger check below.
 needed.add(1271964)
+review=SpellReview(args.baseline,args.power,version,CAT) if args.baseline else None
+if review:
+    needed.update(review.additional)
 variables = lookup('SpellDescriptionVariables',True)
 vmap = {r['SpellID']:r['SpellDescriptionVariablesID'] for r in table('SpellXDescriptionVariables',True)}
 pending = list(raw.values()) + [variables[v]['Variables'] for k,v in vmap.items() if k in needed and v in variables]
@@ -80,10 +98,10 @@ for depth in range(7):
     pending.extend(variables[vmap[k]]['Variables'] for k in more if vmap.get(k) in variables)
 radii = lookup('SpellRadius',True)
 durations = lookup('SpellDuration',True)
-cache = DIR/'mechanism-slice.json'
+cache = OUT/'mechanism-slice.json'
 stamp = [hashlib.sha256(CAT).hexdigest(),hashlib.sha256(json.dumps(sorted(needed)).encode()).hexdigest()]+[(DIR/version/('zhCN-'+s+'.json')).stat().st_mtime_ns for s in ('SpellMisc','SpellEffect')]
 pool = json.loads(cache.read_bytes()) if cache.exists() else {}
-if pool.get('stamp') != stamp or '--refresh' in sys.argv:
+if pool.get('stamp') != stamp or args.refresh:
     pool = dict(stamp=stamp, misc=list(subset('SpellMisc',needed)), fx=list(subset('SpellEffect',needed)))
     save(cache,pool)
 fx = {(e['SpellID'],e['EffectIndex']+1):e for e in pool['fx']}
@@ -193,6 +211,7 @@ token = re.compile(r'\$(?:([*/])(\d+);)?(\d*)([a-zA-Z]+)(\d*)')
 # A lowercase m in an arithmetic expression with nonzero variance is not
 # an exact hit. Only expose the unmodified AP/SP coefficient for these
 # reviewed effects. Keep their original range unresolved in the audit.
+BASE_ONLY_SOURCE='仅推导基础系数，未计随机浮动，不代表伤害或治疗量的上下限'
 base_effects={
     2098:622,22568:12790,32645:22420,43265:44653,
     190356:278848,194153:284976,196819:288959,197628:290380,
@@ -209,7 +228,7 @@ def lookup_token(m,k,proof,key='single'):
         if unit not in ('攻击强度','法术强度'):
             raise ValueError()
         proof.base_only=True
-        proof.sources.append('仅推导基础系数，未计随机浮动，不代表伤害或治疗量的上下限')
+        proof.sources.append(BASE_ONLY_SOURCE)
     else:
         unit,val=field(source,code,slot)
     proof.record(key,m,unit,val)
@@ -463,6 +482,9 @@ def render(k,text,sid,missing,proofs,seen=()):
         raise ValueError()
     text=reviewed_template(k,text)
     text=pick(re.sub(r'\]\s+\[','][',text.replace('\ufeff','')),sid,auras[sid])
+    owner=seen[0] if seen else k
+    if review and owner in review.ids:
+        text=review.reviewed(owner,k,text,sid,missing)
     text=text.replace('$L层','层')
     text=re.sub(r'\|[Cc][a-fA-F0-9]{8}|\|[rR]|\|T.*?\|t|\|A.*?\|a|\$@spellicon\d+','',text)
     text=text.replace('|n','\n').replace('$z','你的家')
@@ -475,6 +497,8 @@ def render(k,text,sid,missing,proofs,seen=()):
     text=re.sub(r'\$[lL][^:;\n]*:[^;\n]*;','',text)
     def emit(m):
         proof=Calculation(k,fx,duration)
+        if review and owner in (105174,1250273,315341) and k in (105174,315341):
+            proof.sources.append(BASE_ONLY_SOURCE)
         try:
             if m[0].startswith('$'+'{'):
                 unit,v=formula(m[0][2:m[0].rindex('}')],k,proof)
@@ -527,6 +551,8 @@ def render(k,text,sid,missing,proofs,seen=()):
     for _ in range(5):
         if not re.search(r'\$\{[^{}]*\$\{',text):break
         text=re.sub(r'(\$\{[^{}]*)\$\{([^{}]*)\}',r'\1(\2)',text)
+    if review and owner in review.ids:
+        text=review.coefficients(owner,k,text,missing)
     text=re.sub(r'\$\{[^{}]*\}(?:\.\d+)?',emit,text)
     text=token.sub(emit,text)
     text=re.sub(r'\$@switch<(1|2)>\[([^\[\]]*)\]\[([^\[\]]*)\]',lambda m:m[int(m[1])+1],text)
@@ -656,10 +682,13 @@ def disambiguate(k,parts,groups):
     return result
 
 
+if review:
+    review.bind(fx,misc,descriptions,families,aura,auras,duration,table('TraitDefinition'),raw,
+                optional('SpellLevels','SpellID'))
 audit={}
 rows={k:compile_spell(row) for k,row in spells.items()}
-save(DIR/'resolved.json',rows)
-save(DIR/'unresolved.json',audit)
+save(OUT/'resolved.json',rows)
+save(OUT/'unresolved.json',audit)
 print(len(rows),'unresolved',len(audit),'including fallback',sum(any(e=='fallback' for i,e in v) for v in audit.values()))
 print('Most frequent',Counter(re.sub(r'\d+','n',e) for v in audit.values() for i,e in v).most_common(12))
 
@@ -722,7 +751,7 @@ for k,row in rows.items():
             continue
     if len(periodic)==1:
         row['periodic']=periodic[0]
-    if any('折算攻击强度' in p['text'] for p in row['parts']):
+    if k!=315341 and any('折算攻击强度' in p['text'] for p in row['parts']):
         row['weaponPower']=True
     if any(u in facts for u in ('durationMs','cooldownMs','charges','range')) or periodic or any(re.search(r'\d',p['text']) for p in row['parts']):
         stats['numeric']+=1
@@ -734,11 +763,15 @@ assert rows[386628]['parts'][0]['links']['致死打击']==12294
 assert rows[386628]['parts'][1]['links']['嗜血']==23881
 assert rows[6544]['facts']['cooldownMs']==45000
 assert 202163 in rows[6544]['mentions']
-save(DIR/'report.json',report)
+save(OUT/'report.json',report)
+if review:
+    save(OUT/'reasons.json',review.annotate(rows,audit))
 
 # Private audit. Keep raw condition strings, build artifacts and the review
 # list outside the web root and the repository.
 def describe_gap(k):
+    if review:
+        return rows[k]['pendingReason']
     if not raw[k]:
         return '客户端未提供独立说明'
     if rows[k].get('masteryScaling'):
@@ -782,6 +815,6 @@ for c in catalog['classes']:
     for k in group:
         state='摘要' if any(expr=='fallback' for _,expr in audit[k]) else '部分'
         lines.append(f"|{k}|{spells[k]['name']}|{state}|{describe_gap(k)}|")
-(DIR/'待核实词条.md').write_text('\n'.join(lines)+'\n',encoding='utf8')
+(OUT/'待核实词条.md').write_text('\n'.join(lines)+'\n',encoding='utf8')
 print('metrics',sum(report.values(),Counter()),'reverse',len(mentions))
-save(DIR/'mechanics.json',dict(schema=1,calculations=1,version=version,catalog=hashlib.sha256(CAT).hexdigest(),rows=rows))
+save(OUT/'mechanics.json',dict(schema=1,calculations=1,version=version,catalog=hashlib.sha256(CAT).hexdigest(),rows=rows))

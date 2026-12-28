@@ -59,5 +59,5 @@ for key, row in data['rows'].items():
 if failures:
     raise ValueError((len(failures),failures[:10]))
 if data['version'] == '12.1.7.71586':
-    assert count == 1078
+    assert count == 1129
 print('PASS calculations replayed:', count)

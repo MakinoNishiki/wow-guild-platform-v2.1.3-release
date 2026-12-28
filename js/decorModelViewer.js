@@ -1,4 +1,4 @@
-// REQ-209: self-hosted, on-demand static furniture viewer. No background render loop.
+// REQ-209: static by default. Only approved REQ-240 models can attach a frame loop.
 import * as T from './vendor/three-r180/three.module.js';
 import { GLTFLoader } from './vendor/three-r180/GLTFLoader.js';
 import { OrbitControls } from './vendor/three-r180/OrbitControls.js';
@@ -21,8 +21,16 @@ function releaseModel(root) {
   skeletons.forEach(s => s.dispose());
 }
 
-export async function createViewer({ host, url, recordId, metadata, signal, onError }) {
+async function fingerprint(bytes) {
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  } catch { return null; } // An unverifiable replacement must remain static.
+}
+
+export async function createViewer({ host, url, recordId, metadata, signal, onError, allowEffect = false }) {
   let renderer, controls, resizeObserver, model, disposed = false, onKey, onContextLost;
+  let effect;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(35, 1, .01, 10000);
   const destroy = () => {
@@ -30,6 +38,7 @@ export async function createViewer({ host, url, recordId, metadata, signal, onEr
     disposed = true;
     signal.removeEventListener('abort', destroy);
     resizeObserver?.disconnect();
+    effect?.destroy();
     controls?.dispose();
     if (renderer) {
       renderer.domElement.removeEventListener('keydown', onKey);
@@ -48,6 +57,7 @@ export async function createViewer({ host, url, recordId, metadata, signal, onEr
     if (!response.ok) throw new Error('模型文件暂时无法读取');
     const bytes = await response.arrayBuffer();
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    const digest = allowEffect ? fingerprint(bytes) : null;
     const gltf = await new GLTFLoader().parseAsync(bytes, '');
     if (signal.aborted) { releaseModel(gltf.scene); throw new DOMException('Aborted', 'AbortError'); }
     model = gltf.scene;
@@ -130,6 +140,13 @@ export async function createViewer({ host, url, recordId, metadata, signal, onEr
     canvas.addEventListener('webglcontextlost', onContextLost);
     resizeObserver = new ResizeObserver(resize); resizeObserver.observe(host);
     resize(); reset();
-    return { destroy, reset, rotate, zoom };
+    const attachEffect = async (factory, onState, onFailure) => {
+      const sha = await digest;
+      if (disposed || !allowEffect || effect) return null;
+      // Only expose viewer-owned resources while the caller is still on this model.
+      effect = factory({ recordId, sha, renderer, model, render, onState, onFailure });
+      return effect;
+    };
+    return { destroy, reset, rotate, zoom, attachEffect };
   } catch (error) { destroy(); throw error; }
 }
