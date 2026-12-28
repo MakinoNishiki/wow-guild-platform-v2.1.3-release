@@ -2266,5 +2266,14 @@
       "bodyHtml": "<p><a href=\"https://us.forums.blizzard.com/en/wow/t/bonus-rolls-%E2%80%93-what-happened-and-next-steps/2296587\" target=\"_blank\" rel=\"noopener noreferrer\">点击这里查看后续说明。</a></p>"
     },
     "reviewedTopicLink": "https://us.forums.blizzard.com/en/wow/t/bonus-rolls-%E2%80%93-what-happened-and-next-steps/2296587"
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2416343/1": {
+    "product": "forever",
+    "digest": "f659725d32fd720b9abf4db2c63cd032bb55c1c2028082cd7aaa95816de1985b",
+    "translation": {
+      "title": "无限服地下城热修：高等级队友与敌人相差超过12级才会清零经验（11月14日）",
+      "summary": "美服热修已生效。队友只比敌人高12级时，击杀经验不会因此清零。热修上线时已开始的副本仍按原规则计算。",
+      "bodyHtml": "<p>昨天，我们调整了地下城的经验获取规则。如果队里有高等级玩家，副本中某个敌人的等级低到对这名玩家已毫无挑战，那么全队击杀这个敌人都拿不到经验。部分地下城里敌人的等级跨度较大，这项限制在这些地下城里没有达到预期效果。</p>\n<p>我们刚刚通过热修进一步调整了这项限制，现已生效。只有当队里的高等级玩家与敌人的等级差超过12级时，全队才会失去击杀这个敌人的经验。</p>\n<p>请注意，这项改动是在几分钟前上线的。当时已经开打的副本仍按原规则计算。</p>\n<p>非常感谢大家！</p>"
+    }
   }
 }
