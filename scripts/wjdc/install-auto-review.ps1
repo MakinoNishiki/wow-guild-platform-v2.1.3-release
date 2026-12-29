@@ -25,7 +25,7 @@ if ((Get-Item -LiteralPath $installed).Attributes -band [IO.FileAttributes]::Rep
 $existing = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
 if ($existing -and ($existing.Description -ne $taskLabel -or $existing.State -eq 'Running' -or @($existing.Actions).Count -ne 1)) { throw 'Task is unrelated or currently running' }
 if ($ReviewOnly -and -not $existing) { throw 'Expected an existing review task' }
-$version = '1.0.33'
+$version = '1.0.34'
 function Assert-WJDCGameClosed {
   if (Get-Process -ErrorAction Stop | Where-Object { $_.ProcessName -match '^Wow(?:[BT]|-64|Classic[BT]?|Forever)?$' }) {
     throw 'Game client is running. Defer installation until it exits.'
@@ -37,6 +37,9 @@ $toc = Get-Content -LiteralPath (Join-Path $pluginSource "$plugin.toc") -Encodin
 if ($toc -notmatch "(?m)^## Version:\s*$([regex]::Escape($version))\s*$" -or
     $toc -notmatch '(?m)^## SavedVariables:.*\bWJDCItemEvidence\b' -or
     $toc -notmatch '(?m)^## SavedVariables:.*\bWJDCSkillEvidence\b' -or
+    $toc -notmatch '(?m)^## SavedVariables:.*\bWJDCMechanicEvidence\b' -or
+    $toc -notmatch '(?m)^MechanicTargets\.lua\s*$' -or
+    $toc -notmatch '(?m)^WoWButlerExporter_Mechanics\.lua\s*$' -or
     $toc -notmatch '(?m)^WoWButlerExporter_Auto\.lua\s*$' -or
     $toc -notmatch '(?m)^SkillLevelTargets\.lua\s*$' -or
     $toc -notmatch '(?m)^WoWButlerExporter_Skills\.lua\s*$') { throw 'Missing evidence support in the add-on manifest' }
@@ -49,8 +52,9 @@ $old = @{
   'WoWButlerExporter_Probe.lua' = 'B7AA968E5C76A1608CE462F7F4635DF1465D22061C59F979AF478555EABE5E1A'
   'WoWButlerExporter_Auto.lua' = 'CE3FB50150A96438CDF519325BFA55CC12F81580B7DA030D083715C790983EA3'
 }
-$files = @('WoWButlerExporter.lua','WoWButlerExporter_Probe.lua','WoWButlerExporter_Auto.lua','SkillLevelTargets.lua','WoWButlerExporter_Skills.lua','WoWButlerExporter.toc')
+$files = @('WoWButlerExporter.lua','WoWButlerExporter_Probe.lua','WoWButlerExporter_Auto.lua','SkillLevelTargets.lua','WoWButlerExporter_Skills.lua','MechanicTargets.lua','WoWButlerExporter_Mechanics.lua','WoWButlerExporter.toc')
 $runtimeFiles = @('scripts\wjdc\skill_review.py','scripts\wjdc\skill-level-targets.json','scripts\wjdc\auto_review.py','scripts\wjdc\run_when_idle.py','scripts\wjdc\review_latest.py',
+    'scripts\wjdc\mechanic-targets.json','scripts\wjdc\mechanic_fields.py','scripts\wjdc\mechanic_review.py',
     'scripts\wjdc\check-sample.cjs','scripts\validate-export.js','scripts\check-loot-release.cjs',
     'scripts\wjdc_convert.py','data\loot-checks-s2.json','scripts\wjdc\check-upgrade-effects.cjs','js\lootUpgradeEffects.js')
 function Get-WJDCFileHash([string]$Path) {
@@ -60,6 +64,27 @@ function Copy-WJDCVerified([string]$Source, [string]$Destination) {
   [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Destination))
   Copy-Item -LiteralPath $Source -Destination $Destination -Force
   if ((Get-WJDCFileHash $Source) -ne (Get-WJDCFileHash $Destination)) { throw "Copy mismatch: $Destination" }
+}
+# A restored task can still point to an old runner even when all add-on files match.
+function Assert-WJDCReviewTask($Task, [string]$ExpectedRuntime) {
+  if (-not $Task -or $Task.Description -ne $taskLabel -or @($Task.Actions).Count -ne 1) {
+    throw 'Expected one managed offline review action'
+  }
+  $active = $Task.Actions[0]
+  $directory = $active.WorkingDirectory
+  if (-not $directory -or (Split-Path -Parent $directory) -ne (Join-Path $homeDir 'wjdc') -or
+      (Split-Path -Leaf $directory) -notlike "$version-*" -or
+      ($ExpectedRuntime -and $directory -ne $ExpectedRuntime)) {
+    throw "Offline task runtime mismatch. Expected $version. Re-run -ReviewOnly after closing WoW."
+  }
+  $entry = Join-Path $directory 'scripts\wjdc\run_when_idle.py'
+  $expected = '-I -B -X utf8 "{0}" "{1}" "{2}"' -f $entry,$node,$retail
+  if ($active.Execute -ne $pythonw -or $active.Arguments -ne $expected -or
+      -not (Test-Path -LiteralPath $entry -PathType Leaf) -or
+      -not (Test-Path -LiteralPath (Join-Path $directory 'scripts\wjdc\mechanic_review.py') -PathType Leaf)) {
+    throw 'Offline task action or runner mismatch. Re-run -ReviewOnly after closing WoW.'
+  }
+  Write-Output "Verified offline task action for $version"
 }
 $changed = @()
 $installedHashes = @{}
@@ -88,10 +113,14 @@ foreach ($relative in $runtimeFiles) { [void](Get-WJDCFileHash (Join-Path $repo 
 & $node (Join-Path $repo 'scripts\check-loot-release.cjs') --snapshot (Join-Path $Reference 'reviewed-B.json')
 if ($LASTEXITCODE -ne 0) { throw 'The approved snapshot does not match' }
 $python = Join-Path (Split-Path -Parent $pythonw) 'python.exe'
-& $python -I -B -X utf8 -c 'import sys; sys.path.insert(0,sys.argv[1]); import skill_review; skill_review.targets()' $PSScriptRoot
+& $python -I -B -X utf8 -c 'import sys; sys.path.insert(0,sys.argv[1]); import skill_review, mechanic_review; skill_review.targets(); mechanic_review.targets()' $PSScriptRoot
 if ($LASTEXITCODE -ne 0) { throw 'Skill target data do not match the approved manifests' }
 Write-Output "Verified local installation, changed plugin files: $($changed.Count)"
-if ($CheckOnly) { return }
+if ($CheckOnly) {
+  # A normal upgrade preflight can still have the previous add-on and runner.
+  if ($existing -and -not $changed.Count) { Assert-WJDCReviewTask $existing }
+  return
+}
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $runtime = Join-Path $homeDir "wjdc\$version-$stamp"
 $backup = Join-Path $homeDir "addon-backups\Exporter-before-$stamp"
@@ -114,7 +143,7 @@ $arguments = '-I -B -X utf8 "{0}" "{1}" "{2}"' -f $runner,$node,$retail
 $action = New-ScheduledTaskAction -Execute $pythonw -Argument $arguments -WorkingDirectory $runtime
 if ($existing) {
   Export-ScheduledTask -TaskName $taskName -TaskPath '\' | Set-Content -LiteralPath (Join-Path $backup 'previous-task.xml') -Encoding Unicode
-  foreach ($report in @('latest.json','latest.md','skills-latest.md','skills-latest.json')) {
+  foreach ($report in @('latest.json','latest.md','skills-latest.md','skills-latest.json','mechanics-latest.md','mechanics-latest.json')) {
     $localReport = Join-Path $homeDir "loot-reviews\$report"
     if (Test-Path -LiteralPath $localReport -PathType Leaf) { Copy-WJDCVerified $localReport (Join-Path $backup $report) }
   }
@@ -153,6 +182,7 @@ try {
   }
   throw
 }
+Assert-WJDCReviewTask (Get-ScheduledTask -TaskName $taskName -TaskPath '\') $runtime
 Write-Output "Runtime: $runtime"
 Write-Output "Backup: $backup"
 if (-not $existing -or $current.Settings.Enabled) { Start-ScheduledTask -TaskName $taskName -TaskPath '\' }

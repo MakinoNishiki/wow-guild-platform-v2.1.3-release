@@ -75,7 +75,8 @@ function inspect(retail, {lootOnly = false} = {}) {
     const files = ['.toc','.lua','_Probe.lua'];
     if (acceptsJournal(addon,true)) files.push('_Auto.lua');
     const names = files.map(ext => plugin+ext);
-    if (['1.0.32','1.0.33'].includes(addon)) names.push('SkillLevelTargets.lua', plugin+'_Skills.lua');
+    if (['1.0.32','1.0.33','1.0.34'].includes(addon)) names.push('SkillLevelTargets.lua', plugin+'_Skills.lua');
+    if (addon === '1.0.34') names.push('MechanicTargets.lua', plugin+'_Mechanics.lua');
     verified = acceptsJournal(addon,false) && names.every(name =>
       local(path.join(installed,name)) === local(path.join(expected,name)));
   } catch { /* No matching installation. */ }

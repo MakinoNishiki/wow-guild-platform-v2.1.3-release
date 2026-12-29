@@ -287,7 +287,7 @@ function latestExport(retail, {lootOnly = false} = {}) {
       const env = readExport(file);
       // 实物表独立于手册，刚安装的账号可能只有实物记录。绝不能将它作为手册扫描。
       const evidence = env.WJDCItemEvidence;
-      const separateEvidence = [evidence, env.WJDCSkillEvidence]
+      const separateEvidence = [evidence, env.WJDCSkillEvidence, env.WJDCMechanicEvidence]
         .some(value => value && typeof value === 'object' && !Array.isArray(value));
       if ((!env.WJDCDump && !env.WJDCAutoDump && !env.WJDCAutoState && !separateEvidence) ||
           (env.WJDCAutoState?.status === 'done' && !env.WJDCAutoDump)) unreadable++;

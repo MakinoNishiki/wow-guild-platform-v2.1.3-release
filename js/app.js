@@ -56,7 +56,8 @@ const releaseUpdates = {version:'v3.20.0',date:'2026-12-27'};
 const releaseCatalogFix = {version:'v3.20.1',date:'2026-12-28'};
 const releaseDecorMotion = {version:'v3.20.5',date:'2026-12-28'};
 const releaseUpdateArt = {version:'v3.20.7',date:'2026-12-28'};
-const APP_VERSION = releaseUpdateArt.version;
+const releaseUrgent = {version:'v3.20.8',date:'2026-12-29'};
+const APP_VERSION = releaseUrgent.version;
 
 let appData = {
   members: [],
@@ -9301,6 +9302,9 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req245-persistent',...releaseUrgent,type:'feature',typeLabel:'新增功能',title:'紧急公告可以持续展示',summary:'重要服务通知可在首页保留到指定时间。读过后仍能看到提醒。',details:[]},
+  {id:'req245-deadline',...releaseUrgent,type:'improve',typeLabel:'功能优化',title:'查看提醒截止时间',summary:'持续提醒标出北京时间，到期自动隐藏。公告正文仍可从管家更新回看。',details:[]},
+  {id:'req245-order',...releaseUrgent,type:'refactor',typeLabel:'模块调整',title:'优先展示有效的持续紧急公告',summary:'在提醒到期前，新发布的普通更新不会提前挤掉紧急通知。',details:[]},
   {id:'req245-art',...releaseUpdateArt,type:'feature',typeLabel:'新增功能',title:'公告背景可按职业选图',summary:'本期亮点新增专精插画，覆盖 13 个职业、40 个专精。',details:[]},
   {id:'req245-art-preview',...releaseUpdateArt,type:'improve',typeLabel:'功能优化',title:'选图时直接预览公告效果',summary:'选择职业后可比较专精缩略图，点选后查看标题和插画的搭配。',details:[]},
   {id:'req245-art-compat',...releaseUpdateArt,type:'refactor',typeLabel:'模块调整',title:'既有公告保留原图',summary:'职业默认图已在对应专精下标明。只切换职业不会修改已选插画。',details:[]},

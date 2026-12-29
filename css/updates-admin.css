@@ -108,6 +108,16 @@
 .ua .ua-mini {container-type:inline-size}
 .ua :is(.ua-actions,.ua-plan) {justify-content:flex-end; align-items:flex-end}
 .ua .ua-actions [data-do=delete] {margin-inline-end:auto}
+.ua-urgent {
+  padding:.625rem .75rem; background:var(--bg-primary);
+  border-left:2px solid #ff927d; border-radius:.25rem
+}
+.ua form .ua-persist {display:flex; align-items:center; gap:.5rem; cursor:pointer}
+.ua-persist input {margin:0; accent-color:var(--gold)}
+.ua-urgent-date {display:flex; flex-wrap:wrap; align-items:end; gap:.625rem 1rem; margin-top:.625rem}
+.ua-urgent-date label {flex:1 1 15rem}
+.ua-urgent-date small {flex:1 1 13rem}
+.ua-urgent-date input {width:100%; box-sizing:border-box}
 .ua dialog {margin:auto; padding:1.125rem; width:min(65rem,94vw); max-height:95dvh; color:var(--text-primary)}
 .ua dialog .ua-head {margin-bottom:1rem}
 .ua dialog::backdrop {background:#02060bc9}

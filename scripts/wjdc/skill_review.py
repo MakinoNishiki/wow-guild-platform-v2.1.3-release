@@ -14,12 +14,13 @@ import time
 from review_latest import SCRIPTS, converter, preflight
 
 BUILD = "12.1.7.71586"
-ADDON = "1.0.33"
+ADDON = "1.0.34"
 PLUGIN = "WoWButlerExporter"
 TARGETS = Path(__file__).with_name("skill-level-targets.json")
 TARGET_HASH = "716fb20bc51baef8b4a1d980c8b1388ad97075af9914d26263066f4d5965ca06"
 LUA_HASH = "0648601020ad44b6f9decfea14378796b22495ae6350b974eff6fb6135758029"
-FILES = ["SkillLevelTargets.lua"] + [PLUGIN+x for x in (".toc", ".lua", "_Auto.lua", "_Skills.lua", "_Probe.lua")]
+FILES = ["SkillLevelTargets.lua", "MechanicTargets.lua"] + [
+    PLUGIN+x for x in (".toc", ".lua", "_Auto.lua", "_Skills.lua", "_Probe.lua", "_Mechanics.lua")]
 STATES = {"done", "waiting", "disabled", "interrupted", "partial", "running", "failed"}
 REASON = {"missing":"无等级记录", "zero":"零值", "low":"早于专精选择"}
 RESULT = {"candidate":"待审核", "waiting":"待采集", "conflict":"冲突", "review":"需复核"}
@@ -28,6 +29,7 @@ CAPTURE = {
     "delay":"等待进入世界后的安全时段", "combat":"战斗中暂停", "instance":"副本内暂停",
     "group":"组队中暂停", "journal":"正在使用冒险手册", "disabled":"已关闭自动采集",
     "rest":"等待在休息区静止且未施法", "loading":"等待加载", "busy":"等待其他采集结束",
+    "running":"当前专精正在分批检查",
     "identity":"当前专精或有效等级暂不适用", "api":"插件接口暂不可用",
     "unsupported":"客户端或存档版本待核", "partial":"读数不全或存在冲突",
     "empty":"已检查，未取得符合条件的目标", "done":"已取得读数，见下方核对结果",
@@ -92,7 +94,7 @@ def compare(tables):
         if batch is None:
             continue
         if (not isinstance(batch, dict) or not integer(batch.get("schema"),1,1)
-                or batch.get("build") != BUILD or batch.get("addon") not in ("1.0.32", ADDON)
+                or batch.get("build") != BUILD or batch.get("addon") not in ("1.0.32", "1.0.33", ADDON)
                 or not isinstance(batch.get("status"),str) or batch["status"] not in STATES
                 or not isinstance(batch.get("rows"),dict) or len(batch["rows"]) > 10000):
             rejected += 1

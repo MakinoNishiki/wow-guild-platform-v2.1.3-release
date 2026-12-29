@@ -95,6 +95,10 @@ test('匿名读与超管写路径严格分开，认证、非法字段、长度�
     {action:'state'}, {id:0}, {requestId:[randomUUID()]}, {expectedRevision:-1}, {expectedRevision:1.1},
     {title:' '}, {title:'一'.repeat(41)}, {title:'分\n行'}, {body:'\u0000'}, {body:'文'.repeat(181)},
     {body:'\ud800'}, {art:'71'}, {art:99}, {art:'1480'}, {art:1480.5}, {art:null}, {art:'../71.webp'},
+    {urgentUntil:Date.now()+60000}, {level:'A',urgentUntil:Date.now()+60000},
+    {level:'S',urgentUntil:'123'}, {level:'S',urgentUntil:123.5}, {level:'S',urgentUntil:null},
+    {level:'S',urgentUntil:0}, {level:'S',urgentUntil:253402272000000},
+    {action:'schedule',level:'S',urgentUntil:5000,at:5000},
     {level:'X'}, {target:'https://outside.invalid'},
     {target:{}}, {target:'gone'}, {target:'',action:'publish'}, {refs:'log1'},
     {refs:['log1','log1']}, {refs:['log7']}, {refs:['log1','log2','log3','log4','log5','log6']},
@@ -282,6 +286,73 @@ test('公告 SQL 与本机 HTTP 接口', {skip}, async t => {
     const updated = only(await command(next(held,'save')));
     assert.equal(updated.state,'draft');
     await command(next(updated,'delete'));
+  });
+
+  await t.test('持续紧急保存、锁定与旧稿切换，数据库核验 S 和实际发布、预约时间',async () => {
+    const now=(await state()).now;
+    const input=announcement({level:'S',urgentUntil:now+60000});
+    await command({...input,urgentUntil:now},400);
+    await command({...input,action:'publish',urgentUntil:now-1000},400);
+    const direct=async extra=>store.write('POST','/rest/v1/rpc/portal_update_command',{
+      p_actor:store.adminId,p_action:'schedule',p_input:{...input,at:now+30000,...extra}
+    });
+    for(const bad of [{level:'A'},{urgentUntil:now+30000},{urgentUntil:now+12000},{urgentUntil:String(now+60000)}]){
+      assert.equal((await direct(bad)).status,400);
+    }
+    const saved=only(await command(input));
+    assert.equal(saved.urgentUntil,input.urgentUntil);
+    await store.migrate();
+    assert.deepEqual(only(await state()),saved);
+    assert.deepEqual(only(await command(input)),saved);
+    await command({...input,urgentUntil:now+70000},409);
+    const scheduled=only(await command(next(saved,'schedule',{at:now+30000})));
+    assert.equal(scheduled.urgentUntil,input.urgentUntil);
+    assert.deepEqual((await request(player+'?lead=1')).rows,[]);
+    assert.deepEqual((await read()).rows,[]);
+    const retracted=only(await command(next(scheduled,'cancel')));
+    assert.equal(retracted.urgentUntil,input.urgentUntil);
+    const normal=only(await command(next(retracted,'save',{level:'B',urgentUntil:undefined})));
+    assert.equal(normal.urgentUntil,undefined);
+    await command(next(normal,'delete'));
+  });
+
+  await t.test('最新有效持续紧急优先，撤回恢复上一条，到期恢复后发提醒，正文不删除',async () => {
+    const lead=async()=>only(await request(player+'?lead=1'));
+    const place=async input=>(await command(input)).rows.find(r=>r.id===input.id);
+    const now=(await state()).now;
+    const first=await place(announcement({level:'S',action:'publish',urgentUntil:now+60000}));
+    const newer=await place(announcement({level:'S',action:'publish',urgentUntil:now+70000}));
+    const ordinary=await place(announcement({action:'publish',level:'B'}));
+    const important=await place(announcement({action:'publish',level:'A'}));
+    const pinned=await lead();
+    assert.equal(pinned.id,newer.id);
+    assert.equal(pinned.urgentUntil,newer.urgentUntil);
+    for(const key of ['body','target','refs','page'])assert.equal(pinned[key],undefined);
+    assert.equal((await read()).rows[0].id,newer.id);
+    const held=await place(next(newer,'withdraw'));
+    assert.equal((await lead()).id,first.id);
+    await command(next(held,'delete'));
+    await command(next(await place(next(first,'withdraw')),'delete'));
+    assert.equal((await lead()).id,important.id);
+    const at=(await state()).now+450;
+    const action=announcement({action:'schedule',level:'S',at,urgentUntil:at+900});
+    const plan=await place(action);
+    assert.equal((await lead()).id,important.id);
+    const waitUntil=async ms=>delay(Math.max(0,ms-(await state()).now+40));
+    await waitUntil(at);
+    assert.equal((await lead()).id,plan.id);
+    const after=await place(announcement({action:'publish',level:'A'}));
+    assert.equal((await lead()).id,plan.id);
+    await waitUntil(plan.urgentUntil);
+    assert.equal((await lead()).id,after.id);
+    assert((await read()).rows.some(r=>r.id===plan.id));
+    await command(next(await place(next(after,'withdraw')),'delete'));
+    assert.deepEqual((await request(player+'?lead=1')).rows,[]);
+    assert.equal((await read()).rows[0].id,plan.id);
+    assert.equal((await place(action)).urgentUntil,plan.urgentUntil);
+    for(const row of [plan,important,ordinary]){
+      await command(next(await place(next(row,'withdraw')),'delete'));
+    }
   });
 
   await t.test('重复目标单次解析，跳转下线或解析异常时正文保留，其他公告不受影响',async () => {

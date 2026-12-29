@@ -227,9 +227,9 @@ test('release gate accepts only reviewed journal versions and genuine automatic 
   const ref = {build:current,entries:Object.fromEntries(Array.from({length:330},(_,i)=>[i+1,{item:'x'}]))};
   const meta = {...parseLua(automatic()).WJDCAutoDump.meta, unmatched:0};
   const flags = (options) => release.check([],ref,{...meta,...options}).issues.filter(x=>!x.id);
-  for (const opts of [{addon:'1.0.29',automatic:false},{addon:'1.0.30'},{addon:'1.0.31'},{addon:'1.0.32'},{addon:'1.0.33'}])
+  for (const opts of [{addon:'1.0.29',automatic:false},{addon:'1.0.30'},{addon:'1.0.31'},{addon:'1.0.32'},{addon:'1.0.33'},{addon:'1.0.34'}])
     assert.deepEqual(flags(opts),[]);
-  for (const opts of [{addon:'1.0.29'},{addon:'1.0.34'},{automatic:'true'},{run_id:'20260229-100000'},
+  for (const opts of [{addon:'1.0.29'},{addon:'1.0.35'},{automatic:'true'},{run_id:'20260229-100000'},
     {addon:'1.0.31',partial:true},{addon:'1.0.31',build:'71587'}])
     assert.ok(flags(opts).length);
 });
@@ -254,6 +254,20 @@ test('1.0.33 still verifies both spell files and accepts an older compatible jou
   for (const file of ['SkillLevelTargets.lua','WoWButlerExporter_Skills.lua'])
     assert.equal(seen.filter(f=>f.endsWith(file)).length,2);
   files[0].text = automatic().replace('1.0.30','1.0.32');
+  assert.equal(inspect(dir,{lootOnly:true}).status,'ready-for-review');
+});
+
+test('1.0.34 verifies all eight files and keeps mechanism evidence out of loot', t => {
+  const files = [{text:'WJDCMechanicEvidence={schema=1,addon="1.0.34",rows={private="example"}}'},
+    {text:automatic().replace('1.0.30','1.0.34')}];
+  const {dir,seen} = mockAccounts(t,files,{version:'1.0.34'});
+  const result = inspect(dir,{lootOnly:true});
+  assert.equal(result.status,'ready-for-review');
+  assert.doesNotMatch(JSON.stringify(result),/private|example|WJDCMechanicEvidence/);
+  for (const file of ['SkillLevelTargets.lua','WoWButlerExporter_Skills.lua',
+      'MechanicTargets.lua','WoWButlerExporter_Mechanics.lua'])
+    assert.equal(seen.filter(f=>f.endsWith(file)).length,2);
+  files[1].text = automatic().replace('1.0.30','1.0.33');
   assert.equal(inspect(dir,{lootOnly:true}).status,'ready-for-review');
 });
 

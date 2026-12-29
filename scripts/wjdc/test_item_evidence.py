@@ -39,7 +39,7 @@ class PhysicalItems(unittest.TestCase):
         self.assertEqual(self.items.reads, 0)
         self.game.advance(160)
         e = self.evidence()
-        self.assertEqual((e.build, e.addon, e.schema, e.status), ("12.1.7.71586", "1.0.33", 1, "done"))
+        self.assertEqual((e.build, e.addon, e.schema, e.status), ("12.1.7.71586", "1.0.34", 1, "done"))
         self.assertEqual(set(e.rows), {"159618/305", "159618/295", "159644/305"})
         self.assertEqual(dict(e.rows["159618/305"]), dict(id=159618, ilvl=305, effect=BANDAGE))
         self.assertEqual(e.rows["159644/305"].effect, SWORD)

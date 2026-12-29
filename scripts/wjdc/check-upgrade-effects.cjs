@@ -54,7 +54,7 @@ function physical(report,items,samples,saved) {
       continue;
     }
     // Lua 空表可解析为 {} 或 []。非空时必须使用物品编号/装等的字符串键。
-    if (schema !== 1 || !['1.0.31','1.0.32','1.0.33'].includes(addon) || version !== build || !statuses.has(status) ||
+    if (schema !== 1 || !['1.0.31','1.0.32','1.0.33','1.0.34'].includes(addon) || version !== build || !statuses.has(status) ||
         !Number.isSafeInteger(pending) || pending < 0 || !rows || typeof rows !== 'object' ||
         (Array.isArray(rows) && rows.length) || Object.keys(rows).length > limit) {
       report.issues.push('插件实物材料的版本、状态或格式不符');

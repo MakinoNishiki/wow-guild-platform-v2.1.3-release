@@ -297,7 +297,7 @@ local function itemContext(stop)
   if not C_Container or not C_TooltipInfo then mark("items", "api") return end
   local e = itemState()
   if e.schema ~= 1 or type(e.rows) ~= "table"
-     or (e.addon ~= shared.version and e.addon ~= "1.0.31" and e.addon ~= "1.0.32")
+     or (e.addon ~= shared.version and e.addon ~= "1.0.31" and e.addon ~= "1.0.32" and e.addon ~= "1.0.33")
      or e.build ~= referenceBuild or build() ~= referenceBuild then
     e.status = "unsupported" mark("items", "unsupported") return
   end
@@ -333,8 +333,14 @@ end
 local skills = shared.makeSkillScanner and shared.makeSkillScanner(skillDelay, function(reason)
   mark("skills", reason)
 end)
+local mechanics = shared.makeMechanicScanner and shared.makeMechanicScanner(function()
+  local wait, reason = skillDelay()
+  if wait and skills and skills.running() then return 15, "busy" end
+  return wait, reason
+end, function(reason) mark("mechanics", reason) end)
 local function skillContext(stop)
   if skills then skills.context(stop) else mark("skills", "api") end
+  if mechanics then mechanics.context(stop) else mark("mechanics", "api") end
 end
 
 local reasonNames = {
@@ -365,7 +371,8 @@ shared.autoCommand = function(cmd)
   local text = running and "正在后台读取手册" or s.status == "done" and "本轮已完成" or reasonNames[s.reason] or "等待安全时机"
   local when = type(s.success) == "number" and date("%m-%d %H:%M",s.success) or "暂无"
   DEFAULT_CHAT_FRAME:AddMessage("|cffffd200[wjdc]|r 自动采集" .. (s.enabled and "已开启" or "已关闭")
-    .. " · " .. text .. " · 上次完成 " .. when .. itemSummary() .. (skills and skills.summary() or ""))
+    .. " · " .. text .. " · 上次完成 " .. when .. itemSummary() .. (skills and skills.summary() or "")
+    .. (mechanics and mechanics.summary() or ""))
 end
 
 shared.beforeManual = function()
@@ -387,7 +394,7 @@ frame:SetScript("OnEvent", function(_, event)
     if running then running.stop("leave") end
     world, earliest = true, GetTime() + LOGIN_DELAY
     local s = state()
-    s.capture = {addon=shared.version, build=build(), skills="delay", items="delay"}
+    s.capture = {addon=shared.version, build=build(), skills="delay", items="delay", mechanics="delay"}
     if s.status == "running" then s.status, s.reason = "interrupted", "leave" end
     schedule(LOGIN_DELAY)
     itemContext()
@@ -395,6 +402,10 @@ frame:SetScript("OnEvent", function(_, event)
     return
   end
   if not world then return end
+  if event == "TRAIT_CONFIG_UPDATED" or event == "PLAYER_TALENT_UPDATE" then
+    if mechanics then mechanics.context(nil, true) end
+    return
+  end
   if event == "PLAYER_LEVEL_UP" or event == "ACTIVE_PLAYER_SPECIALIZATION_CHANGED" then
     skillContext()
     return
@@ -414,6 +425,6 @@ end)
 for _, event in ipairs({"PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD", "PLAYER_LOGOUT",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE", "ENCOUNTER_START",
     "PLAYER_UPDATE_RESTING", "ZONE_CHANGED_NEW_AREA", "ENCOUNTER_END",
-    "PLAYER_LEVEL_UP", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED"}) do
+    "PLAYER_LEVEL_UP", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE"}) do
   frame:RegisterEvent(event)
 end

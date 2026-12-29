@@ -125,7 +125,7 @@ function shared.makeSkillScanner(delay, mark)
     end
     local e = WJDCSkillEvidence
     if type(e) == "table" and e.schema == 1 and e.build == ref
-       and (e.addon == shared.version or e.addon == "1.0.32")
+       and (e.addon == shared.version or e.addon == "1.0.32" or e.addon == "1.0.33")
        and type(e.rows) == "table" and type(e.checked) == "table" then
       e.addon = shared.version
       return e
@@ -198,6 +198,8 @@ function shared.makeSkillScanner(delay, mark)
     if stop then mark(stop) return end
     if not pcall(schedule) then cancel() mark("api") end
   end
+
+  function scanner.running() return job ~= nil end
 
   function scanner.summary()
     -- 状态查询只读存档，尤其不能在队伍或副本内触发技能查询。

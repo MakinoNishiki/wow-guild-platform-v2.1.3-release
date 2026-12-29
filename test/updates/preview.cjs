@@ -2,7 +2,7 @@
 
 // REQ-245 本机验收。使用仓外 v3.19.2 只读站点副本（导出 boot/serve/host/origin），
 // WB_PGLITE_PATH 指向本机 PGlite。配图预览用 WB_UPDATE_REPLICA=replica-art.cjs
-// 和 node test/updates/preview.cjs 55995，测试使用独立端口，旧体验站仍沿用原副本。
+// 和 node test/updates/preview.cjs 55995。紧急公告同一副本使用 55998，测试专用 55999。
 // 不加载站点 .env，公告只写仓外分端口隔离库。游客入口 /?role=guest#/home。
 const fs = require('node:fs');
 const http = require('node:http');
@@ -129,7 +129,7 @@ function handlers(db) {
 
 async function main() {
   await replica.boot();
-  const db = await createUpdateDb({adminId, dataDir:path.join(runtime, 'db-'+port)});
+  const db = await createUpdateDb({adminId, dataDir:port===55999?undefined:path.join(runtime, 'db-'+port)});
   await seed(db);
   let api;
   async function local(req,res) {

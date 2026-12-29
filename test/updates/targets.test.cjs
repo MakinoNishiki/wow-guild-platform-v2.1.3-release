@@ -69,7 +69,8 @@ test('管理端页面选择器重新核对超管，只读取站内页面并支�
 
 test('运营操作与玩家操作分开计数，拒绝后台 PV、跨页面混记',()=>{
   for(const [page,action] of [['index:home','update_home_open'],['index:changelog','update_read'],
-    ['index:update-admin','update_admin_select'],['index:update-admin','update_admin_art']]){
+    ['index:update-admin','update_admin_select'],['index:update-admin','update_admin_art'],
+    ['index:update-admin','update_admin_persist'],['index:home','update_home_persist']]){
     assert.equal(policy.guideAndTermAction(page,action),true);
     for(const other of ['index:home','index:changelog','index:update-admin','index:guides'])
       if(other!==page)assert.equal(policy.guideAndTermAction(other,action),false);

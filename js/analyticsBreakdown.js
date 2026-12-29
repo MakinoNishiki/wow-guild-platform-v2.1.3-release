@@ -2,7 +2,8 @@
 const ANX_EVENT_LABEL = {
   update_home_b:'普通更新标新',
   update_home_a:'重点提醒展示',
-  update_home_s:'紧急提醒展示',
+  update_home_s:'单次紧急提醒展示',
+  update_home_persist:'持续紧急提醒展示',
   update_home_open:'从首页提醒进入',
   update_home_close:'关闭本次提醒',
   update_highlights:'打开本期亮点',
@@ -30,6 +31,7 @@ const ANX_EVENT_LABEL = {
   update_admin_open:'切换公告',
   update_admin_new:'新建公告',
   update_admin_art:'更换背景插画',
+  update_admin_persist:'切换紧急公告持续展示',
   article_share_open:'打开文章分享面板', article_share_link:'成功复制文章链接',
   article_share_copy:'成功复制文章标题和链接', article_share_poster:'预览文章海报',
   article_share_download:'发起文章海报下载', article_share_fallback:'显示文章手动复制框',
@@ -361,7 +363,7 @@ function anxHomeAndTermsHtml(d, page) {
     key:'index:changelog', title:'管家更新', summary:'本期亮点和完整日志',
     actions:player, entry:labels('update_home_'),
     context:page==='index:home'?'展示按同一页面内的同一期提醒计一次。':'本期亮点和完整日志共用原更新日志的访问口径。首次查看按浏览器记录。',
-    note:()=> '关闭只影响本浏览器。跳转按点击次数统计，不代表已经使用目标功能。'
+    note:()=> '关闭只影响本浏览器。持续紧急提醒在阅读后仍显示至截止时间。跳转只统计点击。'
   }) + anxActivityPanelHtml(d, page, {
     key:'index:update-admin',title:'公告管理',actions:labels('update_admin_'),
     context:'仅统计后台操作，不计入玩家浏览量。勾选排除超管访问时，相应操作也会被排除。',

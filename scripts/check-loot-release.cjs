@@ -6,7 +6,7 @@ const {createHash}=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
 // CI 只取此脚本和基准，手册版本与编号规则必须保留在独立检查器内。
 // 1.0.29 只写手动表，1.0.30 开始独立写自动表。
-const JOURNAL_ADDONS = Object.freeze(['1.0.29','1.0.30','1.0.31','1.0.32','1.0.33']);
+const JOURNAL_ADDONS = Object.freeze(['1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34']);
 function acceptsJournal(addon, automatic) {
   return (automatic === undefined || typeof automatic === 'boolean') &&
     JOURNAL_ADDONS.indexOf(addon) >= (automatic ? 1 : 0);

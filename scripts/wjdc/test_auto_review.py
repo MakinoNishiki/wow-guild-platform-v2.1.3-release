@@ -111,7 +111,7 @@ class AutoReview(unittest.TestCase):
             self.assertEqual(verify.call_count, 3)
 
     def test_capture_only_changes_refresh_report_without_rechecking_journal(self):
-        captured = STATE.replace("attempt=50", 'capture={addon="1.0.33",build="12.1.7.71586",items="instance"},attempt=50')
+        captured = STATE.replace("attempt=50", 'capture={addon="1.0.34",build="12.1.7.71586",items="instance"},attempt=50')
         with patch.object(task, "strict", return_value=2) as verify:
             self.write(STATE + AUTO)
             self.assertEqual(self.checked(2)["capture"], ["legacy"])

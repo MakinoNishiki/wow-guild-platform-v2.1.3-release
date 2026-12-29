@@ -15,6 +15,12 @@
 #stackHead .wb245-feature :focus-visible,.wb245-urgent :focus-visible{outline:2px solid #ffcb62}
 .wb245-urgent{margin:0 auto 14px;max-width:960px;width:100%;min-height:40px;background:linear-gradient(100deg,#361f22,#21191e);border:1px solid #76423d;border-radius:6px;padding:6px 10px 6px 14px}
 .wb245-urgent a{flex:1;gap:12px}.wb245-urgent a b,.wb245-urgent a svg{color:#ffa18d}.wb245-urgent a i{font-style:normal;margin-left:auto;color:#ffb5a1;white-space:nowrap}
+.wb245-urgent time{flex:none;font-size:12px;font-variant-numeric:tabular-nums;color:#f2c6bc}
+@media(max-width:850px){
+ .wb245-urgent a:has(time){display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 8px}
+ .wb245-urgent a time{grid-column:1/-1}
+ .wb245-urgent a:has(time) i{display:none}
+}
 @media(min-width:1050px){.wb245-urgent{max-width:1136px}}
 @media(max-width:600px){
  #stackHead:has(.wb245-feature){flex-wrap:wrap;height:auto}#stackHead:has(.wb245-feature)>strong{margin-right:auto}

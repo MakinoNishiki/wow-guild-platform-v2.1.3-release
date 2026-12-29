@@ -35,7 +35,7 @@ class SkillCapture(unittest.TestCase):
         self.assertEqual(list(self.s.ids.values()), [260708, 1229376])
         self.assertGreaterEqual(self.s.times[2]-self.s.times[1], 0.25)
         data = self.env.WJDCSkillEvidence
-        self.assertEqual((data.schema, data.addon, data.build, data.status), (1, "1.0.33", "12.1.7.71586", "done"))
+        self.assertEqual((data.schema, data.addon, data.build, data.status), (1, "1.0.34", "12.1.7.71586", "done"))
         self.assertEqual(dict(data.rows[KEY]), dict(id=260708, classId=1, specId=71, raceId=1, playerLevel=90,
                                                     at=self.game.epoch+90, spellLevel=13, bookLevel=13, currentLevel=13))
         self.assertEqual((self.game.characterReads, len(self.game.chats)), (0, 0))
@@ -200,7 +200,7 @@ class SkillCapture(unittest.TestCase):
         self.s.unknown = True
         self.game.advance(120)
         self.assertEqual(self.env.WJDCSkillEvidence.rows[KEY].spellLevel,13)
-        self.assertEqual(self.env.WJDCSkillEvidence.addon, "1.0.33")
+        self.assertEqual(self.env.WJDCSkillEvidence.addon, "1.0.34")
 
     def test_daily_cache_level_spec_relog_and_conflicts(self):
         self.game.login()

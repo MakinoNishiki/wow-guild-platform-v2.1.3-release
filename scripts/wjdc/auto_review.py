@@ -11,6 +11,7 @@ import tempfile
 import time
 
 import skill_review
+import mechanic_review
 from review_latest import SCRIPTS, converter, node, preflight, select, strict
 
 ROOT = SCRIPTS.parent
@@ -258,13 +259,18 @@ def main():
                 msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError:
                 return 0  # 已有任务在执行。句柄关闭或进程退出后自动解锁。
-        loot = run(retail, source, root)
         if os.name == "nt":
             from run_when_idle import game_open
             if game_open():
-                return loot  # 游戏若已重开，本次不再读存档，下次空闲继续。
+                return 0
+        loot = run(retail, source, root)
+        if os.name == "nt" and game_open():
+            return loot  # 游戏若已重开，本次不再读存档，下次空闲继续。
         skills = skill_review.run(retail, root, replace)
-        return 1 if 1 in (loot, skills) else (loot or skills)
+        mechanics = 0
+        if os.name != "nt" or not game_open():
+            mechanics = mechanic_review.run(retail, root, replace)
+        return 1 if 1 in (loot, skills, mechanics) else (loot or skills or mechanics)
 
 
 if __name__ == "__main__":

@@ -128,7 +128,9 @@ class OfflineTask(unittest.TestCase):
             self.assertEqual(report["counts"]["candidate"],1)
             self.assertEqual(report["states"],["interrupted"])
             files = [f for f in self.out.iterdir() if f.suffix in (".json",".md")]
-            self.assertEqual(len(files),4)
+            self.assertEqual(len(files),6)
+            mechanics = json.loads((self.out/"mechanics-latest.json").read_bytes())
+            self.assertEqual(mechanics["counts"]["waiting"],84)
             first = [(f.read_bytes(),f.stat().st_mtime_ns) for f in files]
             for data,_ in first:
                 self.assertNotIn(b"private",data)
@@ -141,8 +143,8 @@ class OfflineTask(unittest.TestCase):
             for data, skill, item in [
                     ("", "missing", "missing"),
                     ('WJDCDump = {meta={type="me",run_id="20261220-170000"}}', "legacy", "legacy"),
-                    ('WJDCAutoState = {capture={addon="1.0.33",build="12.1.7.71586",skills="group",items="empty"}}', "group", "empty"),
-                    ('WJDCAutoState = {capture={addon="1.0.33",build="12.1.7.71586",skills="private-data",items={}}}', "unknown", "unknown")]:
+                    ('WJDCAutoState = {capture={addon="1.0.34",build="12.1.7.71586",skills="group",items="empty"}}', "group", "empty"),
+                    ('WJDCAutoState = {capture={addon="1.0.34",build="12.1.7.71586",skills="private-data",items={}}}', "unknown", "unknown")]:
                 if data:
                     self.write(data)
                 self.assertEqual(auto_review.main(),0)

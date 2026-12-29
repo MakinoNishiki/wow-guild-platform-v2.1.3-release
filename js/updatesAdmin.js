@@ -6,6 +6,8 @@
   const levels = {B:'普通 · 仅顶栏标新', A:'重点 · 常用工具旁', S:'紧急 · 首页顶部警示'};
   const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
   const localTime = ms => new Date(ms + 8 * 3600000).toISOString().slice(0,16);
+  const localDeadline = ms => ms ? new Date(ms + 8 * 3600000).toISOString().slice(0,ms%1000?23:ms%60000?19:16) : '';
+  const beijing = input => Date.parse(input.value+'+08:00');
   const displayTime = ms => localTime(ms).replace('T',' ');
   const options = (labels,selected) => Object.entries(labels).map(([value,text]) =>
     `<option value="${escape(value)}" ${value===String(selected)?'selected':''}>${escape(text)}</option>`).join('');
@@ -78,7 +80,10 @@
       $('.ua-error').replaceChildren();
       clearTimeout(dueTimer);
       const next=Math.min(...rows.filter(x=>x.state==='later').map(x=>x.at));
-      if(Number.isFinite(next))dueTimer=setTimeout(refresh,Math.max(1000,Math.min(2147483647,next-clock()+300)));
+      if(Number.isFinite(next))dueTimer=setTimeout(()=>{
+        if(mounted()&&clock()>=next)window.WBUpdates.changed();
+        refresh();
+      },Math.max(1000,Math.min(2147483647,next-clock()+300)));
     }
     // BUG-173：跨标签/预约到时只更新列表。正在输入的表单保留节点、光标和中文组词。
     async function refresh(){
@@ -131,6 +136,27 @@
       const name=artName(draft.art);
       $('.ua-art-status').textContent=group.ids.includes(draft.art)?'已选 '+name:'当前仍为 '+name+'，点选下方图片更换';
     }
+    function updateUrgency(){
+      const urgent=draft.level==='S';
+      if(!urgent)fields.persist.checked=false;
+      $('.ua-urgent').hidden=!urgent;
+      const active=urgent&&fields.persist.checked;
+      $('.ua-urgent-date').hidden=!active;
+      fields.urgentUntil.required=active;
+      fields.urgentUntil.setCustomValidity('');
+      const until=beijing(fields.urgentUntil);
+      if(active&&Number.isSafeInteger(until))draft.urgentUntil=until;
+      else delete draft.urgentUntil;
+    }
+    function checkDeadline(start=clock()){
+      if(!fields.persist.checked||locked())return true;
+      const until=draft.urgentUntil;
+      const message=!until||until>253402271999999?'请填写有效的展示截止时间':
+        until<=clock()?'展示截止时间须晚于当前时间':until<=start?'展示截止时间须晚于预约发布时间':'';
+      fields.urgentUntil.setCustomValidity(message);
+      if(message)fields.urgentUntil.reportValidity();
+      return !message;
+    }
     function showArt(){
       const group=artwork.find(item=>item.key===fields.artClass.value);
       const list=$('.ua-art-list');
@@ -182,6 +208,13 @@
               <label>插画职业<select class="uc-select" name="artClass">${options(artClasses,selectedGroup.key)}</select></label>
               <label>提醒范围<select class="uc-select" name="level">${options(levels,d.level)}</select></label>
             </div>
+            <div class="ua-urgent" hidden>
+              <label class="ua-persist"><input type="checkbox" name="persist" ${d.urgentUntil?'checked':''}>在首页持续展示至指定时间</label>
+              <div class="ua-urgent-date" hidden>
+                <label>展示截止时间（北京时间）<input class="uc-input" type="datetime-local" name="urgentUntil" step="any" value="${localDeadline(d.urgentUntil)}"></label>
+                <small>阅读后只清除角标，首页提醒无法手动关闭。到期后仍可在「管家更新」回看。</small>
+              </div>
+            </div>
             <div class="ua-art">
               <div class="ua-head"><span id="up-art-label">背景插画</span><small class="ua-art-status" role="status"></small></div>
               <div class="ua-art-list" role="radiogroup" aria-labelledby="up-art-label"></div>
@@ -207,6 +240,7 @@
       form.onkeydown=keyDown;
       form.oninput=input;
       form.onchange=change;
+      updateUrgency();
       $('.ua-art-list').addEventListener('error',e=>{
         if(e.target.tagName==='IMG')e.target.replaceWith('图片未加载');
       },true);
@@ -319,7 +353,11 @@
     }
     function input({target}){
       if(locked()||busy)return;
-      if(target===fields.query){
+      if(target===fields.urgentUntil){
+        changed=true;
+        updateUrgency();
+        renderPreview();
+      }else if(target===fields.query){
         ++querying;
         clearTimeout(searchTimer);
         choices([],'正在检索…');
@@ -357,7 +395,13 @@
       }else if(target===fields.level){
         changed=true;
         draft.level=fields.level.value;
+        updateUrgency();
         renderPreview();
+      }else if(target===fields.persist||target===fields.urgentUntil){
+        changed=true;
+        updateUrgency();
+        renderPreview();
+        if(target===fields.persist)track('persist');
       }
     }
     function ready(requirePage=true){
@@ -381,12 +425,16 @@
       const {id,revision,title,body,art,level,target,refs}=draft;
       const payload={action,id,expectedRevision:revision,title:title.trim(),body:body.trim(),art,level,target,refs};
       if(action==='schedule'){
-        payload.at=Date.parse(fields.release.value+'+08:00');
+        payload.at=beijing(fields.release);
         if(!Number.isFinite(payload.at)||payload.at<=clock()){
           notify('请选择未来的北京时间。',true);
           fields.release.focus();
           return;
         }
+      }
+      if(['save','publish','schedule'].includes(action)){
+        if(!checkDeadline(payload.at))return;
+        if(draft.urgentUntil)payload.urgentUntil=draft.urgentUntil;
       }
       if(action==='withdraw'&&!confirm('撤回后，玩家页将不再展示这条公告。确定撤回？'))return;
       if(action==='delete'&&!confirm('永久删除这条公告和未保存的修改？此操作无法撤销。'))return;
@@ -401,6 +449,8 @@
       try{
         const result=await commit({...payload,requestId:attempt.id});
         if(!mounted())return;
+        if(['save','publish','schedule'].includes(action)&&result.rows.find(row=>row.id===id)?.urgentUntil!==payload.urgentUntil)
+          throw Error('未能确认展示截止时间，请刷新后核对公告。');
         sync(result);
         edit(find(id)||blank());
         notify({save:'已保存草稿',publish:'公告已发布',withdraw:'已撤回公告',delete:'已删除公告',
@@ -440,10 +490,10 @@
         if(!id)fields.title.focus();
         track(id?'open':cmd);
       }else if(cmd==='try')track('try');
-      else if(cmd==='home'&&ready()){
-        if(window.WBUpdates.preview(draft))track('preview');
+      else if(cmd==='home'&&ready()&&checkDeadline()){
+        if(window.WBUpdates.preview(draft,clock()))track('preview');
         else{notify('无法打开首页预览，请允许弹出新标签页。',true);track('error');}
-      }else if(cmd==='preview'){
+      }else if(cmd==='preview'&&checkDeadline()){
         renderPreview(true);
         $('dialog').showModal();
         track('preview');

@@ -3,7 +3,7 @@
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
 const {artwork}=require('../../js/updates.js');
 const port=Number(process.argv[2]||55987);
-assert([55987,55996].includes(port),'请使用专用的本机公告测试库');
+assert([55987,55996,55999].includes(port),'请使用专用的本机公告测试库');
 const root='http://127.0.0.1:'+port+'/';
 (async()=>{
  const b=await chromium.launch({channel:'chrome',headless:true});

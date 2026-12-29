@@ -83,7 +83,7 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
       for(const [,event] of map[1].matchAll(/'(update_\w+)'/g)){
         const key=event.replace(/^update_(admin_)?/,'');
         const call=event.startsWith('update_admin_')?admin:src+read('js/app.js');
-        if(/^home_[abs]$/.test(key))assert.ok(call.includes("track('home_'+item.level.toLowerCase())"));
+        if(/^home_(?:[abs]|persist)$/.test(key))assert.ok(call.includes("track(pinned?'home_persist':'home_'+item.level.toLowerCase())"));
         else assert.ok(call.includes("'"+key+"'")||call.includes('"'+key+'"'),'缺少公告操作 '+key);
         sent.add(event);
       }

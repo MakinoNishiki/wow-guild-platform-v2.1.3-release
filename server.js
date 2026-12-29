@@ -409,14 +409,14 @@ function isJsonRequest(req) {
 // ------------------------------------------------------------
 const trackPolicy = require('./js/track.js');
 const TRACK_EVENTS = [
-  "update_home_b", "update_home_a", "update_home_s", "update_home_open",
+  "update_home_b", "update_home_a", "update_home_s", "update_home_persist", "update_home_open",
   "update_home_close", "update_highlights", "update_logs", "update_read",
   "update_related", "update_cta", "update_past", "update_version",
   "update_filter", "update_detail", "update_retry", "update_admin_save",
   "update_admin_publish", "update_admin_withdraw", "update_admin_schedule", "update_admin_cancel",
   "update_admin_delete", "update_admin_preview", "update_admin_try", "update_admin_error",
   "update_admin_copy", "update_admin_search", "update_admin_select", "update_admin_open",
-  "update_admin_new", "update_admin_art",
+  "update_admin_new", "update_admin_art", "update_admin_persist",
   "article_share_open", "article_share_link", "article_share_copy", "article_share_poster",
   "article_share_download", "article_share_fallback", "article_share_error", "article_share_receive",
   "guide_job", "guide_spec", "guide_filter", "guide_search",
