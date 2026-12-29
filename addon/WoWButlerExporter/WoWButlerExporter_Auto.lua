@@ -3,6 +3,19 @@ local shared = WJDCShared
 local frame = CreateFrame("Frame")
 local DAY, LOGIN_DELAY, RETRY, TIMEOUT = 86400, 60, 1800, 300
 local world, running, restore, wake, earliest = false, nil, nil, 0, 0
+-- BUG-201. A journal cache miss may own its lock for five minutes.
+-- Give the independent, short checks the first safe slot on each world entry.
+local spellAt, priorityUntil = 0, nil
+local settled = {done=true, empty=true, cached=true, partial=true, api=true, unsupported=true}
+local function yieldToSpells(s)
+  local fields = s.capture
+  if not C_SpellBook or not fields then return false end
+  if settled[fields.skills] and settled[fields.mechanics] then return false end
+  -- Bound the wait even if the spell API never becomes ready. Only reached
+  -- after the normal solo/rest/idle checks, never while in combat or a group.
+  priorityUntil = priorityUntil or (GetTime() + 75)
+  return GetTime() < priorityUntil
+end
 local poll
 
 local function state()
@@ -130,6 +143,7 @@ poll = function()
     schedule(30)
     return
   end
+  if yieldToSpells(s) then schedule(15) return end
   start(s)
 end
 
@@ -328,7 +342,7 @@ local function skillDelay()
   local reason = blocked()
   if reason == "combat" or reason == "instance" or reason == "group" then return nil, reason end
   if reason or running or restore or batch or shared.busy() then return 30, reason or "busy" end
-  return math.max(0, earliest + 30 - GetTime())
+  return math.max(0, spellAt - GetTime())
 end
 local skills = shared.makeSkillScanner and shared.makeSkillScanner(skillDelay, function(reason)
   mark("skills", reason)
@@ -379,6 +393,7 @@ shared.beforeManual = function()
   restoreIfSafe()
   restore = nil
   earliest = GetTime() + LOGIN_DELAY
+  spellAt, priorityUntil = earliest + 30, nil
   itemContext()
   skillContext()
 end
@@ -393,6 +408,7 @@ frame:SetScript("OnEvent", function(_, event)
        or (GetLocale and GetLocale() ~= "zhCN") then return end
     if running then running.stop("leave") end
     world, earliest = true, GetTime() + LOGIN_DELAY
+    spellAt, priorityUntil = earliest + 30, nil
     local s = state()
     s.capture = {addon=shared.version, build=build(), skills="delay", items="delay", mechanics="delay"}
     if s.status == "running" then s.status, s.reason = "interrupted", "leave" end

@@ -2,6 +2,7 @@
 ## Title: 魔兽管家数据导出器 WoWButler Data Exporter
 ## Notes: 单人休息时自动核对手册、五件实物、技能等级与技能数值。组队、战斗或进本即停止。/wjdc auto 查看状态。
 ## Version: 1.0.34
+## X-WJDC-Revision: 2
 ## Author: 魔兽管家项目组
 ## SavedVariables: WJDCDump, WJDCLastCounts, WJDCAutoDump, WJDCAutoState, WJDCItemEvidence, WJDCSkillEvidence, WJDCMechanicEvidence
 WoWButlerExporter.lua

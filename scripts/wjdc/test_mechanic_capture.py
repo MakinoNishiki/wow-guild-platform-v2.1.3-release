@@ -83,6 +83,42 @@ class MechanicCapture(unittest.TestCase):
             self.assertEqual(k,f'{r.id}/{r.classId}/{r.specId}/{r.at}')
             self.assertEqual((r.known,r.effectiveLevel,r.playerLevel),(True,90,90))
 
+    def active_journal(self):
+        # Do not use the warm-handbook shortcut. The live client returned no
+        # spell observations while waiting for a missing item-cache callback.
+        self.env.WJDCAutoState = None
+        self.env.WJDCAutoDump = None
+        self.game.cold = True
+        self.lua.execute((HERE/'test_item_evidence.lua').read_text(encoding='utf8'))
+        self.lua.execute(MOCK)
+        self.m=self.game.mechanic
+        self.m.select(13,1473,38)
+
+    def test_cold_journal_does_not_starve_spell_evidence(self):
+        self.active_journal()
+        self.go(126)
+        self.assertEqual(self.env.WJDCAutoState.capture['items'],'empty')
+        self.assertTrue(self.env.WJDCAutoState.capture.skills in ('empty','done','partial'))
+        self.assertEqual(len(self.rows()),5)
+        self.assertEqual(self.env.WJDCAutoState.capture.mechanics,'done')
+        self.assertIsNotNone(self.game.pending)
+        self.game.advance(340)
+        self.assertEqual(self.env.WJDCAutoState.reason,'timeout')
+        self.assertEqual(len(self.rows()),5)
+        self.assertEqual(self.game['items'].unsafe,0)
+
+    def test_group_exit_before_cold_journal(self):
+        self.active_journal()
+        self.game.group=True
+        self.go(280)
+        self.assertEqual(self.m.access,0)
+        self.assertIsNone(self.game.pending)
+        self.game.group=False
+        self.game.fire('GROUP_ROSTER_UPDATE')
+        self.game.advance(90)
+        self.assertEqual(len(self.rows()),5)
+        self.assertIsNotNone(self.game.pending)
+
     def test_clock_status_and_stat_precision(self):
         self.m.examples[358267]='|cffff0000移动速度提高30%，持续6秒。|r'
         self.go(94.9)
