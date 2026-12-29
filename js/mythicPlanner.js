@@ -47,12 +47,22 @@
     root.innerHTML=`
       <div class="mp-head"><div><h2>目标分数规划器</h2><select id="mpSeason" aria-label="选择规划赛季" disabled><option value="season-mn-2">读取赛季…</option></select></div>
         <form id="mpProfile" class="mp-profile" novalidate>
+          <div class="mp-method" role="group" aria-label="查询方式">
+            <button id="mpByUrl" type="button" aria-pressed="true">英雄榜链接</button>
+            <button id="mpByName" type="button" aria-pressed="false">服务器＋角色名</button>
+          </div>
           <input id="mpUrl" aria-label="角色英雄榜链接" aria-describedby="mpHow" placeholder="粘贴官网英雄榜角色页链接" type="url" autocomplete="off" spellcheck="false" maxlength="1024">
+          <div id="mpNameFields" hidden>
+            <input id="mpRealm" type="text" list="mpRealms" aria-label="国服服务器" aria-describedby="mpRealmHelp" placeholder="国服服务器" autocomplete="off" maxlength="64" spellcheck="false">
+            <datalist id="mpRealms"></datalist>
+            <input id="mpCharacter" type="text" aria-label="角色名" aria-describedby="mpRealmHelp" placeholder="角色名" autocomplete="off" maxlength="48" spellcheck="false">
+          </div>
           <button id="mpLoad" type="submit">读取角色</button>
           <button id="mpEdit" type="button" class="mp-link">手填成绩</button>
         </form>
       </div>
       <p id="mpHow"><a id="mpArmory" target="_blank" rel="noopener noreferrer" href="https://wow.blizzard.cn/worldsoul/armory/">打开国服英雄榜 ↗</a>　在官网登录并选择角色，复制含服务器和角色名的网址。仅查询公开成绩。</p>
+      <p id="mpRealmHelp" hidden><span id="mpRealmState" role="status"></span><button type="button" class="mp-link" id="mpRealmRetry" hidden>重试加载</button></p>
       <div id="mpNotice" role="status"></div>
       <div id="mpBusy" role="status">正在读取本赛季地下城和各区分数线…</div>
       <button id="mpRetry" type="button" hidden>重试读取</button>
@@ -112,12 +122,10 @@
     $('Profile').onsubmit=loadProfile;
     document.addEventListener('visibilitychange',checkAge);
     setInterval(checkAge,30000);
-    $('Url').oninput=()=>{
-      ++lookup;
-      $('Load').disabled=!data;
-      $('Load').textContent='读取角色';
-      $('Notice').textContent='';
-    };
+    $('ByUrl').onclick=()=>selectSource(false);
+    $('ByName').onclick=()=>selectSource(true);
+    $('RealmRetry').onclick=()=>{track('realms_retry');void ensureRealms();};
+    for(const id of ['Url','Realm','Character']) $(id).oninput=cancelLookup;
     $('Refresh').onclick=$('Retry').onclick=refresh;
     $('Edit').onclick=openManual;
     $('Manual').onsubmit=applyManual;
@@ -176,7 +184,7 @@
     $('Notice').textContent='';
     $('Load').disabled=false;
     $('Load').textContent='读取角色';
-    $('Url').value='';
+    $('Url').value=$('Realm').value=$('Character').value='';
     const box=$('Actor');
     box.hidden=!profile && !manual;
     box.replaceChildren();
@@ -185,7 +193,8 @@
       const ranks=p.ranks || {};
       const slug=p.href?.split('/')[5];
       const mapped=p.region==='cn'&&slug?window.mapArmoryServerName?.(slug):null;
-      box.append(out(p.name+' · '+(mapped?.known?mapped.name:p.realm),p.href),
+      const official=p.region==='cn' && loadedRealms?.slugs.get(slug);
+      box.append(out(p.name+' · '+(official || (mapped?.known?mapped.name:p.realm)),p.href),
         el('span',data.archive?'历史成绩 · '+data.seasonName:'全球 '+place(ranks.world)+'　'+(regionName[p.region]||'地区')+' '+place(ranks.region)+'　本服 '+place(ranks.realm)),
         el('small','Raider.IO · '+stamp(p.updatedAt || p.fetchedAt)+(p.updatedAt?' 更新':' 读取')));
     } else box.append(el('strong','手填成绩'),el('span',manual.length+' / 8 个地下城有记录'));
@@ -193,17 +202,91 @@
     clear.onclick=()=>{setActor(null,null);render(false);};
     box.append(clear);
   }
+  // 两种方式只改变输入。选服后在本页生成国服标准路径，复用同一查询和缓存。
+  let byName=false, readRealms, pendingRealms, loadedRealms;
+  const realmKey = s=>s.trim().normalize('NFKC').toLowerCase();
+  async function ensureRealms() {
+    if (pendingRealms) return pendingRealms;
+    if (loadedRealms && Date.now()-loadedRealms.at<3600000) return loadedRealms;
+    $('RealmRetry').hidden=true;
+    $('RealmState').textContent='正在读取国服服务器…';
+    pendingRealms=(async()=>{
+      try {
+        const {data:{realms},readAt}=await readRealms();
+        const names=new Map(), slugs=new Map(), options=[];
+        for (const row of realms) {
+          if (typeof row?.name!=='string' || !row.name.trim() || typeof row.slug!=='string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(row.slug)) continue;
+          const key=realmKey(row.name);
+          if (names.has(key) || slugs.has(row.slug)) throw Error('重复的服务器');
+          names.set(key,row.slug);
+          slugs.set(row.slug,row.name);
+          options.push(new Option(row.name,row.name));
+        }
+        if (!names.size) throw Error('未读取到服务器');
+        $('Realms').replaceChildren(...options);
+        $('RealmState').textContent='输入或选择国服服务器，再填角色名。只查询公开成绩。';
+        return loadedRealms={names,slugs,at:readAt||Date.now()};
+      } catch {
+        loadedRealms=null;
+        $('Realms').replaceChildren();
+        $('RealmState').textContent='服务器列表暂时不可用，可用英雄榜链接或手填成绩。';
+        $('RealmRetry').hidden=false;
+        if (byName) track('realms_error');
+        return null;
+      }
+    })();
+    try { return await pendingRealms; }
+    finally { pendingRealms=null; }
+  }
+  function cancelLookup() {
+    ++lookup;
+    $('Load').disabled=!data;
+    $('Load').textContent='读取角色';
+    $('Notice').textContent='';
+  }
+  function selectSource(next) {
+    if (byName===next) return;
+    byName=next;
+    cancelLookup();
+    $('ByName').setAttribute('aria-pressed',String(byName));
+    $('ByUrl').setAttribute('aria-pressed',String(!byName));
+    $('Url').hidden=$('How').hidden=byName;
+    $('NameFields').hidden=$('RealmHelp').hidden=!byName;
+    if (byName) {
+      track('by_name');
+      void ensureRealms();
+    } else track('by_url');
+    $(byName?'Realm':'Url').focus();
+  }
+  function invalidField(field,message) {
+    cancelLookup();
+    $('Notice').textContent=message;
+    $(field).focus();
+    track('error');
+  }
   async function loadProfile(e) {
     e.preventDefault();
     if (!data || $('Load').disabled) return;
-    const url=$('Url').value.trim(), token=++lookup;
-    if (/^[^\s/#]+#\d+$/.test(url)) {
-      $('Notice').textContent='战网昵称无法直接查角色。请打开国服英雄榜，选择角色后复制该页网址。';
-      $('Url').focus();track('error');return;
-    }
-    if (!url) {
-      $('Notice').textContent='请先粘贴英雄榜角色链接，也可以直接填目标分数。';
-      $('Url').focus();return;
+    const token=++lookup;
+    let url=$('Url').value.trim(), serverName;
+    if (byName) {
+      const realm=realmKey($('Realm').value), name=$('Character').value.trim().normalize();
+      if (!realm) return invalidField('Realm','请先输入或选择服务器。');
+      if (!/^\p{L}[\p{L}\p{M}]{0,23}$/u.test(name))
+        return invalidField('Character','请仅填写游戏内角色名，不需要服务器后缀或战网昵称。');
+      $('Load').disabled=true;
+      $('Load').textContent='读取中…';
+      const options=await ensureRealms();
+      if (token!==lookup) return;
+      if (!options) { cancelLookup();return; }
+      const slug=options.names.get(realm) || (options.slugs.has(realm) && realm);
+      if (!slug) return invalidField('Realm','未找到这个国服服务器，请从列表选择完整服名。');
+      serverName=options.slugs.get(slug);
+      url='https://wow.blizzard.cn/worldsoul/armory/#/'+slug+'/'+encodeURIComponent(name);
+    } else if (/^[^\s/#]+#\d+$/.test(url)) {
+      return invalidField('Url','战网昵称无法直接查角色。请切换到服务器＋角色名，或复制官网英雄榜角色页链接。');
+    } else if (!url) {
+      return invalidField('Url','请先粘贴英雄榜角色链接，也可以直接填目标分数。');
     }
     $('Load').disabled=true;
     $('Load').textContent='读取中…';
@@ -216,6 +299,7 @@
       const sample=math.plan({season:selected,target:1,current:p.score,rows:data.dungeons.map(d=>({id:d.id,level:0,score:0,...p.runs.find(r=>r.id===d.id)}))});
       if (sample.status==='invalid') throw Error(sample.error);
       data.audit=p.audit||data.audit;
+      if (serverName) { p.realm=serverName;track('name_success'); }
       checks();setActor(p,null);
       track('profile');
       render(true);
@@ -437,7 +521,8 @@
     }
     if (!document.hidden && Date.now()-loadedAt>=600000 && $('Retry').hidden) void refresh();
   }
-  function show(node) {
+  function show(node,loadRealms) {
+    readRealms=loadRealms;
     root=node;
     if (!math) {node.textContent='计算组件未加载，请刷新页面。';return;}
     if (!ready) {mount();ready=true;}

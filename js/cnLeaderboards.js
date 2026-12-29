@@ -306,7 +306,7 @@
     $('page-rankings').classList.toggle('rb-planning', planning);
     if (planning) {
       serial++; // Results for a previous board must not paint over the planner.
-      if (window.WBMythicPlanner) window.WBMythicPlanner.show($('rbPlanner'));
+      if (window.WBMythicPlanner) window.WBMythicPlanner.show($('rbPlanner'),()=>read('realms'));
       else $('rbPlanner').textContent='规划器资源加载失败，请刷新页面重试。';
       return;
     }

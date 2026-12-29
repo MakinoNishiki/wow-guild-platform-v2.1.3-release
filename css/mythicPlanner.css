@@ -39,12 +39,21 @@
   border:var(--mp-rule); padding:15px 20px; border-radius:7px; margin-bottom:12px;
 }
 #rbPlanner #mpSeason { color:var(--gold); font-size:13px; min-height:32px; }
-#rbPlanner #mpHow { margin:-2px 0 12px; font-size:13px; color:var(--mp-text); }
+#rbPlanner #mpHow, #rbPlanner #mpRealmHelp { margin:-2px 0 12px; font-size:13px; color:var(--mp-text); }
 #rbPlanner #mpFlag { margin-bottom:12px; padding:8px 12px; color:#ffc183; background:var(--bg-primary); border-left:2px solid var(--gold); }
 #mpFlag a { display:block; }
 #rbPlanner #mpCheck { color:var(--mp-text); font-size:12px; }
-#rbPlanner .mp-profile { flex:1 1 460px; max-width:610px; gap:8px; }
-#mpUrl { flex:1 1 220px; }
+#rbPlanner .mp-profile { flex:1 1 610px; max-width:750px; min-width:0; gap:8px; }
+#mpUrl, #mpNameFields { flex:1 1 228px; min-width:0; }
+#mpNameFields:not([hidden]) { display:grid; grid-template-columns:1.18fr 1fr; gap:6px; }
+#rbPlanner #mpNameFields input { width:100%; }
+#rbPlanner .mp-method { display:inline-flex; }
+#rbPlanner .mp-method button { font-size:13px; padding-inline:9px; color:var(--mp-text); }
+#rbPlanner #mpByUrl { border-radius:5px 0 0 5px; }
+#rbPlanner #mpByName { border-radius:0 5px 5px 0; margin-left:-1px; }
+#rbPlanner .mp-method [aria-pressed=true] { color:var(--gold); border-color:#887146; background:#292721; position:relative; }
+#rbPlanner .mp-method :focus-visible { z-index:1; }
+#rbPlanner #mpRealmRetry { margin-left:6px; }
 #rbPlanner #mpLoad { border-color:#887146; color:var(--gold); background:#292721; }
 #mpNotice:not(:empty), #mpBusy:not(:empty), #rbPlanner #mpProblem, #mpRetry { margin:10px 0; }
 #mpNotice, #mpBusy, #mpInvalid, #mpProblem, #rbPlanner .mp-warn { color:#ffc183; }
@@ -116,7 +125,9 @@
   #rbPlanner .mp-routes button { grid-template-columns:1fr; padding:9px; }
   .mp-routes button b { grid-column:1; grid-row:3; font-size:13px; }
   #mpSummary>span { flex:1 1 42%; }
-  #mpUrl { flex-basis:100%; }
+  #mpUrl, #mpNameFields { flex-basis:100%; }
+  #rbPlanner .mp-method { flex-basis:100%; }
+  #rbPlanner .mp-method button { flex:1; }
   #rbPlanner .mp-head { background-size:cover; }
   #rbPlanner td img { width:42px; margin-right:5px; }
 }

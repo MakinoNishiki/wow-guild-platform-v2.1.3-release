@@ -10,6 +10,8 @@ const ANX_EVENT_LABEL = {
   collection_recent_back:'退出幻化收录批次',
   home_keystone_click:'点击首页目标分数规划器卡', home_tools_keystone_click:'从全部工具进入目标分数规划器',
   keystone_season:'切换规划赛季', keystone_armory:'打开国服英雄榜',
+  keystone_by_name:'切换服务器和角色名', keystone_by_url:'切换英雄榜链接',
+  keystone_realms_error:'国服服务器列表读取失败',keystone_realms_retry:'重试服务器列表',keystone_name_success:'选服查名成功',
   keystone_open:'进入目标分数规划器',
   keystone_cutoffs:'载入各区预估线',
   keystone_target:'采用地区预估线',
@@ -462,7 +464,8 @@ function anxRecentAndPlanHtml(d, page) {
   });
   return recent('decor','家宅图鉴') + recent('collection','幻化图鉴') + anxActivityPanelHtml(d, page, {
     key:'index:rankings',title:'大秘境目标分数规划器',context:'按次统计。自动展示的初始方案不计入试算。',
-    actions:{keystone_season:'切换赛季',keystone_armory:'打开国服英雄榜',keystone_open:'进入规划器',keystone_cutoffs:'载入地区线',keystone_target:'采用预估线',
+    actions:{keystone_by_name:'选服查名',keystone_by_url:'切回链接',keystone_name_success:'查名成功',
+      keystone_realms_error:'区服读取失败',keystone_realms_retry:'重试区服',keystone_season:'切换赛季',keystone_armory:'打开国服英雄榜',keystone_open:'进入规划器',keystone_cutoffs:'载入地区线',keystone_target:'采用预估线',
       keystone_profile:'读取角色',keystone_error:'查询失败',keystone_manual:'手动试算',
       keystone_steady:'稳妥方案',keystone_fast:'效率方案',keystone_met:'已达目标',
       keystone_limit:'超过层数上限',keystone_unavailable:'赛季读取失败'},

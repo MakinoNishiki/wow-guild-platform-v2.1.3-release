@@ -649,7 +649,7 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
       const label=await page.evaluate(k=>ANX_EVENT_LABEL[k],key);
       assert.equal(await shortcuts.locator('dt[title="'+label+'"] + dd').innerText(),'1');
     }
-    t.diagnostic('新收录和目标分数规划器 23 项浏览器操作已通过接收、隔离库与中文看板。');
+    t.diagnostic('新收录和目标分数规划器 28 项浏览器操作已通过接收、隔离库与中文看板。');
   }
   // 回放本机 3D 验收日志，仅传动作和页面。默认用固定计数验证同一接收分支。
   {

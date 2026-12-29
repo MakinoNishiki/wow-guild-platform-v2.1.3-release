@@ -15,13 +15,21 @@ module.exports=async (browser, port)=>{
     if (/^(?:keystone_|home_(?:tools_)?keystone_click|(?:decor|collection)_recent_)/.test(e.event)) events.push(e);
   });
   const api='/api/mythic-planner/';
+  let realmsFail=true;
   let profileFails=false,overviewFails=true;
   await p.route('**/*',async r=>{
     const url=new URL(r.request().url());
     if (url.origin!==origin || url.pathname==='/api/track') {
       errors.push(url.pathname); return r.abort();
     }
+    if (url.pathname==='/api/cn-leaderboards/realms') {
+      if (realmsFail) return r.fulfill({status:503,json:{error:'测试断网'}});
+      return r.fulfill({json:{readAt:Date.now(),data:{realms:[{name:'仅供本机验证（测试）',slug:'example-realm'}]}}});
+    }
     if (url.pathname===api+'profile') {
+      const form=r.request().postDataJSON();
+      if (form.url.includes('worldsoul'))
+        assert.equal(decodeURIComponent(form.url),'https://wow.blizzard.cn/worldsoul/armory/#/example-realm/隔离测试');
       assert.equal(r.request().method(),'POST');
       if (profileFails) return r.fulfill({status:404,json:{error:'没有匹配的公开角色。'}});
       return r.fulfill({json:{season:'season-mn-2',name:'隔离测试',realm:'仅供本机验证',region:'cn',
@@ -88,6 +96,18 @@ module.exports=async (browser, port)=>{
     assert.match(await p.innerText('#mpActor'),/全球 #19.*国服 #7.*本服 #1/);
     assert.match(await p.innerText('#mpActor'),/12\/29 23:15/);
     assert.match(await p.innerText('#mpSummary'),/1860/);
+    await p.click('#mpByName');
+    await p.waitForSelector('#mpRealmRetry');
+    realmsFail=false;
+    await p.click('#mpRealmRetry');
+    await p.waitForSelector('#mpRealms option',{state:'attached'});
+    await p.fill('#mpRealm','仅供本机验证(测试)');
+    await p.fill('#mpCharacter','隔离测试');
+    await p.press('#mpCharacter','Enter');
+    await p.locator('#mpActor a').filter({hasText:'隔离测试 · 仅供本机验证（测试）'}).waitFor();
+    assert.equal(await p.inputValue('#mpCharacter'),'');
+    assert.match(await p.innerText('#mpSummary'),/1860/);
+    await p.click('#mpByUrl');
     const previous=await p.innerText('#mpRows');
     profileFails=true;
     await p.fill('#mpUrl',sample);await p.click('#mpLoad');
@@ -127,10 +147,10 @@ module.exports=async (browser, port)=>{
     await p.getByText('全部工具').first().click();
     await p.click('[data-tool="keystone"]');
     await p.waitForSelector('#mpRows tr');
-    for(const key of ['home_keystone_click','home_tools_keystone_click','keystone_armory'])
+    for(const key of ['home_keystone_click','home_tools_keystone_click','keystone_armory','keystone_by_name','keystone_by_url','keystone_name_success','keystone_realms_error','keystone_realms_retry'])
       assert.equal(events.filter(e=>e.event===key).length,1,key);
     assert.deepEqual(errors,[]);
-    assert.equal(new Set(events.map(e=>e.event)).size,23,JSON.stringify(events.map(e=>e.event)));
+    assert.equal(new Set(events.map(e=>e.event)).size,28,JSON.stringify(events.map(e=>e.event)));
     for (const e of events) {
       assert.deepEqual(e.props,{});
       assert.equal(e.page,e.event.startsWith('keystone_')?'index:rankings':'index:'+e.event.split('_')[0]);

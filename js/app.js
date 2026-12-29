@@ -9302,6 +9302,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req257-by-name',version:'v3.21.1',date:'2026-12-30',type:'feature',typeLabel:'新增功能',title:'按服务器和角色名查大秘境成绩',summary:'在目标分数规划器中选择国服服务器，输入角色名即可查询。也可继续使用英雄榜链接或手填成绩。',details:[]},
+  {id:'req257-query-switch',version:'v3.21.1',date:'2026-12-30',type:'improve',typeLabel:'功能优化',title:'切换查询方式时保留输入',summary:'来回切换查名和英雄榜时，未提交的内容仍在。成功读取后清空输入。',details:[]},
+  {id:'req257-query-late',version:'v3.21.1',date:'2026-12-30',type:'fix',typeLabel:'修复BUG',title:'避免旧查询覆盖当前方案',summary:'修改输入或切换查询方式后，晚到的旧请求不会再替换当前角色的成绩。',details:[]},
+  {id:'req257-realm-list',version:'v3.21.1',date:'2026-12-30',type:'refactor',typeLabel:'模块调整',title:'规划器与榜单共用国服服务器列表',summary:'打开选服查询时加载官网名单。若读取失败，可重试、用链接或手填成绩。',details:[]},
   {id:'bug202-armory',version:'v3.21.0',date:'2026-12-30',type:'fix',typeLabel:'修复BUG',title:'识别国服新版英雄榜链接',summary:'可直接粘贴官网角色页分享的网址，支持中文和浏览器复制的编码形式。',details:[]},
   {id:'req257-plan',version:'v3.21.0',date:'2026-12-30',type:'feature',typeLabel:'新增功能',title:'大秘境目标分数规划器',summary:'从首页或排行榜进入，按赛季输入目标或导入英雄榜，比较稳妥与效率路线，查看每个副本建议层数和预估提升。',details:[]},
   {id:'req256-recent',version:'v3.21.0',date:'2026-12-30',type:'improve',typeLabel:'功能优化',title:'按新收录批次逛图鉴',summary:'家宅和幻化图鉴标出本批日期与数量，点击可只看这批，返回时保留原筛选。',details:[]},
