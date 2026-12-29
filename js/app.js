@@ -2902,7 +2902,7 @@ function iaApplyRoute() {
     page = 'raid-review';
   } else if (['#/personal','#/personal/characters','#/personal/claims','#/personal/privacy','#/personal/assets'].includes(h)) {
     page = iaIsLoggedIn() ? h.split('/').at(-1) : 'personal'; tab = 'personal';
-  } else if (['#/rankings', '#/rankings/hall-cn', '#/rankings/keystone'].includes(h) || /^#\/rankings\/pvp\/(2v2|3v3|battlegrounds|shuffle|blitz)$/.test(h)) {
+  } else if (['#/rankings', '#/rankings/hall-cn', '#/rankings/keystone', '#/rankings/keystone/plan'].includes(h) || /^#\/rankings\/pvp\/(2v2|3v3|battlegrounds|shuffle|blitz)$/.test(h)) {
     page = 'rankings'; tab = page;
   } else if (/^#\/admin(?:\/(?:banners|modules|updates|reports|analytics|library|data))?$/.test(h) && window.MasterData?.isSuperadmin()) {
     page = 'site-admin'; tab = page;
@@ -9302,6 +9302,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug202-armory',version:'v3.21.0',date:'2026-12-30',type:'fix',typeLabel:'修复BUG',title:'识别国服新版英雄榜链接',summary:'可直接粘贴官网角色页分享的网址，支持中文和浏览器复制的编码形式。',details:[]},
+  {id:'req257-plan',version:'v3.21.0',date:'2026-12-30',type:'feature',typeLabel:'新增功能',title:'大秘境目标分数规划器',summary:'从首页或排行榜进入，按赛季输入目标或导入英雄榜，比较稳妥与效率路线，查看每个副本建议层数和预估提升。',details:[]},
+  {id:'req256-recent',version:'v3.21.0',date:'2026-12-30',type:'improve',typeLabel:'功能优化',title:'按新收录批次逛图鉴',summary:'家宅和幻化图鉴标出本批日期与数量，点击可只看这批，返回时保留原筛选。',details:[]},
+  {id:'req257-board',version:'v3.21.0',date:'2026-12-30',type:'refactor',typeLabel:'模块调整',title:'史诗钥石地下城增加规划入口',summary:'国服队伍榜仍可照常查询。分数规划单独列出各区头衔预估线、更新时间和区域榜链接。',details:[]},
   {id:'req245-persistent',...releaseUrgent,type:'feature',typeLabel:'新增功能',title:'紧急公告可以持续展示',summary:'重要服务通知可在首页保留到指定时间。读过后仍能看到提醒。',details:[]},
   {id:'req245-deadline',...releaseUrgent,type:'improve',typeLabel:'功能优化',title:'查看提醒截止时间',summary:'持续提醒标出北京时间，到期自动隐藏。公告正文仍可从管家更新回看。',details:[]},
   {id:'req245-order',...releaseUrgent,type:'refactor',typeLabel:'模块调整',title:'优先展示有效的持续紧急公告',summary:'在提醒到期前，新发布的普通更新不会提前挤掉紧急通知。',details:[]},

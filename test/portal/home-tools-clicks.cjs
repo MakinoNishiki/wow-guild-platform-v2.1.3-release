@@ -46,13 +46,14 @@ module.exports = async function homeToolsClicks(browser, root) {
     await open();
     await fits();
     const inputs = modal.locator('.wbt-options input');
-    assert.equal(await inputs.count(), 10);
+    assert.equal(await inputs.count(), 11);
     const keys = await inputs.evaluateAll(els => els.map(el => el.value));
     assert.ok(!keys.includes('replay'));
+    assert.ok(keys.includes('keystone') && keys.includes('ranks'));
     const expected = [...defaults.filter(k => k !== 'token'), ...keys.filter(k => !defaults.includes(k) && k !== 'token')].slice(0,8);
     if (defaults.includes('token')) await page.uncheck('#wbt-token');
     for (const key of expected) await page.check('#wbt-' + key);
-    assert.equal(await modal.locator('input:disabled').count(), 2);
+    assert.equal(await modal.locator('input:disabled').count(), keys.length - 8);
     await fits();
     await modal.locator('.wbt-order li:nth-child(2) [data-move="-1"]').click();
     [expected[0],expected[1]] = [expected[1],expected[0]];
@@ -64,7 +65,7 @@ module.exports = async function homeToolsClicks(browser, root) {
     assert.deepEqual(await cards(), expected);
     await page.click('#wbAll');
     await fits();
-    assert.equal(await modal.locator('[data-tool]').count(), 10);
+    assert.equal(await modal.locator('[data-tool]').count(), keys.length);
     assert.equal(await modal.locator('[data-tool=replay]').count(), 0);
     await modal.locator('[data-tool=token]').click();
     await page.waitForSelector('#tokenMenu[open]');

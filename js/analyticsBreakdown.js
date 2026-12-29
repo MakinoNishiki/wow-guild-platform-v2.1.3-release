@@ -1,5 +1,27 @@
 // 全站访问统计与本地交互稿共用的只读排行和来源明细。
 const ANX_EVENT_LABEL = {
+  decor_recent_view:'家具收录提示曝光',
+  decor_recent_open:'打开新收录家具',
+  decor_recent_item:'从新收录查看家具',
+  decor_recent_back:'退出家具收录批次',
+  collection_recent_view:'幻化收录提示曝光',
+  collection_recent_open:'打开新收录幻化',
+  collection_recent_item:'从新收录查看幻化',
+  collection_recent_back:'退出幻化收录批次',
+  home_keystone_click:'点击首页目标分数规划器卡', home_tools_keystone_click:'从全部工具进入目标分数规划器',
+  keystone_season:'切换规划赛季', keystone_armory:'打开国服英雄榜',
+  keystone_open:'进入目标分数规划器',
+  keystone_cutoffs:'载入各区预估线',
+  keystone_target:'采用地区预估线',
+  keystone_profile:'角色成绩载入成功',
+  keystone_error:'角色查询失败',
+  keystone_manual:'手填成绩生成方案',
+  keystone_steady:'生成稳妥冲分方案',
+  keystone_fast:'生成效率冲分方案',
+  keystone_met:'目标已达到',
+  keystone_limit:'所选层数上限不足',
+  keystone_unavailable:'赛季数据读取失败',
+
   update_home_b:'普通更新标新',
   update_home_a:'重点提醒展示',
   update_home_s:'单次紧急提醒展示',
@@ -320,7 +342,7 @@ function anxBreakdownPanelsHtml(d, state) {
         ${anxTableHtml(['事件', '次数'], events)}
         <p class="anx-count-note">应用出战名单和应用字体的成功次数从本版上线后开始记录。</p>
       </div>${anxBannerPanelHtml(d.banners)}${anxShopPanelHtml(d, state.applied?.page)}${anxCollectionPanelHtml(d, state.applied?.page)}
-      ${anxDecorEffectsHtml(d, state.applied?.page)}${anxLootdropPanelHtml(d, state.applied?.page)}${anxHomeAndTermsHtml(d, state.applied?.page)}
+      ${anxRecentAndPlanHtml(d, state.applied?.page)}${anxDecorEffectsHtml(d, state.applied?.page)}${anxLootdropPanelHtml(d, state.applied?.page)}${anxHomeAndTermsHtml(d, state.applied?.page)}
       ${anxArticleSharePanelHtml(d, state.applied?.page)}${anxGuidePanelHtml(d, state.applied?.page)}`;
 }
 
@@ -370,7 +392,7 @@ function anxHomeAndTermsHtml(d, page) {
     note:()=> '保存与发布在回读核对成功后计数。预约统计提交次数，不代表已到发布时间。'
   }) + anxActivityPanelHtml(d, page, {
     key:'index:home', title:'首页常用工具', summary:'首页',
-    actions:{...labels('home_tools_'),home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖'},
+    actions:{home_keystone_click:'规划器首页卡',...labels('home_tools_'),home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖'},
     note:()=> '调整只在当前浏览器保存。保存和还原按成功回读次数统计。'
   }) + anxActivityPanelHtml(d, page, {
     key:'index:blue-news', title:'官方蓝帖筛选', summary:'蓝帖列表和正文',
@@ -429,6 +451,23 @@ function anxGuidePanelHtml(d, page) {
       key, title:'攻略引用', context:'在职业攻略内查看技能与套装词条。', actions:anxTermActions(),
       note:()=> '只显示攻略页内的词条操作。'
     }) : '');
+}
+
+function anxRecentAndPlanHtml(d, page) {
+  const recent = (key, title) => anxActivityPanelHtml(d,page,{
+    key:'index:'+key,title:title+'新收录',context:'只统计新收录批次中的操作。',
+    actions:{[key+'_recent_view']:'提示曝光',[key+'_recent_open']:'查看本批',
+      [key+'_recent_item']:'进入详情',[key+'_recent_back']:'返回原列表'},
+    note:()=> '按动作次数统计，同一次浏览的重复渲染不计曝光。'
+  });
+  return recent('decor','家宅图鉴') + recent('collection','幻化图鉴') + anxActivityPanelHtml(d, page, {
+    key:'index:rankings',title:'大秘境目标分数规划器',context:'按次统计。自动展示的初始方案不计入试算。',
+    actions:{keystone_season:'切换赛季',keystone_armory:'打开国服英雄榜',keystone_open:'进入规划器',keystone_cutoffs:'载入地区线',keystone_target:'采用预估线',
+      keystone_profile:'读取角色',keystone_error:'查询失败',keystone_manual:'手动试算',
+      keystone_steady:'稳妥方案',keystone_fast:'效率方案',keystone_met:'已达目标',
+      keystone_limit:'超过层数上限',keystone_unavailable:'赛季读取失败'},
+    note:()=> '路线按玩家实际生成的可行方案统计。手动试算可与路线重合。未保存英雄榜链接、角色或分数。'
+  });
 }
 
 function anxDecorEffectsHtml(d, page) {

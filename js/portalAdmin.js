@@ -3,7 +3,7 @@
   'use strict';
   const names = {banners:'广告与排期',modules:'首页功能卡',updates:'公告管理',reports:'家宅举报',analytics:'访问统计',library:'素材与版本',data:'游戏数据中心'};
   const groups = [['首页运营',['banners','modules','updates']],['数据统计',['analytics']],['内容管理',['reports']],['站点资料',['library','data']]];
-  const moduleNames = {trial:'职业与专精测试',fonts:'字体管理器',planner:'战术规划器',review:'团本复盘',drops:'副本掉落',collection:'幻化图鉴',token:'时光徽章',news:'官方蓝帖',wishlist:'装备心愿单',ranks:'排行榜'};
+  const moduleNames = {trial:'职业与专精测试',fonts:'字体管理器',planner:'战术规划器',review:'团本复盘',drops:'副本掉落',collection:'幻化图鉴',token:'时光徽章',news:'官方蓝帖',wishlist:'装备心愿单',ranks:'排行榜',keystone:'目标分数规划器'};
   let restorePanel;
   const modalId = 'portalCampaignModal';
   const uid = () => window.CloudSync?.getCachedUser()?.id;

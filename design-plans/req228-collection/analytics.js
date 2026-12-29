@@ -9,6 +9,10 @@
         if (!opened) window.WBTrack?.pageView('index:collection');
         opened = true;
         break;
+      case 'recent_view': window.WBTrack?.event('collection_recent_view'); break;
+      case 'recent_open': window.WBTrack?.event('collection_recent_open'); break;
+      case 'recent_item': window.WBTrack?.event('collection_recent_item'); break;
+      case 'recent_back': window.WBTrack?.event('collection_recent_back'); break;
       case 'scope': window.WBTrack?.event('collection_scope'); break;
       case 'filter': window.WBTrack?.event('collection_filter'); break;
       case 'season': window.WBTrack?.event('collection_season'); break;

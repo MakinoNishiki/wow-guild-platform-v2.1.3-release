@@ -1,0 +1,51 @@
+/* REQ-256. Both catalogue titles keep their original type and art. */
+.wb-recent-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.search-decor-intro .wb-recent-heading { margin-bottom: 6px; }
+.search-decor-intro .wb-recent-heading [data-page-heading] { margin: 0; }
+.wb-recent-heading .wb-recent {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-weight: 500;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.wb-recent-heading .wb-recent[hidden] { display: none; }
+.wb-recent-heading .wb-recent-fresh,
+.wb-recent-heading .wb-recent[aria-pressed="true"] {
+  background: rgba(240,192,96,.10);
+  border-color: var(--gold-dark);
+  color: var(--gold);
+  font-weight: 600;
+}
+.wb-recent-heading .wb-recent span { color: var(--gold); }
+.wb-recent-heading .wb-recent[aria-pressed="true"] span {
+  border-left: 1px solid rgba(240,192,96,.45);
+  padding-left: 8px;
+}
+.wb-recent-heading .wb-recent:hover {
+  color: var(--gold-light);
+  border-color: var(--gold);
+  background: rgba(240,192,96,.15);
+}
+.wb-recent-heading .wb-recent:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.wb-recent-heading .wb-recent:active { background: rgba(240,192,96,.24); }
+@media (max-width: 520px) {
+  .raid-text .wb-recent-heading { margin-bottom: 7px; }
+  .raid-text .wb-recent-heading h1 { margin-bottom: 0; }
+}

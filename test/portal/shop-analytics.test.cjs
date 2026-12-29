@@ -15,7 +15,8 @@ const home = 'index:home', shop = 'index:trading-post';
 const archive = 'index:blue-news', terms = 'index:terms';
 const articlePages = [archive,'index:guides'];
 const articleEvents = 'open link copy poster download fallback error receive'.split(' ').map(k=>'article_share_'+k);
-const homeTools = ['home_tools_open','home_tools_click','home_tools_edit','home_tools_save',
+const shortcuts = ['home_keystone_click','home_tools_keystone_click'];
+const homeTools = [...shortcuts,'home_tools_open','home_tools_click','home_tools_edit','home_tools_save',
   'home_tools_reset','home_news_expand','home_news_collapse'];
 const termActions = ['terms_search','terms_resolve','terms_card','terms_detail','terms_change','terms_source','terms_error'];
 const termFilters = ['terms_class','terms_spec','terms_kind','terms_hero','terms_page'];
@@ -618,6 +619,38 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
   }
   await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
   await checkLibraryNavigation(t,{browser,replay,query,top});
+  if (process.env.WB_PLAN_PORT) {
+    const actions=await require('./planner-clicks.cjs')(browser,process.env.WB_PLAN_PORT);
+    const wrong=actions.map(e=>({...e,page:e.page===home?'index:rankings':home}));
+    assert.deepEqual(await collect(wrong),[]);
+    const received=await replay(actions.map(row=>({...row,props:{url:'discard',score:111}})));
+    assert.ok(received.every(row=>Object.keys(row.props).length===0));
+    for (const [owner,title,prefix] of [
+      ['index:rankings','大秘境目标分数规划器','keystone_'],
+      ['index:decor','家宅图鉴新收录','decor_recent_'],
+      ['index:collection','幻化图鉴新收录','collection_recent_']
+    ]) {
+      await query(owner);
+      const section=page.getByRole('region',{name:title+'统计',exact:true});
+      await section.waitFor();
+      const keys=[...new Set(actions.filter(e=>e.event.startsWith(prefix)).map(e=>e.event))];
+      assert.equal(await section.locator('dd').count(),keys.length);
+      for (const key of keys) {
+        const label=await page.evaluate(k=>ANX_EVENT_LABEL[k],key);
+        assert.equal(await section.locator('dt[title="'+label+'"] + dd').innerText(),
+          String(actions.filter(e=>e.event===key).length));
+      }
+    }
+    await query(home);
+    assert.equal(await page.locator('section[aria-label$="新收录统计"]').count(),0);
+    const shortcuts=page.getByRole('region',{name:'首页常用工具统计',exact:true});
+    await shortcuts.waitFor();
+    for(const key of ['home_keystone_click','home_tools_keystone_click']){
+      const label=await page.evaluate(k=>ANX_EVENT_LABEL[k],key);
+      assert.equal(await shortcuts.locator('dt[title="'+label+'"] + dd').innerText(),'1');
+    }
+    t.diagnostic('新收录和目标分数规划器 23 项浏览器操作已通过接收、隔离库与中文看板。');
+  }
   // 回放本机 3D 验收日志，仅传动作和页面。默认用固定计数验证同一接收分支。
   {
     const names=['ready','play','pause','trigger','failed'].map(k=>'decor_fx_'+k);
@@ -646,7 +679,7 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
       .filter(r=>homeTools.includes(r.event)||termActions.includes(r.event)) : [];
     const toolsPort=process.env.WB_HOME_TOOLS_PORT;
     if(toolsPort) supplied.push(...await require('./home-tools-clicks.cjs')(browser,'http://127.0.0.1:'+toolsPort));
-    const missing=filename ? [] : eventRows([...homeTools,...termActions])
+    const missing=eventRows(filename ? shortcuts : [...homeTools,...termActions])
       .filter(r=>!supplied.some(s=>s.page===r.page&&s.event===r.event));
     for(const [file,keys] of [[process.env.WB_REQ200_EVENTS,termFilters],[process.env.WB_REQ200_LINK_EVENTS,termLinks]]){
       if(!file){missing.push(...eventRows(keys));continue;}

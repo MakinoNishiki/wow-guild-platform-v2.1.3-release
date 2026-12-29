@@ -11,6 +11,7 @@ function el(tag,content,cls) {
 const lostConnection=['/collection/','/library/collection/'].includes(location.pathname)?'图鉴连接中断，请稍后重试':'本机预览已断开，恢复后请重试';
 const narrow=matchMedia('(max-width:899px)');
 const labels={open:'打开图鉴',scope:'切换图鉴',filter:'切换分类',search:'搜索命中',empty:'搜索无结果',
+  recent_view:'看到新收录',recent_open:'浏览新收录',recent_item:'查看新收录装备',recent_back:'返回原列表',
   slot_search:'试衣间搜索',slot_empty:'试衣间搜索无结果',slot_pick:'选中装备并试穿',back:'返回清单',
   illusion:'查看幻象来源',more:'展开试穿清单',
   illusion_ready:'幻象实装加载成功',illusion_switch:'切换武器幻象',illusion_compare:'对照附魔原貌',illusion_motion:'播放幻象缩略图',
@@ -171,7 +172,7 @@ function setupParts(){
 // Pieces from the Trading Post can be tried on here. They never inherit the raid as a source.
 function showCloset(kind,q,raidCount){
   const section=$('#closet'),rows=$('#closet-rows'),more=$('#more-gear');
-  const matches=(q||kind)&&!season.value&&!instance.value?extras.filter(row=>matchesKind(row,kind)&&(!q||[row.name,row.slot,row.type,row.id]
+  const matches=!recent?.active&&(q||kind)&&!season.value&&!instance.value?extras.filter(row=>matchesKind(row,kind)&&(!q||[row.name,row.slot,row.type,row.id]
     .some(x=>x&&contains(x,q)))):[];
   section.hidden=!matches.length;
   rows.replaceChildren();
@@ -233,7 +234,7 @@ function paging(nav,prefix,label,redraw,anchor) {
     const value=Number(size.value);
     if(!sizes.includes(value)||value===limit)return;
     preferredSize=value;
-    try { localStorage.setItem(sizeKey,String(value)) } catch { /* 当前窗口仍然生效。 */ }
+    try { if(!recent?.active)localStorage.setItem(sizeKey,String(value)) } catch { /* 当前窗口仍然生效。 */ }
     // Keep the current item, or the first visible enchantment, in view.
     redraw(prefix==='fx'?Math.floor(page*limit/value):undefined);
     count('page_size');reveal();
@@ -429,6 +430,28 @@ const inInstance=(where,id)=>!id||where.raid===id||
   (id==='@raid'&&where.category==='团队副本')||(id==='@dungeon'&&where.category==='地下城');
 const matchesSource=(where,q)=>[where.raid,where.boss,where.tokenId,where.tokenName,where.setName,
   classNames[where.classId],seasonLabel(where.season)].some(v=>v&&contains(v,q));
+let recent;
+function setupRecent() {
+  recent=window.WBCatalogRecent?.mount({
+    key:'collection', heading:$('#raid'), ids:data.items.map(row=>row.id),
+    record:action=>count('recent_'+action),
+    capture:()=>({season:season.value, instance:instance.value, kind:$('#kind').value,
+      query:$('#search').value, mode, item, reading, preferredSize, page: +$('#gear-page').value-1}),
+    restore:view=>{
+      season.value=view?.season||'';
+      instances();instance.value=view?.instance||'';
+      $('#kind').value=view?.kind||'';
+      $('#search').value=view?.query||'';
+      item=view?.item;
+      preferredSize=view?.preferredSize||preferredSize;
+      mode=view?.mode||'普通';
+      reading=!!view?.reading;
+      archiveSummary();
+      fillGrid(view?.page||0);
+    }
+  });
+}
+const inCatalog=row=>!recent||recent.matches(row.id);
 const matchedPlaces=new Map();
 const preferredPlace=row=>matchedPlaces.get(row)?.[0]||locationsOf(row)[0];
 function archiveSummary(){
@@ -436,6 +459,7 @@ function archiveSummary(){
   const sources=new Set();
   let items=0,colours=0;
   for(const row of data.items){
+    if(!inCatalog(row))continue;
     const places=locationsOf(row).filter(p=>(!season.value||p.season===season.value)&&inInstance(p,instance.value));
     if(!places.length)continue;
     for(const p of places)sources.add(p.raid);
@@ -456,7 +480,7 @@ function placeCaption(row){
 }
 function instances(){
   instance.replaceChildren(new Option('全部副本',''));
-  const places=data.items.flatMap(locationsOf).filter(v=>!season.value||v.season===season.value);
+  const places=data.items.filter(inCatalog).flatMap(locationsOf).filter(v=>!season.value||v.season===season.value);
   for(const category of ['团队副本','地下城']){
     const rows=places.filter(row=>row.category===category);
     if(!rows.length)continue;
@@ -498,7 +522,7 @@ function fillGrid(page) {
   if(scope==='illusions')return showIllusions(q);
   matchedPlaces.clear();
   const active=data.items.filter(row=>{
-    if(!matchesKind(row,kind))return false;
+    if(!inCatalog(row)||!matchesKind(row,kind))return false;
     let places=locationsOf(row).filter(v=>(!season.value||v.season===season.value)&&inInstance(v,instance.value));
     if(!places.length)return false;
     if(q&&![row.id,row.name,row.type,row.slot].some(v=>v&&contains(v,q))){
@@ -527,7 +551,7 @@ function fillGrid(page) {
     const [start,end]=gearRange(active.length,page,active.indexOf(item));
     visible=active.slice(start,end);
     if(!visible.includes(item))item=visible[0];
-    archive.lastElementChild.textContent=active.length+' 件装备';
+    archive.lastElementChild.textContent=recent?.active?'本批 '+active.length+' / '+recent.size+' 件':active.length+' 件装备';
   }
   // A pasted appearance or source number must take the player to that colour.
   if(item&&/^\d{4,}$/.test(q)){
@@ -559,6 +583,7 @@ function fillGrid(page) {
       const push=narrow.matches&&!reading;
       reading=true;
       if(item!==row||push) count('item');
+      recent?.detail();
       item=row;
       showItem(push);
       if(narrow.matches) {
@@ -586,6 +611,7 @@ function switchScope(next,clear=false,requested,restore=false) {
        (!requested||locationsOf(requested).some(p=>(!season.value||p.season===season.value)&&inInstance(p,raid))))instance.value=raid;
   }
   const magic=scope==='illusions';
+  recent?.visible(!magic);
   archive.hidden=magic;
   pager.hidden=true;
   for(const btn of $$('[data-scope]'))btn.setAttribute('aria-pressed',String(btn.dataset.scope===scope));
@@ -641,7 +667,7 @@ function syncAddress(push=false) {
   }
   url.hash=item&&(!narrow.matches||reading)?'/item/'+item.id+(current?'/'+current.source:''):'';
   if(url.href===location.href) return;
-  if(push) history.pushState({detail:true},'',url);
+  if(push) history.pushState({wbRecent:history.state?.wbRecent, detail:true},'',url);
   else history.replaceState(history.state,'',url);
 }
 function showItem(push=false) {
@@ -966,6 +992,7 @@ function returnToList() {
   window.scrollTo(0,scrollYBefore);
 }
 function route(){
+  if(recent?.pop())return;
   const [path,query]=location.hash.slice(1).split('?');
   const magic=/^\/illusions(?:\/(\d+))?$/.exec(path);
   if(magic)return switchScope('illusions',true,Number(magic[1]));
@@ -1006,12 +1033,13 @@ async function main(){
     ['锤','斧'].includes(row.type)?{...row,type:(row.inv===17?'双手':'单手')+row.type}:row);
   setupParts();
   if(data.quick===1)registerGear(data.items);
-  if(data.seasons)byPlace=setupArchive();
+  if(data.seasons){byPlace=setupArchive();setupRecent()}
   $('#notice').hidden=true;
   $('#library').hidden=false;
   for(const button of $$('[data-scope]')){
     button.onclick=()=>{
       if(button.dataset.scope===scope) return;
+      if(recent?.active)recent.dismiss();
       count('scope');reading=false;switchScope(button.dataset.scope,true);
     };
   }

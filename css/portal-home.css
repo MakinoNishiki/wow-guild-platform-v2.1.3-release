@@ -164,6 +164,7 @@
 #homeModules [data-home-module="drops"]     {--x:565;--row:0;--y:167;--tint:143 78 13}
 #homeModules [data-home-module="collection"]{--x:951;--row:0;--y:148;--tint:100 35 139}
 #homeModules [data-home-module="ranks"]     {--x:1275;--row:0;--y:141;--tint:40 66 148}
+#homeModules [data-home-module="keystone"]  {--x:1282;--row:2;--y:157;--tint:14 110 112}
 #homeModules [data-home-module="fonts"]     {--x:179;--row:1;--y:181;--tint:12 103 99}
 #homeModules [data-home-module="token"]     {--x:549;--row:1;--y:163;--tint:14 92 124;--clear:56%;--solid:86%}
 #homeModules [data-home-module="trial"]     {--x:901;--row:1;--y:144;--tint:103 36 148}
@@ -196,6 +197,7 @@
 #homeModules .home-entry-desc span{display:block}
 #homeModules a.home-entry-card:is(:hover,:focus-visible)::after{opacity:.9}
 #homeModules a.home-entry-card>:is(.home-entry-desc,.home-entry-title){margin-right:min(40%,139px)}
+#homeModules a.home-entry-card[data-home-module="keystone"]>.home-entry-title,
 #homeModules a.home-entry-card>.home-entry-title:has(.home-chip-free){margin-right:0}
 #homeModules .portal-token-card:has(details[open]){z-index:11}
 #homeTokenUnit{white-space:nowrap}

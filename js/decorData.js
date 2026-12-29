@@ -82,9 +82,68 @@
     })().catch(error => { catalogRead = null; throw error; });
     return catalogRead;
   }
+  // REQ-256. Keep the previous filters private to this visit. In a batch,
+  // “重置筛选” removes refinements while “返回原列表” restores the previous view.
+  let recent;
+  const inCatalog = row => !row.resource_archived && (!recent || recent.matches(row.record_id));
+  function recentRecord(action) {
+    switch (action) {
+      case 'view': window.WBTrack?.event('decor_recent_view'); break;
+      case 'open': window.WBTrack?.event('decor_recent_open'); break;
+      case 'item': window.WBTrack?.event('decor_recent_item'); break;
+      case 'back': window.WBTrack?.event('decor_recent_back'); break;
+    }
+  }
+  function captureFilters() {
+    return {
+      query: $('dhSearch').value, page: state.page, sort: state.sort,
+      open: filterBar.classList.contains('filters-open'),
+      advanced: filterBar.querySelector('.dh-advanced').open,
+      filters: Object.fromEntries(FILTER_KEYS.map(key => [key, state[key].slice()]))
+    };
+  }
+  function restoreFilters(view) {
+    closeDetail();
+    resetFilters();
+    if (view) {
+      Object.assign(state, view.filters, {page:view.page, sort:view.sort, search:searchPattern(view.query)});
+      $('dhSearch').value = view.query;
+      $('dhSearchClear').style.display = view.query ? 'block' : 'none';
+      $('dhSort').value = view.sort;
+    }
+    const open = Boolean(view?.open);
+    filterBar.classList.toggle('filters-open', open);
+    $('dhFilterToggle').setAttribute('aria-expanded', String(open));
+    $('dhFilterToggle').textContent = open ? '筛选 ▴' : '筛选 ▾';
+    filterBar.querySelector('.dh-advanced').open = Boolean(view?.advanced);
+    const listed = state.rows.filter(inCatalog);
+    for (const group of filterGroups) {
+      const counts = $(group.id).querySelectorAll('.dh-chip-n');
+      group.options.forEach((option,i) => { counts[i].textContent = listed.filter(option.match).length; });
+    }
+    refreshChips();
+    render();
+  }
+  function setupRecent() {
+    const ids = state.rows.filter(r => !r.resource_archived && r.entry_type === 1).map(r => r.record_id);
+    if (recent) { recent.refresh(ids); return; }
+    recent = window.WBCatalogRecent?.mount({
+      key:'decor', heading:root.querySelector('[data-page-heading="decor"]'), ids, record:recentRecord,
+      capture:captureFilters, restore:restoreFilters
+    });
+    if (recent) window.addEventListener('popstate', () => {
+      if (!root.classList?.contains('active')) return;
+      if (recent.pop()) return;
+      if (recent.active && modalEl && !history.state?.recentDecorItem) closeDetail();
+      const id = history.state?.recentDecorItem;
+      if (recent.active && Number.isSafeInteger(id) && !modalEl) openDetail(state.rows.find(r => r.record_id === id && inCatalog(r)),
+        main.querySelector('[data-rid="' + id + '"]'));
+    });
+  }
   let focusedRecord = null;
   function showFocusedRecord() {
     if (!focusedRecord || !catalogReady || !filterBar || !main || !$('dhSearch')) return;
+    if (recent?.active) recent.dismiss();
     const row = state.rows.find(item => item.entry_type === 1 && item.record_id === focusedRecord);
     if (!row) { focusedRecord = null; planToast('图鉴暂未收录这件家具', true); return; }
     focusedRecord = null;
@@ -174,7 +233,7 @@
 
   function filteredRows() {
     return state.rows.filter(r => {
-      if (r.resource_archived) return false;
+      if (!inCatalog(r)) return false;
       if (state.search && !state.search.test(r.name || '') && !matchingSource(r)) return false;
       return filterGroups.every(group => !state[group.key].length ||
         group.options.some(option => state[group.key].includes(option.key) && option.match(r)));
@@ -213,6 +272,7 @@
     return '支持多选：同组满足任一项，不同组同时满足。';
   }
   function buildFilterBar() {
+    setupRecent();
     defineFilterGroups();
     const groupHtml = group => `<div class="dh-group"><div class="dh-group-head">${esc(group.label)}<span class="dh-chip-n">（多选）</span></div>${group.note ? `<div class="dh-group-note">${esc(group.note)}</div>` : ''}<div class="dh-chips" id="${group.id}"></div></div>`;
     filterBar.innerHTML = `
@@ -232,7 +292,7 @@
     filterGroups.forEach(group => {
       const box = $(group.id);
       box.innerHTML = chip('全部', !state[group.key].length) + group.options.map(option =>
-        chip(option.label, state[group.key].includes(option.key), state.rows.filter(r=>!r.resource_archived&&option.match(r)).length)).join('');
+        chip(option.label, state[group.key].includes(option.key), state.rows.filter(r=>inCatalog(r)&&option.match(r)).length)).join('');
       [...box.children].forEach((button, index) => {
         button.onclick = () => {
           const selected = state[group.key], key = group.options[index - 1]?.key;
@@ -269,7 +329,7 @@
       .filter(button => button !== button.parentElement.firstElementChild)
       .map(button => button.firstChild.textContent.trim());
     $('dhAdvancedSummary').textContent = selected.length ? ' · ' + selected.join('、') : '';
-    $('dhCount').textContent = n ? `命中 ${filteredRows().length} 件 · ${n} 项生效` : `共 ${state.rows.filter(r=>!r.resource_archived).length} 件`;
+    $('dhCount').textContent = recent?.active ? '本批 ' + filteredRows().length + ' / ' + recent.size + ' 件' : n ? `命中 ${filteredRows().length} 件 · ${n} 项生效` : `共 ${state.rows.filter(r=>!r.resource_archived).length} 件`;
     $('dhSortNote').textContent = sortNote();
   }
   function resetFilters() {
@@ -607,6 +667,7 @@
     modalEl.classList.remove('show');
     const el = modalEl;
     modalEl = null;
+    if (history.state?.recentDecorItem && recent?.active && root.classList?.contains('active')) history.back();
     setTimeout(() => el.remove(), 200);
     document.removeEventListener('keydown', onModalKey);
     detailTrigger?.focus({ preventScroll: true });
@@ -617,6 +678,10 @@
   function openDetail(r, trigger) {
     if (!r || modalEl) return;
     detailTrigger = trigger;
+    if (recent?.active && !history.state?.recentDecorItem) {
+      history.pushState({...history.state, recentDecorItem:r.record_id}, '');
+      recent.detail();
+    }
     const q = r.quality != null ? r.quality : 1;
     const envText = r.indoors && r.outdoors ? '均可' : r.indoors ? '室内' : r.outdoors ? '室外' : '—';
     const catText = Array.isArray(r.category_ids) && r.category_ids.length

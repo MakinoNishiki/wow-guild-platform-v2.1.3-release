@@ -9,6 +9,8 @@ const {createPortalRoutes,isPortalImageUpload} = require('../../lib/portal/route
 const actor = randomUUID();
 const originalCards = ['review','drops','fonts','token'];
 const collectionFirst = ['collection',...originalCards,'news','wishlist','ranks'];
+const plannerThird = ['review','drops','keystone','collection','token','ranks'];
+const invalidPlans = [['keystone'], ['keystone','keystone'], ['keystone','unknown'], [...collectionFirst,'keystone']];
 const invalidCollections = [['collection'],['collection','collection'],['collection','unknown'],
   ['collection',null],[...collectionFirst,'trial']];
 const draft = {name:'活动', kind:'自营推荐', slot:0, img:'/trial/road.png', target:'/trial/',
@@ -18,7 +20,7 @@ test('首页移除锁定预告，保留公会大厅、可配置心愿单和蓝�
   const read = file => readFileSync(join(__dirname,'../..',file),'utf8');
   const home = read('index.html');
   assert.doesNotMatch(home,/data-ia-tab="(?:lootdrop|rankings)"/);
-  for(const [key,path] of [['drops','/#/lootdrop'],['ranks','/rankings'],['collection','/collection/']]){
+  for(const [key,path] of [['drops','/library/loot/'],['ranks','/rankings'],['collection','/library/collection/'],['keystone','/#/rankings/keystone/plan']]){
     const entries=home.split('data-home-module="'+key+'"');
     assert.equal(entries.length,2);
     assert.ok(entries[1].split('>')[0].includes('href="'+path+'"'));
@@ -70,18 +72,18 @@ test('首页路由在读取草稿前验证当前账号，校验跳转、位置�
   for(const fields of [{slot:4},{end:draft.start},{img:'/api/resources/admin/state'},{name:'  '}]) {
     assert.equal((await post({...base,draft:{...draft,...fields}})).status,400);
   }
-  for(const cards of [[],['review'],['fonts','fonts'],['trial','unknown'],['trial','fonts','planner','review','drops','token','news','wishlist','ranks'],...invalidCollections]) {
+  for(const cards of [[],['review'],['fonts','fonts'],['trial','unknown'],['trial','fonts','planner','review','drops','token','news','wishlist','ranks'],...invalidCollections,...invalidPlans]) {
     assert.equal((await post({...base,action:'modules',modules:cards})).status,400);
   }
   assert.equal(calls,0);
-  for(const cards of [['review','fonts'],['fonts','trial'],['trial','review'],collectionFirst,['trial','collection']]) {
+  for(const cards of [['review','fonts'],['fonts','trial'],['trial','review'],collectionFirst,['trial','collection'],plannerThird,['ranks','keystone']]) {
     assert.equal((await post({...base,action:'modules',modules:cards})).status,200);
   }
   assert.equal((await post({...base,draft})).status,200);
 });
 
 // The full database run uses a temporary PostgreSQL (PGlite) without touching a configured Supabase project.
-test('SQL 64、71、72、75：迁移、首页卡片顺序、草稿隔离、发布、时窗回退、幂等、审计和角色检查',
+test('SQL 64、71、72、75、80：迁移、首页卡片顺序、草稿隔离、发布、时窗回退、幂等、审计和角色检查',
   {skip: !process.env.WB_PGLITE_PATH && '设置 WB_PGLITE_PATH 运行隔离数据库验证'}, async()=>{
   const {PGlite}=require(process.env.WB_PGLITE_PATH);
   const db=new PGlite();
@@ -199,7 +201,28 @@ test('SQL 64、71、72、75：迁移、首页卡片顺序、草稿隔离、发�
     await db.exec(collection);
     assert.deepEqual(await call('state'),saved.data);
     state=saved.data;
-    for(const modules of [['review','collection'],originalCards]){
+    const planner=readFileSync(join(__dirname,'../../sql/80_req257_keystone_card.sql'),'utf8');
+    await assert.rejects(change('modules',{modules:plannerThird}),/PORTAL_INVALID/);
+    const beforePlan=await definition();
+    await db.exec(planner);
+    await db.exec(planner);
+    assert.equal(await definition(),beforePlan.replace("'ranks','collection']","'ranks','collection','keystone']"));
+    assert.deepEqual(await call('state'),saved.data);
+    for(const modules of invalidPlans) await assert.rejects(change('modules',{modules}),/PORTAL_INVALID/);
+    const choosePlan={...save,requestId:randomUUID(),expectedRevision:state.revision,modules:plannerThird};
+    await assert.rejects(call('modules',choosePlan,randomUUID()),/PORTAL_FORBIDDEN/);
+    await db.exec('SET ROLE service_role');
+    const selection=await post(choosePlan);
+    assert.equal(selection.status,200);
+    assert.deepEqual(selection.data,{...state,revision:state.revision+1,modules:plannerThird});
+    assert.deepEqual(await post(choosePlan),selection);
+    assert.deepEqual(await request(handler,'admin/state','superadmin'),selection);
+    assert.deepEqual(await request(handler,'home'),{status:200,data:{...publicBefore,modules:plannerThird}});
+    await db.exec('RESET ROLE');
+    await db.exec(planner);
+    state=selection.data;
+    assert.deepEqual(await call('state'),state);
+    for(const modules of [['ranks','keystone'],['review','collection'],originalCards]){
       await change('modules',{modules});
       assert.deepEqual((await pub()).modules,modules);
     }

@@ -41,6 +41,9 @@
 
   // 端上和接收端共用。true 只记次数，false 拒绝跨页，其他事件走原有规则。
   function guideAndTermAction(page, event) {
+    if (/^keystone_/.test(event)) return page === 'index:rankings';
+    if (/^decor_recent_/.test(event)) return page === 'index:decor';
+    if (/^collection_recent_/.test(event)) return page === 'index:collection';
     if (/^update_admin_/.test(event)) return page === 'index:update-admin';
     if (/^update_home_/.test(event)) return page === 'index:home';
     if (/^update_/.test(event)) return page === 'index:changelog';
@@ -121,6 +124,7 @@
     if (m) return "index:" + m[1];
     if (h === "#/lootdrop") return "index:lootdrop";
     if (h === "#/updates" || h === "#/changelog") return "index:changelog";
+    if (/^#\/rankings(?:\/|$)/.test(h) || (!h && p === "/rankings")) return "index:rankings";
     if (h === "#/home") return "index:home";
     if (h === "#/team" || h === "#/team/") return "index:team-guide";
     return "index:home";

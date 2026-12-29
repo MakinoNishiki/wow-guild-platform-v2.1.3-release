@@ -650,5 +650,5 @@
       }
     };
   }
-  window.WBLootExplorer = {mount};
+  window.WBLootExplorer = {mount, dungeonArt: name => artwork.has(name) ? artUrl(artwork.get(name)[0]) : null};
 })();

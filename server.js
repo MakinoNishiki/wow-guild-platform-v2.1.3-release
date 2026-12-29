@@ -18,6 +18,7 @@ const publicSearchPaths = new Map(Object.entries(searchPages).map(([key, page]) 
 const { createTokenMarket, MARKETS: tokenMarkets, HOURS: tokenHours } = require("./lib/wowToken.cjs");
 const {createItemIcons, warmPublicItemIcons}=require('./lib/itemIcons.cjs');
 const itemIcons=createItemIcons();
+const { handleMythicPlanner } = require("./lib/mythicPlanner.cjs");
 const { handleCnLeaderboards } = require("./lib/cnLeaderboards.cjs");
 const { createReplayRoutes } = require('./lib/replay/routes.cjs');
 // 任务书 #23 WP2：data.html 数据公示页（免登录公开页，与 index.html 同级放行）；
@@ -453,7 +454,12 @@ const TRACK_EVENTS = [
   "lootdrop_look_save", "lootdrop_look_share", "lootdrop_look_receive", "lootdrop_look_import",
   "lootdrop_slot_search", "lootdrop_slot_empty", "lootdrop_slot_pick", "lootdrop_model_fail", "lootdrop_try_fail",
   "library_entry", "library_collection", "library_terms", "library_drops", "library_sets", "library_shop",
-  "home_drops_click", "home_rankings_click", "collection_page_size", "collection_home",
+  "decor_recent_view", "decor_recent_open", "decor_recent_item", "decor_recent_back",
+  "collection_recent_view", "collection_recent_open", "collection_recent_item", "collection_recent_back",
+  "keystone_season", "keystone_armory", "keystone_open", "keystone_cutoffs", "keystone_target", "keystone_profile",
+  "keystone_error", "keystone_manual", "keystone_steady", "keystone_fast",
+  "keystone_met", "keystone_limit", "keystone_unavailable",
+  "home_keystone_click", "home_tools_keystone_click", "home_drops_click", "home_rankings_click", "collection_page_size", "collection_home",
   "collection_season", "collection_instance", "collection_page",
   "collection_entry", "collection_scope", "collection_filter", "collection_search",
   "collection_empty", "collection_item", "collection_dye", "collection_model",
@@ -1835,6 +1841,11 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (urlPath.startsWith("/api/mythic-planner/")) {
+    await handleMythicPlanner(req, res, urlPath);
+    return;
+  }
+
   // REQ-213 权限：公开访客可读国服官方排行榜，不访问公会、账号或数据库。
   if (urlPath.startsWith("/api/cn-leaderboards/")) {
     await handleCnLeaderboards(req, res, corsHeaders, urlPath.slice("/api/cn-leaderboards/".length));
@@ -2031,7 +2042,7 @@ const server = http.createServer(async (req, res) => {
           if (body.page !== 'index:lootdrop') return;
           props = {}; // 副本掉落只统计动作，不保存搜索词、装备或筛选值。
         }
-        if (body.event === 'home_drops_click' || body.event === 'home_rankings_click') {
+        if (body.event === 'home_drops_click' || body.event === 'home_rankings_click' || body.event === 'home_keystone_click') {
           if (body.page !== 'index:home') return;
           props = {};
         }

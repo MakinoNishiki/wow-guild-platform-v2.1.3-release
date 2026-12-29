@@ -14,14 +14,15 @@
     const card = event.target.closest('a[data-home-module]');
     if (!card || card.hidden || modules.hidden || event.defaultPrevented) return;
     const key = card.dataset.homeModule;
-    if (key !== 'drops' && key !== 'ranks') return;
+    if (key !== 'drops' && key !== 'ranks' && key !== 'keystone') return;
     try {
       if (key === 'drops') window.WBTrack?.event('home_drops_click');
+      else if (key === 'keystone') window.WBTrack?.event('home_keystone_click');
       else window.WBTrack?.event('home_rankings_click');
     } catch { /* Tracking must not block navigation. */ }
     if (window.iaPlainClick?.(event) && typeof iaSetHash === 'function') {
       event.preventDefault();
-      iaSetHash(key === 'drops' ? '#/lootdrop' : '#/rankings');
+      iaSetHash(key === 'keystone' ? card.hash : key === 'drops' ? '#/lootdrop' : '#/rankings');
       iaApplyRoute();
     }
   });

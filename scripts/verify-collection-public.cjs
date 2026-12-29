@@ -372,14 +372,25 @@ async function checkApp() {
   const scripts = new Map();
   const version = html.match(/src="\/collection\/collection\.js\?v=([0-9.]+)"/)?.[1];
   assert(version && html.includes('src="/collection/analytics.js?v='+version+'"'));
-  if(nine)assert.equal(version,assetVersion,'Page must use the verified collection asset version');
+  // Interface changes can ship independently of the immutable model pack.
+  // Keep strict checks on both the UI entry point and every model loader.
+  const modelVersion=nine?assetVersion:version;
+  if(nine){
+    assert.equal(version,'20261230.1','Unexpected gallery interface version');
+    for(const file of ['js/catalogRecent.js','css/catalogRecent.css']){
+      const url='/'+file+'?v='+version;
+      assert(html.includes(url+'"'),file+' interface version');
+      assert((await read(url)).toString().includes('wb-recent'),file+' missing catalog control');
+    }
+  }
   await each(['collection.js','analytics.js','collection.css','illusion-panel.js','illusion-panel.css','illusion-viewer.js',
     'illusion-geometry.js','illusion-surface.js','wardrobe/room.js','wardrobe/looks.js','wardrobe/game.js','wardrobe-search.js','clothes.js',
     ...(split?['quick.js','display.js','wardrobe/motion.js','wardrobe/viewer.js','wardrobe/effects.js']:[]),
     ...(nine?['wardrobe/store-effects.js','wardrobe/monk-eyes.js','wardrobe/omega.js','wardrobe/monk-ribbons.js',
       'wardrobe/head-trims.js','wardrobe/armor-trims.js','wardrobe/weapon-drape.js',
       'wardrobe/skin191.js','wardrobe/shader191.js','wardrobe/particles191.js']:[])],async file=>{
-    const code = (await read(file+'?v='+version)).toString();
+    const rev=['collection.js','analytics.js'].includes(file)?version:modelVersion;
+    const code = (await read(file+'?v='+rev)).toString();
     assert(code.length>200,file);
     scripts.set(file,code);
   });
@@ -387,7 +398,7 @@ async function checkApp() {
   assert.match(scripts.get('collection.js'),/gear-instance/);
   if(nine){
     for(const file of ['illusion-viewer.js','wardrobe/particles191.js'])
-      assert(scripts.get(file).includes('/illusion-geometry.js?v='+version),file+' geometry version');
+      assert(scripts.get(file).includes('/illusion-geometry.js?v='+modelVersion),file+' geometry version');
     assert(scripts.get('quick.js').includes('?v='+assetVersion),'Collection must request versioned assets');
     for(const [owner,module,fn] of [
       ['effects','shader191','bindLayerShader'],['effects','skin191','prepareSkin'],
@@ -396,7 +407,7 @@ async function checkApp() {
       ['viewer','armor-trims','bindTrims'],['viewer','weapon-drape','bindWeaponDrape']
     ]){
       const source=scripts.get('wardrobe/'+owner+'.js');
-      assert(source.includes('./'+module+'.js?v='+version)&&source.includes(fn+'('),'Missing effect hook '+fn);
+      assert(source.includes('./'+module+'.js?v='+modelVersion)&&source.includes(fn+'('),'Missing effect hook '+fn);
       assert(scripts.get('wardrobe/'+module+'.js').replace('export async function','export function').includes('export function '+fn+'('),'Missing export '+fn);
     }
   }
@@ -411,9 +422,9 @@ async function checkApp() {
       : /['"]\.\/(?:wardrobe\/)?((?:clothes|display|quick|room|viewer|motion|custom|looks)\.js)(?:\?v=([\d.]+))?['"]/g;
     for(const [name,source] of scripts) {
       for(const [,file,v] of source.matchAll(imports))
-        assert.equal(v,version,name+' 缓存版本不一致 '+file);
+        assert.equal(v,modelVersion,name+' 缓存版本不一致 '+file);
     }
-    const custom=await read('wardrobe/custom.js?v='+version);
+    const custom=await read('wardrobe/custom.js?v='+modelVersion);
     assert.match(custom.toString(),/import\.meta\.url/,'试衣间素材路径须与模块一致');
   }
   const game = scripts.get('wardrobe/room.js').match(/game\.js\?v=[0-9.]+/)?.[0];

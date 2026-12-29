@@ -14,6 +14,7 @@
     fonts: ['字体管理器', '试读字体，检查角色名缺字'],
     token: ['时光徽章', '在本页查看国服价格走势'],
     ranks: ['排行榜', '查看团本、大秘境和 PvP 排名'],
+    keystone: ['目标分数规划器', '查看大秘境冲分路线'],
     trial: ['职业与专精测试', '经历六幕冒险，探索适合的专精'],
     planner: ['战术规划器', '安排团队站位与技能分配'],
     news: ['官方蓝帖', '看公告、热修和测试服动态'],
@@ -102,11 +103,12 @@
         item.onclick = event => {
           if (event.defaultPrevented) return;
           track('home_tools_click');
+          if (key === 'keystone') track('home_tools_keystone_click');
           if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
           closeModal(modalId);
-          if (key === 'ranks' && typeof iaSetHash === 'function') {
+          if ((key === 'ranks' || key === 'keystone') && typeof iaSetHash === 'function') {
             event.preventDefault();
-            iaSetHash('#/rankings');
+            iaSetHash(key === 'keystone' ? card.hash : '#/rankings');
             iaApplyRoute();
           }
         };

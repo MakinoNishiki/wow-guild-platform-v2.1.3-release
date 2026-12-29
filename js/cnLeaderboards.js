@@ -295,6 +295,21 @@
       if (selected) $(id).setAttribute('aria-current','page');
       else $(id).removeAttribute('aria-current');
     }
+    const planning = hash === '#/rankings/keystone/plan';
+    $('rbKeys').hidden = !!mode || !!hall;
+    for (const link of $('rbKeys').children) {
+      if (link.hash === hash) link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    }
+    $('rbBoard').hidden = planning;
+    $('rbPlanner').hidden = !planning;
+    $('page-rankings').classList.toggle('rb-planning', planning);
+    if (planning) {
+      serial++; // Results for a previous board must not paint over the planner.
+      if (window.WBMythicPlanner) window.WBMythicPlanner.show($('rbPlanner'));
+      else $('rbPlanner').textContent='规划器资源加载失败，请刷新页面重试。';
+      return;
+    }
     $('rbModes').hidden=!mode;
     for (const link of $('rbModes').children) {
       if (link.dataset.mode===mode?.key) link.setAttribute('aria-current','page');
