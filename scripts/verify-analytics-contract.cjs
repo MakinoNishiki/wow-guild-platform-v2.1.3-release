@@ -30,7 +30,7 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
     assert.ok(retired.includes(event),'旧首页事件须保留历史名称 '+event);
   }
   // Scan literal names in the public clients. Dynamic names still need scenario tests.
-  const clients = ['js/mythicPlanner.js','js/updates.js','js/app.js','js/auth-email/view.js','js/blueNews.js','js/decorData.js','js/decorModelPreview.js','js/homeTools.js','js/homeLayout.js','js/wbTerms.js',
+  const clients = ['js/mythicPlanner.js','js/cnLeaderboards.js','js/updates.js','js/app.js','js/auth-email/view.js','js/blueNews.js','js/decorData.js','js/decorModelPreview.js','js/homeTools.js','js/homeLayout.js','js/wbTerms.js',
     'js/personAttendance.js','js/portalHome.js','js/tradingPostHome.js','js/raidReview.js','js/homeCalendar.js','js/wowToken.js',
     'js/track.js','js/libraryNav.js','js/lootExplorer.js','js/lootHistory.js','font-manager/font-install-panel.js','design-plans/req219-tactics/roster-import.js',
     'design-plans/req228-collection/analytics.js','guides/metrics.js','guides/app.js','js/articleShare.js',
@@ -72,6 +72,17 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
       assert.ok(events,'缺少掉落试穿动作映射');
       for(const [,action] of events[1].matchAll(/:\s*['"]([a-z][a-z0-9_]*)['"]/g)) {
         sent.add('lootdrop_'+action);
+      }
+    }
+    if(file==='js/mythicPlanner.js'){
+      assert.match(src,/WBTrack\??\.event\(\s*['"]keystone_['"]\s*\+\s*action\s*\)/,'规划器统计只发动作名');
+      assert.doesNotMatch(src,/\btrack\(\s*['"]realm_(?:open|letter|pick)['"]\s*,/,'选服只报动作，不附带字母或服务器');
+      assert.doesNotMatch(src,/\btrack\(\s*['"](?:search|search_empty|search_error|search_filter|search_page|search_source|pick|armory_search)['"]\s*,/,'跨服搜索埋点不附带输入或结果');
+      // 动态事件取自真实调用参数，避免只登记名称却没有触发位置。
+      assert.match(src,/if\s*\(pct\)\s*track\(pct\)/);
+      assert.match(src,/if\s*\(action\)\s*track\(action\)/);
+      for(const [,key] of src.matchAll(/\b(?:scoreButton|saveRecent)\([^;\n]*?,\s*'([a-z_]+)'\s*\)/g)) {
+        sent.add('keystone_'+key);
       }
     }
     if(file==='js/updates.js'){

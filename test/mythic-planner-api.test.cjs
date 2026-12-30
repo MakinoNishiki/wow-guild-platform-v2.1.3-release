@@ -80,6 +80,41 @@ async function fixture(t, callback = upstream) {
   return { request, post, calls, pass: minutes => { now += minutes * 60_000; } };
 }
 
+
+test('分位选择全阵营，前 0.1% 绝不沿用头衔人数和分数；全球只提供分位',async t=>{
+  const {request,calls}=await fixture(t,u=>{
+    if(!u.pathname.endsWith('/summary'))return upstream(u);
+    const region=u.searchParams.get('region');
+    const overall={key:'overall',faction:'all',population:1430642,titleContext:{cutoffScore:4260.9,tailSize:1430},
+      percentiles:[{percentileBps:100,percentile:1,cutoffScore:4026.96,tailSize:14307},
+        {percentileBps:10,percentile:0.1,cutoffScore:4260.89,tailSize:1431}]};
+    return json({region,season,updatedAt,populations:[{...overall,faction:'horde',population:18,percentiles:[]},overall]});
+  });
+  const {regions}= (await request()).body;
+  assert.equal(calls.filter(u=>u.pathname.endsWith('/summary')).length,6);
+  assert.deepEqual(regions[0].one,{score:4026.96,rank:14307});
+  assert.deepEqual(regions[0].tenth,{score:4260.89,rank:1431});
+  assert.equal(regions[0].cutoff,4260.9);
+  assert.equal(regions[5].cutoff,null);
+  assert.deepEqual(regions[5].tenth,regions[0].tenth);
+});
+
+test('缺少总榜、百分位冲突和越界时均不补猜',async t=>{
+  const {request}=await fixture(t,u=>{
+    if(!u.pathname.endsWith('/summary'))return upstream(u);
+    const region=u.searchParams.get('region');
+    const one={percentile:1,cutoffScore:4026.96};
+    const invalid={cn:[one,one],us:[{...one,percentileBps:10}],eu:[{...one,cutoffScore:-1}],
+      kr:[{...one,cutoffScore:"4026"}],tw:[one],world:[one]};
+    return json({region,season,updatedAt,populations:[{key:'overall',faction:region==='tw'?'alliance':'all',
+      percentiles:invalid[region]}]});
+  });
+  const {regions}= (await request()).body;
+  assert.ok(regions.every(r=>r.tenth===null));
+  assert.ok(regions.slice(0,5).every(r=>r.one===null));
+  assert.equal(regions[5].one.score,4026.96);
+});
+
 test('赛季池按 ID 本地化，分区分数线、样本、来源与读取时间分开，全球不补线', async t => {
   const { request, calls, pass } = await fixture(t);
   const [a,b] = await Promise.all([request(), request()]);
@@ -270,7 +305,7 @@ test('往季按完整赛季键读取，分区快照与个人成绩分流。同�
     if (u.pathname.endsWith('/static-data')) return json(data);
     if (u.searchParams.get('season')===archive+'-cutoffs') return json({
       season:archive+'-cutoffs',region:u.searchParams.get('region'),updatedAt,snapshotDate:'2026-08-12',
-      populations:[{key:'overall',titleContext:{cutoffScore:4070.35,tailSize:150}}] });
+      populations:[{key:'overall',titleContext:{cutoffScore:4070.35,tailSize:150},percentiles:[{percentileBps:100,cutoffScore:3982,forecastState:"unavailable"}]}] });
     if (u.searchParams.get('fields')?.includes(archive)) {
       const body=fakeProfile(u.searchParams);
       body.mythic_plus_best_runs=[{map_challenge_mode_id:402,mythic_level:10,score:320,clear_time_ms:1860000}];
@@ -285,6 +320,7 @@ test('往季按完整赛季键读取，分区快照与个人成绩分流。同�
   const hist=(await request(route)).body;
   assert.equal(hist.archive,true);
   assert.equal(hist.regions[0].cutoff,4070.35);
+  assert.equal(hist.regions[0].one.score,3982);
   assert.equal(hist.regions[0].snapshotDate,'2026-08-12');
   assert.equal(hist.regions[5].cutoff,null);
   assert.equal(hist.dungeons[0].name,'艾杰斯亚学院');

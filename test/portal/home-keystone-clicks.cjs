@@ -11,9 +11,10 @@ module.exports = async (browser, port) => {
   const origin = 'http://127.0.0.1:' + Number(port);
   const p = await browser.newPage({viewport:{width:1366,height:920}});
   p.setDefaultTimeout(8000);
-  const errors=[], clicks=[], writes=[];
+  const errors=[], clicks=[], writes=[], views=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.exposeFunction('__wbTrackTestSink',e=>{
+    if (e.event==='home_keystone_view') views.push(e);
     if (/^home_(keystone_click|rankings_click|tools_(?:keystone_)?click)$/.test(e.event)) clicks.push(e);
   });
   let state={revision:1,items:[],modules:['review','drops','keystone','collection','fonts','token','ranks']};
@@ -46,9 +47,29 @@ module.exports = async (browser, port) => {
   const save='.wb-tools [data-save]';
   const shot=async name=>{if(out)await p.screenshot({path:path.join(out,name+'.png')});};
   try{
+    // Start below half visibility, then interrupt the timer and re-enter the viewport.
+    await p.setViewportSize({width:1366,height:150});
     await home();
     assert.deepEqual(await cards(),state.modules);
     assert.equal(await p.locator(plan).getAttribute('href'),'/#/rankings/keystone/plan');
+    await p.waitForTimeout(1150);
+    assert.equal(views.length,0,'滚动区外的卡片不能曝光');
+    await p.setViewportSize({width:1366,height:920});
+    await p.waitForTimeout(500);
+    await p.setViewportSize({width:1366,height:150});
+    await p.waitForTimeout(750);
+    assert.equal(views.length,0,'未连续展示满一秒');
+    await p.setViewportSize({width:1366,height:920});
+    await p.waitForTimeout(1250);
+    assert.equal(views.length,1,'首次有效曝光');
+    await p.evaluate(()=>{
+      window.PortalHome.syncAccess();
+      window.PortalHome.pageChanged();
+      window.dispatchEvent(new Event('pagehide'));
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    await p.waitForTimeout(1150);
+    assert.equal(views.length,1,'同页重排或标签恢复不能重复');
     assert.equal(await p.locator(plan+' img').evaluate(img=>img.complete && img.naturalWidth>0),true);
     for (const width of [1366,1220,1050,1024]) {
       await p.setViewportSize({width,height:920});
@@ -60,7 +81,10 @@ module.exports = async (browser, port) => {
     await p.click(plan+' .home-entry-title');
     await p.waitForSelector('#mpWorkspace');
     assert.equal(new URL(p.url()).hash,'#/rankings/keystone/plan');
-    await home();
+    await p.getByText('首页',{exact:true}).first().click();
+    await p.waitForSelector(plan);
+    await p.waitForTimeout(1250);
+    assert.equal(views.length,2,'重新进入首页可再次曝光');
     await p.click('#homeModules [data-home-module="ranks"]');
     await p.waitForSelector('#page-rankings.active');
     assert.equal(new URL(p.url()).pathname,'/rankings');
@@ -70,6 +94,10 @@ module.exports = async (browser, port) => {
     await p.reload({waitUntil:'domcontentloaded'});
     await p.waitForSelector('#homeModules:not([hidden])');
     assert.deepEqual(await cards(),mine);
+    const before=views.length;
+    await p.waitForTimeout(1150);
+    assert.equal(views.length,before,'隐藏卡片不得曝光');
+    for(const e of views){assert.equal(e.page,'index:home');assert.deepEqual(e.props,{});}
     await p.click('#wbAll');
     await p.click('.wb-tools [data-tool="keystone"]');
     await p.waitForSelector('#mpWorkspace');

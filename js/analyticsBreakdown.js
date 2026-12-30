@@ -8,15 +8,24 @@ const ANX_EVENT_LABEL = {
   collection_recent_open:'打开新收录幻化',
   collection_recent_item:'从新收录查看幻化',
   collection_recent_back:'退出幻化收录批次',
+  home_keystone_view:'首页目标分数规划器卡曝光',
   home_keystone_click:'点击首页目标分数规划器卡', home_tools_keystone_click:'从全部工具进入目标分数规划器',
+  keystone_tab:'点击排行榜内的目标分数规划器页签',
+  keystone_submit:'发起角色查询',keystone_request_error:'角色请求读取失败',
+  keystone_one:'采用前 1% 分数线',keystone_tenth:'采用前 0.1% 分数线',
+  keystone_recent:'从最近查询重查角色',keystone_forget:'删除一条最近查询',keystone_forget_all:'清空最近查询',
+  keystone_search:'跨服搜索完成（含无匹配）',keystone_search_empty:'跨服搜索无匹配',keystone_search_error:'跨服搜索请求失败',
+  keystone_search_filter:'按职业筛选跨服候选',keystone_search_page:'跨服角色候选翻页',keystone_search_source:'点击跨服角色数据来源',
+  keystone_pick:'选中跨服候选角色',keystone_armory_search:'点击国服英雄榜查同名',
   keystone_season:'切换规划赛季', keystone_armory:'打开国服英雄榜',
   keystone_by_name:'切换服务器和角色名', keystone_by_url:'切换英雄榜链接',
   keystone_realms_error:'国服服务器列表读取失败',keystone_realms_retry:'重试服务器列表',keystone_name_success:'选服查名成功',
+  keystone_realm_open:'打开服务器选择器',keystone_realm_letter:'切换服务器首字母',keystone_realm_pick:'选中服务器',
   keystone_open:'进入目标分数规划器',
   keystone_cutoffs:'载入各区预估线',
   keystone_target:'采用地区预估线',
   keystone_profile:'角色成绩载入成功',
-  keystone_error:'角色查询失败',
+  keystone_error:'角色查询报错（含输入错误）',
   keystone_manual:'手填成绩生成方案',
   keystone_steady:'生成稳妥冲分方案',
   keystone_fast:'生成效率冲分方案',
@@ -391,11 +400,11 @@ function anxHomeAndTermsHtml(d, page) {
   }) + anxActivityPanelHtml(d, page, {
     key:'index:update-admin',title:'公告管理',actions:labels('update_admin_'),
     context:'仅统计后台操作，不计入玩家浏览量。勾选排除超管访问时，相应操作也会被排除。',
-    note:()=> '保存与发布在回读核对成功后计数。预约统计提交次数，不代表已到发布时间。'
+    note:()=> '保存与发布在回读核对成功后计数。带时间范围的保存包含草稿、发布与预约，与这三项有重合。预约统计提交次数，不代表已到发布时间。'
   }) + anxActivityPanelHtml(d, page, {
     key:'index:home', title:'首页常用工具', summary:'首页',
-    actions:{home_keystone_click:'规划器首页卡',...labels('home_tools_'),home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖'},
-    note:()=> '调整只在当前浏览器保存。保存和还原按成功回读次数统计。'
+    actions:{home_keystone_view:'规划器卡曝光',home_keystone_click:'规划器卡点击',...labels('home_tools_'),home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖'},
+    note:()=> '规划器卡在前台连续可见至少一半满 1 秒，每次进入首页最多记一次曝光。点击按次统计，快速点击可能早于曝光。调整只在当前浏览器保存。'
   }) + anxActivityPanelHtml(d, page, {
     key:'index:blue-news', title:'官方蓝帖筛选', summary:'蓝帖列表和正文',
     entry:labels('news_home_'), actions:{...labels('news_archive_'),...(page==='index:blue-news'?terms:{})},
@@ -463,13 +472,34 @@ function anxRecentAndPlanHtml(d, page) {
     note:()=> '按动作次数统计，同一次浏览的重复渲染不计曝光。'
   });
   return recent('decor','家宅图鉴') + recent('collection','幻化图鉴') + anxActivityPanelHtml(d, page, {
-    key:'index:rankings',title:'大秘境目标分数规划器',context:'按次统计。自动展示的初始方案不计入试算。',
-    actions:{keystone_by_name:'选服查名',keystone_by_url:'切回链接',keystone_name_success:'查名成功',
-      keystone_realms_error:'区服读取失败',keystone_realms_retry:'重试区服',keystone_season:'切换赛季',keystone_armory:'打开国服英雄榜',keystone_open:'进入规划器',keystone_cutoffs:'载入地区线',keystone_target:'采用预估线',
-      keystone_profile:'读取角色',keystone_error:'查询失败',keystone_manual:'手动试算',
-      keystone_steady:'稳妥方案',keystone_fast:'效率方案',keystone_met:'已达目标',
-      keystone_limit:'超过层数上限',keystone_unavailable:'赛季读取失败'},
-    note:()=> '路线按玩家实际生成的可行方案统计。手动试算可与路线重合。未保存英雄榜链接、角色或分数。'
+    key:'index:rankings',title:'大秘境目标分数规划器',
+    context:'按次统计。分位点击已计入采用分数线。',
+    entry:page==='all'||page==='index'?{home_keystone_view:'首页卡曝光',home_keystone_click:'首页卡点击',home_tools_keystone_click:'全部工具点击'}:null,
+    actions:{keystone_tab:'排行榜页签点击',keystone_open:'进入规划器',
+      keystone_cutoffs:'载入地区线',keystone_target:'采用分数线',keystone_one:'采用前 1%',keystone_tenth:'采用前 0.1%',
+      keystone_season:'切换赛季',keystone_unavailable:'赛季读取失败',
+      keystone_steady:'稳妥方案',keystone_fast:'效率方案',keystone_met:'已达目标',keystone_limit:'超过层数上限',
+      keystone_manual:'手动试算'},
+    note:home=>(home?'首页入口与常用工具同源。':'选“全部”可看首页入口。')+'首次自动展示不计试算。'
+  }) + anxActivityPanelHtml(d, page, {
+    key:'index:rankings',title:'规划器角色查询',
+    context:'读取成功含选服查名。取消和过期不计失败。',
+    actions:{
+      keystone_submit:'发起查询',keystone_profile:'读取成功',keystone_name_success:'选服查名成功',
+      keystone_request_error:'请求失败',keystone_error:'报错（含输入错误）',
+      keystone_recent:'从历史重查',keystone_forget:'删除一条历史',keystone_forget_all:'清空历史',
+      keystone_by_name:'切到查名',keystone_by_url:'切回链接',keystone_armory:'打开国服英雄榜',
+      keystone_realm_open:'展开选服列表',keystone_realm_letter:'首字母定位',keystone_realm_pick:'选中服务器',
+      keystone_realms_error:'区服读取失败',keystone_realms_retry:'重试区服'},
+    note:()=> '统计不含角色、区服、首字母、链接或分数。'
+  }) + anxActivityPanelHtml(d, page, {
+    key:'index:rankings',title:'规划器跨服搜角色',
+    context:'搜索完成含无匹配。筛选和翻页另计，三类请求的失败次数合并显示。',
+    actions:{
+      keystone_search:'搜索完成',keystone_search_empty:'其中无匹配',keystone_search_error:'请求失败',
+      keystone_search_filter:'职业筛选',keystone_search_page:'候选翻页',
+      keystone_pick:'选中候选角色',keystone_armory_search:'去英雄榜查同名',keystone_search_source:'查看榜单来源'},
+    note:()=> '选中后读取失败也计一次选中。外链只统计点击。不记录搜索词、职业、角色、区服或页码。'
   });
 }
 

@@ -1,4 +1,4 @@
-// REQ-257 · 只在用户打开规划器时查询。输入和角色成绩仅保留在本次页面内。
+// REQ-257 · 只在用户打开规划器时查询。成绩仅保留在本次页面，最近查询按浏览器和帐号保存公开角色标识。
 (() => {
   'use strict';
   const math = window.WBMythicPlanMath;
@@ -49,20 +49,60 @@
         <form id="mpProfile" class="mp-profile" novalidate>
           <div class="mp-method" role="group" aria-label="查询方式">
             <button id="mpByUrl" type="button" aria-pressed="true">英雄榜链接</button>
-            <button id="mpByName" type="button" aria-pressed="false">服务器＋角色名</button>
+            <button id="mpByName" type="button" aria-pressed="false">按角色名</button>
           </div>
           <input id="mpUrl" aria-label="角色英雄榜链接" aria-describedby="mpHow" placeholder="粘贴官网英雄榜角色页链接" type="url" autocomplete="off" spellcheck="false" maxlength="1024">
           <div id="mpNameFields" hidden>
-            <input id="mpRealm" type="text" list="mpRealms" aria-label="国服服务器" aria-describedby="mpRealmHelp" placeholder="国服服务器" autocomplete="off" maxlength="64" spellcheck="false">
-            <datalist id="mpRealms"></datalist>
-            <input id="mpCharacter" type="text" aria-label="角色名" aria-describedby="mpRealmHelp" placeholder="角色名" autocomplete="off" maxlength="48" spellcheck="false">
+            <input id="mpCharacter" type="text" aria-label="角色名" aria-describedby="mpRealmHelp" aria-controls="mpDirectory" aria-expanded="false" placeholder="输入角色名" autocomplete="off" maxlength="48" spellcheck="false">
+            <div id="mpRealmField">
+              <input id="mpRealm" type="text" role="combobox" aria-expanded="false" aria-controls="mpRealms" aria-autocomplete="list" aria-label="国服服务器（选填）" aria-describedby="mpRealmHelp" placeholder="服务器（选填）" autocomplete="off" maxlength="64" spellcheck="false">
+              <div id="mpRealmPicker" hidden>
+                <div id="mpLetters" role="group" aria-label="按服务器拼音首字母筛选"></div>
+                <div id="mpRealms" role="listbox" aria-label="服务器"></div>
+                <p id="mpNoRealm" role="status" hidden>没有匹配的服务器，试试服名中的其他字。</p>
+              </div>
+            </div>
           </div>
           <button id="mpLoad" type="submit">读取角色</button>
           <button id="mpEdit" type="button" class="mp-link">手填成绩</button>
         </form>
       </div>
+      <div class="mp-context">
+        <details id="mpRecent">
+          <summary id="mpRecentSummary"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg>最近查询<span id="mpRecentCount"></span></summary>
+          <div class="mp-history">
+            <div class="mp-caption"><strong>最近查询</strong><div id="mpRecentActions">
+              <button type="button" class="mp-link" id="mpClearRecent">清空记录</button>
+              <span id="mpClearChoice" hidden>确认清空？ <button type="button" class="mp-link" id="mpClearCancel">取消</button> <button type="button" class="mp-link" id="mpClearConfirm">清空</button></span>
+            </div></div>
+            <p>点击角色，重新读取所选赛季的成绩。</p>
+            <div id="mpRecentList"></div><p id="mpRecentEmpty"></p>
+            <label><input type="checkbox" id="mpRecentToggle">在本机记住最近 5 个角色</label>
+            <p>仅保存在此浏览器，关闭后清空记录。</p>
+            <p id="mpRecentWarn" role="status"></p>
+          </div>
+        </details>
       <p id="mpHow"><a id="mpArmory" target="_blank" rel="noopener noreferrer" href="https://wow.blizzard.cn/worldsoul/armory/">打开国服英雄榜 ↗</a>　在官网登录并选择角色，复制含服务器和角色名的网址。仅查询公开成绩。</p>
       <p id="mpRealmHelp" hidden><span id="mpRealmState" role="status"></span><button type="button" class="mp-link" id="mpRealmRetry" hidden>重试加载</button></p>
+      </div>
+      <section id="mpDirectory" aria-label="国服角色候选" hidden>
+        <div class="mp-caption">
+          <h3 id="mpMatchCount" role="status"></h3>
+          <select id="mpClassFilter" aria-label="按职业筛选" hidden></select>
+          <button id="mpDismiss" type="button" aria-label="收起角色搜索结果">×</button>
+        </div>
+        <div id="mpPeople"></div>
+        <div id="mpPeoplePager" role="group" aria-label="角色搜索分页" hidden>
+          <button id="mpPrevPeople" type="button">上一页</button>
+          <span id="mpPeoplePage" role="status"></span>
+          <button id="mpNextPeople" type="button">下一页</button>
+        </div>
+        <p id="mpMatchHelp"></p>
+        <footer><small id="mpCoverage"></small>
+          <button id="mpFillRealm" type="button" class="mp-link">补填服务器</button>
+          <a id="mpOfficialSearch" target="_blank" rel="noopener noreferrer">官网查同名（需登录）↗</a>
+        </footer>
+      </section>
       <div id="mpNotice" role="status"></div>
       <div id="mpBusy" role="status">正在读取本赛季地下城和各区分数线…</div>
       <button id="mpRetry" type="button" hidden>重试读取</button>
@@ -89,10 +129,11 @@
           </div>
         </div>
         <aside class="mp-rail">
-          <div class="mp-caption"><h3 id="mpHeading">各区头衔预估线</h3><button id="mpRefresh" type="button" class="mp-link">刷新</button></div>
-          <p>前 0.1% · 点击分数设为目标</p>
-          <div class="mp-region mp-col"><span>地区排名</span><span>预估入围</span><span>预估分数</span></div>
+          <div class="mp-caption"><h3 id="mpHeading">各区分数线预估</h3><button id="mpRefresh" type="button" class="mp-link">刷新</button></div>
+          <p class="mp-hint">点击分数设为目标</p>
+          <div class="mp-region mp-col"><span>地区排名</span><span>前 1%</span><span>前 0.1%</span></div>
           <div id="mpRegions"></div>
+          <p class="mp-explain">按有成绩的角色统计。头衔参考线单独计算，奖励以官方结算为准。</p>
           <p id="mpTime"></p><p id="mpBasisText"></p><p id="mpCheck"></p><p>时间均为北京时间。</p>
           <details id="mpBasis"><summary>分数怎么计算？</summary>
             <p>Raider.IO 的角色分可带小数。这里显示到一位小数，排行榜预估线保留来源精度。输入目标可以直接填整数。</p>
@@ -120,12 +161,15 @@
     $('Season').onchange=changeSeason;
     $('Armory').onclick=()=>track('armory');
     $('Profile').onsubmit=loadProfile;
+    mountRecent();
     document.addEventListener('visibilitychange',checkAge);
     setInterval(checkAge,30000);
     $('ByUrl').onclick=()=>selectSource(false);
     $('ByName').onclick=()=>selectSource(true);
     $('RealmRetry').onclick=()=>{track('realms_retry');void ensureRealms();};
     for(const id of ['Url','Realm','Character']) $(id).oninput=cancelLookup;
+    mountDirectory();
+    mountRealmPicker();
     $('Refresh').onclick=$('Retry').onclick=refresh;
     $('Edit').onclick=openManual;
     $('Manual').onsubmit=applyManual;
@@ -179,12 +223,15 @@
     render(true);
   }
   function setActor(p, own) {
+    closeSearch();
     ++lookup;
     profile=p;manual=own;
     $('Notice').textContent='';
     $('Load').disabled=false;
     $('Load').textContent='读取角色';
+    closeRealmPicker();
     $('Url').value=$('Realm').value=$('Character').value='';
+    updateVerb();
     const box=$('Actor');
     box.hidden=!profile && !manual;
     box.replaceChildren();
@@ -194,7 +241,10 @@
       const slug=p.href?.split('/')[5];
       const mapped=p.region==='cn'&&slug?window.mapArmoryServerName?.(slug):null;
       const official=p.region==='cn' && loadedRealms?.slugs.get(slug);
-      box.append(out(p.name+' · '+(official || (mapped?.known?mapped.name:p.realm)),p.href),
+      const label=out('',p.href);
+      label.className='mp-actor-name';
+      label.replaceChildren(decorateName(el('strong',p.name),p),el('span',(knownClass(p.cls)?p.cls+' · ':'')+(official || (mapped?.known?mapped.name:p.realm))+' ↗'));
+      box.append(label,
         el('span',data.archive?'历史成绩 · '+data.seasonName:'全球 '+place(ranks.world)+'　'+(regionName[p.region]||'地区')+' '+place(ranks.region)+'　本服 '+place(ranks.realm)),
         el('small','Raider.IO · '+stamp(p.updatedAt || p.fetchedAt)+(p.updatedAt?' 更新':' 读取')));
     } else box.append(el('strong','手填成绩'),el('span',manual.length+' / 8 个地下城有记录'));
@@ -205,6 +255,152 @@
   // 两种方式只改变输入。选服后在本页生成国服标准路径，复用同一查询和缓存。
   let byName=false, readRealms, pendingRealms, loadedRealms;
   const realmKey = s=>s.trim().normalize('NFKC').toLowerCase();
+  // 服务器目录按中文名分组，取拼音排序中的下界，避免依赖外部拼音词库或服务器序号。
+  const realmLetters='ABCDEFGHJKLMNOPQRSTWXYZ';
+  const realmBounds='阿八嚓哒婀发旮哈丌咔垃妈拏噢趴七呥仨他穵夕丫帀';
+  function realmInitial(name,pinyin){
+    const first=Array.from(name)[0];
+    if(/^[a-z]$/i.test(first))return first.toUpperCase();
+    if(!/^\p{Script=Han}$/u.test(first))return '#';
+    for(let i=realmBounds.length-1;i>=0;i--)
+      if(pinyin.compare(first,realmBounds[i])>=0)return realmLetters[i];
+    return 'A';
+  }
+
+  function closeRealmPicker(){
+    $('RealmPicker').hidden=true;
+    $('Realm').setAttribute('aria-expanded','false');
+    $('Realm').removeAttribute('aria-activedescendant');
+  }
+  function placeRealmPicker(){
+    const panel=$('RealmPicker');
+    if(panel.hidden)return;
+    const r=$('Realm').getBoundingClientRect();
+    const above=r.top-14, below=window.innerHeight-r.bottom-14;
+    panel.classList.toggle('mp-above',below<304 && above>below);
+    panel.style.maxHeight=Math.min(304,Math.max(above,below))+'px';
+    const left=Math.max(10,Math.min(r.right-panel.offsetWidth,document.documentElement.clientWidth-panel.offsetWidth-10));
+    panel.style.left=Math.round(left-r.left)+'px';
+  }
+  function showRealmChoices(letter,query){
+    const input=$('Realm'), list=$('Realms'), groups=new Map();
+    input.removeAttribute('aria-activedescendant');
+    for(const button of $('Letters').children)
+      button.setAttribute('aria-pressed',String(button.dataset.mpLetter===letter));
+    const current=realmKey(input.value);
+    for(const item of loadedRealms.options){
+      if(letter && item.letter!==letter)continue;
+      if(query && !item.key.includes(query) && !item.slug.includes(query))continue;
+      if(!groups.has(item.letter))groups.set(item.letter,[]);
+      groups.get(item.letter).push(item);
+    }
+    const fragment=document.createDocumentFragment();
+    for(const [initial,items] of groups){
+      const section=el('div',null,'mp-realm-group');
+      section.setAttribute('role','group');
+      section.setAttribute('aria-label',initial);
+      const caption=el('div',null,'mp-realm-label');
+      caption.setAttribute('aria-hidden','true');
+      caption.append(el('b',initial),el('span',items.length+' 个服务器'));
+      section.append(caption);
+      for(const {key,name,slug} of items){
+        const option=el('div',name);
+        option.id='mpRealm-'+slug;
+        option.dataset.mpRealm=slug;
+        option.setAttribute('role','option');
+        option.setAttribute('aria-selected',String(current===key||current===slug));
+        section.append(option);
+      }
+      fragment.append(section);
+    }
+    list.replaceChildren(fragment);
+    $('NoRealm').hidden=groups.size>0;
+    list.scrollTop=0;
+    placeRealmPicker();
+  }
+  function openRealmPicker(typing=false){
+    const input=$('Realm'), panel=$('RealmPicker');
+    if(!byName||!loadedRealms||(!typing&&!panel.hidden))return;
+    const letters=new Set(loadedRealms.options.map(r=>r.letter));
+    if(panel.hidden){
+      closeSearch();
+      $('Recent').open=false;
+      const buttons=['',...letters].map(letter=>{
+        const button=el('button',letter||'全部');
+        button.type='button';
+        button.tabIndex=-1;
+        button.dataset.mpLetter=letter;
+        return button;
+      });
+      $('Letters').replaceChildren(...buttons);
+      panel.hidden=false;
+      input.setAttribute('aria-expanded','true');
+      track('realm_open');
+    }
+    const value=realmKey(input.value);
+    const selected=loadedRealms.names.get(value)||value;
+    const exact=loadedRealms.options.find(item=>item.slug===selected);
+    const letter=letters.has(value.toUpperCase())?value.toUpperCase():(!typing&&exact?.letter)||'';
+    showRealmChoices(letter,letter?'':value);
+    if(!typing&&exact){
+      input.select();
+      $('Realms').querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'});
+    }
+  }
+  function mountRealmPicker(){
+    const input=$('Realm'), panel=$('RealmPicker'), list=$('Realms');
+    function pick(option){
+      input.value=loadedRealms.slugs.get(option.dataset.mpRealm);
+      closeRealmPicker();
+      cancelLookup();
+      track('realm_pick');
+      input.focus({preventScroll:true});
+    }
+    input.addEventListener('click',()=>openRealmPicker());
+    input.addEventListener('input',e=>{if(!e.isComposing)openRealmPicker(true)});
+    input.addEventListener('compositionend',()=>openRealmPicker(true));
+    input.addEventListener('keydown',e=>{
+      if(e.isComposing)return;
+      if(e.key==='Escape'&&!panel.hidden){
+        e.preventDefault();closeRealmPicker();return;
+      }
+      const active=panel.hidden?null:list.querySelector('.mp-pointed');
+      if(e.key==='Enter'&&active){e.preventDefault();pick(active);return;}
+      if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+      e.preventDefault();
+      openRealmPicker();
+      if(panel.hidden)return;
+      const rows=Array.from(list.querySelectorAll('[role=option]'));
+      if(!rows.length)return;
+      const delta=e.key==='ArrowDown'?1:-1;
+      const next=active?(rows.indexOf(active)+delta+rows.length)%rows.length:delta>0?0:rows.length-1;
+      active?.classList.remove('mp-pointed');
+      rows[next].classList.add('mp-pointed');
+      input.setAttribute('aria-activedescendant',rows[next].id);
+      rows[next].scrollIntoView({block:'nearest'});
+    });
+    panel.addEventListener('mousedown',e=>e.preventDefault());
+    panel.addEventListener('click',e=>{
+      const button=e.target.closest('[data-mp-letter]');
+      if(button){
+        showRealmChoices(button.dataset.mpLetter,'');
+        track('realm_letter');
+        input.focus({preventScroll:true});
+        input.select();
+      }
+      const row=e.target.closest('[data-mp-realm]');
+      if(row)pick(row);
+    });
+    $('RealmField').addEventListener('focusout',e=>{
+      if(!$('RealmField').contains(e.relatedTarget))closeRealmPicker();
+    });
+    document.addEventListener('pointerdown',e=>{
+      if(!panel.hidden&&!e.composedPath().includes($('RealmField')))closeRealmPicker();
+    });
+    window.addEventListener('resize',placeRealmPicker);
+    window.addEventListener('scroll',placeRealmPicker,{passive:true});
+    window.addEventListener('hashchange',closeRealmPicker);
+  }
   async function ensureRealms() {
     if (pendingRealms) return pendingRealms;
     if (loadedRealms && Date.now()-loadedRealms.at<3600000) return loadedRealms;
@@ -214,22 +410,27 @@
       try {
         const {data:{realms},readAt}=await readRealms();
         const names=new Map(), slugs=new Map(), options=[];
+        const pinyin=new Intl.Collator('zh-CN-u-co-pinyin');
         for (const row of realms) {
           if (typeof row?.name!=='string' || !row.name.trim() || typeof row.slug!=='string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(row.slug)) continue;
           const key=realmKey(row.name);
           if (names.has(key) || slugs.has(row.slug)) throw Error('重复的服务器');
           names.set(key,row.slug);
           slugs.set(row.slug,row.name);
-          options.push(new Option(row.name,row.name));
+          options.push({name:row.name,slug:row.slug,key,letter:realmInitial(row.name.trim(),pinyin)});
         }
         if (!names.size) throw Error('未读取到服务器');
-        $('Realms').replaceChildren(...options);
-        $('RealmState').textContent='输入或选择国服服务器，再填角色名。只查询公开成绩。';
-        return loadedRealms={names,slugs,at:readAt||Date.now()};
+        options.sort((a,b)=>a.letter.localeCompare(b.letter,'en') || pinyin.compare(a.name,b.name));
+        loadedRealms={names,slugs,options,at:readAt||Date.now()};
+        $('RealmState').textContent=realmHelp();
+        $('Realm').dataset.ready='true';
+        if(document.activeElement===$('Realm'))openRealmPicker();
+        return loadedRealms;
       } catch {
         loadedRealms=null;
-        $('Realms').replaceChildren();
-        $('RealmState').textContent='服务器列表暂时不可用，可用英雄榜链接或手填成绩。';
+        closeRealmPicker();
+        $('Realm').dataset.ready='false';
+        $('RealmState').textContent='服务器列表暂时不可用，仍可跨服搜索或粘贴英雄榜链接。';
         $('RealmRetry').hidden=false;
         if (byName) track('realms_error');
         return null;
@@ -238,14 +439,343 @@
     try { return await pendingRealms; }
     finally { pendingRealms=null; }
   }
+  // 只保留重新查询所需的公开角色标识。帐号切换时不复用另一帐号的清单。
+  const recentKey=()=> 'wb:keystone:recent:v1:'+(window.CloudSync?.getCachedUser?.()?.id || 'guest');
+  const recentLimit=5;
+  const safeWord=/^[\p{L}\p{N}][\p{L}\p{M}\p{N} '’\-]{0,63}$/u;
+  const identity=item=>[item.region,item.slug,item.name].join('/').toLowerCase().normalize();
+  function cleanRecent(row) {
+    if(!row || !['cn','us','eu','tw','kr'].includes(row.region) ||
+        typeof row.name!=='string' || !/^\p{L}[\p{L}\p{M}]{0,23}$/u.test(row.name) ||
+        typeof row.slug!=='string' || !safeWord.test(row.slug))return null;
+    return {region:row.region,slug:row.slug,name:row.name,...(knownClass(row.cls)?{cls:row.cls}:{}),
+      realm:typeof row.realm==='string' && safeWord.test(row.realm)?row.realm:row.slug};
+  }
+  function getRecent() {
+    try {
+      const raw=JSON.parse(localStorage.getItem(recentKey())||'{}');
+      const entries=Array.isArray(raw?.items)?raw.items.map(cleanRecent).filter(Boolean).slice(0,recentLimit):[];
+      return {off:raw?.off===true,items:raw?.off===true?[]:entries};
+    } catch (err) {
+      return {off:false,items:[],blocked:!(err instanceof SyntaxError)};
+    }
+  }
+  let recentRevision=0;
+  function saveRecent(state,action) {
+    const key=recentKey();
+    try {
+      const json=state.off||state.items.length?JSON.stringify({off:state.off,items:state.items}):null;
+      if(json===null)localStorage.removeItem(key);
+      else localStorage.setItem(key,json);
+      if(localStorage.getItem(key)!==json)throw Error();
+    } catch {
+      drawRecent('无法更改本机记录，请检查浏览器存储设置。');
+      return;
+    }
+    if(action)track(action);
+    drawRecent();
+  }
+  function remember(p) {
+    let slug;
+    try{slug=decodeURIComponent(new URL(p.href).pathname.split('/')[3]);}catch{return;}
+    const item=cleanRecent({...p,slug});
+    const state=getRecent();
+    if(state.blocked||state.off||!item)return;
+    state.items=[item,...state.items.filter(x=>identity(x)!==identity(item))].slice(0,recentLimit);
+    saveRecent(state);
+  }
+  function drawRecent(warning='') {
+    const key=recentKey(), state=getRecent();
+    $('RecentCount').textContent=state.items.length?' ('+state.items.length+')':'';
+    $('RecentToggle').checked=!state.off&&!state.blocked;
+    $('RecentToggle').disabled=!!state.blocked;
+    $('RecentWarn').textContent=warning||(state.blocked?'本浏览器未允许本机存储，仍可正常查角色。':'');
+    $('RecentEmpty').hidden=!!state.items.length || !!state.blocked;
+    $('RecentEmpty').textContent=state.off?'已关闭本机记录。':'查到角色后，可在这里直接重查。';
+    $('RecentActions').hidden=!state.items.length;
+    $('ClearRecent').hidden=false;
+    $('ClearChoice').hidden=true;
+    $('RecentList').replaceChildren(...state.items.map((item,i)=>{
+      const line=el('div',null,'mp-recent-item');
+      const realm=item.region==='cn'?window.mapArmoryServerName?.(item.slug):null;
+      const label=(realm?.known?realm.name:item.realm);
+      const open=el('button',null,'mp-recall');
+      open.type='button';
+      open.append(decorateName(el('strong',item.name),item),el('span',(item.cls?item.cls+' · ':'')+regionName[item.region]+' · '+label));
+      open.title='按当前选择的赛季查询 '+item.name+' · '+label;
+      open.disabled=!data;
+      open.onclick=e=>{
+        if (key!==recentKey())return drawRecent();
+        if(!data)return;
+        $('Recent').open=false;
+        $('RecentSummary').focus();
+        cancelLookup();
+        void loadProfile(e,item);
+      };
+      const remove=el('button','×','mp-forget');
+      remove.type='button';
+      remove.setAttribute('aria-label','删除 '+label+' 的 '+item.name+' 查询记录');
+      remove.onclick=()=>{
+        if(key!==recentKey())return drawRecent();
+        ++recentRevision;
+        const fresh=getRecent();
+        fresh.items=fresh.items.filter(x=>identity(x)!==identity(item));
+        saveRecent(fresh,'forget');
+        const remaining=$('RecentList').querySelectorAll('.mp-forget');
+        (remaining[Math.min(i,remaining.length-1)]||$('RecentToggle')).focus();
+      };
+      line.append(open,remove);
+      return line;
+    }));
+  }
+  function mountRecent() {
+    const menu=$('Recent');
+    menu.addEventListener('toggle',()=>{if(menu.open)drawRecent();});
+    document.addEventListener('click',e=>{if(menu.open&&!e.composedPath().includes(menu))menu.open=false;});
+    menu.onkeydown=e=>{if(e.key==='Escape'){menu.open=false;$('RecentSummary').focus();}};
+    window.addEventListener('storage',e=>{if(!e.key||e.key===recentKey()){++recentRevision;drawRecent();}});
+    $('RecentToggle').onchange=e=>{++recentRevision;saveRecent({off:!e.target.checked,items:[]});};
+    $('ClearRecent').onclick=()=>{$('ClearRecent').hidden=true;$('ClearChoice').hidden=false;$('ClearCancel').focus();};
+    $('ClearCancel').onclick=()=>{drawRecent();$('ClearRecent').focus();};
+    $('ClearConfirm').onclick=()=>{++recentRevision;saveRecent({off:false,items:[]},'forget_all');$('RecentToggle').focus();};
+    drawRecent();
+  }
+
+  function knownClass(cls){
+    return Object.hasOwn(window.IconMap?.CLASS_COLORS||{},cls)?cls:null;
+  }
+  function decorateName(node,row){
+    const cls=knownClass(row.cls);
+    if(!cls)return node;
+    const img=el('img');
+    img.width=img.height=25;img.alt='';
+    img.onerror=()=>img.remove();
+    img.src=window.IconMap.classIcon(cls);
+    node.classList.add('mp-class-name');
+    node.style.color=window.IconMap.classColor(cls);
+    node.prepend(img);
+    return node;
+  }
+  const namePattern=/^\p{L}[\p{L}\p{M}]{0,23}$/u;
+  let searchTimer, searchRequest, directory=null, composing=false;
+  const directoryEnabled=()=>data?.directoryEnabled!==false;
+  const realmHelp=()=>directoryEnabled()?'输入两字自动搜索，单字按回车。补填服务器可精查。':'请输入完整角色名并选择国服服务器。';
+  function updateVerb(){
+    if(!$('Load').disabled)$('Load').textContent=byName&&directoryEnabled()&&!$('Realm').value.trim()?'搜索角色':'读取角色';
+  }
+  function closeSearch(){
+    clearTimeout(searchTimer);
+    searchRequest?.abort();searchRequest=null;
+    $('Directory').hidden=true;
+    $('Character').setAttribute('aria-expanded','false');
+    $('Directory').removeAttribute('aria-busy');
+    $('ClassFilter').disabled=false;
+    directory=null;
+  }
+  function paintPeople(chosen){
+    const list=$('People');
+    list.replaceChildren();
+    list.scrollTop=0;
+    for (const row of chosen) {
+      const button=el('button',null,'mp-pick');
+      button.type='button';button.dataset.mpPick=row.slug;
+      const name=decorateName(el('strong',row.name),row);
+      const source=row.source==='recent'?'最近查询':'公开榜单';
+      const arrow=el('span','→','mp-arrow');
+      arrow.setAttribute('aria-hidden','true');
+      button.append(name,el('span',row.cls||'职业未知','mp-job'),el('span',row.realm,'mp-server'),
+        el('small',source,'mp-source'),arrow);
+      button.onclick=e=>{
+        if(!data||searchRequest||$('Load').disabled)return;
+        track('pick');
+        // Keep the chosen identity in the fields until a successful read.
+        $('Character').value=row.name;$('Realm').value=row.realm;
+        $('Character').focus({preventScroll:true});
+        void loadProfile(e,row,true);
+      };
+      list.append(button);
+    }
+  }
+  function mergePeople(word,rows,includeRecent){
+    const found=new Map(),q=realmKey(word);
+    // 只有公开结果完整时才合并本机记录，避免与其他页重复。本机数据不进入请求。
+    const local=includeRecent?getRecent().items.filter(x=>x.region==='cn').map(x=>({...x,source:'recent'})):[];
+    for(const r of [...rows,...local]){
+      if(!r||typeof r.name!=='string'||!namePattern.test(r.name)||!realmKey(r.name).includes(q)||
+        typeof r.slug!=='string'||!/^[a-z0-9][a-z0-9-]{0,63}$/.test(r.slug))continue;
+      const id=r.slug+'/'+realmKey(r.name);
+      if(found.has(id))continue;
+      const realm=loadedRealms?.slugs.get(r.slug)||r.realm||r.slug;
+      found.set(id,{...r,region:'cn',realm,cls:knownClass(r.cls)});
+    }
+    const rank=r=>realmKey(r.name)===q?0:realmKey(r.name).startsWith(q)?1:2;
+    return [...found.values()].sort((a,b)=>rank(a)-rank(b));
+  }
+  function describeDirectory(result){
+    const box=$('Coverage');
+    if(!result){box.textContent='仅匹配本机最近查询。';return;}
+    const {players,servers,seasonName,boardsDone,boardsTotal,complete,pagesDone,pagesTotal,asOf,retryAt}=result;
+    const info=[];
+    if(seasonName)info.push(seasonName);
+    if(Number.isInteger(boardsDone)&&boardsTotal>0)info.push(boardsDone===boardsTotal?boardsTotal+' 个副本':'已收录 '+boardsDone+'/'+boardsTotal+' 个副本');
+    if(Number.isInteger(players)&&Number.isInteger(servers))info.push(players.toLocaleString('zh-CN')+' 个角色来自 '+servers+' 个服');
+    if(asOf>0&&Number.isFinite(new Date(asOf).getTime()))info.push(dateFmt.format(asOf)+' 更新（北京时间）');
+    if(complete===false)info.push(Number.isInteger(pagesDone)&&pagesTotal>0?
+      '本轮已更新 '+pagesDone+'/'+pagesTotal+' 页':'部分榜单待更新');
+    const retry=retryAt>Date.now()&&Number.isFinite(new Date(retryAt).getTime())?
+      '更新暂停，预计 '+dateFmt.format(retryAt)+' 自动重试，仍可搜索。':'';
+    const link=el('a','Raider.IO 国服榜 ↗');
+    link.href='https://raider.io/';
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    link.onclick=()=>track('search_source');
+    box.replaceChildren(link,info.length?' · '+info.join(' · '):'',
+      el('span',retry+'每个副本最多收录前 2,020 支队伍。未上榜也可补填服务器精查。'));
+  }
+  function paintResults(word,result,cls,offset){
+    const rows=(result?.rows||[]).filter(r=>r?.source==='board');
+    const paged=Array.isArray(result?.classes)&&Number.isSafeInteger(result.limit)&&result.limit>0;
+    const limit=paged?result.limit:30;
+    const total=paged?result.total:rows.length;
+    const mixed=mergePeople(word,rows,total<=limit);
+    const classes=paged?result.classes:mixed.map(r=>r.cls);
+    const jobs=[...new Set([...classes,cls].filter(knownClass))];
+    const chosen=mixed.filter(r=>!cls||r.cls===cls);
+    const recent=chosen.filter(r=>r.source==='recent').length;
+    const count=paged?total:chosen.length-recent;
+    directory={word,cls,offset,limit,total:count,result,paged};
+    const filter=$('ClassFilter');
+    filter.replaceChildren(new Option('全部职业',''),...jobs.map(job=>new Option(job,job)));
+    filter.value=cls;
+    filter.hidden=!cls&&jobs.length<2;
+    $('MatchCount').textContent=recent?(count?'榜单 '+count+' · ':'')+'本机最近 '+recent:
+      count?'找到 '+count.toLocaleString('zh-CN')+' 个角色':result?'暂未匹配':'未能读取角色列表';
+    $('MatchHelp').hidden=!!count;
+    $('MatchHelp').textContent=!result?'搜索暂不可用，可补填服务器或粘贴英雄榜链接。':
+      '已收录的榜单中暂无匹配，可补填服务器和完整角色名精查。';
+    describeDirectory(result);
+    $('PeoplePager').hidden=count<=limit;
+    $('PeoplePage').textContent=(1+Math.floor(offset/limit))+' / '+Math.ceil(count/limit)+' 页';
+    $('PrevPeople').disabled=offset===0;
+    $('NextPeople').disabled=offset+limit>=count;
+    paintPeople(chosen);
+  }
+  async function findPeople(word,cls='',offset=0,action='search'){
+    if(!directoryEnabled()||!byName||!active()||!data||composing||!word||$('Realm').value.trim())return;
+    const fresh=action==='search';
+    if(fresh)closeSearch();
+    else{
+      if(!directory||searchRequest)return;
+      if(action==='search_filter')track('search_filter');
+      else if(action==='search_page')track('search_page');
+      if(!directory.paged)return paintResults(word,directory.result,cls,0);
+    }
+    const controller=new AbortController();
+    searchRequest=controller;
+    const account=recentKey();
+    $('Directory').hidden=false;
+    $('Directory').setAttribute('aria-busy','true');
+    $('ClassFilter').disabled=true;
+    $('Character').setAttribute('aria-expanded','true');
+    const previousTitle=$('MatchCount').textContent;
+    $('MatchCount').textContent='正在查找…';
+    $('MatchHelp').hidden=true;
+    if(fresh){
+      $('People').replaceChildren();
+      $('ClassFilter').hidden=$('PeoplePager').hidden=true;
+      $('Coverage').textContent='';
+      $('OfficialSearch').href='https://wow.blizzard.cn/worldsoul/armory/#/searchnew?q='+encodeURIComponent(word);
+    }
+    let result;
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    try{
+      const response=await fetch('/api/mythic-planner/search',{
+        method:'POST',credentials:'omit',signal:controller.signal,
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({name:word,...(cls?{cls}:{}),...(offset?{offset}:{})})
+      });
+      if(response.ok){
+        const payload=await response.json();
+        if(Array.isArray(payload.rows)&&(!('offset' in payload)||payload.offset===offset)&&
+           (!payload.classes||Array.isArray(payload.classes)&&Number.isSafeInteger(payload.total)&&payload.total>=offset))result=payload;
+      }
+    }catch{}finally{clearTimeout(timeout)}
+    if(controller!==searchRequest)return;
+    if(!active()||account!==recentKey()){closeSearch();return}
+    searchRequest=null;
+    $('Directory').removeAttribute('aria-busy');
+    $('ClassFilter').disabled=false;
+    if(!result)track('search_error');
+    if(!fresh&&!result){
+      $('ClassFilter').value=directory.cls;
+      $('MatchCount').textContent=previousTitle;
+      $('MatchHelp').textContent='暂时无法更新，已保留上一组结果，请重试。';
+      $('MatchHelp').hidden=false;
+      return;
+    }
+    paintResults(word,result,cls,offset);
+    if(fresh&&result){
+      track('search');
+      if(!directory.total)track('search_empty');
+    }
+  }
+  function mountDirectory(){
+    const input=$('Character');
+    function changed(){
+      cancelLookup();
+      const word=input.value.trim().normalize();
+      if(!directoryEnabled()||!byName||composing||document.activeElement===$('Realm')||$('Realm').value.trim()||Array.from(word).length<2||!namePattern.test(word))return;
+      searchTimer=setTimeout(()=>void findPeople(word),450);
+    }
+    input.addEventListener('compositionstart',()=>{composing=true;cancelLookup()});
+    input.addEventListener('compositionend',()=>{composing=false;changed()});
+    input.oninput=e=>{if(!e.isComposing)changed()};
+    $('Realm').oninput=changed;
+    $('ClassFilter').onchange=()=>{
+      if(directory&&$('ClassFilter').value!==directory.cls)
+        void findPeople(directory.word,$('ClassFilter').value,0,'search_filter');
+    };
+    function turn(delta){
+      if(!directory||searchRequest)return;
+      const {word,cls,offset,limit,total}=directory;
+      const next=offset+delta*limit;
+      if(next>=0&&next<total)void findPeople(word,cls,next,'search_page');
+    }
+    $('PrevPeople').onclick=()=>turn(-1);
+    $('NextPeople').onclick=()=>turn(1);
+    $('OfficialSearch').onclick=()=>track('armory_search');
+    $('Dismiss').onclick=()=>{closeSearch();input.focus()};
+    $('FillRealm').onclick=()=>{closeSearch();$('Realm').focus();openRealmPicker()};
+    root.addEventListener('keydown',e=>{
+      if($('Directory').hidden||e.isComposing)return;
+      if(e.key==='Escape'){e.preventDefault();closeSearch();input.focus();return;}
+      if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+      const buttons=Array.from($('People').querySelectorAll('button'));
+      if(!buttons.length||!(e.target===input||buttons.includes(e.target)))return;
+      e.preventDefault();
+      const current=buttons.indexOf(e.target);
+      if(current===0&&e.key==='ArrowUp'){input.focus();return;}
+      const i=e.key==='ArrowDown'?current+1:current===-1?buttons.length-1:current-1;
+      buttons[Math.min(buttons.length-1,i)].focus({preventScroll:true});
+      buttons[Math.min(buttons.length-1,i)].scrollIntoView({block:'nearest'});
+    });
+    document.addEventListener('click',e=>{
+      const path=e.composedPath();
+      if(!path.includes($('Profile'))&&!path.includes($('Directory')))closeSearch();
+    });
+    window.addEventListener('hashchange',()=>{if(!active()){cancelLookup()}});
+  }
+
   function cancelLookup() {
+    closeSearch();
     ++lookup;
     $('Load').disabled=!data;
     $('Load').textContent='读取角色';
+    updateVerb();
     $('Notice').textContent='';
   }
   function selectSource(next) {
     if (byName===next) return;
+    closeRealmPicker();
     byName=next;
     cancelLookup();
     $('ByName').setAttribute('aria-pressed',String(byName));
@@ -256,7 +786,7 @@
       track('by_name');
       void ensureRealms();
     } else track('by_url');
-    $(byName?'Realm':'Url').focus();
+    $(byName?'Character':'Url').focus();
   }
   function invalidField(field,message) {
     cancelLookup();
@@ -264,16 +794,24 @@
     $(field).focus();
     track('error');
   }
-  async function loadProfile(e) {
+  async function loadProfile(e,recent=null,picked=false) {
     e.preventDefault();
-    if (!data || $('Load').disabled) return;
-    const token=++lookup;
+    if (!data || $('Load').disabled || composing) return;
+    closeRealmPicker();
+    closeSearch();
+    const token=++lookup, account=recentKey(), revision=recentRevision;
     let url=$('Url').value.trim(), serverName;
-    if (byName) {
+    if(recent) {
+      const parts=encodeURIComponent(recent.slug)+'/'+encodeURIComponent(recent.name);
+      url=recent.region==='cn'?'https://wow.blizzard.cn/worldsoul/armory/#/'+parts:
+          'https://worldofwarcraft.blizzard.com/character/'+recent.region+'/'+parts;
+      if(!picked)track('recent');
+    } else if (byName) {
       const realm=realmKey($('Realm').value), name=$('Character').value.trim().normalize();
-      if (!realm) return invalidField('Realm','请先输入或选择服务器。');
+
       if (!/^\p{L}[\p{L}\p{M}]{0,23}$/u.test(name))
         return invalidField('Character','请仅填写游戏内角色名，不需要服务器后缀或战网昵称。');
+      if (!realm)return directoryEnabled()?findPeople(name):invalidField('Realm','请填写国服服务器。');
       $('Load').disabled=true;
       $('Load').textContent='读取中…';
       const options=await ensureRealms();
@@ -292,24 +830,36 @@
     $('Load').textContent='读取中…';
     $('Notice').textContent='正在从 Raider.IO 读取公开成绩…';
     try {
+      track('submit');
       const p=await request('profile',{url,season:selected});
       if (token!==lookup) return;
+      // 同名异服、转服或改名后，不能把另一角色的成绩冠到当前候选名下。
+      if (picked && (p.region!=='cn' || realmKey(p.name)!==realmKey(recent.name) ||
+          !p.href?.startsWith('https://raiderio.com/characters/cn/'+recent.slug+'/') ||
+          (knownClass(p.cls) && knownClass(recent.cls) && p.cls!==recent.cls))) {
+        throw Error('角色与榜单记录不一致，请核对服务器和角色名。');
+      }
       if (p.season!==data.season || !Array.isArray(p.runs) || !Number.isFinite(p.score)
           || p.runs.some(r=>!data.dungeons.some(d=>d.id===r.id))) throw Error('角色成绩与当前赛季不符。');
       const sample=math.plan({season:selected,target:1,current:p.score,rows:data.dungeons.map(d=>({id:d.id,level:0,score:0,...p.runs.find(r=>r.id===d.id)}))});
       if (sample.status==='invalid') throw Error(sample.error);
       data.audit=p.audit||data.audit;
       if (serverName) { p.realm=serverName;track('name_success'); }
+      if(recent?.region==='cn')p.realm=recent.realm;
+      if(!p.cls&&knownClass(recent?.cls))p.cls=recent.cls;
       checks();setActor(p,null);
+      if (account===recentKey() && revision===recentRevision && active()) remember(p);
       track('profile');
       render(true);
     } catch (err) {
       if (token!==lookup) return;
+      track('request_error');
       if (err.code==='SCORING_CHANGED' || err.code==='SEASON_CHANGED') {
         ++generation; loading=false; stopIfUnsafe(err);track('unavailable');return;
       }
       $('Load').disabled=false;
       $('Load').textContent='读取角色';
+      updateVerb();
       $('Notice').textContent=(err.name==='Error'?err.message:'暂时读不到成绩。')+' 已保留原方案，可重试或手填成绩。';
       track('error');
     }
@@ -389,26 +939,39 @@
     $('Regions').replaceChildren(...data.regions.map(r=>{
       const name=regionName[r.region] || r.region;
       const row=el('div',null,'mp-region');
+      row.dataset.region=r.region;
       const link=out(name,r.ranksHref);
       link.setAttribute('aria-label','查看'+name+'角色排名');
-      const rank=el('span',r.cutoffRank?'前 '+r.cutoffRank.toLocaleString('zh-CN'):'—');
-      const choose=el('button',r.cutoff>0?String(r.cutoff):'暂无','mp-cut');
-      choose.type='button';choose.disabled=!(r.cutoff>0);
-      choose.setAttribute('aria-label',choose.disabled?name+'暂无预估线':'使用'+name+'预估线 '+r.cutoff+' 分');
-      choose.onclick=()=>{
-        $('Target').value=r.cutoff;
-        render(true);
-        track('target');
-        $('Target').focus({preventScroll:true});
-        if (window.innerWidth<970) $('Options').scrollIntoView({block:'center'});
+      const scoreButton=(score,rank,label,pct)=>{
+        const valid=Number.isFinite(score)&&score>0;
+        const button=el('button',valid?score.toFixed(2):'—',pct?'mp-percentile':'mp-cut');
+        button.type='button';
+        if(pct) button.dataset.pct=pct;
+        button.disabled=!valid;
+        const count=rank?'，前 '+rank.toLocaleString('zh-CN')+' 名':'';
+        button.title=valid?'使用'+name+label+' '+score.toFixed(2)+' 分'+count:name+label+'暂无数据';
+        button.setAttribute('aria-label',button.title);
+        button.onclick=()=>{
+          $('Target').value=String(score);
+          render(true);
+          track('target');
+          if (pct) track(pct);
+          $('Target').focus({preventScroll:true});
+          if (window.innerWidth<=1070) $('Options').scrollIntoView({block:'center'});
+        };
+        return button;
       };
+      row.append(link,scoreButton(r.one?.score,r.one?.rank,'前 1%','one'),
+        scoreButton(r.tenth?.score,r.tenth?.rank,'前 0.1%','tenth'));
       const info=el('small',null,r.stale?'mp-warn':'');
-      if (r.region==='world') info.textContent='全球汇总暂无预估线';
-      else if (r.updatedAt) {
-        info.append(out((r.stale?'缓存 · ':'')+(data.archive?r.snapshotDate+' 快照':stamp(r.updatedAt)+' 更新'),r.href));
-      } else info.textContent='来源暂未返回数据';
+      if(r.updatedAt) info.append(out((r.stale?'缓存 · ':'')+(data.archive?r.snapshotDate+' 快照':stamp(r.updatedAt)),r.href));
+      else info.append('来源暂不可用');
+      const extra=el('span',r.region==='world'?'无全球头衔':'头衔 ');
+      extra.append(scoreButton(r.cutoff,r.cutoffRank,'头衔参考线'));
+      if(r.region==='world')extra.lastChild.hidden=true;
+      info.append(extra);
+      row.append(info);
       fetched=Math.max(fetched,Date.parse(r.fetchedAt)||0);
-      row.append(link,rank,choose,info);
       return row;
     }));
     $('Time').replaceChildren(out('Raider.IO','https://raiderio.com/'),el('span',fetched?' · 本站 '+stamp(new Date(fetched))+' 读取':' · 暂无最新数据'));
@@ -488,15 +1051,19 @@
       }
       const old=data?null:saved.get(selected);
       data=next;loadedAt=Date.now();
+      if(!directoryEnabled())closeSearch();
+      $('Realm').placeholder=directoryEnabled()?'服务器（选填）':'国服服务器';
+      $('Realm').setAttribute('aria-label',directoryEnabled()?'国服服务器（选填）':'国服服务器');
+      if(loadedRealms)$('RealmState').textContent=realmHelp();
       $('Busy').textContent=data.stale?'部分来源未更新，已标记缓存或缺失数据。':'';
       $('Workspace').hidden=false;
       $('Edit').disabled=false;
       if (old) setActor(old.profile,old.manual);
-      if ($('Load').textContent==='读取角色') $('Load').disabled=false;
-      $('Heading').textContent=next.archive?'各区历史分数线':'各区头衔预估线';
-      $('BasisText').textContent=next.archive?'S1 样本较少，按历史限时成绩复算，仅作参考。':'S2 限时试算，依据公开成绩核对，奖励以官方结算为准。';
-      regions();checks();render(false);
-      if (active() && !viewedLines.has(selected) && data.regions.some(r=>r.cutoff>0)) {
+      if ($('Load').textContent!=='读取中…') { $('Load').disabled=false;updateVerb(); }
+      $('Heading').textContent=next.archive?'各区历史分数线':'各区分数线预估';
+      $('BasisText').textContent=next.archive?'S1 样本较少，按历史限时成绩复算，仅作参考。':'S2 限时试算，依据公开成绩核对。';
+      regions();checks();render(false);drawRecent();
+      if (active() && !viewedLines.has(selected) && data.regions.some(r=>r.cutoff>0||r.one?.score>0||r.tenth?.score>0)) {
         viewedLines.add(selected);track('cutoffs');
       }
     } catch (err) {
@@ -526,6 +1093,8 @@
     root=node;
     if (!math) {node.textContent='计算组件未加载，请刷新页面。';return;}
     if (!ready) {mount();ready=true;}
+    $('Recent').open=false;
+    drawRecent();
     // switchPage 同步返回后 WBTrack 才会切换到排行榜。
     queueMicrotask(()=>track('open'));
     if (!data || Date.now()-loadedAt>=600000) void refresh();

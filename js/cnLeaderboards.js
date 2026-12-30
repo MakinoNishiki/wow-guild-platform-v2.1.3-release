@@ -323,6 +323,12 @@
     link.dataset.mode=m.key;
     $('rbModes').append(link);
   }
+  $('rbKeys').addEventListener('click',event=>{
+    const link=event.target.closest('a');
+    if (event.defaultPrevented || link?.hash!=='#/rankings/keystone/plan' ||
+        link.hasAttribute('aria-current') || $('rbKeys').hidden || !$('page-rankings').classList.contains('active')) return;
+    try { window.WBTrack?.event('keystone_tab'); } catch {}
+  });
   $('rbRetry').addEventListener('click',()=>void load());
   function changePage(direction) {
     page+=direction;

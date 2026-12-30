@@ -17,6 +17,22 @@ test('发布前检查覆盖登记、上报、接收及中文展示，任何一�
   for(const changed of ['docs/开发规范.md','server.js','js/analyticsBreakdown.js','design-plans/req229-dressing-room/looks.js']){
     assert.throws(()=>verify(file=>file===changed ? read(file).replaceAll('shop_share','unregistered_share') : read(file)));
   }
+  for(const [client,markers] of [
+    ['js/portalHome.js',['home_keystone_view']],
+    ['js/cnLeaderboards.js',['keystone_tab']],
+    ['js/mythicPlanner.js',["'submit'","'request_error'","'one'","'tenth'","'recent'","'forget'","'forget_all'",'track(pct)','track(action)']]
+  ])for(const marker of markers){
+    assert.throws(()=>verify(file=>file===client ? read(file).replaceAll(marker,"'unregistered'") : read(file)),marker);
+  }
+  for(const key of ['search','search_empty','search_error','search_filter','search_page','search_source','pick','armory_search',
+    'realm_open','realm_letter','realm_pick']){
+    const marker=new RegExp("\\btrack\\(\\s*['\"]"+key+"['\"]\\s*\\)",'g');
+    for(const replacement of ['', "track('"+key+"', {name:'discard',rows:4})"]){
+      assert.throws(()=>verify(file=>file==='js/mythicPlanner.js'?read(file).replace(marker,replacement):read(file)),key);
+    }
+  }
+  assert.throws(()=>verify(file=>file==='js/mythicPlanner.js'
+    ? read(file).replace("'keystone_'+action)","'keystone_'+action, {name:'discard'})"):read(file)));
   assert.throws(()=>verify(file=>file==='design-plans/loot-refresh/appearance.js'
     ? read(file).replaceAll('look_share','unknown_share') : read(file)));
   for(const action of ['upgrade_open','upgrade_rank','upgrade_target']){

@@ -9302,6 +9302,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req257-directory',version:'v3.21.2',date:'2026-12-31',type:'feature',typeLabel:'新增功能',title:'输入角色名，跨服查找大秘境成绩',summary:'可按职业筛选本赛季国服榜单已收录的角色。同名时查看职业与服务器，未收录可补填服务器或粘贴英雄榜链接。',details:[]},
+  {id:'req257-goals',version:'v3.21.2',date:'2026-12-31',type:'improve',typeLabel:'功能优化',title:'参考前 1% 和前 0.1% 设置目标',summary:'点地区分数线直接试算，头衔参考单独列出。最近查询可在本机记住 5 个角色，支持删除或关闭。',details:[]},
+  {id:'req257-name-conflict',version:'v3.21.2',date:'2026-12-31',type:'fix',typeLabel:'修复BUG',title:'避免同名异服选错角色',summary:'选中候选后再次核对角色信息。切换输入时，旧请求不会覆盖当前选择。',details:[]},
+  {id:'req257-realm-picker',version:'v3.21.2',date:'2026-12-31',type:'refactor',typeLabel:'模块调整',title:'按拼音首字母选服',summary:'服务器列表改为限高分组，可输入中文或使用键盘选服。跨服搜索会显示榜单覆盖与更新进度。',details:[]},
   {id:'req257-by-name',version:'v3.21.1',date:'2026-12-30',type:'feature',typeLabel:'新增功能',title:'按服务器和角色名查大秘境成绩',summary:'在目标分数规划器中选择国服服务器，输入角色名即可查询。也可继续使用英雄榜链接或手填成绩。',details:[]},
   {id:'req257-query-switch',version:'v3.21.1',date:'2026-12-30',type:'improve',typeLabel:'功能优化',title:'切换查询方式时保留输入',summary:'来回切换查名和英雄榜时，未提交的内容仍在。成功读取后清空输入。',details:[]},
   {id:'req257-query-late',version:'v3.21.1',date:'2026-12-30',type:'fix',typeLabel:'修复BUG',title:'避免旧查询覆盖当前方案',summary:'修改输入或切换查询方式后，晚到的旧请求不会再替换当前角色的成绩。',details:[]},

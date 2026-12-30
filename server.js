@@ -61,6 +61,9 @@ function loadDotEnv() {
 }
 loadDotEnv();
 
+// REQ-257. Local index of public leaderboard names, independent of site accounts.
+let cnRoleDirectory = null;
+
 // Keep quotes across releases, outside the checkout and the public static roots.
 const tokenDataRoot = process.env.WB_TOKEN_HISTORY_DIR || path.join(
   process.env.WB_PORTAL_RESOURCE_ROOT || process.env.WB_RESOURCE_ROOT ||
@@ -457,7 +460,12 @@ const TRACK_EVENTS = [
   "decor_recent_view", "decor_recent_open", "decor_recent_item", "decor_recent_back",
   "collection_recent_view", "collection_recent_open", "collection_recent_item", "collection_recent_back",
   "keystone_by_name", "keystone_by_url", "keystone_realms_error", "keystone_realms_retry", "keystone_name_success",
+  "home_keystone_view", "keystone_tab", "keystone_submit", "keystone_request_error",
+  "keystone_one", "keystone_tenth", "keystone_recent", "keystone_forget", "keystone_forget_all",
+  "keystone_search", "keystone_search_empty", "keystone_search_error", "keystone_pick", "keystone_armory_search",
+  "keystone_search_filter", "keystone_search_page", "keystone_search_source",
   "keystone_season", "keystone_armory", "keystone_open", "keystone_cutoffs", "keystone_target", "keystone_profile",
+  "keystone_realm_open", "keystone_realm_letter", "keystone_realm_pick",
   "keystone_error", "keystone_manual", "keystone_steady", "keystone_fast",
   "keystone_met", "keystone_limit", "keystone_unavailable",
   "home_keystone_click", "home_tools_keystone_click", "home_drops_click", "home_rankings_click", "collection_page_size", "collection_home",
@@ -1843,7 +1851,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (urlPath.startsWith("/api/mythic-planner/")) {
-    await handleMythicPlanner(req, res, urlPath);
+    await handleMythicPlanner(req, res, urlPath, cnRoleDirectory?.search);
     return;
   }
 
@@ -2043,7 +2051,8 @@ const server = http.createServer(async (req, res) => {
           if (body.page !== 'index:lootdrop') return;
           props = {}; // 副本掉落只统计动作，不保存搜索词、装备或筛选值。
         }
-        if (body.event === 'home_drops_click' || body.event === 'home_rankings_click' || body.event === 'home_keystone_click') {
+        if (body.event === 'home_drops_click' || body.event === 'home_rankings_click' ||
+            body.event === 'home_keystone_click' || body.event === 'home_keystone_view') {
           if (body.page !== 'index:home') return;
           props = {};
         }
@@ -2472,6 +2481,22 @@ const server = http.createServer(async (req, res) => {
 
 function startServer() {
   return server.listen(PORT, HOST, () => {
+    const directoryPath = require('./lib/roleDirectoryPath.cjs').directoryPath();
+    if (directoryPath) {
+      try {
+        cnRoleDirectory = require('./lib/roleDirectorySync.cjs').startDirectory(directoryPath, {
+          // Show verified pages during the first build only. Later builds serve the last complete snapshot.
+          partial: true,
+          log: (status, ...counts) => console.info('[cn-directory]', status, ...counts)
+        });
+        server.once('close', () => {
+          void cnRoleDirectory?.close();
+          cnRoleDirectory = null;
+        });
+      } catch (err) {
+        console.warn('[cn-directory] role index unavailable, exact realm lookup still enabled', err.code || 'config');
+      }
+    }
     void warmPublicItemIcons(itemIcons,getSupabaseConfig()).then(result=>{
       if(result.loaded)process.stderr.write(`[item-icons] warmed ${result.loaded}, unavailable ${result.failed}\n`);
     }).catch(()=>process.stderr.write('[item-icons] warmup deferred; on-demand cache remains available\n'));

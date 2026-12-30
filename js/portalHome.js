@@ -32,6 +32,38 @@
   retryModules.onclick = refresh;
   const headlines = document.getElementById('homeHeadlines');
   const visible = () => document.getElementById('page-home').classList.contains('active') && !document.hidden;
+  // 个人排布可能移除规划器卡。观察真正渲染的卡片，每次离开首页才重置曝光。
+  const planCard = modules.querySelector('a[data-home-module="keystone"]');
+  let planSeen = false, planObserver, planTimer;
+  function stopPlanExposure() {
+    clearTimeout(planTimer);
+    planObserver?.disconnect();
+    planObserver = null;
+  }
+  function canSeePlan() {
+    return !planSeen && planCard?.isConnected && !modules.hidden && !planCard.hidden && visible();
+  }
+  function watchPlan() {
+    if (!canSeePlan()) { stopPlanExposure(); return; }
+    if (planObserver || !window.IntersectionObserver) return;
+    function observe(entries, source) {
+      if (source !== planObserver) return;
+      clearTimeout(planTimer);
+      if (!canSeePlan() || entries.at(-1).intersectionRatio < .5) return;
+      planTimer = setTimeout(() => {
+        if (source !== planObserver || !canSeePlan()) return;
+        const pending = source.takeRecords();
+        if (pending.length) return observe(pending, source);
+        planSeen = true;
+        stopPlanExposure();
+        try { window.WBTrack?.event('home_keystone_view'); } catch {}
+      }, 1000);
+    }
+    try {
+      planObserver = new IntersectionObserver(observe, {threshold:.5});
+      planObserver.observe(planCard);
+    } catch { stopPlanExposure(); }
+  }
   const node = (tag, text, cls) => {
     const el = document.createElement(tag);
     if (text !== undefined) el.textContent = text;
@@ -127,6 +159,7 @@
     modules.style.setProperty('--entry-columns', Math.ceil(visibleCards.length / 2));
     retryModules.remove();
     modules.hidden = false;
+    watchPlan();
     window.WowToken?.pageChanged();
   }
   async function json(path) {
@@ -296,19 +329,26 @@
     return Promise.all([campaignsPending,newsPending]);
   }
   function pageChanged() {
+    if (!document.getElementById('page-home').classList.contains('active')) planSeen = false;
+    watchPlan();
     if (!visible()) { stopExposure(); return; }
     if (!observer) watchCurrentBanner?.();
     refresh();
   }
   window.PortalHome = {refresh, pageChanged, syncAccess: () => currentModules && drawModules(currentModules)};
   window.addEventListener('portal-config-updated', refresh);
-  function resume() {
+  function suspend() {
     stopExposure();
+    stopPlanExposure();
+  }
+  function resume() {
+    suspend();
+    watchPlan();
     if (visible()) { watchCurrentBanner?.(); refresh(); }
   }
-  window.addEventListener('pagehide', stopExposure);
+  window.addEventListener('pagehide', suspend);
   window.addEventListener('pageshow', resume);
-  document.addEventListener('freeze', stopExposure);
+  document.addEventListener('freeze', suspend);
   document.addEventListener('resume', resume);
   document.addEventListener('visibilitychange', resume);
 })();

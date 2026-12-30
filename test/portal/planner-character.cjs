@@ -53,7 +53,7 @@ function decodeInput(body) {
   assert.equal(slug,realm.slug);
   return name;
 }
-async function fixture(browser, { offline=false,width=1366 }={}) {
+async function fixture(browser, { offline=false,width=1366,realmList=realms }={}) {
   const ctx = await browser.newContext({
     locale:'zh-CN', serviceWorkers:'block', viewport:{width,height:844}, acceptDownloads:false
   });
@@ -67,9 +67,39 @@ async function fixture(browser, { offline=false,width=1366 }={}) {
     if (u.origin!==origin) return route.abort('blockedbyclient');
     if (p==='/api/cn-leaderboards/realms') {
       state.realmReads++;
-      return offline ? route.abort('failed') : answer({data:{realms},readAt:Date.now()});
+      return offline ? route.abort('failed') : answer({data:{realms:realmList},readAt:Date.now()});
     }
     if (p==='/api/mythic-planner/overview') return answer(overview());
+    if (p==='/api/mythic-planner/search') {
+      const {name}=req.postDataJSON();
+      state.words??=[];
+      state.words.push(name);
+      if (name==='榜单'||name==='遗漏') {
+        const {cls,offset=0}=req.postDataJSON();
+        state.searches??=[];
+        state.searches.push({...req.postDataJSON(),query:u.search});
+        if(state.failPage&&offset>0)return route.abort('failed');
+        const rows=Array.from({length:name==='榜单'?31:0},(_,i)=>({
+          name:'榜单'+(i?'':'LongCharacterName')+String.fromCodePoint(0x4e00+i),
+          realm:'这是一个非常长的服务器名称',slug:'fake-'+i,source:'board',cls:i<30?'战士':'唤魔师'
+        })).filter(r=>!cls||cls===r.cls);
+        return answer({rows:rows.slice(offset,offset+30),total:rows.length,limit:30,offset,
+          classes:name==='榜单'?['战士','唤魔师']:[],players:2345,servers:23,boardsDone:7,boardsTotal:8,seasonName:'测试赛季',
+          asOf:Date.UTC(2026,11,29,17,35),complete:false,
+          ...(name==='榜单'?{pagesDone:64,pagesTotal:808,retryAt:Date.now()+60000}:{})});
+      }
+      if(name==='旧数据')return answer({rows:[{name:'旧数据',slug:'faked',cls:'战士',source:'sample'}]});
+      if (name==='离线') return route.abort('failed');
+      if (name==='旧结果') {
+        await state.gate.wait;
+        try { await answer({rows:[]}); } catch {}
+        state.oldDone=true;
+        return;
+      }
+      return answer({players:2,servers:2,total:2,rows:realms.map((r,i)=>({
+        name:'测试甲',realm:r.name,slug:r.slug,cls:i?'法师':'战士',source:'board'
+      }))});
+    }
     if (p==='/api/mythic-planner/profile') {
       state.profiles.push(null);
       const index=state.profiles.length-1;
@@ -110,10 +140,7 @@ async function fixture(browser, { offline=false,width=1366 }={}) {
     if (offline) return;
     await at('Realm').waitFor({state:'visible'});
     await at('Character').waitFor({state:'visible'});
-    await page.waitForFunction(expected=>{
-      const input=document.querySelector('#mpRealm');
-      return input.list && [...input.list.options].some(o=>o.value===expected);
-    },realm.name);
+    await page.waitForSelector('#mpRealm[data-ready="true"]');
   };
   const submit=async(name,server=realm.name)=>{
     await at('Realm').fill(server);
@@ -172,7 +199,71 @@ async function layout(page) {
     }
   };
   try {
-    await run('default URL, datalist, Chinese name, unknown realm rejected',{},async({names,submit,displayed,state,at,page})=>{
+    const boundaryNames=['瓦里安','希尔瓦娜斯','藏宝海湾','巴尔古恩','阿古斯','恶魔之魂','金色平原','迦拉克隆','翡翠梦境','熵魔','艾萨拉'];
+    const realmList=boundaryNames.map((name,i)=>({name,slug:'mock-'+i}));
+    await run('pinyin boundaries and bounded list, with an unchanged official server name',{realmList},async({names,at,page,state})=>{
+      await names();
+      await at('Realm').click();
+      const panel=at('RealmPicker');
+      const groups=await panel.locator('.mp-realm-group').evaluateAll(nodes=>Object.fromEntries(nodes.map(group=>[
+        group.getAttribute('aria-label'),Array.from(group.querySelectorAll('[role=option]'),row=>row.textContent)
+      ])));
+      assert.deepEqual(groups,{A:['阿古斯','艾萨拉'],B:['巴尔古恩'],C:['藏宝海湾'],E:['恶魔之魂'],F:['翡翠梦境'],
+        J:['迦拉克隆','金色平原'],S:['熵魔'],W:['瓦里安'],X:['希尔瓦娜斯']});
+      assert.ok(await at('Realms').evaluate(n=>n.scrollHeight>n.clientHeight));
+      for(const [width,height] of [[1366,844],[1024,600],[390,844]]){
+        await page.setViewportSize({width,height});
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+        const box=await panel.boundingBox(),field=await at('Realm').boundingBox();
+        assert.ok(box.height<=304 && box.y>=0 && box.y+box.height<=height && box.x>=0 && box.x+box.width<=width);
+        assert.ok(box.y>=field.y+field.height||box.y+box.height<=field.y);
+      }
+      await panel.locator('[data-mp-letter=J]').click();
+      await panel.getByRole('option',{name:'金色平原'}).click();
+      assert.equal(await at('Realm').inputValue(),'金色平原');
+      assert.equal(state.profiles.length,0);
+    });
+    await run('realm initials, filter, keyboard, dismissed state and no accidental submits',{},async({names,at,page,state})=>{
+      await names();
+      const input=at('Realm'),panel=at('RealmPicker'),rows=panel.locator('[role=option]');
+      await input.click();
+      assert.deepEqual(await at('Letters').locator('button').allTextContents(),['全部','C','X']);
+      await panel.locator('[data-mp-letter=X]').click();
+      assert.deepEqual(await rows.allTextContents(),[realms[1].name]);
+      await input.press('ArrowDown');
+      assert.equal(await input.getAttribute('aria-activedescendant'),'mpRealm-dummy-isles');
+      await input.press('Enter');
+      assert.equal(await input.inputValue(),realms[1].name);
+      assert.equal(await input.getAttribute('aria-expanded'),'false');
+      await input.click();
+      await panel.locator('[data-mp-letter=""]').click();
+      assert.equal(await rows.count(),2);
+      await input.press('Escape');
+      assert.ok(await panel.isHidden());
+      assert.equal(await input.inputValue(),realms[1].name);
+      await input.fill('不存在');
+      assert.ok(await at('NoRealm').isVisible());
+      await input.fill('测试之境(模拟)');
+      assert.deepEqual(await rows.allTextContents(),[realm.name]);
+      await input.press('Tab');
+      assert.ok(await panel.isHidden());
+      await input.fill('c');
+      assert.deepEqual(await rows.allTextContents(),[realm.name]);
+      await input.press('ArrowUp');
+      await input.dispatchEvent('keydown',{key:'Enter',isComposing:true});
+      assert.equal(await input.inputValue(),'c');
+      await rows.first().click();
+      assert.equal(await input.inputValue(),realm.name);
+      await input.click();
+      await at('Character').click();
+      assert.ok(await panel.isHidden());
+      await input.click();
+      await at('ByUrl').click();
+      assert.ok(await panel.isHidden());
+      assert.equal(state.profiles.length,0);
+      assert.equal(state.realmReads,1);
+    });
+    await run('default URL, realm picker, Chinese name, unknown realm rejected',{},async({names,submit,displayed,state,at,page})=>{
       await names();
       await submit('测试甲','未登记的虚构服');
       await sleep(350);
@@ -230,6 +321,132 @@ async function layout(page) {
       await byUrl('链接乙');
       await displayed('链接乙',1360);
       assert.deepEqual(state.profiles,['链接乙']);
+    });
+    await run('recent list stays local, deduplicates, limits to five and respects opt out',{},async({page,byUrl,names,submit,displayed,at})=>{
+      await page.evaluate(()=>{
+        const key='wb:keystone:recent:v1:'+(window.CloudSync?.getCachedUser?.()?.id||'guest');
+        const items=['甲','乙','丙','丁','戊'].map(name=>({region:'cn',slug:'mock-hills',name,realm:'Mock'}));
+        localStorage.setItem(key,JSON.stringify({items:[{name:'<bad>'},...items]}));
+      });
+      await byUrl('链接乙');await displayed('链接乙',1360);
+      await names();await submit('链接乙');await displayed('链接乙',1360);
+      await at('RecentSummary').click();
+      await at('RecentList').locator('.mp-recall').first().waitFor();
+      assert.deepEqual(await at('RecentList').locator('.mp-recall strong').allTextContents(),['链接乙','甲','乙','丙','丁']);
+      const data=await page.evaluate(()=>Object.entries(localStorage).find(([k])=>k.startsWith('wb:keystone:recent:v1:'))[1]);
+      assert.doesNotMatch(data,/url|score|https|ranks|runs|bad/i);
+      await at('RecentToggle').uncheck();
+      await byUrl('新角色');await displayed('新角色',1480);
+      await page.reload();await at('RecentSummary').click();
+      assert.equal(await at('RecentToggle').isChecked(),false);
+      assert.equal(await at('RecentList').locator('button').count(),0);
+    });
+    await run('storage unavailable does not prevent profile lookup',{},async({page,byUrl,displayed,at})=>{
+      await page.evaluate(()=>{
+        const read=Storage.prototype.getItem;
+        Storage.prototype.getItem=function(key){
+          if(String(key).startsWith('wb:keystone:recent:v1:'))throw new DOMException('Denied','SecurityError');
+          return read.call(this,key);
+        };
+      });
+      await byUrl('新角色');await displayed('新角色',1480);
+      await at('RecentSummary').click();await at('RecentWarn').filter({hasText:'未允许'}).waitFor();
+      assert(await at('RecentToggle').isDisabled());
+    });
+    await run('partial names, stale search, class filter, keyboard pick, failed search and exact fallback',{},async({at,state,names,submit,displayed})=>{
+      await names();
+      const input=at('Character'), picks=at('People').locator('button');
+      await input.dispatchEvent('compositionstart');
+      await input.fill('未完成');
+      await sleep(550);
+      assert.equal(state.words,undefined);
+      await input.dispatchEvent('compositionend');
+      await input.fill('旧结果');
+      await until(()=>state.words?.includes('旧结果'),'first search');
+      await input.fill('测试');
+      await picks.nth(1).waitFor();
+      state.gate.release();
+      await until(()=>state.oldDone,'stale search complete');
+      assert.deepEqual(state.words,['旧结果','测试']);
+      assert.equal(await picks.count(),2);
+      assert.deepEqual(state.profiles,[]);
+      await at('ClassFilter').selectOption('战士');
+      assert.equal(await picks.count(),1);
+      assert.ok((await picks.first().innerText()).includes(realm.name));
+      await input.press('ArrowDown');
+      assert(await picks.first().evaluate(e=>e===document.activeElement));
+      await picks.first().press('Enter');
+      await displayed('测试甲',1360);
+      assert.deepEqual(state.profiles,['测试甲']);
+      await input.fill('离线');
+      await at('MatchHelp').waitFor();
+      assert.match(await at('MatchHelp').innerText(),/暂不可用/);
+      await at('FillRealm').click();
+      assert.equal(await input.inputValue(),'离线');
+      await submit('测试甲');
+      await until(()=>state.profiles.length===2,'exact fallback');
+      assert.deepEqual(state.profiles,['测试甲','测试甲']);
+      assert.deepEqual(state.words,['旧结果','测试','离线']);
+    });
+    await run('server pagination, global class filter, coverage, errors, keyboard and long names',{},async({page,at,state,names})=>{
+      await names();
+      const input=at('Character'),picks=at('People').locator('button'),filter=at('ClassFilter');
+      await input.fill('榜单');await input.press('Enter');
+      await picks.nth(29).waitFor();
+      assert.match(await at('MatchCount').innerText(),/31/);
+      const coverage=await at('Coverage').innerText();
+      for(const part of ['Raider.IO','2,345','23 个服','7/8','12/30 01:35','64/808 页','自动重试','仍可搜索','2,020'])assert.ok(coverage.includes(part),part);
+      assert.equal(await at('PrevPeople').isDisabled(),true);
+      assert.equal(await at('NextPeople').isDisabled(),false);
+      assert.equal(await filter.locator('option').count(),3);
+      assert.equal(await picks.filter({hasText:'唤魔师'}).count(),0);
+      for (const width of [1366,390,320,1121]) {
+        await page.setViewportSize({width,height:844});
+        const overflow=await page.evaluate(()=>[...document.querySelectorAll('#mpDirectory,#mpPeople,#mpDirectory .mp-pick,#mpPeoplePage,#mpPeoplePager,#mpCoverage,.mp-caption')].some(el=>el.scrollWidth>el.clientWidth+2));
+        assert.equal(overflow,false,'candidate layout overflow at '+width);
+      }
+      await picks.first().hover();
+      const bg=await picks.first().evaluate(n=>getComputedStyle(n).backgroundColor);
+      assert.equal(bg,'rgb(37, 51, 73)');
+      await page.mouse.down();
+      assert.notEqual(await picks.first().evaluate(n=>getComputedStyle(n).transform),'none');
+      await at('MatchCount').hover();await page.mouse.up();
+      await input.press('ArrowDown');
+      assert.equal(await picks.first().evaluate(n=>getComputedStyle(n).outlineStyle),'solid');
+      state.failPage=true;
+      await at('NextPeople').click();
+      await at('MatchHelp').filter({hasText:'保留'}).waitFor();
+      assert.equal(await picks.count(),30);
+      state.failPage=false;
+      await at('NextPeople').click();
+      await at('PeoplePage').filter({hasText:'2 / 2'}).waitFor();
+      assert.equal(await picks.count(),1);
+      assert.equal(await at('NextPeople').isDisabled(),true);
+      assert.equal(await at('PrevPeople').isDisabled(),false);
+      assert.match(await picks.first().innerText(),/唤魔师/);
+      await filter.selectOption('战士');
+      await picks.nth(29).waitFor();
+      assert.equal(await at('PeoplePager').isVisible(),false);
+      await filter.selectOption('唤魔师');
+      await picks.first().filter({hasText:'唤魔师'}).waitFor();
+      assert.equal(await picks.count(),1);
+      await filter.selectOption('');
+      await at('PeoplePage').filter({hasText:'1 / 2'}).waitFor();
+      assert.deepEqual(state.searches,[
+        {name:'榜单',query:''},{name:'榜单',offset:30,query:''},{name:'榜单',offset:30,query:''},
+        {name:'榜单',cls:'战士',query:''},{name:'榜单',cls:'唤魔师',query:''},{name:'榜单',query:''}
+      ]);
+      await input.press('Escape');
+      assert.equal(await at('Directory').isVisible(),false);
+      await input.fill('遗漏');
+      await at('MatchHelp').filter({hasText:'补填服务器'}).waitFor();
+      assert.equal(await picks.count(),0);
+      assert.match(await at('Coverage').innerText(),/部分榜单待更新/);
+      assert.doesNotMatch(await at('Coverage').innerText(),/自动重试/);
+      await input.fill('旧数据');
+      await at('MatchCount').filter({hasText:'暂未匹配'}).waitFor();
+      assert.equal(await picks.count(),0);
+      assert.deepEqual(state.profiles,[]);
     });
     await run('390px URL and name controls fit, result usable',{width:390},async({page,names,submit,displayed})=>{
       await layout(page);

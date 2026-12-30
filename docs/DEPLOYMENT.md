@@ -67,3 +67,10 @@ master push / workflow_dispatch
 - 2026-08-04：静态服务改为公开资源白名单，并收紧监听地址、请求体、CORS、Content-Type、响应头、错误输出与 service_role 代理失败关闭边界。
 - 2026-08-04：新增无需连接数据库的服务端安全边界回归测试。
 - 2026-07-25：新增 GitHub Actions 生产自动部署入口。
+
+
+## REQ-257 国服角色搜索（v3.21.2）
+
+- 应用启动时复用攻略媒体所在的 WB_PORTAL_RESOURCE_ROOT 私有可写持久挂载，在其下自动创建 .keystone-cn，与静态资源目录隔离。WB_CN_DIRECTORY 可覆盖为仓外绝对目录，设 off 停用。禁止为此目录创建公开静态路由。运行时需要支持 node:sqlite 的 Node，数据库与 WAL、SHM 同目录。缓存可重建，不将预览数据上传到生产。不使用站内账号表，无新增 SQL。重启保留进度，无需额外 cron。
+- 首轮显示已收录数量、来源和进度。正常每日轮换，单请求间隔至少 10 秒，限流按服务端要求和本地较长退避时间续采。每 30 秒只检查本地租约，不轮询计分规则。异常缺页、同季人数跌至有效旧版四分之一以下等情况拒绝替换，过期不再服务。缺索引时保留服名精查及英雄榜。见[数据说明](REQ-257-国服角色库与更新.md)。
+- 容器内按相同运行环境执行 node scripts/role-directory-status.cjs，或回读 /api/mythic-planner/overview 的 directoryEnabled 以及 /api/mythic-planner/search 的有效结果和进度。首页正常不足以证明索引已接通。异常先看进度、上游限流和权限。如需停用，覆盖开关后重启应用，保留其他资源与账号数据。

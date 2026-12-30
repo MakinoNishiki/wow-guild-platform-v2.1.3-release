@@ -15,7 +15,7 @@ const home = 'index:home', shop = 'index:trading-post';
 const archive = 'index:blue-news', terms = 'index:terms';
 const articlePages = [archive,'index:guides'];
 const articleEvents = 'open link copy poster download fallback error receive'.split(' ').map(k=>'article_share_'+k);
-const shortcuts = ['home_keystone_click','home_tools_keystone_click'];
+const shortcuts = ['home_keystone_view','home_keystone_click','home_tools_keystone_click'];
 const homeTools = [...shortcuts,'home_tools_open','home_tools_click','home_tools_edit','home_tools_save',
   'home_tools_reset','home_news_expand','home_news_collapse'];
 const termActions = ['terms_search','terms_resolve','terms_card','terms_detail','terms_change','terms_source','terms_error'];
@@ -71,6 +71,10 @@ const fittingLabels = {
   lootdrop_look_import:'手动导入', lootdrop_model_fail:'模型加载失败', lootdrop_try_fail:'试穿失败'
 };
 const registered = JSON.parse(read('server.js').match(/const TRACK_EVENTS\s*=\s*(\[[^\]]+\])/)[1]);
+const plannerActions = registered.filter(event=>event.startsWith('keystone_'));
+const realmActions = ['keystone_realm_open','keystone_realm_letter','keystone_realm_pick'];
+const searchActions = ['keystone_search','keystone_search_empty','keystone_search_error','keystone_search_filter',
+  'keystone_search_page','keystone_search_source','keystone_pick','keystone_armory_search'];
 const collectionEvents = registered.filter(event=>event.startsWith('collection_'));
 const collectionTitles=['幻化图鉴','图鉴试穿与分享','图鉴武器幻象'];
 const actions = ['shop_month','shop_detail','shop_model','shop_demo','shop_try','shop_body','shop_save','shop_share','shop_receive','shop_import'];
@@ -163,6 +167,20 @@ test('双栏首页、蓝帖、词条限制事件所属页面，不保留关键�
     {event:'news_archive_unknown',page:archive});
   for(const event of termPageOnly)invalid.push({event,page:'index:guides'},{event,page:terms,props:{preview:true}});
   for(let i=0;i<invalid.length;i+=50)assert.deepEqual(await collect(invalid.slice(i,i+50)),[]);
+});
+
+test('分数规划器只接收对应页面的动作，不保留区服、角色、历史、链接或分数',async()=>{
+  const rows = [...shortcuts,...plannerActions].map(event=>({
+    page:event.startsWith('keystone_')?'index:rankings':home,event,vid:'guest',
+    props:{input:'discard',name:'discard',character:'discard',realm:'discard',slug:'discard',history:['discard'],
+      url:'discard',letter:'A',pinyin:'discard',score:2450,region:'discard',rows:[{name:'discard'}],total:3,players:120,servers:12}
+  }));
+  for (const key of ['keystone_tab','keystone_submit','keystone_request_error','keystone_one','keystone_tenth',
+      'keystone_recent','keystone_forget','keystone_forget_all',...realmActions,...searchActions]) assert.ok(plannerActions.includes(key),key);
+  const saved=await collect(rows);
+  assert.deepEqual(saved.map(({page,event,props})=>({page,event,props})),rows.map(({page,event})=>({page,event,props:{}})));
+  assert.deepEqual(await collect(rows.map(row=>({...row,page:row.page===home?'index:rankings':home}))),[]);
+  assert.deepEqual(await collect(rows.map(row=>({...row,props:{preview:true}}))),[]);
 });
 
 test('资料库五个栏目入口仅接收资料库内的操作，不保留参数',async()=>{
@@ -619,20 +637,42 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
   }
   await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
   await checkLibraryNavigation(t,{browser,replay,query,top});
+  {
+    const searchPanel=page.getByRole('region',{name:'规划器跨服搜角色统计',exact:true});
+    const sample=[...searchActions,'keystone_search','keystone_search','keystone_pick','keystone_search_page'];
+    const captured=await replay(sample.map(event=>({event,page:'index:rankings',vid:'reader',
+      props:{name:'discard',realm:'discard',cls:'战士',offset:30,total:2}})));
+    assert.ok(captured.every(row=>Object.keys(row.props).length===0));
+    for(const scope of ['index:rankings','index','all']){
+      await query(scope);
+      await searchPanel.waitFor();
+      assert.equal(await searchPanel.locator('dd').count(),searchActions.length);
+      for(const key of searchActions){
+        const label=await page.evaluate(k=>ANX_EVENT_LABEL[k],key);
+        const count=String(sample.filter(e=>e===key).length);
+        assert.equal(await searchPanel.locator('dt[title="'+label+'"] + dd').innerText(),count,key);
+        assert.deepEqual(await top.locator('tr:has(span[title="'+key+'"]) td').allTextContents(),[label,count],key);
+      }
+    }
+    await query(home);
+    assert.equal(await searchPanel.count(),0);
+    t.diagnostic('跨服搜索 '+searchActions.length+' 项合成事件经接收与隔离库核对，排行榜、主站、全部和首页筛选正确。');
+  }
   if (process.env.WB_PLAN_PORT) {
     const actions=await require('./planner-clicks.cjs')(browser,process.env.WB_PLAN_PORT);
     const wrong=actions.map(e=>({...e,page:e.page===home?'index:rankings':home}));
-    assert.deepEqual(await collect(wrong),[]);
-    const received=await replay(actions.map(row=>({...row,props:{url:'discard',score:111}})));
+    for(let i=0;i<wrong.length;i+=50)assert.deepEqual(await collect(wrong.slice(i,i+50)),[]);
+    const received=await replay(actions.map(row=>({...row,props:{url:'discard',realm:'discard',letter:'A',score:111}})));
     assert.ok(received.every(row=>Object.keys(row.props).length===0));
+    const planPanel=page.getByRole('region',{name:/^(大秘境目标分数规划器|规划器角色查询|规划器跨服搜角色)统计$/});
     for (const [owner,title,prefix] of [
       ['index:rankings','大秘境目标分数规划器','keystone_'],
       ['index:decor','家宅图鉴新收录','decor_recent_'],
       ['index:collection','幻化图鉴新收录','collection_recent_']
     ]) {
       await query(owner);
-      const section=page.getByRole('region',{name:title+'统计',exact:true});
-      await section.waitFor();
+      const section=prefix==='keystone_'?planPanel:page.getByRole('region',{name:title+'统计',exact:true});
+      await section.first().waitFor();
       const keys=[...new Set(actions.filter(e=>e.event.startsWith(prefix)).map(e=>e.event))];
       assert.equal(await section.locator('dd').count(),keys.length);
       for (const key of keys) {
@@ -643,13 +683,35 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
     }
     await query(home);
     assert.equal(await page.locator('section[aria-label$="新收录统计"]').count(),0);
-    const shortcuts=page.getByRole('region',{name:'首页常用工具统计',exact:true});
-    await shortcuts.waitFor();
-    for(const key of ['home_keystone_click','home_tools_keystone_click']){
+    const homePanel=page.getByRole('region',{name:'首页常用工具统计',exact:true});
+    await homePanel.waitFor();
+    assert.equal(await planPanel.count(),0);
+    for(const key of shortcuts){
       const label=await page.evaluate(k=>ANX_EVENT_LABEL[k],key);
-      assert.equal(await shortcuts.locator('dt[title="'+label+'"] + dd').innerText(),'1');
+      assert.equal(await homePanel.locator('dt[title="'+label+'"] + dd').innerText(),String(actions.filter(e=>e.event===key).length));
     }
-    t.diagnostic('新收录和目标分数规划器 28 项浏览器操作已通过接收、隔离库与中文看板。');
+    await query('all');
+    await planPanel.first().waitFor();
+    assert.equal(await planPanel.count(),3);
+    for(const key of [...shortcuts,...plannerActions]){
+      const label=await page.evaluate(k=>ANX_EVENT_LABEL[k],key);
+      const expected=actions.filter(e=>e.event===key).length;
+      assert.ok(expected,key+' 未在浏览器中触发');
+      assert.equal(await planPanel.locator('dt[title="'+label+'"] + dd').innerText(),String(expected),key);
+    }
+    if(process.env.WB_PLANNER_STATS_SCREEN){
+      const shot=process.env.WB_PLANNER_STATS_SCREEN;
+      await planPanel.first().screenshot({path:shot});
+      await planPanel.nth(1).screenshot({path:shot.replace(/\.png$/, '-profile.png')});
+      await planPanel.nth(2).screenshot({path:shot.replace(/\.png$/, '-search.png')});
+    }
+    for(const width of [1366,1920,390]){
+      await page.setViewportSize({width,height:900});
+      const overflow=await planPanel.evaluateAll(nodes=>nodes.map(el=>[el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]));
+      for(const [x,y] of overflow)assert.ok(x<=1&&(width<420||y<=1),width+'px 规划器统计溢出 '+JSON.stringify(overflow));
+    }
+    await page.setViewportSize({width:1440,height:900});
+    t.diagnostic('新收录和目标分数规划器 '+new Set(actions.map(e=>e.event)).size+' 项浏览器操作已通过接收、隔离库与中文看板。');
   }
   // 回放本机 3D 验收日志，仅传动作和页面。默认用固定计数验证同一接收分支。
   {
