@@ -57,7 +57,6 @@ const releaseCatalogFix = {version:'v3.20.1',date:'2026-12-28'};
 const releaseDecorMotion = {version:'v3.20.5',date:'2026-12-28'};
 const releaseUpdateArt = {version:'v3.20.7',date:'2026-12-28'};
 const releaseUrgent = {version:'v3.20.8',date:'2026-12-29'};
-const APP_VERSION = releaseUrgent.version;
 
 let appData = {
   members: [],
@@ -9302,6 +9301,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug203-current-release',version:'v3.21.4',date:'2026-12-31',type:'fix',typeLabel:'修复BUG',title:'管家更新显示正确的当前版本',summary:'页面顶部的当前版本与最新一条正式更新保持一致。切换历史日志时，仍可看到当前版本。',details:[]},
   {id:'req245-display-window',version:'v3.21.3',date:'2026-12-31',type:'feature',typeLabel:'新增功能',title:'首页可同时展示多条公告',summary:'紧急提醒排在前面。超过两条时，点击查看全部，即可逐条打开。',details:[]},
   {id:'req245-fold',version:'v3.21.3',date:'2026-12-31',type:'improve',typeLabel:'功能优化',title:'记住首页公告的折叠状态',summary:'收起后可查看未读数量。新重点或紧急公告到达时自动展开一次，普通更新只标新。',details:[]},
   {id:'req245-same-time',version:'v3.21.3',date:'2026-12-31',type:'fix',typeLabel:'修复BUG',title:'修正同时生效时漏掉提醒的问题',summary:'同一时刻发布的限时紧急公告和最新一期重点公告都能显示，点击标题可直接查看对应内容。',details:[]},
@@ -12021,6 +12021,9 @@ const changelogData = [
 ];
 
 let currentChangelogFilter = 'all';
+
+// DEC-004 / BUG-203：日志按版本倒序，跳过尚未发布的标记。筛选历史版本不改变页头。
+const APP_VERSION = changelogData.find(entry => /^v\d+\.\d+\.\d+$/.test(entry.version))?.version || '';
 
 function changelogRender() {
   const timeline = document.getElementById('changelogTimeline');
