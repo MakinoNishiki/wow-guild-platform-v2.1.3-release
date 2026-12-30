@@ -9302,6 +9302,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req245-display-window',version:'v3.21.3',date:'2026-12-31',type:'feature',typeLabel:'新增功能',title:'首页可同时展示多条公告',summary:'紧急提醒排在前面。超过两条时，点击查看全部，即可逐条打开。',details:[]},
+  {id:'req245-fold',version:'v3.21.3',date:'2026-12-31',type:'improve',typeLabel:'功能优化',title:'记住首页公告的折叠状态',summary:'收起后可查看未读数量。新重点或紧急公告到达时自动展开一次，普通更新只标新。',details:[]},
+  {id:'req245-same-time',version:'v3.21.3',date:'2026-12-31',type:'fix',typeLabel:'修复BUG',title:'修正同时生效时漏掉提醒的问题',summary:'同一时刻发布的限时紧急公告和最新一期重点公告都能显示，点击标题可直接查看对应内容。',details:[]},
+  {id:'req245-editor',version:'v3.21.3',date:'2026-12-31',type:'refactor',typeLabel:'模块调整',title:'公告展示时间与读后行为分开设置',summary:'重点和紧急公告可设置读后仍展示。到期后首页停止提醒，仍可在管家更新里回看。',details:[]},
   {id:'req257-directory',version:'v3.21.2',date:'2026-12-31',type:'feature',typeLabel:'新增功能',title:'输入角色名，跨服查找大秘境成绩',summary:'可按职业筛选本赛季国服榜单已收录的角色。同名时查看职业与服务器，未收录可补填服务器或粘贴英雄榜链接。',details:[]},
   {id:'req257-goals',version:'v3.21.2',date:'2026-12-31',type:'improve',typeLabel:'功能优化',title:'参考前 1% 和前 0.1% 设置目标',summary:'点地区分数线直接试算，头衔参考单独列出。最近查询可在本机记住 5 个角色，支持删除或关闭。',details:[]},
   {id:'req257-name-conflict',version:'v3.21.2',date:'2026-12-31',type:'fix',typeLabel:'修复BUG',title:'避免同名异服选错角色',summary:'选中候选后再次核对角色信息。切换输入时，旧请求不会覆盖当前选择。',details:[]},

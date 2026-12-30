@@ -3,7 +3,7 @@
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
 const {artwork}=require('../../js/updates.js');
 const port=Number(process.argv[2]||55987);
-assert([55987,55996,55999].includes(port),'请使用专用的本机公告测试库');
+assert([55987,55996,55999,56224].includes(port),'请使用专用的本机公告测试库');
 const root='http://127.0.0.1:'+port+'/';
 (async()=>{
  const b=await chromium.launch({channel:'chrome',headless:true});
@@ -68,6 +68,17 @@ const root='http://127.0.0.1:'+port+'/';
  assert.equal(await page.evaluate(()=>document.activeElement.id),'up-body');
  await page.keyboard.insertText('选踏风查看消耗。\n说明含 1234 <b>按原文显示</b>');
  await $('.up-pick summary').click();
+ const plan='/#/rankings/keystone/plan';
+ for(const [version,id] of [['v3.21.1','req257-by-name'],['v3.21.0','bug202-armory']]){
+  await $('[name=version]').selectOption(version);
+  const log=$('[name=pick][value="'+id+'"]');
+  await log.check();
+  await page.waitForFunction(()=>document.querySelector('#up-target')?.value==='keystone');
+  assert.equal(await $('.ua-path [data-do=try]').getAttribute('href'),plan);
+  assert.equal(await $('.ua-mini .wu-action').getAttribute('href'),plan);
+  await log.uncheck();
+  await page.waitForFunction(()=>document.querySelector('#up-target')?.value==='');
+ }
  await $('[name=version]').selectOption('v3.17.1');
  await $('[name=pick][value=req200-cost-scope]').check();
  await page.waitForFunction(()=>document.querySelector('#up-target')?.value==='spell-100784');
@@ -107,7 +118,7 @@ const root='http://127.0.0.1:'+port+'/';
  await act('plan');await act('schedule','已预约');
  assert(await artClass.isDisabled());
  assert(!(await api()).some(r=>r.title===title));
- await act('cancel','已取消');await act('publish','已发布');
+ await act('cancel','已取消');await act('now');await act('publish','已发布');
  const published=(await api())[0];
  assert.equal(published.title,title);
  assert.equal(published.art,art);

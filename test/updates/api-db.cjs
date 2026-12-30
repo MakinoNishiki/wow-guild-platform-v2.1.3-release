@@ -5,7 +5,7 @@ const {readFile} = require('node:fs/promises');
 const path = require('node:path');
 const {randomUUID} = require('node:crypto');
 
-async function createUpdateDb({db, dataDir, adminId = randomUUID(), root = path.resolve(__dirname, '../..'), through = 79} = {}) {
+async function createUpdateDb({db, dataDir, adminId = randomUUID(), root = path.resolve(__dirname, '../..'), through = 81} = {}) {
   if (!db) {
     const {PGlite} = require(process.env.WB_PGLITE_PATH || '@electric-sql/pglite');
     db = new PGlite(dataDir);
@@ -23,8 +23,8 @@ async function createUpdateDb({db, dataDir, adminId = randomUUID(), root = path.
   `);
   await db.query("INSERT INTO auth.users (id,raw_app_meta_data) VALUES($1,'{\"role\":\"superadmin\"}') " +
     "ON CONFLICT (id) DO UPDATE SET raw_app_meta_data = excluded.raw_app_meta_data", [adminId]);
-  const migrate = async (last = 79) => {
-    for (const file of ['77_req245_updates.sql','78_req245_update_art.sql','79_req245_urgent_until.sql']) {
+  const migrate = async (last = 81) => {
+    for (const file of ['77_req245_updates.sql','78_req245_update_art.sql','79_req245_urgent_until.sql','81_req245_display_window.sql']) {
       if (parseInt(file,10) <= last) await db.exec(await readFile(path.join(root, 'sql', file), 'utf8'));
     }
   };
@@ -38,6 +38,9 @@ async function createUpdateDb({db, dataDir, adminId = randomUUID(), root = path.
       values = [params.p_actor, params.p_action, JSON.stringify(params.p_input)];
     } else if (endpoint === '/rest/v1/rpc/portal_updates_lead') {
       sql = 'SELECT public.portal_updates_lead() AS result';
+      values = [];
+    } else if (endpoint === '/rest/v1/rpc/portal_updates_active') {
+      sql = 'SELECT public.portal_updates_active() AS result';
       values = [];
     } else if (endpoint === '/rest/v1/rpc/portal_updates_public') {
       sql = 'SELECT public.portal_updates_public() AS result';

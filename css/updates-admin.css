@@ -35,7 +35,7 @@
 .ua .up-row time {justify-self:end; white-space:nowrap}
 .ua .up-row strong {grid-column:1/-1; font-size:.8125rem; overflow-wrap:anywhere; font-weight:600; text-wrap:balance}
 .ua-editor {padding:1.125rem}
-.ua :is(.ua-head,.ua-dest>label,.ua-rec,.ua-actions,.ua-plan,.ua-head>div,.ua-path) {
+.ua :is(.ua-head,.ua-dest>label,.ua-rec,.ua-actions,.ua-head>div,.ua-path) {
   display:flex; flex-wrap:wrap; align-items:center; gap:.5rem
 }
 .ua .ua-head {justify-content:space-between; gap:.375rem}
@@ -67,7 +67,7 @@
 .ua .ua-dest {gap:.5rem}
 .ua .ua-dest>label {display:flex; gap:.625rem}
 .ua .ua-rec button {white-space:normal; text-align:left; overflow-wrap:anywhere}
-.ua :is(.ua-search,.ua-options) {display:grid; gap:.625rem; grid-template-columns:minmax(9rem,2fr) minmax(0,3fr)}
+.ua .ua-search {display:grid; gap:.625rem; grid-template-columns:minmax(9rem,2fr) minmax(0,3fr)}
 .ua-art {container-type:inline-size; font-size:.8125rem}
 .ua-art-list {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; margin-top:.375rem}
 .ua-art-four {grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -106,18 +106,25 @@
 .ua .ua-path code {color:#c0d7f4; font-family:inherit}
 .ua .ua-path a {color:var(--gold); text-decoration:none}
 .ua .ua-mini {container-type:inline-size}
-.ua :is(.ua-actions,.ua-plan) {justify-content:flex-end; align-items:flex-end}
+.ua :is(.ua-actions) {justify-content:flex-end; align-items:flex-end}
 .ua .ua-actions [data-do=delete] {margin-inline-end:auto}
-.ua-urgent {
-  padding:.625rem .75rem; background:var(--bg-primary);
-  border-left:2px solid #ff927d; border-radius:.25rem
+.ua .ua-window {
+  display:grid; gap:.5rem; padding:.8rem .9rem; background:var(--bg-primary);
+  border:1px solid var(--border-color); border-radius:.375rem; min-width:0;
 }
-.ua form .ua-persist {display:flex; align-items:center; gap:.5rem; cursor:pointer}
+.ua .ua-window strong {font-size:.88rem; color:var(--gold)}
+.ua form :is(.ua-level,.ua-class) {display:flex; align-items:center; gap:.6rem; flex-wrap:wrap}
+.ua form :is(.ua-level,.ua-class) .uc-select {width:auto; max-width:100%}
+.ua .ua-window .ua-persist {display:flex; align-items:center; gap:.46rem; cursor:pointer}
 .ua-persist input {margin:0; accent-color:var(--gold)}
-.ua-urgent-date {display:flex; flex-wrap:wrap; align-items:end; gap:.625rem 1rem; margin-top:.625rem}
-.ua-urgent-date label {flex:1 1 15rem}
-.ua-urgent-date small {flex:1 1 13rem}
-.ua-urgent-date input {width:100%; box-sizing:border-box}
+.ua .ua-window .ua-dates {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem .85rem}
+.ua-dates>div {min-width:0}
+.ua-dates .ua-head {min-height:1.8rem; margin-bottom:.2rem}
+.ua .ua-dates label {display:flex; flex-wrap:wrap; align-items:center; gap:.35rem}
+.ua .ua-dates .btn {font-size:.75rem; padding:0 .2rem; color:var(--gold); min-height:1.5rem}
+.ua .ua-dates .uc-input {display:block; width:100%; min-width:0; max-width:100%; color-scheme:dark; box-sizing:border-box; font-variant-numeric:tabular-nums}
+.ua-list-end {grid-column:1/-1; font-size:.75rem; color:var(--text-secondary)}
+@container (max-width:54rem) { .ua .ua-window .ua-dates {grid-template-columns:minmax(0,1fr)} }
 .ua dialog {margin:auto; padding:1.125rem; width:min(65rem,94vw); max-height:95dvh; color:var(--text-primary)}
 .ua dialog .ua-head {margin-bottom:1rem}
 .ua dialog::backdrop {background:#02060bc9}
@@ -130,5 +137,5 @@
 }
 @container (max-width:28rem) {
   .ua .ua-editor {padding:.75rem}
-  .ua :is(.ua-options,.ua-search) {grid-template-columns:minmax(0,1fr)}
+  .ua .ua-search {grid-template-columns:minmax(0,1fr)}
 }

@@ -2,7 +2,9 @@
 // Dedicated loopback PGlite only. Never reuse the operator preview or a production host.
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
-const root='http://127.0.0.1:55999/';
+const port=Number(process.argv[2]||55999);
+assert([55999,56225].includes(port));
+const root='http://127.0.0.1:'+port+'/';
 const localTime=ms=>new Date(ms+8*3600000).toISOString().slice(0,19).replace(/:00$/, '');
 const tag=String(Date.now()).slice(-8);
 const title1='持续紧急甲 '+tag, title2='持续紧急乙 '+tag, after='后发重点 '+tag;
@@ -31,7 +33,7 @@ async function run(){
       await $('[data-do='+cmd+']').click();
       if(message)await $('.ua-result').filter({hasText:message}).waitFor();
     };
-    const persist=$('[name=persist]'),until=$('[name=urgentUntil]'),level=$('[name=level]');
+    const persist=$('[name=persist]'),until=$('[name=displayUntil]'),level=$('[name=level]');
     const open=async title=>$('.up-row').filter({hasText:title}).click();
     const fresh=async(title,mode)=>{
       await act('new');
@@ -39,7 +41,7 @@ async function run(){
       await $('#up-title').fill(title); await $('#up-body').fill('测试持续提醒和到期行为');
       await $('#up-target').selectOption('collection');
       await level.selectOption(mode);
-      assert.equal(await persist.isVisible(),mode==='S');
+      assert.equal(await persist.isVisible(),mode!=='B');
       assert(!await persist.isChecked());
     };
     admin.on('dialog',d=>d.accept());
@@ -62,7 +64,7 @@ async function run(){
     await act('home');
     const preview=await pop;
     await urgent(preview).waitFor();
-    assert.equal(await urgent(preview).locator('button').count(),0);
+    assert.equal(await urgent(preview).locator('[data-wu=home_close]').count(),0);
     await urgent(preview).locator('a').click();
     await preview.locator('#wbUpdates .wu-card h2').filter({hasText:title1}).waitFor();
     await preview.evaluate(()=>{location.hash='#/home';});
@@ -72,10 +74,11 @@ async function run(){
     await act('save','已保存'); await admin.reload(); await open(title1);
     assert(await persist.isChecked());
     assert.equal(Date.parse(await until.inputValue()+'+08:00'),Date.parse(first+'+08:00'));
-    await act('plan'); await act('schedule','已预约');
+    assert(await $('[name=release]').inputValue(),'保存草稿时需保留计划开始时间');
+    await act('schedule','已预约');
     assert(await until.isDisabled()); await act('cancel','已取消');
-    assert(await persist.isChecked()); await act('publish','已发布');
-    assert.equal((await publicRows(true))[0].urgentUntil,Date.parse(first+'+08:00'));
+    assert(await persist.isChecked()); await act('now');await act('publish','已发布');
+    assert.equal((await publicRows(true))[0].displayUntil,Date.parse(first+'+08:00'));
     const player=await ctx.newPage(), reader=await ctx.newPage();
     const impressions=[];
     player.on('request',r=>{
@@ -86,17 +89,17 @@ async function run(){
       await urgent(p).filter({hasText:title1}).waitFor();
       assert(await badge(p).isVisible());
       assert((await urgent(p).innerText()).includes('北京时间'));
-      assert.equal(await urgent(p).locator('button').count(),0);
+      assert.equal(await urgent(p).locator('[data-wu=home_close]').count(),0);
     }
     await fresh(after,'A'); await act('publish','已发布');
     assert.equal((await publicRows(true))[0].title,title1);
     assert.equal((await publicRows())[0].title,title1);
-    await urgent(reader).locator('a').click();
+    await urgent(reader).locator('a').filter({hasText:title1}).click();
     await reader.locator('#wbUpdates .wu-card h2').filter({hasText:title1}).waitFor();
-    await badge(player).waitFor({state:'hidden'}); assert(await urgent(player).isVisible());
+    await badge(player).filter({hasText:'新'}).waitFor(); assert(await urgent(player).isVisible());
     await reader.evaluate(()=>{location.hash='#/home';});
     await urgent(reader).waitFor(); await reader.reload(); await urgent(reader).waitFor();
-    assert(await badge(reader).isHidden());
+    assert.equal(await badge(reader).innerText(),'新');
     await reader.close();
 
     await fresh(title2,'S'); await persist.check();
@@ -114,10 +117,12 @@ async function run(){
     await urgent(guest).filter({hasText:title2}).waitFor();
     assert(await urgent(guest).evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     assert(await badge(guest).isVisible());
-    // Independent clocks, no rendered read of B. A must resume, without another impression.
-    await urgent(player).filter({hasText:title1}).waitFor({timeout:16000});
+    // The timed reminder stays visible after reading. An expired newer issue must not revive an older untimed one.
+    await urgent(player).locator('a').filter({hasText:title2}).waitFor({state:'hidden',timeout:16000});
+    await urgent(player).filter({hasText:title1}).waitFor();
     await urgent(guest).filter({hasText:title1}).waitFor();
     assert(await badge(player).isHidden()); assert(await badge(guest).isVisible());
+    assert.equal(await badge(guest).innerText(),'重要');
     assert.equal(impressions.length,2);
     assert((await publicRows()).some(r=>r.title===title2));
     await other.close();

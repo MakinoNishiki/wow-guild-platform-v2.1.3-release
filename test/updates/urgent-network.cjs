@@ -18,7 +18,7 @@ async function run(){
       let calls=0,release,notify;
       const hold=new Promise(resolve=>{release=resolve;});
       const polling=new Promise(resolve=>{notify=resolve;});
-      await p.route(root+'api/updates?lead=1',async r=>{
+      await p.route(root+'api/updates?active=1',async r=>{
         if(++calls===1)return r.fulfill({json:{now:start,rows:[row]}});
         notify();
         if(mode==='stall')await hold;

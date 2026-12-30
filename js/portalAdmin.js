@@ -53,7 +53,7 @@
       const receipt=found(payload.receipt),row=found(data);
       const saved=action==='delete' ? !receipt&&!row :
         row&&receipt&&row.revision===receipt.revision&&row.revision===expectedRevision+1&&
-        ['title','body','level','art','target','at','urgentUntil'].every(k=>row[k]===receipt[k])&&
+        ['title','body','level','art','target','at','urgentUntil','displayStart','displayUntil','persist'].every(k=>row[k]===receipt[k])&&
         JSON.stringify(row.refs)===JSON.stringify(receipt.refs);
       if(!saved)
         throw Object.assign(Error('公告已发生变化，请核对最新版本'),{status:409});

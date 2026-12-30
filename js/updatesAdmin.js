@@ -3,7 +3,7 @@
   'use strict';
   const states = {draft:'草稿', later:'已预约', live:'已发布', held:'已撤回'};
   const colors = {draft:'grey', later:'blue', live:'green', held:'yellow'};
-  const levels = {B:'普通 · 仅顶栏标新', A:'重点 · 常用工具旁', S:'紧急 · 首页顶部警示'};
+  const levels = {B:'普通 · 仅顶栏标新', A:'重点 · 首页提醒', S:'紧急 · 首页顶部警示'};
   const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
   const localTime = ms => new Date(ms + 8 * 3600000).toISOString().slice(0,16);
   const localDeadline = ms => ms ? new Date(ms + 8 * 3600000).toISOString().slice(0,ms%1000?23:ms%60000?19:16) : '';
@@ -72,14 +72,16 @@
       $('.ua-list').innerHTML=rows.map(x=>`<button type="button" class="up-row" data-id="${escape(x.id)}" aria-pressed="${x.id===draft.id}">
         <span class="tag tag-${colors[x.state]}">${states[x.state]}</span>
         ${x.at?`<time>${displayTime(x.at).slice(5,x.state==='later'?16:10)}</time>`:''}
-        <strong>${escape(x.title)}</strong></button>`).join('');
+        <strong>${escape(x.title)}</strong>
+        ${x.displayUntil||x.urgentUntil?'<small class="ua-list-end">'+((x.displayUntil||x.urgentUntil)<=clock()?'提醒已结束':(x.persist||x.urgentUntil?'常驻至 ':'提醒至 ')+displayTime(x.displayUntil||x.urgentUntil).slice(5))+'</small>':''}</button>`).join('');
     }
     function sync(data){
       rows=data.rows;
       skew=data.now-Date.now();
       $('.ua-error').replaceChildren();
       clearTimeout(dueTimer);
-      const next=Math.min(...rows.filter(x=>x.state==='later').map(x=>x.at));
+      const next=Math.min(...rows.filter(x=>x.state==='later').map(x=>x.at),
+        ...rows.filter(x=>x.state==='live').map(x=>x.displayUntil||x.urgentUntil).filter(t=>t>clock()));
       if(Number.isFinite(next))dueTimer=setTimeout(()=>{
         if(mounted()&&clock()>=next)window.WBUpdates.changed();
         refresh();
@@ -113,7 +115,7 @@
       $('.ua-conflict').textContent='原公告已在其他窗口更改，当前内容已保留。请先另存草稿。';
       $('.ua-heading').textContent='编辑副本';
       $('[data-do=copy]')?.remove();
-      for(const item of form.querySelectorAll('[data-do=publish],[data-do=plan],[data-do=delete],.ua-plan'))item.hidden=true;
+      for(const item of form.querySelectorAll('[data-do=publish],[data-do=plan],[data-do=schedule],[data-do=delete]'))item.hidden=true;
       $('[data-do=save]').textContent='另存草稿';
     }
     const versions=[...new Set(logs.map(x=>x.version).filter(Boolean))];
@@ -136,26 +138,54 @@
       const name=artName(draft.art);
       $('.ua-art-status').textContent=group.ids.includes(draft.art)?'已选 '+name:'当前仍为 '+name+'，点选下方图片更换';
     }
-    function updateUrgency(){
-      const urgent=draft.level==='S';
-      if(!urgent)fields.persist.checked=false;
-      $('.ua-urgent').hidden=!urgent;
-      const active=urgent&&fields.persist.checked;
-      $('.ua-urgent-date').hidden=!active;
-      fields.urgentUntil.required=active;
-      fields.urgentUntil.setCustomValidity('');
-      const until=beijing(fields.urgentUntil);
-      if(active&&Number.isSafeInteger(until))draft.urgentUntil=until;
-      else delete draft.urgentUntil;
+    function updateWindow(){
+      const editable=!locked(), canPin=draft.level!=='B', schedule=fields.release;
+      const pin=fields.persist, end=fields.displayUntil;
+      if(!canPin)pin.checked=false;
+      $('.ua-persist').hidden=!canPin;
+      end.required=pin.checked;
+      schedule.setCustomValidity('');
+      end.setCustomValidity('');
+      const start=beijing(schedule), until=beijing(end);
+      if(editable){
+        delete draft.urgentUntil;
+        if(Number.isSafeInteger(start))draft.displayStart=start;
+        else delete draft.displayStart;
+        if(Number.isSafeInteger(until)){
+          draft.displayUntil=until;
+          draft.persist=pin.checked;
+        }else{
+          delete draft.displayUntil;
+          delete draft.persist;
+        }
+        const planned=!!schedule.value||schedule.validity.badInput;
+        const conflict=!!$('.ua-conflict').textContent;
+        $('[data-do=publish]').hidden=conflict||planned;
+        $('[data-do=plan]').hidden=conflict||planned;
+        $('[data-do=schedule]').hidden=conflict||!planned;
+        $('[data-do=now]').hidden=!planned;
+        $('[data-do=noend]').hidden=!end.value;
+      }
+      $('.ua-start-tip').textContent=locked()?(draft.state==='later'?'已预约':'已发布'):schedule.value?'预约发布':'留空即为立即发布';
+      $('.ua-end-tip').textContent=pin.checked?'常驻必填':end.value?'到时停止提醒':'留空则不设截止';
+      $('.ua-window-note').textContent=(draft.level==='B'?'普通公告只标新，读后消失。':pin.checked?'读后仍在首页展示，玩家可以折叠。':'玩家阅读或关闭后，首页不再提醒。')+
+        (end.value?'到期后可在「管家更新」回看。':draft.level==='B'?'未设截止时，只提醒最新一期。':'多条同时展示，请分别设结束时间。未设截止只提醒最新一期。');
     }
-    function checkDeadline(start=clock()){
-      if(!fields.persist.checked||locked())return true;
-      const until=draft.urgentUntil;
-      const message=!until||until>253402271999999?'请填写有效的展示截止时间':
-        until<=clock()?'展示截止时间须晚于当前时间':until<=start?'展示截止时间须晚于预约发布时间':'';
-      fields.urgentUntil.setCustomValidity(message);
-      if(message)fields.urgentUntil.reportValidity();
-      return !message;
+    function checkDeadline(){
+      if(locked())return true;
+      const startField=fields.release,endField=fields.displayUntil;
+      const start=draft.displayStart, until=draft.displayUntil;
+      const error=(field,message)=>{
+        field.setCustomValidity(message);field.reportValidity();return false;
+      };
+      if(startField.validity.badInput || (startField.value&&(!start||start>253402271999999)))
+        return error(startField,'请填写有效的开始时间，或清空后立即发布');
+      if(start && start<=clock())return error(startField,'请选择未来的北京时间，或改为立即发布');
+      if(endField.validity.badInput || (endField.value||fields.persist.checked)&&(!until||until>253402271999999))
+        return error(endField,'请填写有效的展示截止时间');
+      if(until&&until<=clock())return error(endField,'展示截止时间须晚于当前时间');
+      if(until&&start&&until<=start)return error(endField,'展示截止时间须晚于预约发布时间');
+      return true;
     }
     function showArt(){
       const group=artwork.find(item=>item.key===fields.artClass.value);
@@ -195,6 +225,28 @@
               <input class="uc-input" id="up-title" name="title" type="text" enterkeyhint="next" maxlength="40" required placeholder="用一句话说明这次更新能做什么"></label>
             <label for="up-body"><span>玩家说明 <small id="up-body-length" aria-hidden="true"></small></span>
               <textarea class="uc-input" id="up-body" name="body" rows="3" maxlength="180" required placeholder="玩家从哪里进入，能直接体验什么？"></textarea></label>
+            <div class="ua-window" role="group" aria-labelledby="ua-window-title">
+              <div class="ua-head">
+                <strong id="ua-window-title">公告展示时间 <small>北京时间</small></strong>
+              </div>
+              <div class="ua-head">
+                <label class="ua-level">提醒范围<select class="uc-select" name="level">${options(levels,d.level)}</select></label>
+                <label class="ua-persist"><input type="checkbox" name="persist" ${d.persist||d.urgentUntil?'checked':''}>读后仍在首页展示</label>
+              </div>
+              <div class="ua-dates">
+                <div>
+                  <div class="ua-head"><label for="ua-start">开始时间 <small class="ua-start-tip"></small></label>
+                    ${readOnly?'':button('now','改为立即','btn-text btn-sm')}</div>
+                  <input class="uc-input" id="ua-start" type="datetime-local" name="release" step="any" value="${localDeadline(readOnly?d.at:d.displayStart)}">
+                </div>
+                <div>
+                  <div class="ua-head"><label for="ua-end">结束时间 <small class="ua-end-tip"></small></label>
+                    ${readOnly?'':button('noend','清除','btn-text btn-sm')}</div>
+                  <input class="uc-input" id="ua-end" type="datetime-local" name="displayUntil" step="any" value="${localDeadline(d.displayUntil||d.urgentUntil)}">
+                </div>
+              </div>
+              <small class="ua-window-note"></small>
+            </div>
             <div class="ua-dest">
               <label for="up-target">跳转页面 <small>玩家点击公告按钮后打开的页面</small></label>
               <div class="ua-rec" role="group" aria-label="日志推荐页面"></div>
@@ -204,17 +256,7 @@
               </div>
               <div class="ua-path" aria-live="polite"></div>
             </div>
-            <div class="ua-options">
-              <label>插画职业<select class="uc-select" name="artClass">${options(artClasses,selectedGroup.key)}</select></label>
-              <label>提醒范围<select class="uc-select" name="level">${options(levels,d.level)}</select></label>
-            </div>
-            <div class="ua-urgent" hidden>
-              <label class="ua-persist"><input type="checkbox" name="persist" ${d.urgentUntil?'checked':''}>在首页持续展示至指定时间</label>
-              <div class="ua-urgent-date" hidden>
-                <label>展示截止时间（北京时间）<input class="uc-input" type="datetime-local" name="urgentUntil" step="any" value="${localDeadline(d.urgentUntil)}"></label>
-                <small>阅读后只清除角标，首页提醒无法手动关闭。到期后仍可在「管家更新」回看。</small>
-              </div>
-            </div>
+            <label class="ua-class">插画职业<select class="uc-select" name="artClass">${options(artClasses,selectedGroup.key)}</select></label>
             <div class="ua-art">
               <div class="ua-head"><span id="up-art-label">背景插画</span><small class="ua-art-status" role="status"></small></div>
               <div class="ua-art-list" role="radiogroup" aria-labelledby="up-art-label"></div>
@@ -225,9 +267,7 @@
           <div class="ua-actions">${readOnly?
             live?button('withdraw','撤回公告','btn-danger'):button('cancel','取消预约'):
             (d.revision?button('delete',d.state==='held'?'删除公告':'删除草稿','btn-text btn-text-danger'):'')+
-            button('save','保存草稿')+button('plan','预约发布')+button('publish','立即发布','btn-primary')}</div>
-          <div class="ua-plan" hidden><label>北京时间<input class="uc-input" type="datetime-local" name="release" value="${localTime(clock()+600000)}"></label>
-            ${button('schedule','确认预约','btn-primary')}</div>
+            button('save','保存草稿')+button('plan','预约发布')+button('schedule','确认预约','btn-primary')+button('publish','立即发布','btn-primary')}</div>
           <p class="ua-result" role="status"></p>
         </form>`;
       form=$('.ua-editor form');
@@ -240,7 +280,7 @@
       form.onkeydown=keyDown;
       form.oninput=input;
       form.onchange=change;
-      updateUrgency();
+      updateWindow();
       $('.ua-art-list').addEventListener('error',e=>{
         if(e.target.tagName==='IMG')e.target.replaceWith('图片未加载');
       },true);
@@ -353,9 +393,9 @@
     }
     function input({target}){
       if(locked()||busy)return;
-      if(target===fields.urgentUntil){
+      if(target===fields.displayUntil||target===fields.release){
         changed=true;
-        updateUrgency();
+        updateWindow();
         renderPreview();
       }else if(target===fields.query){
         ++querying;
@@ -395,13 +435,13 @@
       }else if(target===fields.level){
         changed=true;
         draft.level=fields.level.value;
-        updateUrgency();
+        updateWindow();
         renderPreview();
-      }else if(target===fields.persist||target===fields.urgentUntil){
+      }else if(target===fields.persist||target===fields.displayUntil||target===fields.release){
         changed=true;
-        updateUrgency();
+        updateWindow();
         renderPreview();
-        if(target===fields.persist)track('persist');
+        if(target===fields.persist)track(draft.level==='A'?'pin':'persist');
       }
     }
     function ready(requirePage=true){
@@ -433,8 +473,12 @@
         }
       }
       if(['save','publish','schedule'].includes(action)){
-        if(!checkDeadline(payload.at))return;
-        if(draft.urgentUntil)payload.urgentUntil=draft.urgentUntil;
+        if(!checkDeadline())return;
+        payload.windowVersion=1;
+        if(action==='save'&&draft.displayStart)payload.displayStart=draft.displayStart;
+        if(action==='publish'&&draft.displayStart)return;
+        if(draft.displayUntil)payload.displayUntil=draft.displayUntil;
+        if(draft.persist)payload.persist=true;
       }
       if(action==='withdraw'&&!confirm('撤回后，玩家页将不再展示这条公告。确定撤回？'))return;
       if(action==='delete'&&!confirm('永久删除这条公告和未保存的修改？此操作无法撤销。'))return;
@@ -449,8 +493,14 @@
       try{
         const result=await commit({...payload,requestId:attempt.id});
         if(!mounted())return;
-        if(['save','publish','schedule'].includes(action)&&result.rows.find(row=>row.id===id)?.urgentUntil!==payload.urgentUntil)
-          throw Error('未能确认展示截止时间，请刷新后核对公告。');
+        if(['save','publish','schedule'].includes(action)){
+          const saved=result.rows.find(row=>row.id===id);
+          if(!saved || saved.displayUntil!==payload.displayUntil || !!saved.persist!==!!payload.persist ||
+              (action==='save'&&saved.displayStart!==payload.displayStart) ||
+              (action==='schedule'&&saved.at!==payload.at))
+            throw Error('未能确认公告展示时间，请刷新后核对。');
+          if(payload.displayUntil||payload.displayStart||payload.at)track('window');
+        }
         sync(result);
         edit(find(id)||blank());
         notify({save:'已保存草稿',publish:'公告已发布',withdraw:'已撤回公告',delete:'已删除公告',
@@ -499,9 +549,12 @@
         track('preview');
       }else if(cmd==='close')$('dialog').close();
       else if(cmd==='plan'){
-        const plan=$('.ua-plan');
-        plan.hidden=!plan.hidden;
-        if(!plan.hidden){fields.release.focus();plan.scrollIntoView({block:'nearest'});}
+        fields.release.value=localTime(clock()+600000);
+        changed=true;updateWindow();renderPreview();fields.release.focus();
+        $('.ua-window').scrollIntoView({block:'nearest'});
+      }else if(cmd==='now'||cmd==='noend'){
+        const field=cmd==='now'?fields.release:fields.displayUntil;
+        field.value='';changed=true;updateWindow();field.focus();renderPreview();
       }else if(['save','publish','schedule','withdraw','cancel','delete'].includes(cmd))write(cmd);
     }
     await refresh();

@@ -19,7 +19,7 @@ const announcement = (overrides = {}) => ({
   ...overrides
 });
 const next = (row, action, extra) => ({
-  ...row, expectedRevision: row.revision, action, requestId: randomUUID(), ...extra
+  ...row, windowVersion:1, expectedRevision: row.revision, action, requestId: randomUUID(), ...extra
 });
 
 async function start(t, deps) {
@@ -99,6 +99,12 @@ test('匿名读与超管写路径严格分开，认证、非法字段、长度�
     {level:'S',urgentUntil:'123'}, {level:'S',urgentUntil:123.5}, {level:'S',urgentUntil:null},
     {level:'S',urgentUntil:0}, {level:'S',urgentUntil:253402272000000},
     {action:'schedule',level:'S',urgentUntil:5000,at:5000},
+    {displayUntil:null}, {displayUntil:0}, {displayUntil:'100'}, {displayUntil:1.2},
+    {displayUntil:253402272000000}, {displayStart:-1}, {displayStart:'200'},
+    {displayStart:200,displayUntil:200}, {action:'schedule',at:300,displayUntil:299},
+    {level:'S',urgentUntil:100,displayUntil:101}, {level:'S',urgentUntil:100,persist:true},
+    {level:'A',persist:true}, {level:'S',persist:true}, {level:'B',persist:true,displayUntil:100},
+    {persist:'true',displayUntil:100}, {persist:null},
     {level:'X'}, {target:'https://outside.invalid'},
     {target:{}}, {target:'gone'}, {target:'',action:'publish'}, {refs:'log1'},
     {refs:['log1','log1']}, {refs:['log7']}, {refs:['log1','log2','log3','log4','log5','log6']},
@@ -181,6 +187,136 @@ test('77 旧稿升级到 78 后保留原图、修订与幂等凭据，40 个配�
   assert.deepEqual((await state()).rows,before);
 });
 
+test('79 升级后保留旧常驻和操作凭据，展示时间独立于是否常驻，多条提醒按优先级返回', {skip}, async t => {
+  const store = await createUpdateDb({through:79});
+  t.after(store.close);
+  const {request, command, read, state} = await start(t,store);
+  const save = async input => (await command(input)).rows.find(r => r.id === input.id);
+  const active = async () => (await request(player+'?active=1')).rows;
+  const ids = async () => (await active()).map(r=>r.id);
+  const lead = async () => (await request(player+'?lead=1')).rows[0]?.id;
+  const now = (await state()).now;
+  const displayUntil = now+120000;
+  const old = announcement({action:'publish',level:'S',urgentUntil:displayUntil});
+  const legacy = await save(old);
+  const obsolete = await save(announcement({action:'publish'}));
+  const before = (await state()).rows;
+  await store.migrate();
+  await store.migrate();
+  assert.deepEqual((await state()).rows,before);
+  assert.deepEqual(await save(old),legacy);
+  assert.deepEqual(await ids(),[legacy.id,obsolete.id]);
+  const nonPersistent = await save(announcement({action:'publish',level:'S',displayUntil}));
+  assert.equal(nonPersistent.persist,false);
+  assert.deepEqual(await ids(),[nonPersistent.id,legacy.id]);
+  assert.equal(await lead(),legacy.id);
+  const focus = await save(announcement({action:'publish',level:'A',displayUntil,persist:true}));
+  const normal = await save(announcement({action:'publish',level:'B',displayUntil}));
+  const urgent = await save(announcement({action:'publish',level:'S',displayUntil,persist:true}));
+  const latest = await save(announcement({action:'publish',level:'B'}));
+  assert.equal(await lead(),urgent.id);
+  const rows = await active();
+  assert.deepEqual(rows.map(r=>r.id),[urgent.id,nonPersistent.id,legacy.id,focus.id,latest.id,normal.id]);
+  assert.equal(rows[0].persist,true);
+  assert.equal(rows[0].displayUntil,displayUntil);
+  assert.equal(rows[2].urgentUntil,displayUntil);
+  assert.equal(rows[3].persist,true);
+  assert.equal(rows[5].persist,false);
+  for (const row of rows) {
+    assert.ok(Object.keys(row).every(k=>['id','state','at','revision','level','title','displayUntil','persist','urgentUntil'].includes(k)));
+    assert.equal(row.state,'live');
+  }
+  assert.equal(await request(player+'?active=1',{method:'HEAD'}),null);
+  for (const row of [urgent,legacy]) await save(next(row,'withdraw'));
+  assert.equal(await lead(),focus.id);
+  assert.deepEqual(await ids(),[nonPersistent.id,focus.id,latest.id,normal.id]);
+  assert.equal((await read()).rows[0].id,focus.id);
+  const scheduled = await save(announcement({level:'A',displayStart:now+30000,displayUntil,persist:true}));
+  assert.equal(scheduled.at,0);
+  assert.equal(scheduled.displayStart,now+30000);
+  const booked = await save(next(scheduled,'schedule',{at:now+40000}));
+  assert.equal(booked.at,now+40000);
+  assert.equal(booked.displayStart,undefined);
+  assert(!(await ids()).includes(booked.id));
+  assert(!(await read()).rows.some(r=>r.id===booked.id));
+  const draft = await save(next(booked,'cancel'));
+  assert.equal(draft.displayStart,booked.at);
+  assert.equal(draft.displayUntil,displayUntil);
+  assert.equal(draft.persist,true);
+  assert.equal(draft.at,0);
+  const live = await save(next(draft,'publish'));
+  assert.equal(live.displayStart,undefined);
+  assert.equal(live.state,'live');
+  assert.equal(await lead(),live.id);
+  assert.deepEqual(await ids(),[nonPersistent.id,live.id,focus.id,normal.id]);
+  await store.migrate();
+  assert.deepEqual(await save(old),(await state()).rows.find(r=>r.id===legacy.id));
+  assert.deepEqual(await ids(),[nonPersistent.id,live.id,focus.id,normal.id]);
+});
+
+test('时间范围由数据库时钟决定，截止后正文可回看，重试不重新提醒更早的普通公告', {skip}, async t => {
+  const store = await createUpdateDb();
+  t.after(store.close);
+  const {request, command, read, state} = await start(t,store);
+  const now = (await state()).now;
+  const displayUntil = now+60000;
+  for (const bad of [
+    {displayStart:now}, {displayUntil:now}, {action:'publish',level:'A',displayUntil:now,persist:true}
+  ]) await command(announcement(bad),400);
+  for (const bad of [
+    {displayUntil:String(displayUntil)}, {displayUntil:now}, {displayUntil:null},
+    {displayUntil,displayStart:displayUntil}, {displayStart:now-1}, {displayStart:String(displayUntil)},
+    {displayUntil,persist:true}, {level:'A',persist:true}, {level:'S',persist:'true',displayUntil},
+    {level:'S',displayUntil,urgentUntil:displayUntil}, {level:'S',displayUntil,persist:null},
+    {action:'schedule',at:displayUntil,displayUntil}
+  ]) {
+    const input = announcement(bad);
+    const response = await store.write('POST','/rest/v1/rpc/portal_update_command',
+      {p_actor:store.adminId,p_action:input.action,p_input:input});
+    assert.equal(response.status,400);
+    assert.match(response.body.message,/^UPDATE_(INVALID|TIME|DISPLAY_UNTIL)$/);
+  }
+  assert.deepEqual((await state()).rows,[]);
+  const previous = announcement({action:'publish'});
+  await command(previous);
+  const at=(await state()).now+750;
+  const window = announcement({action:'schedule',at,level:'B',displayUntil:at+1050});
+  const ids = async () => (await request(player+'?active=1')).rows.map(r=>r.id);
+  const wait = async when => delay(Math.max(0,when-(await state()).now+30));
+  await command(window);
+  assert.deepEqual(await ids(),[previous.id]);
+  await wait(at);
+  assert.deepEqual(await ids(),[window.id]);
+  await wait(window.displayUntil);
+  assert.deepEqual(await ids(),[]);
+  assert.deepEqual((await request(player+'?lead=1')).rows,[]);
+  assert.deepEqual((await read()).rows.map(r=>r.id),[window.id,previous.id]);
+  const replay = await command(window);
+  assert.equal(replay.rows[0].revision,1);
+  assert.deepEqual(await ids(),[]);
+  await command({...window,displayUntil},409);
+});
+
+test('旧后台无法覆盖新草稿的时段，新后台仍能清空，旧稿可照常保存', {skip}, async t => {
+  const store=await createUpdateDb();
+  t.after(store.close);
+  const {state,command}=await start(t,store);
+  const now=(await state()).now;
+  const write=announcement({level:'A',displayStart:now+60000,displayUntil:now+120000,persist:true,windowVersion:1});
+  const [draft]=(await command(write)).rows;
+  for(const action of ['save','publish','schedule']){
+    const old=announcement({action,id:draft.id,expectedRevision:draft.revision,level:'A',at:now+65000});
+    await command(old,409);
+  }
+  assert.deepEqual((await state()).rows,[draft]);
+  const clear=next(draft,'save',{displayStart:undefined,displayUntil:undefined,persist:undefined});
+  const [plain]=(await command(clear)).rows;
+  assert.equal(plain.displayStart,undefined);assert.equal(plain.displayUntil,undefined);
+  assert(!plain.persist);
+  await command(next(plain,'save',{windowVersion:undefined}));
+  assert.equal((await state()).rows[0].revision,draft.revision+2);
+});
+
 test('公告 SQL 与本机 HTTP 接口', {skip}, async t => {
   const store = await createUpdateDb();
   t.after(store.close);
@@ -193,7 +329,7 @@ test('公告 SQL 与本机 HTTP 接口', {skip}, async t => {
       for (const query of ['SELECT * FROM public.portal_updates','SELECT * FROM public.portal_update_receipts',
         'DELETE FROM public.portal_updates','DELETE FROM public.portal_update_receipts',
         'SELECT public.portal_update_snapshot(true)', ...(role === 'service_role' ? [] :
-          ['SELECT public.portal_updates_lead()', 'SELECT public.portal_updates_public()', "SELECT public.portal_update_command(NULL,'state','{}')"])]) {
+          ['SELECT public.portal_updates_active()', 'SELECT public.portal_updates_lead()', 'SELECT public.portal_updates_public()', "SELECT public.portal_update_command(NULL,'state','{}')"])]) {
         await assert.rejects(db.transaction(async tx => {
           await tx.exec('SET LOCAL ROLE ' + role);
           await tx.query(query);
@@ -371,4 +507,30 @@ test('公告 SQL 与本机 HTTP 接口', {skip}, async t => {
     await command(announcement({action:'publish'}),503);
     assert.equal((await state()).rows.length,3);
   });
+});
+
+
+test('同刻预约按发布顺序消歧，预告只给下次刷新时间，不泄露待发公告', {skip}, async t => {
+  const store=await createUpdateDb();
+  t.after(store.close);
+  const {request,command,read,state}=await start(t,store);
+  const at=(await state()).now+1200;
+  const schedule=patch=>announcement({action:'schedule',at,...patch});
+  const urgent=schedule({level:'S',title:'同刻紧急',displayUntil:at+60000,persist:true});
+  const normal=schedule({level:'B',title:'同刻普通'});
+  const focus=schedule({level:'A',title:'同刻重点'});
+  for(const input of [urgent,normal,focus])await command(input);
+  const active=()=>request(player+'?active=1');
+  for(const snapshot of [await read(),await active()]){
+    assert.equal(snapshot.nextAt,at);
+    assert.deepEqual(snapshot.rows,[]);
+    assert(!JSON.stringify(snapshot).includes('同刻'));
+    for(const input of [urgent,normal,focus])assert(!JSON.stringify(snapshot).includes(input.id));
+  }
+  await delay(Math.max(0,at-(await state()).now+35));
+  assert.deepEqual((await active()).rows.map(row=>row.id),[urgent.id,focus.id]);
+  const archive=await read();
+  assert.equal(archive.latestId,focus.id);
+  assert.equal(archive.rows.length,3);
+  assert(!archive.nextAt);
 });

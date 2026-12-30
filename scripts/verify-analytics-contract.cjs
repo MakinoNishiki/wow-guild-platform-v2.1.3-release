@@ -94,7 +94,13 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
       for(const [,event] of map[1].matchAll(/'(update_\w+)'/g)){
         const key=event.replace(/^update_(admin_)?/,'');
         const call=event.startsWith('update_admin_')?admin:src+read('js/app.js');
-        if(/^home_(?:[abs]|persist)$/.test(key))assert.ok(call.includes("track(pinned?'home_persist':'home_'+item.level.toLowerCase())"));
+        if(/^home_[abs]$/.test(key))assert.match(call,/track\([^;\n]*'home_'\s*\+\s*item\.level\.toLowerCase\(\)/);
+        else if(key==='home_all'){
+          assert.match(src,/data-wu="home_all"/);
+          assert.match(src,/if\s*\(key!==['"]home_all['"]\s*\|\|\s*!showAll\)\s*track\(key\)/);
+        }
+        else if(key==='home_a_persist')assert.match(src,/track\([^;\n]*'home_a_persist'/);
+        else if(key==='window'||key==='pin')assert.match(admin,new RegExp("\\btrack\\([^;\\n]*'"+key+"'"));
         else assert.ok(call.includes("'"+key+"'")||call.includes('"'+key+'"'),'缺少公告操作 '+key);
         sent.add(event);
       }

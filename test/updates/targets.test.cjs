@@ -63,6 +63,14 @@ test('管理端页面选择器重新核对超管，只读取站内页面并支�
   await request('reader','',403);
   const rows=await request('superadmin','ids=terms,spell-49184,terms,missing',200);
   assert.deepEqual(rows.map(p=>p.id),['terms','spell-49184']);
+  const [score,rank,tactics]=await request('superadmin','ids=keystone,ranks,planner',200);
+  assert.deepEqual(score,{id:'keystone',name:'目标分数规划器',tag:'工具',label:'规划冲分',href:'/#/rankings/keystone/plan'});
+  assert.equal(rank.href,'/#/rankings');
+  assert.equal(tactics.href,'/raid-planner/');
+  for(const word of ['','目标分数','规划器']){
+    const found=await request('superadmin','q='+encodeURIComponent(word),200);
+    assert.deepEqual(found.filter(p=>p.id==='keystone'),[score]);
+  }
   assert.equal((await request('superadmin','q=49184',200))[0].id,'spell-49184');
   await request('superadmin','ids='+Array.from({length:21},(_,i)=>i).join(','),400);
 });

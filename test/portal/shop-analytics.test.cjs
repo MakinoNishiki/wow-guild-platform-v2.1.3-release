@@ -75,6 +75,10 @@ const plannerActions = registered.filter(event=>event.startsWith('keystone_'));
 const realmActions = ['keystone_realm_open','keystone_realm_letter','keystone_realm_pick'];
 const searchActions = ['keystone_search','keystone_search_empty','keystone_search_error','keystone_search_filter',
   'keystone_search_page','keystone_search_source','keystone_pick','keystone_armory_search'];
+const noticeActions = [
+  ...['fold','unfold','all','a_persist'].map(key=>({event:'update_home_'+key,page:home})),
+  ...['window','pin'].map(key=>({event:'update_admin_'+key,page:'index:update-admin'}))
+];
 const collectionEvents = registered.filter(event=>event.startsWith('collection_'));
 const collectionTitles=['幻化图鉴','图鉴试穿与分享','图鉴武器幻象'];
 const actions = ['shop_month','shop_detail','shop_model','shop_demo','shop_try','shop_body','shop_save','shop_share','shop_receive','shop_import'];
@@ -181,6 +185,13 @@ test('分数规划器只接收对应页面的动作，不保留区服、角色�
   assert.deepEqual(saved.map(({page,event,props})=>({page,event,props})),rows.map(({page,event})=>({page,event,props:{}})));
   assert.deepEqual(await collect(rows.map(row=>({...row,page:row.page===home?'index:rankings':home}))),[]);
   assert.deepEqual(await collect(rows.map(row=>({...row,props:{preview:true}}))),[]);
+});
+
+test('首页提醒与后台时段操作不互串，不保留公告内容、时段或编号',async()=>{
+  const rows=noticeActions.map(item=>({...item,props:{title:'discard',id:8,endsAt:'discard'}}));
+  assert.deepEqual(await collect(rows.map(row=>({...row,page:row.page===home?'index:update-admin':home}))),[]);
+  const saved=await collect(rows);
+  assert.deepEqual(saved.map(({event,page,props})=>({event,page,props})),noticeActions.map(item=>({...item,props:{}})));
 });
 
 test('资料库五个栏目入口仅接收资料库内的操作，不保留参数',async()=>{
@@ -548,6 +559,20 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
         [row.event,row.page,row.uid,row.vid,JSON.stringify(row.props)]);
     }
     return captured;
+  }
+  {
+    await replay(noticeActions.map(row=>({...row,vid:'reader',props:{title:'discard',id:1}})));
+    for (const [filter,title] of [[home,'管家更新'],['index:update-admin','公告管理']]) {
+      await query(filter);
+      const section=page.getByRole('region',{name:title+'统计',exact:true});
+      await section.waitFor();
+      for(const row of noticeActions){
+        const label=await page.evaluate(k=>ANX_EVENT_LABEL[k],row.event);
+        const count=section.locator('dt[title="'+label+'"] + dd');
+        assert.deepEqual(await count.allTextContents(),row.page===filter?['1']:[],row.event);
+      }
+    }
+    t.diagnostic('首页提醒与后台展示范围 6 个合成事件分别通过接收、隔离库与中文看板。');
   }
   // 两组隔离浏览器请求仅第一组含首页 PV，第二组单独记录卡片切服与来源点击。
   const file = process.env.WB_REQ210_EVENTS;
