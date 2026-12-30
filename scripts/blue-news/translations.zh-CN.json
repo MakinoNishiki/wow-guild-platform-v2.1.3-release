@@ -2340,5 +2340,41 @@
       "summary": "12.1.5更新首周的迷宫问题影响了成就挑战。暴雪修复大部分问题后，将美服挑战截止时间延至10月27日例行维护。",
       "bodyHtml": "<p>我们确认，12.1.5内容更新上线首周出现了一些问题，影响了玩家通关迷宫，其中也包括挑战「传说前有单挑：金多赞」成就的玩家。目前，绝大多数问题都已修复。考虑到首周受到影响的玩家，我们决定把这项成就的完成期限再延长一周。美服玩家可以在10月27日例行维护开始前取得这项成就。</p>\n<p>祝大家顺利击败金多赞，跻身载誉征服者的行列！</p>"
     }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2389502/1": {
+    "product": "forever",
+    "digest": "e753d4d392140058dd61ff645d10a3a13bf4fc4ef806c912202b7d22765fd905",
+    "translation": {
+      "title": "无限服将加入角色扮演 PvP 规则，美服11月4日开服时可选",
+      "summary": "暴雪确认开服时可以选择角色扮演 PvP 规则。团队还在争取让玩家从10月27日起就能按这套规则预留角色名。",
+      "bodyHtml": "<p>各位好！</p>\n<p>前不久，我们在一期《魔兽世界》无限服播客中谈到了增设角色扮演 PvP 规则的顾虑。当时我们也提到，团队内部还在讨论这件事，也在关注玩家的反馈。过去几天里，我们仔细评估了增设这套规则需要做哪些准备，最终决定把它加进来。美服11月4日开服时，玩家就能选择角色扮演 PvP 规则。</p>\n<p>下周二（10月27日）将开放角色名预留。我们正努力争取让大家届时就能选择角色扮演 PvP 规则，并在这套规则下预留角色名。</p>\n<p>非常感谢大家就此提出的意见和建议。</p>\n<p>谢谢大家！</p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2380514/1": {
+    "product": "retail",
+    "digest": "3565aecb3f2ea125f634d3c29861f165e4ec0f2df47c7b5a57a3bd974b879579",
+    "translation": {
+      "title": "美服10月13日地下城和团队副本调整｜12.1.5",
+      "summary": "六座地下城中，部分敌人的生命值或技能伤害下调。烈毒之渊的史诗难度下，斯索拉克攒满怒气会更慢，盘卷祭坛的多项机制也有调整。",
+      "bodyHtml": "<p>以下地下城和团队副本调整将随本周的12.1.5内容更新一同生效。美服的更新时间是明天（10月13日）。</p>\n<h2>地下城和团队副本</h2>\n<ul>\n<li><strong>毒牙祭坛</strong>\n<ul>\n<li><strong>原始毒蛇</strong>\n<ul>\n<li>刺耳嘶鸣造成的伤害降低25%。</li>\n<li>刺耳嘶鸣的冷却时间延长10%。</li>\n</ul>\n</li>\n<li><strong>贪婪的后裔</strong>\n<ul>\n<li>生命值降低9%。</li>\n</ul>\n</li>\n<li><strong>双牙蹂躏者</strong>\n<ul>\n<li>生命值降低6%。</li>\n<li>麻痹射击的持续伤害降低20%。</li>\n<li>麻痹射击现在持续14秒（原为20秒）。</li>\n</ul>\n</li>\n<li><strong>仪式首领</strong>\n<ul>\n<li>鲜血献祭吸收的治疗量降低12%。</li>\n</ul>\n</li>\n<li><strong>振响的扭缠蛇</strong>\n<ul>\n<li>生命值降低6%。</li>\n<li>振响的持续伤害降低25%。</li>\n</ul>\n</li>\n<li><strong>高阶进化者</strong>\n<ul>\n<li>引导进化时的视觉提示更加醒目。</li>\n</ul>\n</li>\n<li><strong>放血者</strong>\n<ul>\n<li>生命值降低5%。</li>\n</ul>\n</li>\n<li><strong>晋升之蛇</strong>\n<ul>\n<li>生命值降低21%。</li>\n</ul>\n</li>\n<li><strong>活体毒液</strong>\n<ul>\n<li>生命值降低25%。</li>\n<li>毒液爆裂的伤害降低50%。</li>\n</ul>\n</li>\n<li><strong>拉维</strong>\n<ul>\n<li>腐肉喷发的持续伤害降低10%。</li>\n</ul>\n</li>\n<li><strong>祖尔加</strong>\n<ul>\n<li>碎斧的持续伤害降低15%。</li>\n</ul>\n</li>\n</ul>\n</li>\n<li><strong>密谋小径</strong>\n<ul>\n<li><strong>赞恩·刃悲</strong>\n<ul>\n<li>火焰炸弹的伤害降低33%。</li>\n</ul>\n</li>\n</ul>\n</li>\n<li><strong>红玉新生法池</strong>\n<ul>\n<li><strong>缚地守护者</strong>\n<ul>\n<li>地缚印记命中时造成的伤害降低21%。</li>\n<li>地缚印记的持续伤害降低13%。</li>\n</ul>\n</li>\n<li><strong>亵渎者德拉加尔</strong>\n<ul>\n<li>生命值降低27%。</li>\n</ul>\n</li>\n<li><strong>拜荒织烬者</strong>\n<ul>\n<li>活动炸弹的减益效果现在可以驱散，驱散时不会造成爆炸伤害。</li>\n</ul>\n</li>\n<li><strong>风暴战士</strong>\n<ul>\n<li>雷霆践踏的伤害降低18%。</li>\n</ul>\n</li>\n<li><strong>大引导者莱瓦迪</strong>\n<ul>\n<li>暴风骤雨之盾的吸收量降至最大生命值的15%（原为20%）。</li>\n</ul>\n</li>\n<li><strong>梅莉杜莎·寒妆</strong>\n<ul>\n<li>注能龙崽施放冰寒利爪的冷却时间延长。</li>\n</ul>\n</li>\n<li><strong>柯姬雅·焰蹄</strong>\n<ul>\n<li>炎缚火焰风暴的生命值降低12.5%。</li>\n<li>炎缚火焰风暴的地狱烈火命中时造成的伤害降低18%。</li>\n<li>炎缚火焰风暴造成的持续伤害降低14%。</li>\n</ul>\n</li>\n</ul>\n</li>\n<li><strong>塞塔里斯神庙</strong>\n<ul>\n<li><strong>静电异常体</strong>\n<ul>\n<li>火花步的伤害降低25%。</li>\n</ul>\n</li>\n</ul>\n</li>\n<li><strong>夺目谷</strong>\n<ul>\n<li><strong>孢荒喷射者</strong>\n<ul>\n<li>生命值降低11%。</li>\n<li>喷涌之花的持续伤害降低16%。</li>\n<li>喷射孢子的伤害降低16%。</li>\n<li>喷射孢子每次发射的投射物减少至3个（原为5个）。</li>\n</ul>\n</li>\n<li><strong>光耀播法者</strong>\n<ul>\n<li>光箭雨的伤害降低16%。</li>\n</ul>\n</li>\n<li><strong>护光者鲁伊亚</strong>\n<ul>\n<li>光明之火的持续伤害降低15%。</li>\n<li>粉碎打击的伤害降低12%。</li>\n</ul>\n</li>\n<li><strong>兹欧凯特</strong>\n<ul>\n<li>光诞鞭笞者的生命值降低10%。</li>\n<li>光孢射击的伤害降低16%。</li>\n<li>渗流木质的伤害降低16%。</li>\n<li>邪恶愈合带来的急速和伤害加成都降至20%（原为30%）。</li>\n</ul>\n</li>\n</ul>\n</li>\n<li><strong>烈毒之渊</strong>\n<ul>\n<li><strong>斯索拉克</strong>\n<ul>\n<li>史诗难度下，斯索拉克积攒到100点怒气需要多花5秒。</li>\n</ul>\n</li>\n<li><strong>盘卷祭坛</strong>\n<ul>\n<li>史诗难度下，第1阶段剧毒洪流首次生成的球体总数降至8个（原为10个）。</li>\n<li>史诗难度下，第1阶段出现的烈毒变异体减少至4个（原为5个）。</li>\n<li>烈毒变异体和诱变毒液的影响半径缩小至6码（原为8码）。</li>\n<li>史诗难度下，恐惧行军的目标减少至3名玩家（原为4名）。</li>\n<li>所有难度下，恐惧具象一锁定目标，被锁定的玩家就能看到它发出的红光。</li>\n<li>所有难度下，恐惧具象锁定的目标死亡时，恐惧具象会直接消失，不再锁定另一名玩家。</li>\n<li>所有难度下，可侦测恐惧具象并使其昏迷的角度范围扩大10度。</li>\n<li>所有难度下，永恒夜幕的施法时间延长2秒。</li>\n</ul>\n</li>\n</ul>\n</li>\n<li><strong>虚空之痕竞技场</strong>\n<ul>\n<li><strong>狂野的刃牙虎人</strong>\n<ul>\n<li>野蛮飞跃的冷却时间延长25%。</li>\n</ul>\n</li>\n<li><strong>几丁高斯</strong>\n<ul>\n<li>险恶光环的引导时间缩短至8秒（原为10秒）。</li>\n</ul>\n</li>\n<li><strong>鲁莽监督者</strong>\n<ul>\n<li>残暴猛击每次猛击获得的伤害加成降至8%（原为10%）。</li>\n</ul>\n</li>\n<li><strong>阿特洛苏斯</strong>\n<ul>\n<li>毒液喷溅的持续伤害降低11%。</li>\n<li>剧毒光环的持续伤害降低20%。</li>\n</ul>\n</li>\n<li><strong>煞戎努斯</strong>\n<ul>\n<li>凝缩物质的持续伤害降低20%。</li>\n</ul>\n</li>\n</ul>\n</li>\n</ul>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2380514/31": {
+    "product": "retail",
+    "digest": "f2b8425b0cf183ead1d654efb949562f4de2cbedf050c311a5c15555491fb374",
+    "translation": {
+      "title": "烈毒之渊追加调整｜史诗难度斯索拉克攒满怒气的时间延长5秒",
+      "summary": "暴雪在10月13日的调整帖中补充说明，史诗难度下，斯索拉克达到100点怒气所需的时间延长5秒。这项改动已计入首帖的调整清单。",
+      "bodyHtml": "<p>我们为烈毒之渊的斯索拉克追加了一项史诗难度调整。</p>\n<ul>\n<li><strong>烈毒之渊</strong>\n<ul>\n<li><strong>斯索拉克</strong>\n<ul>\n<li>史诗难度下，斯索拉克积攒到100点怒气需要多花5秒。</li>\n</ul>\n</li>\n</ul>\n</li>\n</ul>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2380548/1": {
+    "product": "retail",
+    "digest": "a2e2d5155de0bd23d47a57b2aa0ab12ec73db3f788a59869918908874c0960d6",
+    "translation": {
+      "title": "烈毒之渊名人堂已满，将在下次每周重置时关闭",
+      "summary": "美服10月12日公告确认，烈毒之渊名人堂将在次日重置时停止收录，仍在冲榜的团队还有最后的机会。",
+      "bodyHtml": "<p>烈毒之渊的名人堂已经满员。下次每周重置时（美服为明天），我们将关闭名人堂，不再接受新的入榜记录。</p>\n<p>恭喜所有成功入榜的团队！还在冲刺的团队，祝你们好运，争取在每周重置前打通烈毒之渊！</p>"
+    }
   }
 }
