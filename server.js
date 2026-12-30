@@ -7,6 +7,9 @@ const path = require("path");
 const { execSync } = require("child_process");
 
 const ROOT = __dirname;
+const bridge = process.env.WB_RELEASE_BRIDGE === '1';
+const release = require('./lib/releaseBridge.cjs');
+const previousAssets = release.previousAssets(ROOT);
 const { publicConfig: authEmailConfig, tokenDeadline } = require('./lib/auth-email/config.cjs');
 const { templateResponse } = require('./lib/auth-email/templates.cjs');
 const {isResourceChunk}=require('./lib/resources/routes.cjs');
@@ -68,7 +71,7 @@ let cnRoleDirectory = null;
 const tokenDataRoot = process.env.WB_TOKEN_HISTORY_DIR || path.join(
   process.env.WB_PORTAL_RESOURCE_ROOT || process.env.WB_RESOURCE_ROOT ||
     path.join(require('node:os').homedir(), '.wow-butler'), 'token-history');
-const tokenMarket = createTokenMarket({ historyFile: path.join(tokenDataRoot, 'cn.json') });
+const tokenMarket = createTokenMarket({ historyFile: path.join(tokenDataRoot, 'cn.json'), readOnly: bridge });
 
 const PORT = parseInt(process.env.DEPLOY_RUN_PORT || "5000", 10);
 const HOST = process.env.DEPLOY_RUN_HOST || "127.0.0.1";
@@ -439,6 +442,7 @@ const TRACK_EVENTS = [
   "terms_class", "terms_spec", "terms_kind", "terms_hero", "terms_page",
   "decor_fx_ready", "decor_fx_play", "decor_fx_pause", "decor_fx_trigger", "decor_fx_failed",
   "terms_spell_peek", "terms_spell_link", "terms_talent_link",
+  "home_tools_new_view", "home_tools_new_add", "home_tools_default_preview", "home_tools_personal_restore",
   "news_home_product", "news_home_ptr", "news_home_days", "news_home_reset", "news_home_all", "news_home_matches", "news_home_article", "news_home_empty", "news_home_error", "news_home_retry", "news_archive_product", "news_archive_source", "news_archive_stage", "news_archive_days", "news_archive_reset", "news_archive_page", "news_archive_empty", "home_tools_open", "home_tools_click", "home_tools_edit", "home_tools_save", "home_tools_reset", "home_news_expand", "home_news_collapse", "terms_search", "terms_resolve", "terms_card", "terms_detail", "terms_change", "terms_source", "terms_error",
   "page_view", "user_register", "guild_create", "guild_join", "attendance_save", "loot_assign", "wishlist_add", "smart_import",
   "decor_plan_add", "decor_plan_save", "decor_plan_export_text",
@@ -1753,7 +1757,7 @@ const handleHousingBuilds = require('./lib/housingBuildRoutes.cjs')({auth:verify
 // REQ-221：网站超管每次读取可信当前身份，独立于公会与角色缓存。
 const handleResources = require('./lib/resources/routes.cjs').createResourceRoutes({
   auth:verifyTokenAsync,get:supabaseRestGet,write:supabaseRestWrite,body:readBody,
-  enabled:process.env.WB_RESOURCE_MANAGEMENT_ENABLED==='true',root:process.env.WB_RESOURCE_ROOT||'',
+  worker:!bridge, queueOnly:bridge, enabled:process.env.WB_RESOURCE_MANAGEMENT_ENABLED==='true',root:process.env.WB_RESOURCE_ROOT||'',
   legacyRoot:process.env.WB_RESOURCE_LEGACY_ROOT||'',
 });
 const handleHousingSupplies = require('./lib/housingSupplyRoutes.cjs')({auth:verifyTokenCached,get:supabaseRestGet,write:supabaseRestWrite,body:readBody});
@@ -1822,6 +1826,13 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   if (urlPath.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
+  if (req.headers['x-wb-check'] === 'handover') {
+    res.setHeader('X-WB-Serving', bridge ? 'bridge' : 'primary');
+    if (require('./lib/roleDirectoryPath.cjs').directoryPath() && !cnRoleDirectory) {
+      res.writeHead(503); res.end('Role index unavailable'); return;
+    }
+  }
+  if (previousAssets(req,res)) return;
 
   const corsHeaders = getCorsHeaders(req);
 
@@ -2485,7 +2496,7 @@ function startServer() {
     const directoryPath = require('./lib/roleDirectoryPath.cjs').directoryPath();
     if (directoryPath) {
       try {
-        cnRoleDirectory = require('./lib/roleDirectorySync.cjs').startDirectory(directoryPath, {
+        cnRoleDirectory = bridge ? release.readDirectory(directoryPath) : require('./lib/roleDirectorySync.cjs').startDirectory(directoryPath, {
           // Show verified pages during the first build only. Later builds serve the last complete snapshot.
           partial: true,
           log: (status, ...counts) => console.info('[cn-directory]', status, ...counts)
@@ -2497,6 +2508,10 @@ function startServer() {
       } catch (err) {
         console.warn('[cn-directory] role index unavailable, exact realm lookup still enabled', err.code || 'config');
       }
+    }
+    if (bridge) {
+      process.stderr.write('Release bridge listening\n');
+      return; // The primary alone owns periodic collection, warming and maintenance.
     }
     void warmPublicItemIcons(itemIcons,getSupabaseConfig()).then(result=>{
       if(result.loaded)process.stderr.write(`[item-icons] warmed ${result.loaded}, unavailable ${result.failed}\n`);

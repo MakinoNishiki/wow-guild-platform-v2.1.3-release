@@ -12,3 +12,6 @@ __pycache__/
 *.pyc
 diff-task*.txt
 /export/
+
+# Temporary public homepage snapshot for a release handover
+/.wb-previous.json

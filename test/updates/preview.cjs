@@ -4,6 +4,7 @@
 // WB_PGLITE_PATH 指向本机 PGlite。配图预览用 WB_UPDATE_REPLICA=replica-art.cjs
 // 和 node test/updates/preview.cjs 55995。紧急公告同一副本使用 55998，测试专用 55999。
 // 不加载站点 .env，公告只写仓外分端口隔离库。游客入口 /?role=guest#/home。
+// BUG-204 另开端口，设 WB_PREVIEW_HOME=1 可在 /?role=admin#/admin/modules 读写本机首页配置。
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
@@ -99,6 +100,38 @@ async function seed({db, write}) {
   }
 }
 
+// 只替换 PostgREST 传输，权限、修订冲突、保存及公开回读均走原首页路由和 SQL。
+async function previewHome({db}) {
+  const {createPortalRoutes} = require('../../lib/portal/routes.cjs');
+  await db.exec('CREATE TABLE IF NOT EXISTS public.resource_objects(id text PRIMARY KEY,kind text,mime text,status text,storage_key text)');
+  for (const file of ['64_req226_home_placements.sql','71_req224_raid_review.sql','72_req226_home_module_order.sql',
+    '75_req228_collection_card.sql','80_req257_keystone_card.sql']) {
+    await db.exec(fs.readFileSync(path.join(root,'sql',file),'utf8'));
+  }
+  async function write(method, endpoint, payload) {
+    const home = endpoint === '/rest/v1/rpc/portal_home';
+    if (method !== 'POST' || (!home && endpoint !== '/rest/v1/rpc/portal_command')) throw Error('仅支持本机首页配置');
+    try {
+      const result = await db.transaction(async tx => {
+        await tx.exec('SET LOCAL ROLE service_role');
+        return home ? tx.query('SELECT public.portal_home() AS result') :
+          tx.query('SELECT public.portal_command($1,$2,$3) AS result',[payload.p_actor,payload.p_action,JSON.stringify(payload.p_input)]);
+      });
+      return {status:200,body:result.rows[0].result};
+    } catch (error) {
+      return {status:400,body:{message:error.message}};
+    }
+  }
+  const {rows} = await db.query('SELECT revision FROM public.portal_home_settings');
+  if (rows[0].revision === 0) {
+    const result = await write('POST','/rest/v1/rpc/portal_command',{p_actor:adminId,p_action:'modules',p_input:{
+      requestId:randomUUID(),expectedRevision:0,modules:['keystone','collection','review','drops','fonts','token']
+    }});
+    if (result.status !== 200) throw Error(result.body.message || '首页配置初始化失败');
+  }
+  return createPortalRoutes({auth,write,body:readBody});
+}
+
 function handlers(db) {
   const {createUpdateTargets} = require('../../lib/updates/targets.cjs');
   const {createUpdateRoutes} = require('../../lib/updates/routes.cjs');
@@ -130,7 +163,8 @@ function handlers(db) {
 async function main() {
   await replica.boot();
   const db = await createUpdateDb({adminId, dataDir:port===55999?undefined:path.join(runtime, 'db-'+port)});
-  await seed(db);
+  const home = process.env.WB_PREVIEW_HOME === '1' ? await previewHome(db) : null;
+  if (!home) await seed(db);
   let api;
   async function local(req,res) {
     const reply = (status,data='',type='application/json') => {
@@ -178,6 +212,9 @@ async function main() {
       api ||= handlers(db);
       if (await api(req,res,p)) return;
       return reply(404);
+    }
+    if (home && ['/api/portal/home','/api/portal/admin/state','/api/portal/admin/command'].includes(p)) {
+      return home(req,res,{},p);
     }
     if (p === '/api/portal/admin/state' && read && req.headers.authorization === 'Bearer '+token) {
       return reply(200,JSON.stringify({now:Date.now(),revision:0,items:[],order:[],modules:['review','drops','collection','fonts','token','ranks']}));

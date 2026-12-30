@@ -16,8 +16,9 @@ const archive = 'index:blue-news', terms = 'index:terms';
 const articlePages = [archive,'index:guides'];
 const articleEvents = 'open link copy poster download fallback error receive'.split(' ').map(k=>'article_share_'+k);
 const shortcuts = ['home_keystone_view','home_keystone_click','home_tools_keystone_click'];
+const layoutActions = ['home_tools_new_view','home_tools_new_add','home_tools_default_preview','home_tools_personal_restore'];
 const homeTools = [...shortcuts,'home_tools_open','home_tools_click','home_tools_edit','home_tools_save',
-  'home_tools_reset','home_news_expand','home_news_collapse'];
+  'home_tools_reset','home_news_expand','home_news_collapse',...layoutActions];
 const termActions = ['terms_search','terms_resolve','terms_card','terms_detail','terms_change','terms_source','terms_error'];
 const termFilters = ['terms_class','terms_spec','terms_kind','terms_hero','terms_page'];
 const termLinks = ['terms_spell_peek','terms_spell_link','terms_talent_link'];
@@ -169,6 +170,7 @@ test('双栏首页、蓝帖、词条限制事件所属页面，不保留关键�
     .filter(page=>!pagesFor(event).includes(page)).map(page=>({page,event,props})));
   invalid.push({event:'terms_unknown',page:terms},{event:'home_tools_unknown',page:home},
     {event:'news_archive_unknown',page:archive});
+  for(const event of layoutActions)invalid.push({event,page:'index:admin'},{event,page:home,props:{preview:true}});
   for(const event of termPageOnly)invalid.push({event,page:'index:guides'},{event,page:terms,props:{preview:true}});
   for(let i=0;i<invalid.length;i+=50)assert.deepEqual(await collect(invalid.slice(i,i+50)),[]);
 });
@@ -756,6 +758,14 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
     assert.equal(await fxPanel.count(),0);
     t.diagnostic('图鉴特效接收、数据库和看板核对 '+log.length+' 次。');
   }
+  {
+    const signups=await require('../guides/registration-return.cjs')(browser);
+    const captured=await replay(signups);
+    assert.deepEqual(captured.map(r=>[r.event,r.props]),Array.from({length:4},()=>['user_register',{}]));
+    await query('all');
+    const row=top.locator('tr:has(span[title="user_register"])');
+    assert.deepEqual(await row.locator('td').allTextContents(),['注册账号','4']);
+  }
   await require('./guide-analytics.cjs')({t,read,registered,termActions,page,db,query,replay,collect,top});
   await require('./article-share-analytics.cjs')({t,read,articlePages,articleEvents,page,db,query,replay,top});
   {
@@ -763,7 +773,12 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
     const news=port ? await require('./news-filter-clicks.cjs')(browser,'http://127.0.0.1:'+port) : eventRows(newsActions);
     const filename=process.env.WB_REQ242_EVENTS;
     const supplied=filename ? JSON.parse(fs.readFileSync(filename,'utf8'))
-      .filter(r=>homeTools.includes(r.event)||termActions.includes(r.event)) : [];
+      .filter(r=>!layoutActions.includes(r.event)&&(homeTools.includes(r.event)||termActions.includes(r.event))) : [];
+    // Reproduce these four actions in a browser even when replaying an older analytics fixture.
+    const layout=await require('./home-modules-sync.cjs')(browser);
+    assert.deepEqual(layout.map(r=>r.event).sort(),layoutActions.slice().sort());
+    assert.ok(layout.every(r=>r.page===home&&Object.keys(r.props).length===0));
+    supplied.push(...layout);
     const toolsPort=process.env.WB_HOME_TOOLS_PORT;
     if(toolsPort) supplied.push(...await require('./home-tools-clicks.cjs')(browser,'http://127.0.0.1:'+toolsPort));
     const missing=eventRows(filename ? shortcuts : [...homeTools,...termActions])
@@ -809,6 +824,11 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
         for(const width of [1366,390]){
           await page.setViewportSize({width,height:900});
           assert.ok(await cards.evaluateAll(list=>list.length===3&&list.every(el=>el.scrollWidth<=el.clientWidth+1)),width+'px');
+          if(width===1366){
+            const tools=page.getByRole('region',{name:'首页常用工具统计',exact:true});
+            assert.ok(await tools.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'桌面工具统计和口径应完整可见');
+            if(process.env.WB_HOME_TOOLS_STATS_SCREEN)await tools.screenshot({path:process.env.WB_HOME_TOOLS_STATS_SCREEN});
+          }
         }
         await page.setViewportSize({width:1440,height:900});
       }

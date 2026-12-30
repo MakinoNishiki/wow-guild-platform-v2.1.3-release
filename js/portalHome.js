@@ -141,7 +141,7 @@
     }
     campaigns.append(tabs);
   }
-  let currentModules;
+  let currentModules, campaignGeneration = 0;
   function drawModules(configured) {
     currentModules = configured;
     configured = window.WBHomeTools?.resolve(configured) || configured;
@@ -167,15 +167,17 @@
     if (!response.ok) throw Error('服务暂时无法连接');
     return response.json();
   }
-  async function loadCampaigns() {
+  async function loadCampaigns(generation) {
     let next = 60000;
     try {
       const config = await json('/api/portal/home');
+      if (generation !== campaignGeneration) return;
       if (!Array.isArray(config.modules) || !Array.isArray(config.banners)) throw Error('首页配置无效');
       banners = config.banners;
       drawModules(config.modules);
       if (config.nextChange) next = Math.min(next, Math.max(100, Date.parse(config.nextChange) - Date.now() + 50));
     } catch {
+      if (generation !== campaignGeneration) return;
       // A refresh failure must not extend the lifetime of a published placement.
       banners = []; next = 15000;
       if (modules.hidden && !retryModules.isConnected) modules.before(retryModules);
@@ -324,7 +326,12 @@
   }
   function refresh() {
     if (!visible()) return;
-    if (!campaignsPending) campaignsPending = loadCampaigns().finally(() => { campaignsPending = null; });
+    if (!campaignsPending) {
+      const generation = campaignGeneration;
+      campaignsPending = loadCampaigns(generation).finally(() => {
+        if (generation === campaignGeneration) campaignsPending = null;
+      });
+    }
     readNews();
     return Promise.all([campaignsPending,newsPending]);
   }
@@ -336,7 +343,16 @@
     refresh();
   }
   window.PortalHome = {refresh, pageChanged, syncAccess: () => currentModules && drawModules(currentModules)};
-  window.addEventListener('portal-config-updated', refresh);
+  window.addEventListener('portal-config-updated', ({detail}) => {
+    if (Array.isArray(detail?.modules)) {
+      // The home tab is hidden while saving. Adopt the verified order before returning
+      // and prevent a prior request (including its failure handler) from reverting it.
+      campaignGeneration++;
+      campaignsPending = null;
+      drawModules(detail.modules);
+    }
+    refresh();
+  });
   function suspend() {
     stopExposure();
     stopPlanExposure();

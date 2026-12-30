@@ -1,1 +1,5 @@
 .githooks/* text eol=lf
+/scripts/release/*.py text eol=lf
+/scripts/release/deploy-wow-cn text eol=lf
+# Template bytes are pinned by auth-email/manifest.json.
+/auth-email/templates/*.html text eol=lf

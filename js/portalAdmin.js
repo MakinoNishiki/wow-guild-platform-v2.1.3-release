@@ -79,7 +79,9 @@
     const result=await cloudCrud('portalAdmin',action,{...fields,expectedRevision,requestId,owner:actor},{silentError:true});
     if(!current(stamp))throw Error('已离开网站管理');
     state=result.row;
-    window.dispatchEvent(new Event('portal-config-updated'));
+    // Share only the public order confirmed by readBack, never admin state or drafts.
+    const detail = action === 'modules' ? {modules:state.modules.slice()} : null;
+    window.dispatchEvent(new CustomEvent('portal-config-updated',{detail}));
   }
   function chrome(){
     const nav=groups.map(([title,keys])=>'<div><h3>'+title+'</h3>'+keys.map(key=>'<a href="#/admin/'+key+'" '+(section===key?'aria-current="page"':'')+'>'+names[key]+'</a>').join('')+'</div>').join('');
@@ -180,7 +182,7 @@
     refresh();
   }
   function drawModules(pane){
-    pane.innerHTML='<form class="pa-panel pa-modules"><h3>选择展示的功能</h3><p>勾选 2 至 8 张。数字表示首页顺序，新勾选的卡片排在最后。</p>'+
+    pane.innerHTML='<form class="pa-panel pa-modules"><h3>选择展示的功能</h3><p>勾选 2 至 8 张，数字表示默认顺序。新勾选的排在最后。更改只影响默认首页，保留玩家的个人布局。</p>'+
       '<div class="pa-picker" data-picker></div><div class="pa-actions"><label>首张卡片<select class="uc-select"></select></label>'+
       '<button type="submit" class="btn btn-primary">保存功能卡</button><output></output></div></form>';
     const form=pane.querySelector('form');
@@ -188,7 +190,24 @@
     form.onsubmit=async event=>{
       event.preventDefault();if(pending||!modulesDirty)return;
       const stamp=version;pending=true;const keys=selected();form.inert=true;
-      try{await command('modules',{modules:keys});modulesDirty=false;draw();message('首页功能卡已保存');}
+      try {
+        await command('modules',{modules:keys});
+        modulesDirty=false;
+        draw();
+        message('首页功能卡已保存');
+        if (window.WBHomeTools?.hasPreference?.()) {
+          const view = document.createElement('button');
+          view.type = 'button';
+          view.className = 'btn btn-sm';
+          view.textContent = '查看默认首页';
+          view.onclick = () => {
+            iaSetHash('#/home');
+            iaApplyRoute();
+            window.WBHomeTools.previewDefault();
+          };
+          host().querySelector('.pa-notice').append(' ',view);
+        }
+      }
       catch(err){if(current(stamp))retryMessage(err);}
       finally{if(current(stamp)){pending=false;form.inert=false;}}
     };

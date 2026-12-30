@@ -1,4 +1,15 @@
 /* REQ-242 · The shared modal stack controls visibility and order. */
+#stackHead .wbt-mode:not([hidden]){display:inline-flex;align-items:center;gap:5px;color:var(--text-secondary);white-space:nowrap}
+#stackHead #wbToolsSwitch:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#stackHead #wbToolsSwitch:active{transform:translateY(1px)}
+#wbArrange .wbt-new:not([hidden]),.wbt-options .wbt-new{
+  flex:none;display:inline-block;padding:0 4px;border-radius:3px;background:var(--gold);color:#32220d;
+  font-size:11px;font-weight:700;line-height:16px;vertical-align:1px
+}
+#wbArrange .wbt-new{margin-left:5px}
+@media(max-width:650px){
+  #stackHead:has(.wbt-mode:not([hidden])){height:auto;flex-wrap:wrap}
+}
 html:has(#wbHomeToolsModal.show){overflow:hidden}
 #wbHomeToolsModal{align-items:center}
 #wbHomeToolsModal .wb-tools{

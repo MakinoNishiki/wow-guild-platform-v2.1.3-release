@@ -147,9 +147,10 @@ class PilotChecks(unittest.TestCase):
         topics = {'topic_list': {'topics': [{'id': 42, 'title': 'Forever', 'highest_post_number': 3}]}}
         posts = []
         for number, staff, group in [(1, False, None), (2, True, 'community-manager'), (3, True, None)]:
-            posts.append(dict(id=number, post_number=number, staff=staff, primary_group_name=group,
+            posts.append(dict(id=number, topic_id=42, post_number=number, staff=staff, primary_group_name=group,
                               username='same-display-name', created_at='2026-12-05', cooked='<p>News</p>'))
-        detail = {'title': 'Updated Forever title', 'post_stream': {'posts': posts}}
+        detail = {'id': 42, 'category_id': 347, 'title': 'Updated Forever title',
+                  'post_stream': {'stream': [1, 2, 3], 'posts': posts}}
         with patch.object(pilot, 'fetch', side_effect=[json.dumps(topics), json.dumps(detail)] +
                           [json.dumps({'topic_list': {'topics': []}})]*3):
             rows = list(pilot.forum('forever'))

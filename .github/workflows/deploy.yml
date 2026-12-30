@@ -81,13 +81,19 @@ jobs:
           DEPLOY_USER: ${{ secrets.CN_DEPLOY_USER }}
         run: |
           set -euo pipefail
-          ssh \
+          # The restricted host command accepts only the reviewed master SHA.
+          receipt=$(printf '%s\n' "$GITHUB_SHA" | ssh \
             -i "$HOME/.ssh/deploy_key" \
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             -o HostKeyAlias=wow-production-cn \
             -p "$DEPLOY_PORT" \
-            "$DEPLOY_USER@$DEPLOY_HOST"
+            "$DEPLOY_USER@$DEPLOY_HOST")
+          grep -Fxq "WB_DEPLOYED=$GITHUB_SHA" <<<"$receipt" || {
+            echo "::error::The production host did not confirm this release. Check the restricted handover command."
+            exit 1
+          }
+          echo "Confirmed origin $GITHUB_SHA"
 
       - name: Verify public Trading Post lists and media after deployment
         run: |

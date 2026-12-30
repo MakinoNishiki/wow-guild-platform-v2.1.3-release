@@ -297,25 +297,81 @@ def forum_topics(product):
                 yield topic
 
 
-def forum(product):
-    for topic in forum_topics(product):
-        if product == 'retail' and not re.search(r'\bMidnight\b', topic['title'], re.I):
-            continue
-        topic_id = topic['id']
-        data = {**topic, **json.loads(fetch(f'{FORUM}/t/{topic_id}.json'))}
-        allowed = (346,347,348,352) if product == 'forever' else (171,)
-        if data['id'] != topic_id or ('category_id' in data and data['category_id'] not in allowed):
-            continue
-        posts = data['post_stream']['posts']
-        if data['highest_post_number'] > max((p['post_number'] for p in posts), default=0):
-            tail = json.loads(fetch(f"{FORUM}/t/{topic_id}/{data['highest_post_number']}.json"))
-            posts += tail['post_stream']['posts']
-        for post in {p['id']: p for p in posts}.values():
-            if post.get('topic_id', topic_id) != topic_id:
+def forum(product, db=None):
+    """Refresh head and tail immediately. Resume one missing middle batch per topic."""
+    pending = {}
+    if db is not None:
+        db.execute('''CREATE TABLE IF NOT EXISTS forum_pending(
+            product TEXT, topic INTEGER, next_offset INTEGER, last_turn INTEGER,
+            PRIMARY KEY(product,topic))''')
+        if 'read_ids' not in {col[1] for col in db.execute('PRAGMA table_info(forum_pending)')}:
+            # Legacy offsets cannot be mapped back to IDs after a visibility change.
+            db.execute("ALTER TABLE forum_pending ADD COLUMN read_ids TEXT NOT NULL DEFAULT '[]'")
+        pending = dict(db.execute('''SELECT topic,read_ids FROM forum_pending
+            WHERE product=? ORDER BY last_turn,topic''', (product,)))
+
+    def work():
+        seen = set()
+        for row in forum_topics(product):
+            if row['id'] in seen:
                 continue
+            seen.add(row['id'])
+            if row['id'] in pending or product != 'retail' or re.search(r'\bMidnight\b', row['title'], re.I):
+                if db is not None:
+                    db.execute('''INSERT OR IGNORE INTO forum_pending(product,topic,next_offset,last_turn)
+                                  VALUES (?,?,0,0)''', (product, row['id']))
+                yield row
+        # One previously sampled discussion may have since left the window.
+        older = next((key for key in pending if key not in seen), None)
+        if older:
+            yield {'id': older}
+
+    # Queue the window before fetching details. A timeout on the first
+    # discussion must not lose the others if they slide off the listing.
+    topics = list(work()) if db is not None else work()
+    for topic in topics:
+        key = topic['id']
+        address = f'{FORUM}/t/{key}'
+        if db is not None:
+            db.execute('UPDATE forum_pending SET last_turn=? WHERE product=? AND topic=?',
+                       (int(time.time()), product, key))
+        try:
+            detail = json.loads(fetch(address + '.json'))
+            if detail.get('id') != key or not detail.get('category_id'):
+                raise ValueError('missing or mismatched forum topic')
+            data = {**topic, **detail}
+        except error.HTTPError as exc:
+            if exc.code not in (404, 410):
+                raise
+            data = None
+        if (not data or data.get('category_id') not in FORUM_CATEGORIES[product]
+                or product == 'retail' and not re.search(r'\bMidnight\b', data['title'], re.I)):
+            if db is not None:
+                db.execute('DELETE FROM forum_pending WHERE product=? AND topic=?', (product, key))
+            continue
+        stream = data['post_stream']
+        posts = {p['id']: p for p in stream['posts'] if p.get('topic_id') == key}
+        if data['highest_post_number'] > max((p['post_number'] for p in posts.values()), default=0):
+            tail = json.loads(fetch(f"{address}/{data['highest_post_number']}.json"))
+            if tail['id'] != key:
+                raise ValueError('forum tail belongs to another topic')
+            posts.update((p['id'], p) for p in tail['post_stream']['posts'] if p.get('topic_id') == key)
+        # Refresh both ends every round. Only additional middle reads use the budget.
+        batch, progress = ptr.unread_batch(stream, pending.get(key, '[]'), posts)
+        for post in posts.values():
             item = forum_item(product, data, post)
             if item:
                 yield item
+        for post in ptr.read_batch(fetch, address, key, batch, posts):
+            item = forum_item(product, data, post)
+            if item:
+                yield item
+        if db is not None:
+            if progress:
+                db.execute('UPDATE forum_pending SET read_ids=?,next_offset=0 WHERE product=? AND topic=?',
+                           (progress, product, key))
+            else:
+                db.execute('DELETE FROM forum_pending WHERE product=? AND topic=?', (product, key))
 
 
 def official_post(post):
@@ -557,8 +613,8 @@ def run(out, game, watch, *, unattended=False):
     end = (first_check or time.time()) + 7*86400
     while True:
         rules.clear()
-        for label, collect in [('国服官网', china), ('无限服论坛', lambda: forum('forever')),
-                               ('正式服论坛', lambda: forum('retail')), ('正式服 PTR 论坛', lambda: collect_ptr(db))]:
+        for label, collect in [('国服官网', china), ('无限服论坛', lambda: forum('forever', db)),
+                               ('正式服论坛', lambda: forum('retail', db)), ('正式服 PTR 论坛', lambda: collect_ptr(db))]:
             now = int(time.time())
             retry = db.execute('SELECT max(retry_at) FROM checks WHERE source=?', (label,)).fetchone()[0]
             if unattended and label != '国服官网' and discovery.pause(db) > now:

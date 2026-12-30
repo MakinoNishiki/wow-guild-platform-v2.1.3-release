@@ -4742,8 +4742,8 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 .anx-shop-counts > div { display:flex; justify-content:space-between; gap:6px; padding:5px 0; line-height:18px; border-bottom:1px solid var(--border-color); }
 @media (min-width:421px) {
   .anx-loot-counts > div { padding-block:4px; }
-  /* 升级测算接入后，掉落查询有八行。保留 320px 等高卡片和底部说明。 */
-  .anx-loot-counts:has(> :nth-child(15)) > div { padding-block:2px 3px; }
+  /* 首页工具七行、掉落查询八行，保留 320px 等高卡片和底部说明。 */
+  .anx-loot-counts:has(> :nth-child(14)) > div { padding-block:2px 3px; }
 }
 .anx-shop-counts dt { color:var(--text-secondary); }
 .anx-shop-counts dd { margin:0; font-variant-numeric:tabular-nums; font-weight:600; }

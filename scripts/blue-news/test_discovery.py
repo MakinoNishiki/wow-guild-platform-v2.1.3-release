@@ -174,6 +174,52 @@ class CatchUp(unittest.TestCase):
         self.sweep(900)
         self.assertEqual(self.urls(), ['24','49'])
 
+    def test_restored_low_ids_are_not_skipped_while_resuming_or_after_completion(self):
+        # The post ID can be smaller than the last observed maximum if a
+        # previously invisible moderator reply becomes public.
+        old = self.posts.pop(24)
+        self.posts.pop(22)
+        self.sweep()
+        self.assertEqual(self.urls(), ['49'])
+        self.restart()
+        self.posts[24] = old
+        for elapsed in (300, 600):
+            self.sweep(elapsed)
+        self.assertEqual(self.urls(), ['24','49'])
+        # Simulate a newly restored reply with an ID smaller than 82.
+        self.posts[22] = dict(old, id=22, post_number=22)
+        self.topic['highest_post_number'] = 90
+        self.topic['bumped_at'] = '2026-12-21T16:00:00Z'
+        self.sweep(900)
+        self.assertEqual(self.urls(), ['22','24','49'])
+
+    def test_duplicate_stream_ids_consume_one_slot_each(self):
+        self.posts[43] = dict(self.posts[49], id=43, post_number=43)
+        def duplicate(url):
+            result = json.loads(self.fetch(url))
+            if url.endswith('/88.json'):
+                result['post_stream']['stream'].extend([82] * discovery.BATCH)
+            return json.dumps(result)
+        discovery.sweep(self.db, now=NOW, fetch=duplicate, topics=1)
+        self.assertEqual(self.urls(), ['43','49'])
+        self.assertEqual(len(json.loads(self.db.execute('SELECT pending FROM bn_topics').fetchone()[0])),42)
+
+    def test_legacy_high_watermark_does_not_claim_unread_post_ids(self):
+        self.db.execute("""CREATE TABLE bn_topics(
+            id INTEGER PRIMARY KEY, board INTEGER NOT NULL, activity TEXT NOT NULL,
+            scanned TEXT DEFAULT '', pending TEXT DEFAULT '[]', high INTEGER DEFAULT 0,
+            turn INTEGER DEFAULT 0, deep INTEGER DEFAULT 0, retry INTEGER DEFAULT 0, fault TEXT DEFAULT '')""")
+        self.db.execute("""INSERT INTO bn_topics(id,board,activity,pending,high,deep)
+            VALUES (88,171,'old','[24]',82,?)""", (NOW,))
+        self.db.commit()
+        self.restart()
+        for offset in (0,300,600):
+            self.sweep(offset)
+        self.assertEqual(self.urls(), ['24','49'])
+        pending, snapshot = self.db.execute('SELECT pending,visible_ids FROM bn_topics').fetchone()
+        self.assertEqual(pending, '[]')
+        self.assertEqual(json.loads(snapshot), list(self.posts))
+
     def test_paging_failure_keeps_watermark_and_restarts_same_page(self):
         self.fetch_fault = 'page'
         self.sweep()
@@ -281,7 +327,7 @@ class CatchUp(unittest.TestCase):
     def test_ptr_stage_and_unrelated_topic_guard(self):
         self.topic['category_id']=353
         discovery.setup(self.db)
-        job=(88,353,'stamp','[]',0,0)
+        job=(88,353,'stamp','[]','[]',0)
         with self.db:
             discovery.topic_step(self.db,job,NOW,self.fetch)
         self.assertEqual(json.loads(self.db.execute('SELECT payload FROM revisions').fetchone()[0])['stage'],'ptr')

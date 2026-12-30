@@ -157,6 +157,7 @@
       if (window.CloudSync.getCachedUser()?.id !== data.user.id) return;
       el('authEmailPanel').hidden = true;
       window.WBTrack?.event('user_register');
+      if (window.returnToPublicEntry?.()) return;
       window.showAppView();
       window.iaSyncTopRight();
       if (typeof RaidReview === 'undefined' || !RaidReview.matches(location.hash)) window.iaSetHash('#/home');

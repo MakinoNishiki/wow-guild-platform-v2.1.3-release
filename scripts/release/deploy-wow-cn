@@ -1,0 +1,4 @@
+#!/bin/sh
+# Install as the existing forced command. No shell / remote arguments are evaluated.
+set -eu
+exec /usr/bin/python3 -I /usr/local/libexec/wow-handover.py --deploy

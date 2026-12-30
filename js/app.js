@@ -2890,7 +2890,8 @@ function iaApplyRoute() {
   const defaultHash = '#/home';
   if (!h || h === '#' || h === '#/') {
     iaLastHash = defaultHash;
-    location.replace(defaultHash); // 默认落地不进历史栈
+    // BUG-179：base 指向 /，直接 replace('#/home') 会重载并丢掉尚未校验的登录返回地址。
+    history.replaceState(history.state, '', new URL(defaultHash, location.href));
     h = defaultHash;
   }
 
@@ -9301,6 +9302,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug204-home-tools',version:'v3.21.5',date:'2026-12-31',type:'feature',typeLabel:'新增功能',title:'个人首页有新工具提醒',summary:'调整过首页的玩家可以在「调整首页」查看新工具，自行选择是否添加。管理员可临时查看默认首页，保留自己的顺序。',details:[]},
+  {id:'bug185-thread',version:'v3.21.5',date:'2026-12-31',type:'improve',typeLabel:'功能优化',title:'蓝帖续采按楼层标识核对',summary:'主题内有楼层隐藏或重排时，继续检查尚未读取的回复。',details:[]},
+  {id:'bug179-186-204-return',version:'v3.21.5',date:'2026-12-31',type:'fix',typeLabel:'修复BUG',title:'修正首页排序和攻略注册回跳',summary:'保存默认工具后，较早加载的配置不会再覆盖新顺序。从攻略完成邮箱注册可回到原文或编辑器。统一邮件模板换行，避免校验失败。',details:[]},
+  {id:'bug199-deploy',version:'v3.21.5',date:'2026-12-31',type:'refactor',typeLabel:'模块调整',title:'发布前先检查新版页面和资源',summary:'切换前检查页面、脚本、样式和接口，保留上一版首页引用的脚本与样式，降低更新时打开页面失败的风险。',details:[]},
   {id:'bug203-current-release',version:'v3.21.4',date:'2026-12-31',type:'fix',typeLabel:'修复BUG',title:'管家更新显示正确的当前版本',summary:'页面顶部的当前版本与最新一条正式更新保持一致。切换历史日志时，仍可看到当前版本。',details:[]},
   {id:'req245-display-window',version:'v3.21.3',date:'2026-12-31',type:'feature',typeLabel:'新增功能',title:'首页可同时展示多条公告',summary:'紧急提醒排在前面。超过两条时，点击查看全部，即可逐条打开。',details:[]},
   {id:'req245-fold',version:'v3.21.3',date:'2026-12-31',type:'improve',typeLabel:'功能优化',title:'记住首页公告的折叠状态',summary:'收起后可查看未读数量。新重点或紧急公告到达时自动展开一次，普通更新只标新。',details:[]},

@@ -218,9 +218,12 @@ class StackIsolationTests(unittest.TestCase):
 
     def test_readonly_audit_clears_inherited_libpq_environment_without_empty_service(self):
         # 容器是唯一替身边界：运行真实Bash命令，核对发给Docker的进程参数。
-        bash = shutil.which('bash') or 'C:/Program Files/Git/bin/bash.exe'
+        # Windows System32/bash.exe may be the WSL launcher without an installed distro.
+        git_bash = Path(os.environ.get('ProgramFiles', 'C:/Program Files')) / 'Git/bin/bash.exe'
+        bash = str(git_bash) if os.name == 'nt' and git_bash.is_file() else shutil.which('bash')
+        self.assertIsNotNone(bash, 'Bash is required for the offline audit test')
         for file in ['scripts/auth-email/production-readonly.sh',
-                     'openspec/changes/integrate-auth-email/docs/read-only-checks.md']:
+                     'openspec/changes/archive/2026-12-07-integrate-auth-email/docs/read-only-checks.md']:
             with self.subTest(file=file):
                 source = (ROOT / file).read_text(encoding='utf-8')
                 block = source[source.index('docker exec -i '):].split('\nSQL', 1)[0] + '\nSQL\n'

@@ -31,6 +31,9 @@ def setup(db):
     CREATE TABLE IF NOT EXISTS bn_limits(id INTEGER PRIMARY KEY, until_at INTEGER);
     """)
     with db:
+        if 'visible_ids' not in {col[1] for col in db.execute('PRAGMA table_info(bn_topics)')}:
+            # A high-water mark alone cannot distinguish a newly visible older reply.
+            db.execute("ALTER TABLE bn_topics ADD COLUMN visible_ids TEXT NOT NULL DEFAULT '[]'")
         for channel in CHANNELS:
             for lane in ('head', 'audit'):
                 db.execute('INSERT OR IGNORE INTO bn_scan(channel,lane) VALUES (?,?)', (channel, lane))
@@ -113,30 +116,34 @@ def page_step(db, channel, lane, now, fetch):
 
 
 def topic_step(db, row, now, fetch):
-    tid, board, activity, todo, high, deep = row
+    tid, board, activity, todo, previous, deep = row
     base = f'{pilot.FORUM}/t/{tid}'
     topic = json.loads(fetch(base + '.json'))
     if topic['id'] != tid or topic.get('category_id') != board:
         raise ValueError('wrong_board')
     stream = topic['post_stream']
     ids = stream['stream']
-    if not ids or not all(type(i) is int and i > 0 for i in ids):
+    if not isinstance(ids, list) or not ids or not all(type(i) is int and i > 0 for i in ids):
         raise ValueError('partial_response')
+    ids = list(dict.fromkeys(ids))
     visible = set(ids)
     for (pid,) in db.execute('SELECT post FROM bn_alerts WHERE topic=?',(tid,)).fetchall():
         if pid not in visible:
             db.execute('DELETE FROM bn_alerts WHERE topic=? AND post=?',(tid,pid))
-    pending = [i for i in json.loads(todo) if i in visible]
+    pending = list(dict.fromkeys(i for i in json.loads(todo) if i in visible))
     # Scan newest first on initial discovery, keep the unfinished middle even when bumped.
     if not pending and (not deep or deep <= now-DAY):
         pending = ids[::-1]
         deep = now
     else:
-        pending = list(dict.fromkeys(pending + [i for i in reversed(ids) if i > high]))
-    # Busy threads must not starve new replies while an old page is still outstanding.
-    if len(pending)>BATCH and high:
-        fresh = [i for i in reversed(ids) if i>high][:BATCH//2]
-        pending = list(dict.fromkeys(fresh + pending))
+        known = set(json.loads(previous))
+        # Preserve old queued IDs on migration. Recheck other visible IDs once,
+        # as the previous maximum does not prove they were ever read.
+        fresh = [i for i in reversed(ids) if i not in known]
+        pending = list(dict.fromkeys(pending + fresh))
+        if len(pending) > BATCH and known:
+            # Leave at least half of a busy batch for older work.
+            pending = list(dict.fromkeys(fresh[:BATCH//2] + pending))
     posts = {p['id']:p for p in stream['posts'] if p.get('topic_id') == tid}
     batch = pending[:BATCH]
     missing = [pid for pid in batch if pid not in posts]
@@ -167,8 +174,9 @@ def topic_step(db, row, now, fetch):
             item['stage'] = 'ptr'
         pilot.record(db, item, now)
     remaining = pending[BATCH:] + unread
-    db.execute("""UPDATE bn_topics SET scanned=?,pending=?,high=?,turn=?,deep=?,retry=?,fault=? WHERE id=?""",
-        (activity, json.dumps(remaining), max(ids), now, deep, now+900 if unread and len(remaining)==len(unread) else 0,
+    db.execute("""UPDATE bn_topics SET scanned=?,pending=?,high=?,visible_ids=?,turn=?,deep=?,retry=?,fault=? WHERE id=?""",
+        (activity, json.dumps(remaining), max(ids), json.dumps(ids), now, deep,
+         now+900 if unread and len(remaining)==len(unread) else 0,
          'partial_response' if unread else '', tid))
 
 
@@ -231,7 +239,7 @@ def sweep(db, now=None, fetch=None, budget=90, pages=3, topics=8):
         except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
             with db:
                 db.execute("INSERT OR REPLACE INTO bn_recheck VALUES (?,?,?)",(url,*failure(db,exc,now)))
-    jobs = db.execute("""SELECT id,board,activity,pending,high,deep FROM bn_topics
+    jobs = db.execute("""SELECT id,board,activity,pending,visible_ids,deep FROM bn_topics
         WHERE retry<=? AND (activity!=scanned OR pending!='[]' OR deep<=?)
         ORDER BY turn,id LIMIT ?""", (now,now-DAY,topics)).fetchall()
     # Use only spare slots for very long threads. Each active topic gets its
@@ -245,7 +253,7 @@ def sweep(db, now=None, fetch=None, budget=90, pages=3, topics=8):
             with db:
                 topic_step(db,job,now,fetch)
             if len(queue) < topics:
-                more = db.execute("""SELECT id,board,activity,pending,high,deep FROM bn_topics
+                more = db.execute("""SELECT id,board,activity,pending,visible_ids,deep FROM bn_topics
                     WHERE id=? AND retry<=? AND fault='' AND json_array_length(pending)>=?""",
                     (job[0],now,2*BATCH if slot < len(jobs) else 1)).fetchone()
                 if more:

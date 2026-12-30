@@ -104,6 +104,8 @@ const ANX_EVENT_LABEL = {
   news_archive_empty:'蓝帖列表无结果',
   home_tools_open:'打开全部工具', home_tools_click:'从全部工具进入', home_tools_edit:'调整首页工具',
   home_tools_save:'保存首页工具', home_tools_reset:'恢复默认工具',
+  home_tools_new_view:'新工具提示曝光', home_tools_new_add:'保存新增工具',
+  home_tools_default_preview:'查看默认首页', home_tools_personal_restore:'切回个人首页',
   home_news_expand:'展开首页蓝帖', home_news_collapse:'收起首页蓝帖',
   terms_search:'检索词条', terms_resolve:'解析词条', terms_card:'打开词条卡片', terms_detail:'查看词条详情',
   terms_change:'查看词条变更', terms_source:'查看词条来源', terms_error:'词条读取失败',
@@ -409,8 +411,9 @@ function anxHomeAndTermsHtml(d, page) {
     note:()=> '保存与发布在回读核对成功后计数。带时间范围的保存包含草稿、发布与预约，与这三项有重合。预约统计提交次数，不代表已到发布时间。'
   }) + anxActivityPanelHtml(d, page, {
     key:'index:home', title:'首页常用工具', summary:'首页',
-    actions:{home_keystone_view:'规划器卡曝光',home_keystone_click:'规划器卡点击',...labels('home_tools_'),home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖'},
-    note:()=> '规划器卡在前台连续可见至少一半满 1 秒，每次进入首页最多记一次曝光。点击按次统计，快速点击可能早于曝光。调整只在当前浏览器保存。'
+    actions:{home_keystone_view:'规划器卡曝光',home_keystone_click:'规划器卡点击',...labels('home_tools_'),
+      home_tools_keystone_click:'从全部工具进规划器',home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖'},
+    note:()=> '规划器卡在前台可见一半满 1 秒计曝光，新工具提示可见一半即计。保存新增工具也计入保存首页工具。'
   }) + anxActivityPanelHtml(d, page, {
     key:'index:blue-news', title:'官方蓝帖筛选', summary:'蓝帖列表和正文',
     entry:labels('news_home_'), actions:{...labels('news_archive_'),...(page==='index:blue-news'?terms:{})},

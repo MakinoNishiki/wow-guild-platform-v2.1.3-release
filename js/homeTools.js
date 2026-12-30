@@ -32,6 +32,69 @@
     } catch { /* Unavailable storage and stale values both fall back to the operator order. */ }
     return null;
   }
+  // BUG-204. Keep discovery separate from the player's ordered selection (including old v1 arrays).
+  const knownKey = 'wb:home:tools:known:v1';
+  const mode = document.createElement('span');
+  const label = document.createElement('span');
+  const toggle = document.createElement('button');
+  mode.className = 'wbt-mode';
+  mode.hidden = true;
+  toggle.type = 'button';
+  toggle.id = 'wbToolsSwitch';
+  mode.append(label, toggle);
+  arrange.before(mode);
+  function badge(text) {
+    const mark = document.createElement('span');
+    mark.className = 'wbt-new';
+    mark.textContent = text;
+    return mark;
+  }
+  const prompt = badge('新工具');
+  prompt.hidden = true;
+  arrange.append(prompt);
+  const counted = new Set();
+  let known, additions = [], preview = false;
+  function remember(keys) {
+    if (!known) {
+      let list;
+      try { list = JSON.parse(localStorage.getItem(knownKey)); } catch {}
+      // Old preferences have no catalog history. Only the planner is a confirmed new arrival.
+      known = new Set(Array.isArray(list) && list.every(key => cards.has(key))
+        ? list : defaults.filter(key => key !== 'keystone'));
+    } else if (keys.every(key => known.has(key))) return;
+    keys.forEach(key => known.add(key));
+    try { localStorage.setItem(knownKey, JSON.stringify([...known])); } catch { /* Session only. */ }
+  }
+  const observed = window.IntersectionObserver && new IntersectionObserver(entries => {
+    if (document.hidden || prompt.hidden || entries.at(-1).intersectionRatio < .5 ||
+        !document.querySelector('#page-home.active') || !additions.some(key => !counted.has(key))) return;
+    additions.forEach(key => counted.add(key));
+    track('home_tools_new_view');
+  }, {threshold:.5});
+  function header(saved) {
+    const admin = !!window.MasterData?.isSuperadmin();
+    if (!saved || !admin) preview = false;
+    mode.hidden = !saved;
+    label.textContent = preview ? '默认预览' : '个人布局';
+    toggle.hidden = !admin;
+    toggle.textContent = preview ? '返回个人' : '查看默认';
+    arrange.hidden = preview;
+    if (saved) remember(saved);
+    additions = saved ? defaults.filter(key => !known.has(key)) : [];
+    prompt.hidden = preview || !additions.length;
+    observed?.disconnect();
+    if (!prompt.hidden) observed?.observe(prompt);
+  }
+  function switchLayout(showDefault) {
+    if (showDefault === preview || !window.MasterData?.isSuperadmin() ||
+        !preference() || !document.querySelector('#page-home.active')) return;
+    preview = showDefault;
+    window.PortalHome.syncAccess();
+    if (preview) track('home_tools_default_preview');
+    else track('home_tools_personal_restore');
+    toggle.focus({preventScroll:true});
+  }
+  toggle.onclick = () => switchLayout(!preview);
   let defaults = [];
   let temporaryToken = false;
   arrange.disabled = true;
@@ -40,12 +103,18 @@
     if (!valid(keys)) return [];
     defaults = keys;
     arrange.disabled = false;
-    const selected = preference() || defaults.slice();
+    const saved = preference();
+    header(saved);
+    const selected = saved && !preview ? saved : defaults.slice();
     // The homepage refreshes automatically even while someone is reading a chart.
     if (temporaryToken && !selected.includes('token')) selected.push('token');
     return selected;
   }
-  window.WBHomeTools = {resolve};
+  window.WBHomeTools = {
+    resolve,
+    hasPreference: () => !!preference(),
+    previewDefault: () => switchLayout(true)
+  };
   function track(name) {
     try { window.WBTrack?.event(name); } catch { /* Keep tools usable offline. */ }
   }
@@ -120,6 +189,7 @@
   function editor(panel) {
     const saved = preference();
     const start = saved || defaults;
+    const marked = new Set(additions), picked = new Set();
     let draft = start.slice();
     const same = (a, b) => a.length === b.length && a.every((key, i) => b[i] === key);
     let reset = false;
@@ -145,6 +215,7 @@
       input.id = 'wbt-' + key;
       input.value = key;
       label.append(input, icon(key), tools[key][0]);
+      if (marked.has(key)) label.append(badge('新'));
       options.append(label);
     }
     function render() {
@@ -161,8 +232,13 @@
     }
     options.onchange = ({target}) => {
       reset = false;
-      if (target.checked) draft.push(target.value);
-      else draft = draft.filter(key => key !== target.value);
+      if (target.checked) {
+        draft.push(target.value);
+        if (marked.has(target.value)) picked.add(target.value);
+      } else {
+        draft = draft.filter(key => key !== target.value);
+        picked.delete(target.value);
+      }
       render();
     };
     order.onclick = ({target}) => {
@@ -179,6 +255,7 @@
     };
     panel.querySelector('[data-default]').onclick = () => {
       draft = defaults.slice();
+      picked.clear();
       reset = true;
       render();
       status.textContent = '保存后跟随网站默认顺序';
@@ -195,7 +272,9 @@
         status.textContent = '本机保存失败，请检查浏览器存储权限';
         return;
       }
+      if (!reset) remember([...defaults,...draft]);
       window.PortalHome.syncAccess();
+      if (picked.size) track('home_tools_new_add');
       if (reset) track('home_tools_reset');
       else track('home_tools_save');
       closeModal(modalId);
@@ -241,8 +320,14 @@
     });
     observer.observe(overlay, {attributes:true, attributeFilter:['class']});
     panel.querySelector(edit ? 'input:enabled' : '[data-tool]').focus({preventScroll:true});
-    if (edit) track('home_tools_edit');
-    else track('home_tools_open');
+    if (edit) {
+      track('home_tools_edit');
+      if (additions.length) {
+        panel.querySelector('.wbt-new')?.scrollIntoView({block:'nearest'});
+        remember(additions);
+        header(preference());
+      }
+    } else track('home_tools_open');
   }
   arrange.addEventListener('click', () => open(true));
   all.addEventListener('click', () => open(false));
