@@ -1,4 +1,7 @@
 /* REQ-257 · 沿用排行榜页签、资料库副本插画和站内颜色。 */
+/* Don't let the decorative banner compete with session recovery. Keep its original dimensions. */
+#mainContent[data-early-plan] #rbPlanner .mp-head { --mp-cover:none; }
+#mpBoot { color:var(--mp-text); font-size:13px; line-height:30px; }
 #page-rankings.rb-planning .rb-hero { display:none; }
 #page-rankings.rb-planning .rb-scenes { margin-top:-9px; margin-bottom:12px; }
 #page-rankings #rbKeys { margin-bottom:12px; }
@@ -35,7 +38,7 @@
 #rbPlanner .mp-head, #rbPlanner .mp-caption { justify-content:space-between; }
 #rbPlanner .mp-head {
   background:linear-gradient(102deg,#182131 5%,#18213183 40%,#141d2b 68%),
-    url('/assets/loot-art/v1/7479111.png') 41% 47% / 51% auto no-repeat, var(--bg-card);
+    var(--mp-cover,url('/assets/loot-art/v1/7479111.png')) 41% 47% / 51% auto no-repeat, var(--bg-card);
   border:var(--mp-rule); padding:15px 20px; border-radius:7px; margin-bottom:12px;
 }
 #rbPlanner #mpSeason { color:var(--gold); font-size:13px; min-height:32px; }

@@ -1,8 +1,8 @@
 // BUG-160 · 同一份公开数据，列表与详情共用选档结果。
 (() => {
   'use strict';
-  const taxonomy = window.LootTaxonomy;
-  const upgrades = window.WBLootUpgrades;
+  // The public planner uses dungeon art before loot filters and upgrades load.
+  // Read those dependencies only when the loot view actually mounts.
   const artwork = new Map([
     ['艾杰斯亚学院',[4742929,4742939]], ['毒牙祭坛',[7956179,7956178]],
     ['梦境裂隙',[7570502,7570500]], ['密谋小径',[7467175,7467177]],
@@ -34,6 +34,7 @@
     if (Array.from(el.options).some(o => o.value === old)) el.value = old;
   }
   function rowsFor(state) {
+    const taxonomy = window.LootTaxonomy;
     const instances = new Map([...state.raids, ...state.dungeons].map(x => [x.id, x.sort_order || 0]));
     const bosses = new Map(state.bosses.map(x => [x.id, x.boss_order || 0]));
     const season = state.seasons.find(x => x.id === state.seasonId)?.name;
@@ -60,6 +61,8 @@
   }
 
   function mount({host, state, esc, matchesFit, renderTierSets, bindTierFilters, toggleCollapse, categories, getCollapsed}) {
+    const taxonomy = window.LootTaxonomy;
+    const upgrades = window.WBLootUpgrades;
     const root = host.closest('#page-lootdrop');
     const $ = id => host.querySelector('#dpx-' + id);
     const link = new URLSearchParams(location.search);

@@ -286,7 +286,7 @@
       $('rbRetry').hidden=false;
     }
   }
-  function show(hash) {
+  function show(hash, options) {
     hall=hash==='#/rankings' ? 'hall-global' : hash==='#/rankings/hall-cn' ? 'hall-cn' : null;
     mode=modes.find(m=>hash.endsWith('/pvp/'+m.key)) || null;
     if (mode) lastMode=mode;
@@ -306,7 +306,7 @@
     $('page-rankings').classList.toggle('rb-planning', planning);
     if (planning) {
       serial++; // Results for a previous board must not paint over the planner.
-      if (window.WBMythicPlanner) window.WBMythicPlanner.show($('rbPlanner'),()=>read('realms'));
+      if (window.WBMythicPlanner) window.WBMythicPlanner.show($('rbPlanner'),()=>read('realms'),options);
       else $('rbPlanner').textContent='规划器资源加载失败，请刷新页面重试。';
       return;
     }
@@ -338,4 +338,5 @@
   $('rbPrev').addEventListener('click',()=>changePage(-1));
   $('rbNext').addEventListener('click',()=>changePage(1));
   window.CnLeaderboards={show};
+  window.PortalHome?.plannerReady?.();
 })();

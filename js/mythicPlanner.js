@@ -29,6 +29,7 @@
   };
   const art = name => window.WBLootExplorer?.dungeonArt?.(name);
   let root, data, profile, manual, loading=false, loadedAt=0, mode='steady', lookup=0, ready=false;
+  let publicOnly=false;
   const active = () => !root.hidden && location.hash==='#/rankings/keystone/plan';
   function track(action) {
     try { if (active()) window.WBTrack?.event('keystone_'+action); } catch {}
@@ -68,6 +69,7 @@
         </form>
       </div>
       <div class="mp-context">
+        <span id="mpBoot" role="status" hidden>正在恢复最近查询，暂不保存新记录。</span>
         <details id="mpRecent">
           <summary id="mpRecentSummary"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg>最近查询<span id="mpRecentCount"></span></summary>
           <div class="mp-history">
@@ -452,6 +454,7 @@
       realm:typeof row.realm==='string' && safeWord.test(row.realm)?row.realm:row.slug};
   }
   function getRecent() {
+    if (publicOnly) return {off:true,items:[]};
     try {
       const raw=JSON.parse(localStorage.getItem(recentKey())||'{}');
       const entries=Array.isArray(raw?.items)?raw.items.map(cleanRecent).filter(Boolean).slice(0,recentLimit):[];
@@ -462,6 +465,7 @@
   }
   let recentRevision=0;
   function saveRecent(state,action) {
+    if (publicOnly) return;
     const key=recentKey();
     try {
       const json=state.off||state.items.length?JSON.stringify({off:state.off,items:state.items}):null;
@@ -485,6 +489,7 @@
     saveRecent(state);
   }
   function drawRecent(warning='') {
+    if (publicOnly || root.hidden) return;
     const key=recentKey(), state=getRecent();
     $('RecentCount').textContent=state.items.length?' ('+state.items.length+')':'';
     $('RecentToggle').checked=!state.off&&!state.blocked;
@@ -533,7 +538,7 @@
     menu.addEventListener('toggle',()=>{if(menu.open)drawRecent();});
     document.addEventListener('click',e=>{if(menu.open&&!e.composedPath().includes(menu))menu.open=false;});
     menu.onkeydown=e=>{if(e.key==='Escape'){menu.open=false;$('RecentSummary').focus();}};
-    window.addEventListener('storage',e=>{if(!e.key||e.key===recentKey()){++recentRevision;drawRecent();}});
+    window.addEventListener('storage',e=>{if(!publicOnly && (!e.key||e.key===recentKey())){++recentRevision;drawRecent();}});
     $('RecentToggle').onchange=e=>{++recentRevision;saveRecent({off:!e.target.checked,items:[]});};
     $('ClearRecent').onclick=()=>{$('ClearRecent').hidden=true;$('ClearChoice').hidden=false;$('ClearCancel').focus();};
     $('ClearCancel').onclick=()=>{drawRecent();$('ClearRecent').focus();};
@@ -672,7 +677,7 @@
     }
     const controller=new AbortController();
     searchRequest=controller;
-    const account=recentKey();
+    const account=publicOnly?null:recentKey();
     $('Directory').hidden=false;
     $('Directory').setAttribute('aria-busy','true');
     $('ClassFilter').disabled=true;
@@ -700,7 +705,7 @@
       }
     }catch{}finally{clearTimeout(timeout)}
     if(controller!==searchRequest)return;
-    if(!active()||account!==recentKey()){closeSearch();return}
+    if(!active()||(account!==null && account!==recentKey())){closeSearch();return}
     searchRequest=null;
     $('Directory').removeAttribute('aria-busy');
     $('ClassFilter').disabled=false;
@@ -799,7 +804,8 @@
     if (!data || $('Load').disabled || composing) return;
     closeRealmPicker();
     closeSearch();
-    const token=++lookup, account=recentKey(), revision=recentRevision;
+    // A search begun before identity restoration must never be attached to an account later.
+    const token=++lookup, account=publicOnly?null:recentKey(), revision=recentRevision;
     let url=$('Url').value.trim(), serverName;
     if(recent) {
       const parts=encodeURIComponent(recent.slug)+'/'+encodeURIComponent(recent.name);
@@ -848,7 +854,7 @@
       if(recent?.region==='cn')p.realm=recent.realm;
       if(!p.cls&&knownClass(recent?.cls))p.cls=recent.cls;
       checks();setActor(p,null);
-      if (account===recentKey() && revision===recentRevision && active()) remember(p);
+      if (account!==null && account===recentKey() && revision===recentRevision && active()) remember(p);
       track('profile');
       render(true);
     } catch (err) {
@@ -876,7 +882,7 @@
     const title=el('td'), picture=art(row.name);
     if (picture) {
       const img=el('img');
-      img.alt='';img.src=picture;img.onerror=()=>img.remove();title.append(img);
+      img.alt='';img.width=64;img.height=28;img.fetchPriority='low';img.src=picture;img.onerror=()=>img.remove();title.append(img);
     }
     title.append(el('strong',row.name));
     const best=el('td',row.level?'+'+row.level+' · '+num(row.score):'—');
@@ -1088,17 +1094,27 @@
     }
     if (!document.hidden && Date.now()-loadedAt>=600000 && $('Retry').hidden) void refresh();
   }
-  function show(node,loadRealms) {
+  function show(node,loadRealms,{early=false}={}) {
     readRealms=loadRealms;
     root=node;
     if (!math) {node.textContent='计算组件未加载，请刷新页面。';return;}
+    // Reuse the same controls and in-flight request when the full router takes over.
+    const continuing=publicOnly && !node.hidden;
+    publicOnly=early;
     if (!ready) {mount();ready=true;}
     $('Recent').open=false;
+    $('Recent').hidden=early;
+    $('Boot').hidden=!early;
     drawRecent();
     // switchPage 同步返回后 WBTrack 才会切换到排行榜。
-    queueMicrotask(()=>track('open'));
+    if (!continuing) queueMicrotask(()=>track('open'));
     if (!data || Date.now()-loadedAt>=600000) void refresh();
     checkAge();
   }
-  window.WBMythicPlanner={show};
+  function leaveEarly() {
+    if (!publicOnly) return;
+    root.hidden=true;
+    publicOnly=false;
+  }
+  window.WBMythicPlanner={show,leaveEarly};
 })();

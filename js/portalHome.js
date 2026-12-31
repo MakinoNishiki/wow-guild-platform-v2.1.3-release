@@ -11,15 +11,55 @@
   });
   // Before the router starts a native hash link already works. Acknowledge
   // that navigation without intercepting it, including when the user goes back.
+  let finishEarly, plannerReady;
   function startEarlyLinks() {
-    let label, status;
+    let label, status, planning=false;
+    const planHash = '#/rankings/keystone/plan';
+    const main = document.getElementById('mainContent');
+    const home = document.getElementById('page-home');
+    const ranks = document.getElementById('page-rankings');
+    const title = document.getElementById('pageTitle');
+    const homeTitle = title.textContent;
+    const returnHome = event => {
+      if (!planning || !event.target.closest('.ia-brand,[data-ia-tab="home"]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      location.hash = '#/home';
+    };
+    const leave = () => {
+      window.WBMythicPlanner?.leaveEarly?.();
+      delete main.dataset.earlyPlan;
+      planning=false;
+    };
     const reset = () => {
       if (status) status.replaceWith(label);
       status = label = null;
     };
     const change = () => {
       reset();
-      if (typeof window.iaApplyRoute === 'function' || !location.hash || modules.hidden) return;
+      if (planning) {
+        if (location.hash === planHash) return;
+        leave();
+        title.textContent = homeTitle;
+        ranks.classList.remove('active');
+        home.classList.add('active');
+        watchPlan();
+        watchCurrentBanner?.();
+      }
+      if (!location.hash || location.search) return;
+      if (location.hash === planHash && window.CnLeaderboards && window.WBMythicPlanner && window.WBMythicPlanMath) {
+        // Only the public calculator can run before authentication and the main router.
+        title.textContent = ranks.querySelector('[data-page-heading]').textContent;
+        main.dataset.earlyPlan = '';
+        home.classList.remove('active');
+        ranks.classList.add('active');
+        planning=true;
+        planSeen = false;
+        suspend();
+        window.CnLeaderboards.show(planHash, {early:true});
+        return;
+      }
+      if (modules.hidden) return;
       const target = [...modules.querySelectorAll('a[data-home-module]:not([hidden])')]
         .find(a => a.href === location.href);
       label = target?.querySelector('.home-entry-desc');
@@ -31,10 +71,17 @@
       status.textContent = '正在打开…';
     };
     window.addEventListener('hashchange', change);
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('click', returnHome, true);
+    plannerReady = () => { if (location.hash === planHash) change(); };
+    // DOMContentLoaded may precede account restoration. The actual first route owns the handoff.
+    finishEarly = () => {
       window.removeEventListener('hashchange', change);
+      document.removeEventListener('click', returnHome, true);
       reset();
-    }, {once:true});
+      if (planning && (!ranks.classList.contains('active') || location.hash !== planHash)) leave();
+      delete main.dataset.earlyPlan;
+      plannerReady = finishEarly = null;
+    };
   }
   // Keep native links for modifier keys. These card actions are not top-level tab clicks.
   modules.addEventListener('click', event => {
@@ -379,13 +426,14 @@
     return Promise.all([campaignsPending,newsPending]);
   }
   function pageChanged() {
+    finishEarly?.();
     if (!document.getElementById('page-home').classList.contains('active')) planSeen = false;
     watchPlan();
     if (!visible()) { initialUntil = 0; stopExposure(); return; }
     if (!observer) watchCurrentBanner?.();
     refresh(true);
   }
-  window.PortalHome = {refresh, pageChanged, syncAccess: () => currentModules && drawModules(currentModules)};
+  window.PortalHome = {refresh, pageChanged, plannerReady: () => plannerReady?.(), syncAccess: () => currentModules && drawModules(currentModules)};
   window.addEventListener('portal-config-updated', ({detail}) => {
     if (Array.isArray(detail?.modules)) {
       // The home tab is hidden while saving. Adopt the verified order before returning
@@ -412,6 +460,9 @@
       && document.readyState === 'loading' && visible()) {
     startEarlyLinks();
     requestCampaigns(true);
+  } else if (location.pathname === '/' && !location.search && location.hash === '#/rankings/keystone/plan'
+      && document.readyState === 'loading') {
+    startEarlyLinks();
   }
   window.addEventListener('pagehide', suspend);
   window.addEventListener('pageshow', resume);
