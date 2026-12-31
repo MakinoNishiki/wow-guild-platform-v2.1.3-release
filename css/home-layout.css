@@ -2,7 +2,8 @@
 #stackHead strong{margin-right:auto;font:700 18px var(--ws-book,serif);color:#f6f8fb}
 #stackHead button,#homeReading a{font-size:13px;color:#ffc75b;text-decoration:none}
 #stackHead button{background:none;border:none;cursor:pointer;font-family:inherit;padding:4px}
-#stackHead button:hover,#homeReading a:hover{text-decoration:underline}
+#stackHead button:disabled{color:inherit;cursor:wait;text-decoration:none}
+#stackHead button:not(:disabled):hover,#homeReading a:hover{text-decoration:underline}
 #homeReading{padding:15px 18px 17px;border:1px solid #323e48;background:#1b222c;border-radius:8px;max-width:960px;margin:16px auto}
 #homeReading{container-type:inline-size}
 #homeReading .reading-head{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;margin:0 0 11px}

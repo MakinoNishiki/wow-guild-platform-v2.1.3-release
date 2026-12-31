@@ -9,6 +9,33 @@
       try { window.WBTrack?.event('library_entry'); } catch { /* Preserve the link when tracking is offline. */ }
     }
   });
+  // Before the router starts a native hash link already works. Acknowledge
+  // that navigation without intercepting it, including when the user goes back.
+  function startEarlyLinks() {
+    let label, status;
+    const reset = () => {
+      if (status) status.replaceWith(label);
+      status = label = null;
+    };
+    const change = () => {
+      reset();
+      if (typeof window.iaApplyRoute === 'function' || !location.hash || modules.hidden) return;
+      const target = [...modules.querySelectorAll('a[data-home-module]:not([hidden])')]
+        .find(a => a.href === location.href);
+      label = target?.querySelector('.home-entry-desc');
+      if (!label) return;
+      status = document.createElement('div');
+      status.className = 'home-entry-desc';
+      status.setAttribute('role', 'status');
+      label.replaceWith(status);
+      status.textContent = '正在打开…';
+    };
+    window.addEventListener('hashchange', change);
+    document.addEventListener('DOMContentLoaded', () => {
+      window.removeEventListener('hashchange', change);
+      reset();
+    }, {once:true});
+  }
   // Keep native links for modifier keys. These card actions are not top-level tab clicks.
   modules.addEventListener('click', event => {
     const card = event.target.closest('a[data-home-module]');
@@ -26,6 +53,7 @@
       iaApplyRoute();
     }
   });
+  const readingTools = document.getElementById('wbToolsLoading');
   const retryModules = document.createElement('button');
   retryModules.className = 'btn btn-sm';
   retryModules.textContent = '重新读取首页功能卡';
@@ -123,7 +151,12 @@
     };
     link.onclick = openBanner;
     link.onauxclick = event => { if (event.button === 1) openBanner(event); };
-    const img = node('img'); img.src = banner.img; img.alt = ''; img.fetchPriority = 'high';
+    const img = node('img'); img.alt = ''; img.fetchPriority = 'high';
+    // REQ-259 · Only the homepage thumbnail changes. Keep the original for the trial and admin.
+    if (banner.img === '/trial/road.png') {
+      img.addEventListener('error', () => { img.src = banner.img; }, {once:true});
+      img.src = '/assets/brand/home-trial-road.webp';
+    } else img.src = banner.img;
     const copy = node('div', undefined, 'event-copy');
     copy.append(node('small', sponsor ? '广告 · 商务合作' : external ? '站外推荐' : '自营推荐'), node('strong', banner.name),
       node('span', external ? target.hostname + ' · 新窗口打开 ↗' : banner.target === '/trial/' ? '进入职业与专精测试 →' : '查看活动 →'));
@@ -157,6 +190,7 @@
       if (modules.children[i] !== card) modules.insertBefore(card, modules.children[i]);
     });
     modules.style.setProperty('--entry-columns', Math.ceil(visibleCards.length / 2));
+    readingTools?.remove();
     retryModules.remove();
     modules.hidden = false;
     watchPlan();
@@ -167,7 +201,8 @@
     if (!response.ok) throw Error('服务暂时无法连接');
     return response.json();
   }
-  async function loadCampaigns(generation) {
+  let initialUntil = 0;
+  async function loadCampaigns(generation, initial) {
     let next = 60000;
     try {
       const config = await json('/api/portal/home');
@@ -180,11 +215,14 @@
       if (generation !== campaignGeneration) return;
       // A refresh failure must not extend the lifetime of a published placement.
       banners = []; next = 15000;
+      readingTools?.remove();
       if (modules.hidden && !retryModules.isConnected) modules.before(retryModules);
     }
+    if (initial && currentModules) initialUntil = Date.now() + Math.min(next, 12000);
     drawBanners();
     clearTimeout(timer);
     timer = setTimeout(() => {
+      initialUntil = 0;
       if (!visible()) return;
       if (banners.some(b => b.end <= Date.now())) drawBanners();
       refresh();
@@ -324,29 +362,35 @@
       if (manual) newsEvent('news_home_error');
     }
   }
-  function refresh() {
-    if (!visible()) return;
+  function requestCampaigns(initial = false) {
     if (!campaignsPending) {
       const generation = campaignGeneration;
-      campaignsPending = loadCampaigns(generation).finally(() => {
+      campaignsPending = loadCampaigns(generation, initial).finally(() => {
         if (generation === campaignGeneration) campaignsPending = null;
       });
     }
+  }
+  function refresh(landing = false) {
+    if (!visible()) return;
+    // Coalesce only the first route and pageshow. Explicit reloads and editor
+    // readbacks always reach the source, even just after startup.
+    if (landing !== true || Date.now() >= initialUntil) requestCampaigns();
     readNews();
     return Promise.all([campaignsPending,newsPending]);
   }
   function pageChanged() {
     if (!document.getElementById('page-home').classList.contains('active')) planSeen = false;
     watchPlan();
-    if (!visible()) { stopExposure(); return; }
+    if (!visible()) { initialUntil = 0; stopExposure(); return; }
     if (!observer) watchCurrentBanner?.();
-    refresh();
+    refresh(true);
   }
   window.PortalHome = {refresh, pageChanged, syncAccess: () => currentModules && drawModules(currentModules)};
   window.addEventListener('portal-config-updated', ({detail}) => {
     if (Array.isArray(detail?.modules)) {
       // The home tab is hidden while saving. Adopt the verified order before returning
       // and prevent a prior request (including its failure handler) from reverting it.
+      initialUntil = 0;
       campaignGeneration++;
       campaignsPending = null;
       drawModules(detail.modules);
@@ -357,10 +401,17 @@
     stopExposure();
     stopPlanExposure();
   }
-  function resume() {
+  function resume(event) {
     suspend();
     watchPlan();
-    if (visible()) { watchCurrentBanner?.(); refresh(); }
+    if (visible()) { watchCurrentBanner?.(); refresh(event?.type === 'pageshow' && !event.persisted); }
+  }
+  // Only start early for an unambiguous public home entry. Deep links, login
+  // callbacks and previews keep the route-driven start. No second source of tools.
+  if (location.pathname === '/' && !location.search && (!location.hash || location.hash === '#/home')
+      && document.readyState === 'loading' && visible()) {
+    startEarlyLinks();
+    requestCampaigns(true);
   }
   window.addEventListener('pagehide', suspend);
   window.addEventListener('pageshow', resume);

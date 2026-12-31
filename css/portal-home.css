@@ -1,4 +1,5 @@
 /* Homepage and navigation for the main application. */
+#mainContent:not([data-page]):has(#page-home.active) > .topbar,
 #mainContent[data-page="home"] > .topbar {display:none}
 #homeCampaigns,#homeNews {max-width:960px;margin-inline:auto}
 .ia-top-right .portal-service,.ia-top-right .fb-btn {font:inherit;font-size:13px;line-height:1.5;white-space:nowrap}

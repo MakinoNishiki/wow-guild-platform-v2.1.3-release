@@ -1674,13 +1674,92 @@ async function handleWclReportFights(req, res, corsHeaders, query) {
 
 
 
+// REQ-259. Only the public homepage shell is compressed. Cache one source with at
+// most two encodings. Replacing bytes invalidates both even with unchanged mtime.
+const zlib = require('node:zlib');
+function homeSource(bytes) {
+  const assets=new Set();
+  const refs=/<(?:script|link)\b[^>]*?\s(?:href|src)=["'](\/?(?:[\w-]+\/)*[\w.-]+\.(?:js|css)\?v=[\w.-]+)["']/gi;
+  for (const [,url] of bytes.toString('utf8').matchAll(refs)) {
+    assets.add('/'+url.replace(/^\//,''));
+  }
+  return {bytes,assets,encoded:new Map()};
+}
+let home=homeSource(fs.readFileSync(path.join(ROOT,'index.html')));
+function homeEncoding(value='') {
+  const weights=new Map();
+  for (const entry of value.split(',')) {
+    const match=/^\s*(br|gzip|identity|\*)\s*(?:;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/i.exec(entry);
+    if (match) weights.set(match[1].toLowerCase(),Number(match[2]??1));
+  }
+  const weight=code=>weights.get(code)??weights.get('*')??0;
+  const br=weight('br'), gzip=weight('gzip');
+  const identity=weights.get('identity')??(weights.get('*')===0?0:1);
+  if (weights.has('identity') && identity>Math.max(br,gzip)) return 'identity';
+  if (br || gzip) return br>=gzip?'br':'gzip';
+  return identity?'identity':null;
+}
+function sendHome(req,res,headers,bytes) {
+  if (!home.bytes.equals(bytes)) home=homeSource(bytes);
+  // The local cutover probe compares raw bytes. Some proxies add gzip on that hop.
+  const coding=req.headers['x-wb-check']==='handover' ? 'identity' : homeEncoding(req.headers['accept-encoding']);
+  if (!coding) { res.writeHead(406,headers); res.end(); return; }
+  const send=body=>{
+    if (res.destroyed) return;
+    if (coding!=='identity') headers['Content-Encoding']=coding;
+    headers['Content-Length']=body.length;
+    res.writeHead(200,headers);
+    res.end(req.method==='HEAD'?undefined:body);
+  };
+  if (coding==='identity') return send(bytes);
+  const {encoded}=home;
+  if (!encoded.has(coding)) {
+    const task=new Promise((resolve,reject)=>{
+      const done=(err,data)=>err?reject(err):resolve(data);
+      if (coding==='br') zlib.brotliCompress(bytes,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:5}},done);
+      else zlib.gzip(bytes,{level:6},done);
+    });
+    encoded.set(coding,task);
+  }
+  encoded.get(coding).then(send,()=>{
+    encoded.delete(coding);
+    if (!res.destroyed) { res.writeHead(500,headers); res.end(); }
+  });
+}
+function sendVersioned(req,res,headers,bytes) {
+  const tag='"'+crypto.createHash('sha256').update(bytes).digest('hex')+'"';
+  headers['Cache-Control']='public, max-age=300, must-revalidate';
+  headers.ETag=tag;
+  const matches=(req.headers['if-none-match']||'').split(',').some(s=>{
+    const token=s.trim();
+    return token==='*' || token===tag || token==='W/'+tag;
+  });
+  if (matches) { res.writeHead(304,headers); res.end(); return; }
+  headers['Content-Length']=bytes.length;
+  res.writeHead(200,headers);
+  res.end(req.method==='HEAD'?undefined:bytes);
+}
+function servePreviousAsset(req,res) {
+  if (req.method!=='GET' && req.method!=='HEAD') return false;
+  // Ask the existing snapshot reader for its verified bytes even for HEAD.
+  // It alone decides exact URL membership. No lookup of old URLs on disk.
+  let headers;
+  return previousAssets({method:'GET',url:req.url},{
+    writeHead(status,h) { headers={...h}; delete headers['Content-Length']; },
+    end(bytes) { sendVersioned(req,res,headers,bytes); }
+  });
+}
+
 function serveFile(res, filePath, req, searchKey) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME[ext] || "application/octet-stream";
   // 任务书 #23-补丁 修正项⑤（任务书 #66 1.5 强化）：.html 文档（含 / 根路径映射的 index.html）
   // 缓存头升为 no-cache, no-store, must-revalidate + Pragma/Expires——push 后用户免 F5 即取新版；
-  // 带 ?v= 的 js/css 等静态资源维持现状不动（版本串失效机制）。
+  // 只允许首页清单中精确匹配版本的公开脚本和样式短缓存。
   const isHtml = ext === ".html";
+  const canRead = req.method === 'GET' || req.method === 'HEAD';
+  const isHome = isHtml && canRead && (req.url === '/' || req.url === '/index.html') &&
+    (!searchKey || searchKey === 'home') && filePath === path.join(ROOT,'index.html');
 
   fs.stat(filePath, (serr, stats) => {
     if (serr || !stats.isFile()) {
@@ -1690,6 +1769,7 @@ function serveFile(res, filePath, req, searchKey) {
     }
     const headers = { "Content-Type": contentType };
     if (isHtml) {
+      if (isHome) headers.Vary='Accept-Encoding';
       headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
       headers["Pragma"] = "no-cache";
       headers["Expires"] = "0";
@@ -1718,6 +1798,10 @@ function serveFile(res, filePath, req, searchKey) {
         res.writeHead(404, { "Content-Type": "text/plain" });
         res.end("Not Found");
         return;
+      }
+      if (isHome) return sendHome(req,res,headers,data);
+      if (canRead && (ext === '.js' || ext === '.css') && home.assets.has(req.url)) {
+        return sendVersioned(req,res,headers,data);
       }
       if (searchKey && searchKey !== 'home') {
         const page = searchPages[searchKey];
@@ -1835,7 +1919,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(503); res.end('Role index unavailable'); return;
     }
   }
-  if (previousAssets(req,res)) return;
+  if (servePreviousAsset(req,res)) return;
 
   const corsHeaders = getCorsHeaders(req);
 

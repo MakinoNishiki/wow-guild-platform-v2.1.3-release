@@ -9303,6 +9303,9 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req259-first',version:'v3.22.3',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'弱网打开首页时少下载几张大图',summary:'职业测试推荐改用适合首页尺寸的图片，点开问题反馈时再加载群二维码。试炼内仍保留原画。',details:[]},
+  {id:'req259-tools',version:'v3.22.3',date:'2027-01-01',type:'fix',typeLabel:'修复BUG',title:'打开首页时直接显示配置好的常用工具',summary:'提前读取工具顺序并应用你的个人选择，避免网络较慢时短暂看到未选中的功能。',details:[]},
+  {id:'req259-return',version:'v3.22.3',date:'2027-01-01',type:'refactor',typeLabel:'模块调整',title:'短时间内重返首页可复用同版本资源',summary:'同版本的脚本和样式可在五分钟内复用。首页内容、登录状态和公告仍按原规则读取。',details:[]},
   {id:'req231-preview',version:'v3.22.1',date:'2027-01-01',type:'feature',typeLabel:'新增功能',title:'商栈可提前查看日志奖励',summary:'当月商品公布前，先从首页或历期商栈查看已核实的旅行者日志奖励和外观。',details:[]},
   {id:'req231-previous',version:'v3.22.1',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'从预告直接回到上一期',summary:'浏览新月奖励时，点击上期月份就能查阅最近一期商品。',details:[]},
   {id:'req231-wait',version:'v3.22.1',date:'2027-01-01',type:'fix',typeLabel:'修复BUG',title:'修正月初清单未公布时重复加载的问题',summary:'等待新一期时不再反复请求缺失的清单，读取失败可以重试。',details:[]},
@@ -17128,8 +17131,18 @@ paintCalendarDensity(getCalendarDensity());
   const entry = document.getElementById('feedbackEntry');
   if (!entry) return;
   const btn = document.getElementById('feedbackBtn');
+  const qr = entry.querySelector('.fb-qr-wrap img[data-src]');
+  if (qr) qr.addEventListener('error', () => {
+    qr.parentElement.hidden = true;
+    qr.removeAttribute('src');
+  });
   let pinned = false;
   function setOpen(open) {
+    // REQ-259 · Hover, keyboard and touch share the same first open. Retry only after a failure.
+    if (open && qr && !qr.hasAttribute('src')) {
+      qr.parentElement.hidden = false;
+      qr.src = qr.dataset.src;
+    }
     entry.classList.toggle('open', open);
     btn.setAttribute('aria-expanded', String(open));
     if (!open) pinned = false;

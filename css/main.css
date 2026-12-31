@@ -217,7 +217,7 @@ body {
   border-radius: 6px;
   padding: 8px;
 }
-.fb-qr-wrap img { display: block; width: 100%; }
+.fb-qr-wrap img { display: block; width: 100%; height: auto; color: #192533; }
 .fb-group { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .fb-qq {
   margin-top: 2px;

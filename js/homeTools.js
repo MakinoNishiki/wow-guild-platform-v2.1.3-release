@@ -97,12 +97,18 @@
   toggle.onclick = () => switchLayout(!preview);
   let defaults = [];
   let temporaryToken = false;
-  arrange.disabled = true;
+  // The public cards work as ordinary links before the modal stack is ready.
+  function enableDialogs() {
+    all.disabled = typeof window.openModal !== 'function';
+    arrange.disabled = all.disabled || !defaults.length;
+  }
+  enableDialogs();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', enableDialogs, {once:true});
   function resolve(configured) {
     const keys = Array.isArray(configured) ? configured.filter(key => key !== 'replay') : [];
     if (!valid(keys)) return [];
     defaults = keys;
-    arrange.disabled = false;
+    enableDialogs();
     const saved = preference();
     header(saved);
     const selected = saved && !preview ? saved : defaults.slice();
