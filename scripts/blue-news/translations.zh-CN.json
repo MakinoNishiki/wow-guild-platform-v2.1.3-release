@@ -2754,5 +2754,16 @@
       "summary": "美服本周维护时将下调斯索拉克、双子毒牙、盘卷祭坛和乌拉特克的战斗难度。所有难度下，岩石剧毒的伤害都会降低。史诗难度下，腐臭薄膜的持续时间将从1小时缩短至30秒。",
       "bodyHtml": "<p>各位挑战团队副本的玩家，大家好！</p>\n<p>我们将在本周服务器维护时作出以下调整，降低烈毒之渊团队副本中几场首领战的难度。 </p>\n<h2><strong>烈毒之渊</strong></h2>\n<ul>\n<li><strong>斯索拉克</strong>\n<ul>\n<li>在英雄和史诗难度下，风暴的伤害降低20%。</li>\n<li>英雄难度下，腐蚀利爪不会再留下腐蚀残渣池。</li>\n</ul>\n</li>\n<li><strong>双子毒牙</strong>\n<ul>\n<li>在史诗难度下，腐蚀唾液的伤害降低20%。</li>\n<li>唤醒子嗣召出的伊斯拉兹的幼蛇减至10只。</li>\n<li>施放脏腑爆裂需要多花0.5秒。</li>\n</ul>\n</li>\n<li><strong>盘卷祭坛</strong>\n<ul>\n<li>在英雄和史诗难度下，毒液爆裂的伤害降低10%。</li>\n<li>诱变毒液的伤害降低15%。</li>\n<li>英雄难度下，恐惧哀嚎改为需要12秒施放。</li>\n<li>史诗难度下，恐惧哀嚎改为需要10秒施放。</li>\n<li>现在更容易预判怨毒盘魂者会在哪里出现，以及施法被打断后会移到哪里。</li>\n<li>史诗难度下，玛拉卡斯身边必定会出现1名怨毒盘魂者。</li>\n<li>所有难度下，随着阶段推进，恐惧行军锁定的人数不再增加。</li>\n<li>如果玩家已经中了令人不安的凝视，恐惧具象会降低锁定该玩家的优先级。</li>\n<li>打断恐惧哀嚎使恐惧具象现形后，玩家能多看见它3秒。</li>\n<li>史诗难度下，转阶段时出现的玛拉卡斯残片减少25%。</li>\n</ul>\n</li>\n<li><strong>乌拉特克</strong>\n<ul>\n<li>随机团队难度下，没能站进蛇母之怒的作用范围时，全团只会获得1层岩石剧毒。</li>\n<li>随机团队难度下，厄鳞守卫施放恶意需要5秒（原为1.5秒），技能伤害也已下调。</li>\n<li>随机团队难度下，疫鳞子嗣减至6只，影响第2阶段。</li>\n<li>随机团队难度下，乌拉特克施放的无羁之怒伤害下调。</li>\n<li>随机团队难度下，血腥响尾施放的响尾猛击伤害下调。</li>\n<li>所有难度的岩石剧毒伤害均下调。</li>\n<li>史诗难度下，腐臭薄膜只持续30秒（原为1小时）。</li>\n<li>史诗难度下，毒蛇召唤每波召出的疫鳞子嗣减至8只，影响第1阶段（原为13只）。</li>\n<li>史诗难度下，每侧的疫鳞子嗣减至12只，影响第2阶段（原为14只）。</li>\n<li>史诗难度下，转阶段时毒蛇召唤掉落的蛇卵减至8枚（原为14枚）。</li>\n</ul>\n</li>\n</ul>"
     }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2347324/181": {
+    "product": "retail",
+    "reviewedTopicLink": "https://us.forums.blizzard.com/en/wow/t/submit-your-question-for-the-live-wow-qa-on-september-17/2347251",
+    "reviewedTopicHttpSource": "http://us.forums.blizzard.com/en/wow/t/submit-your-question-for-the-live-wow-qa-on-september-17/2347251",
+    "digest": "1950b7c6a9c4f26b22401a76a5845e07b285445d5112d55aefc7dc63d8c3d898",
+    "translation": {
+      "title": "9月17日《魔兽世界》直播问答｜官方指定提问帖",
+      "summary": "针对9月17日的《魔兽世界》直播问答，社区经理请大家把问题统一发到官方征集帖中。",
+      "bodyHtml": "<p>请把所有问题都发到这篇帖子里。 <a href=\"https://us.forums.blizzard.com/en/wow/t/submit-your-question-for-the-live-wow-qa-on-september-17/2347251\" target=\"_blank\" rel=\"noopener noreferrer\">9月17日《魔兽世界》直播问答征集问题</a></p>"
+    }
   }
 }

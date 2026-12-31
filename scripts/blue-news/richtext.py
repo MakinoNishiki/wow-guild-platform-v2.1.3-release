@@ -69,6 +69,19 @@ REVIEWED_LINKS = {
 }
 
 
+def matches_reviewed_link(source, href):
+    """Only upgrade an independently checked legacy spelling of an indexed forum topic."""
+    target = REVIEWED_LINKS.get(source)
+    if not target or not href:
+        return False
+    if href == target:
+        return True
+    entry = (_editions or {}).get(source, {})
+    return (target == entry.get('reviewedTopicLink') and not entry.get('reviewedNewsLink')
+            and target.startswith(FORUM_TOPICS) and href == entry.get('reviewedTopicHttpSource')
+            and href == 'http:' + target[len('https:'):])
+
+
 def image_url(value, base):
     try:
         url = urljoin(base, value)
@@ -112,7 +125,7 @@ class ArticleParser(HTMLParser):
         elif tag == 'a' and self.video:
             self.video_links.append(attrs.get('href'))
         elif (tag == 'a' and not self.detail_only and 'a' not in self.stack
-              and self.base in REVIEWED_LINKS and attrs.get('href') == REVIEWED_LINKS[self.base]):
+              and matches_reviewed_link(self.base, attrs.get('href'))):
             href = html.escape(REVIEWED_LINKS[self.base], quote=True)
             self.parts.append(f'<a href="{href}" target="_blank" rel="noopener noreferrer">')
             self.stack.append('a')

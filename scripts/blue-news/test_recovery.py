@@ -93,6 +93,45 @@ class RecoveryTests(unittest.TestCase):
         self.assertNotIn('translation', snapshot[0])
         self.assertEqual(published, [])
 
+    def test_legacy_topic_link_is_upgraded_only_for_the_reviewed_source(self):
+        import richtext
+        target = self.add(43, 1)
+        href = pilot.FORUM + '/t/questions/43'
+        legacy = href.replace('https:', 'http:')
+        entry = self.catalog[self.url]
+        entry.update(reviewedTopicLink=href, reviewedTopicHttpSource=legacy)
+        raw = f'<p><a href="{legacy}" onclick="bad()">Submit a question</a></p>'
+        with patch.object(richtext, '_editions', self.catalog), \
+                patch.dict(richtext.REVIEWED_LINKS, richtext.reviewed_topic_links(self.catalog)):
+            clean = sanitize_article(raw, self.url)
+            self.assertEqual(clean, f'<p><a href="{href}" target="_blank" rel="noopener noreferrer">'
+                                    'Submit a question</a></p>')
+            self.assertEqual(clean, sanitize_article(clean, self.url))
+            self.assertNotIn('<a ', sanitize_article(raw, target))
+            for bad in (legacy + '/2', legacy + '?x=1', legacy + '#reply', legacy.replace('43', '44'),
+                        legacy.replace('.com/', '.com.example/'), legacy.replace('questions', 'elsewhere')):
+                self.assertNotIn('<a ', sanitize_article(raw.replace(legacy, bad), self.url))
+            for bad in (None, True, href, legacy + '?x', legacy.replace('43', '44')):
+                entry['reviewedTopicHttpSource'] = bad
+                self.assertNotIn('<a ', sanitize_article(raw, self.url))
+
+    def test_legacy_topic_link_does_not_approve_an_unknown_destination(self):
+        import richtext
+        target = self.add(43, 1)
+        href = pilot.FORUM + '/t/example/43'
+        legacy = href.replace('https:', 'http:')
+        entry = self.catalog[self.url]
+        raw = f'<p><a href="{legacy}">Click</a></p>'
+        with patch.object(richtext, '_editions', self.catalog):
+            for reviewed in (None, legacy, href + '/2', href + '?more', href.replace('.com/', '.com.example/')):
+                entry.update(reviewedTopicLink=reviewed, reviewedTopicHttpSource=legacy)
+                with patch.dict(richtext.REVIEWED_LINKS, richtext.reviewed_topic_links(self.catalog)):
+                    self.assertEqual(sanitize_article(raw, self.url), '<p>Click</p>')
+            del self.catalog[target]
+            entry['reviewedTopicLink'] = href
+            with patch.dict(richtext.REVIEWED_LINKS, richtext.reviewed_topic_links(self.catalog)):
+                self.assertEqual(sanitize_article(raw, self.url), '<p>Click</p>')
+
     def test_bonus_roll_cross_references_keep_original_urls_and_link_text(self):
         links = {
             '/t/2296587/1': '/t/bonus-roll-bug-fix/2296109',
