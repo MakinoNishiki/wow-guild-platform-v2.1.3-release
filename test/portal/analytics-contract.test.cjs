@@ -19,6 +19,7 @@ test('发布前检查覆盖登记、上报、接收及中文展示，任何一�
   }
   for(const [client,markers] of [
     ['js/portalHome.js',['home_keystone_view']],
+    ['js/homeCalendar.js',['calendar_season_banner','calendar_season_panel','calendar_season_source','calendar_season_back','calendar_season_plan']],
     ['js/cnLeaderboards.js',['keystone_tab']],
     ['js/updates.js',["'home_fold'","'home_unfold'","'home_all'","'home_a_persist'"]],
     ['js/updatesAdmin.js',["'pin'","'window'"]],

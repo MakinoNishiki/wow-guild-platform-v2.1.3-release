@@ -84,6 +84,7 @@ const collectionEvents = registered.filter(event=>event.startsWith('collection_'
 const collectionTitles=['幻化图鉴','图鉴试穿与分享','图鉴武器幻象'];
 const actions = ['shop_month','shop_detail','shop_model','shop_demo','shop_try','shop_body','shop_save','shop_share','shop_receive','shop_import'];
 const calendar = ['calendar_open','calendar_month'];
+const seasonEvents = ['calendar_season_banner','calendar_season_panel','calendar_season_source','calendar_season_back','calendar_season_plan'];
 const tokenPanelEvents = [
   ['wow_token_open','展开时光徽章行情'],
   ['wow_token_market','切换时光徽章服务器'],
@@ -194,6 +195,21 @@ test('首页提醒与后台时段操作不互串，不保留公告内容、时�
   assert.deepEqual(await collect(rows.map(row=>({...row,page:row.page===home?'index:update-admin':home}))),[]);
   const saved=await collect(rows);
   assert.deepEqual(saved.map(({event,page,props})=>({event,page,props})),noticeActions.map(item=>({...item,props:{}})));
+});
+
+test('日历和赛季入口仅限首页，拒绝预览、未知操作和超长参数，不存公告、日期或链接',async()=>{
+  const allowed = [...calendar,...seasonEvents];
+  assert.deepEqual(registered.filter(name=>name.startsWith('calendar_')).sort(),allowed.slice().sort());
+  for (const name of allowed) {
+    assert.equal(trackPolicy.guideAndTermAction(home,name),true);
+    assert.equal(trackPolicy.guideAndTermAction(shop,name),false);
+  }
+  const valid = allowed.map(event=>({event,page:home,props:{title:'discard',date:'discard',href:'discard'}}));
+  const requests = [...valid,...valid.map(r=>({...r,page:archive})),
+    ...valid.map(r=>({...r,props:{preview:true}})),...valid.map(r=>({...r,props:{href:'a'.repeat(2048)}})),
+    {event:'calendar_season_unknown',page:home}];
+  assert.deepEqual((await collect(requests)).map(({event,page,props})=>({event,page,props})),
+    allowed.map(event=>({event,page:home,props:{}})));
 });
 
 test('资料库五个栏目入口仅接收资料库内的操作，不保留参数',async()=>{
@@ -664,6 +680,34 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
   }
   await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
   await checkLibraryNavigation(t,{browser,replay,query,top});
+  {
+    const live=await require('./calendar-clicks.cjs')(browser);
+    await replay(live);
+    const stored=await db.query('SELECT event,page,props FROM analytics_events ORDER BY id');
+    assert.deepEqual(stored.rows,live.map(({event,page,props})=>({event,page,props})));
+    const panel=page.getByRole('region',{name:'活动日历统计',exact:true});
+    for(const scope of ['all','index',home]){
+      await query(scope);
+      assert.equal(await panel.locator('dd').count(),calendar.length+seasonEvents.length);
+      assert.deepEqual((await page.locator('#anxBody .anx-card-num').allTextContents()).slice(0,2),['1','1']);
+      for(const key of [...calendar,...seasonEvents]){
+        const label=await page.evaluate(k=>ANX_EVENT_LABEL[k],key);
+        const expected=key==='calendar_open'?'2':'1';
+        assert.equal(await panel.locator('dt[title="'+label+'"] + dd').innerText(),expected,key);
+        assert.deepEqual(await top.locator('tr:has(span[title="'+key+'"]) td').allTextContents(),[label,expected],key);
+      }
+    }
+    for(const width of [1366,390]){
+      await page.setViewportSize({width,height:900});
+      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && (innerWidth<420 || el.scrollHeight<=el.clientHeight+1)),width+'px');
+    }
+    await page.setViewportSize({width:1440,height:900});
+    if(process.env.WB_CALENDAR_STATS_SCREEN)await panel.screenshot({path:process.env.WB_CALENDAR_STATS_SCREEN});
+    await query(shop);
+    assert.equal(await panel.count(),0);
+    assert.equal(await top.locator('span[title^=calendar_]').count(),0);
+    t.diagnostic('日历实点共 8 次，打开 2 次，切月份、横幅、日历内入口、来源、返回、冲分规划各 1 次。隔离库、全部、主站、首页看板一致，首页 1 PV、1 UV。');
+  }
   {
     const searchPanel=page.getByRole('region',{name:'规划器跨服搜角色统计',exact:true});
     const sample=[...searchActions,'keystone_search','keystone_search','keystone_pick','keystone_search_page'];

@@ -1,8 +1,11 @@
 // REQ-233. Activity list and decorations share one Beijing clock. No session or login required.
 (() => {
   'use strict';
-  const root=document.getElementById('homeCalendar'), source=window.WBHolidayDates;
-  if(!root || !source?.events?.length)return;
+  const root=document.getElementById('homeCalendar');
+  if(!root)return;
+  // The CN version announcements remain usable if the separate holiday asset fails.
+  const source=window.WBHolidayDates?.events?.length ? window.WBHolidayDates :
+    {events:[],year:new Date(Date.now()+8*3600000).getUTCFullYear()};
   const page=root.closest('#page-home'), hero=root.closest('.home-hero');
   const toggle=root.querySelector('#calendarToggle'), panel=root.querySelector('#calendarPanel');
   const label=root.querySelector('#calendarFeast');
@@ -60,7 +63,7 @@
       item.append(e.img?icon:el('span','✦','hc-mark'),info,el('small',['进行中','未开始','已结束'][state(e)]));
       content.append(item);
     }
-    if(!rows.length)content.append(el('li','本月暂无已收录活动。'));
+    if(!rows.length)content.append(el('li',events.length?'本月暂无已收录活动。':'活动日历未加载，请刷新页面重试。'));
     list.replaceChildren(content);
     if(changed)list.scrollTop=0;
     if(action&&changed)try{window.WBTrack?.event('calendar_month',{});}catch{}
@@ -68,8 +71,13 @@
   // The most recently opened holiday takes precedence. Both remain listed.
   function refresh(){
     clearTimeout(timer);
-    if(document.hidden || !page.classList.contains('active')){close();return;}
+    if(document.hidden || !page.classList.contains('active')){
+      close();
+      if(!page.classList.contains('active') && season?.classList.contains('show'))window.closeModal(season.id);
+      return;
+    }
     const t=now(), current=events.filter(e=>e.theme&&active(e,t)).at(-1);
+    renderSeason(t.slice(0,10));
     if(holiday!==current){
       holiday=current;
       hero.querySelectorAll('.hc-curtain').forEach(node=>window.WBHolidayFlag?.detach(node));
@@ -96,13 +104,13 @@
     panel.style.left=Math.max(8,Math.min(innerWidth-panel.offsetWidth-10,trigger.right-panel.offsetWidth))+'px';
     panel.style.maxHeight=Math.max(100,bottom-top)+'px';
   }
-  function open(){
+  function open(resume=false){
     clearTimeout(hover);clearTimeout(leave);
     if(!panel.hidden || !page.classList.contains('active'))return;
     const t=now();
-    followToday=true;
-    draw(t.slice(0,7));
-    list.scrollTop=0;
+    if(!resume)followToday=true;
+    draw(followToday?t.slice(0,7):selected);
+    if(!resume)list.scrollTop=0;
     panel.hidden=false;
     toggle.setAttribute('aria-expanded','true');
     place();
@@ -114,6 +122,91 @@
     toggle.setAttribute('aria-expanded','false');
   }
   function dismiss(){close();toggle.focus({preventScroll:true});}
+
+  // REQ-254. ISO calendar days, never an inferred maintenance hour or season deadline.
+  const season=document.getElementById('calendarSeasonModal');
+  const banner=hero.querySelector('#calendarSeason'), jump=panel.querySelector('#calendarSeasonLink');
+  let renderSeason=()=>{};
+  if(season && banner && jump){
+    const start=season.querySelector('.hc-season-range time'), release=season.querySelector('.hc-release time');
+    const version=season.querySelector('.hc-release small span').textContent;
+    const modalClose=season.querySelector('.modal-close'), back=season.querySelector('#calendarSeasonBack');
+    const day=s=>{
+      const ms=Date.parse(s+'T00:00:00Z');
+      return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10)===s ? ms/86400000 : NaN;
+    };
+    const dateLabel=s=>s.slice(0,4)+' 年 '+Number(s.slice(5,7))+' 月 '+Number(s.slice(8))+' 日';
+    renderSeason=today=>{
+      const elapsed=day(today)-day(start.dateTime), left=day(release.dateTime)-day(today);
+      const upcoming=left>=0;
+      const short=left>0?'预计还有 '+left+' 天':left===0?'预计今天更新':'日期待确认';
+      banner.querySelector('span').textContent=version+' '+season.querySelector('.hc-release h3').textContent;
+      banner.querySelector('b').textContent=short;
+      jump.querySelector('b').textContent=version+' · '+short;
+      start.textContent=Number.isFinite(elapsed)?dateLabel(start.dateTime)+' 开赛':'开赛日期待公布';
+      start.nextElementSibling.textContent=elapsed<0?'尚未开赛':elapsed===0?'今天开赛':
+        elapsed>0 && upcoming?'已进行 '+elapsed+' 天':'';
+      release.textContent=upcoming?'预计 '+dateLabel(release.dateTime):
+        Number.isFinite(left)?'原计划 '+dateLabel(release.dateTime):'请查看版本公告';
+      const count=season.querySelector('.hc-release strong');
+      if(left>0)count.replaceChildren('约 ',el('em',String(left)),' 天');
+      else count.textContent=short;
+      banner.hidden=jump.hidden=false;
+    };
+    let opener=null, scroll=0;
+    function showSeason(from){
+      if(season.classList.contains('show') || !page.classList.contains('active') || !window.openModal)return;
+      opener=from;
+      scroll=list.scrollTop;
+      close();
+      renderSeason(now().slice(0,10));
+      window.openModal(season.id);
+      if(!season.classList.contains('show'))return;
+      season.querySelector('.modal-body').scrollTop=0;
+      modalClose.focus({preventScroll:true});
+      try{
+        if(from===jump)window.WBTrack?.event('calendar_season_panel',{});
+        else window.WBTrack?.event('calendar_season_banner',{});
+      }catch{}
+    }
+    banner.onclick=()=>showSeason(banner);
+    jump.onclick=()=>showSeason(jump);
+    modalClose.onclick=()=>window.requestCloseModal(season.id);
+    season.querySelector('.hc-sources').onclick=e=>{
+      if(!e.target.closest('a') || !season.classList.contains('show'))return;
+      try{window.WBTrack?.event('calendar_season_source',{});}catch{}
+    };
+    season.querySelector('footer a').onclick=e=>{
+      if(!season.classList.contains('show'))return;
+      try{window.WBTrack?.event('calendar_season_plan',{});}catch{}
+      if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)return;
+      opener=null;
+      window.closeModal(season.id);
+    };
+    back.onclick=()=>{
+      if(!season.classList.contains('show'))return;
+      const resume=opener===jump;
+      opener=null;
+      window.closeModal(season.id);
+      open(resume);
+      if(panel.hidden)return;
+      pinned=true;
+      if(resume)list.scrollTop=scroll;
+      jump.focus({preventScroll:true});
+      try{window.WBTrack?.event('calendar_season_back',{});}catch{}
+    };
+    season.addEventListener('keydown',e=>{
+      if(e.key!=='Tab')return;
+      if(e.shiftKey && e.target===modalClose){e.preventDefault();back.focus();}
+      else if(!e.shiftKey && e.target===back){e.preventDefault();modalClose.focus();}
+    });
+    // Also restore focus after the application's shared Escape and backdrop handlers.
+    new MutationObserver(()=>{
+      if(!opener || season.classList.contains('show'))return;
+      if(page.classList.contains('active'))(opener===jump?toggle:banner).focus({preventScroll:true});
+      opener=null;
+    }).observe(season,{attributes:true,attributeFilter:['class']});
+  }
   root.addEventListener('pointerenter',e=>{
     clearTimeout(leave);
     if(e.pointerType==='mouse' && panel.hidden)hover=setTimeout(open,150);

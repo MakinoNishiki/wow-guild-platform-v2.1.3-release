@@ -158,6 +158,9 @@ const ANX_EVENT_LABEL = {
   collection_error:'图鉴预览失败',
   shop_visible:'首页商栈曝光', shop_entry:'点击首页商栈入口',
   calendar_open:'打开活动日历', calendar_month:'切换日历月份', shop_body:'切换试穿种族或体型',
+  calendar_season_banner:'从横幅查看赛季与版本', calendar_season_panel:'从日历查看赛季与版本',
+  calendar_season_source:'点击赛季与版本公告', calendar_season_back:'从赛季与版本返回日历',
+  calendar_season_plan:'从赛季与版本点击冲分规划',
   wow_token_open:'展开时光徽章行情', wow_token_market:'切换时光徽章服务器', wow_token_period:'切换时光徽章时段',
   wow_token_card_market:'首页切换时光徽章服别', wow_token_source:'点击时光徽章报价来源',
   shop_month:'查看商栈月单', shop_detail:'查看商栈商品或奖励详情', shop_model:'查看商栈 3D 外观', shop_demo:'播放商栈商品展示视频',
@@ -414,6 +417,10 @@ function anxHomeAndTermsHtml(d, page) {
     actions:{home_keystone_view:'规划器卡曝光',home_keystone_click:'规划器卡点击',...labels('home_tools_'),
       home_tools_keystone_click:'从全部工具进规划器',home_news_expand:'展开蓝帖',home_news_collapse:'收起蓝帖'},
     note:()=> '规划器卡在前台可见一半满 1 秒计曝光，新工具提示可见一半即计。保存新增工具也计入保存首页工具。'
+  }) + anxActivityPanelHtml(d, page, {
+    key:'index:home', title:'活动日历', actions:labels('calendar_'),
+    context:'按操作次数统计。赛季与版本按打开入口分别计数。',
+    note:()=> '返回日历也计入打开次数。公告和冲分规划只统计点击。'
   }) + anxActivityPanelHtml(d, page, {
     key:'index:blue-news', title:'官方蓝帖筛选', summary:'蓝帖列表和正文',
     entry:labels('news_home_'), actions:{...labels('news_archive_'),...(page==='index:blue-news'?terms:{})},

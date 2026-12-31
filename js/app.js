@@ -3094,6 +3094,7 @@ function isModalFormDirty(modalId) {
 
 // 各弹窗"有未保存内容"判定；未登记的弹窗遮罩点击/ESC 直接关闭（维持现状）
 const modalDirtyChecks = {
+  calendarSeasonModal: () => false, // REQ-254 只读，沿用统一关闭与弹窗栈
   'dpx-sheet': () => false, // 只读掉落详情，选档即时生效
   portalCampaignModal: () => !!window.PortalAdmin?.isDirty(),
   resourceEditorModal: () => !!window.ResourceAdmin?.isDirty(),
@@ -9302,6 +9303,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req254-season',version:'v3.22.0',date:'2027-01-01',type:'feature',typeLabel:'新增功能',title:'首页显示国服版本倒计时',summary:'点击首页倒计时，或在活动日历打开「赛季与版本」，查看开赛日期、版本计划和国服公告。未公布的赛季日期单独标注。',details:[]},
+  {id:'req254-month',version:'v3.22.0',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'查完赛季可回到原来浏览的月份',summary:'从日历进入赛季详情后，点「查看活动日历」可接着浏览。也可直接去规划大秘境冲分。',details:[]},
+  {id:'req254-banner',version:'v3.22.0',date:'2027-01-01',type:'fix',typeLabel:'修复BUG',title:'修正部分窗口宽度下的日历遮挡',summary:'调整节日文字与徽标间距，避免首页日历与标语、徽标重叠。',details:[]},
+  {id:'req254-stats',version:'v3.22.0',date:'2027-01-01',type:'refactor',typeLabel:'模块调整',title:'访问统计单列活动日历',summary:'分开查看横幅与日历两处入口的打开次数，以及公告、返回日历和冲分规划的点击次数。',details:[]},
   {id:'bug204-home-tools',version:'v3.21.5',date:'2026-12-31',type:'feature',typeLabel:'新增功能',title:'个人首页有新工具提醒',summary:'调整过首页的玩家可以在「调整首页」查看新工具，自行选择是否添加。管理员可临时查看默认首页，保留自己的顺序。',details:[]},
   {id:'bug185-thread',version:'v3.21.5',date:'2026-12-31',type:'improve',typeLabel:'功能优化',title:'蓝帖续采按楼层标识核对',summary:'主题内有楼层隐藏或重排时，继续检查尚未读取的回复。',details:[]},
   {id:'bug179-186-204-return',version:'v3.21.5',date:'2026-12-31',type:'fix',typeLabel:'修复BUG',title:'修正首页排序和攻略注册回跳',summary:'保存默认工具后，较早加载的配置不会再覆盖新顺序。从攻略完成邮箱注册可回到原文或编辑器。统一邮件模板换行，避免校验失败。',details:[]},

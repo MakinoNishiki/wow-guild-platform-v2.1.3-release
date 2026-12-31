@@ -484,6 +484,7 @@ const TRACK_EVENTS = [
   "collection_import", "collection_receive", "collection_outfit", "collection_retry",
   "collection_error",
   "calendar_open", "calendar_month",
+  "calendar_season_banner", "calendar_season_panel", "calendar_season_source", "calendar_season_back", "calendar_season_plan",
   "wow_token_open", "wow_token_market", "wow_token_period", "wow_token_card_market", "wow_token_source"];
 const TRACK_PAGE_RE = /^(decor|data|index:[a-z-]+)$/; // 任务书 #58-WP2-3：index 页签 key 放行连字符（修复 index:decor-plan PV 被吞）
 const TRACK_MAX_BODY_BYTES = 8 * 1024;   // body >8KB → 204 吞掉
@@ -2036,10 +2037,6 @@ const server = http.createServer(async (req, res) => {
         if (JSON.stringify(props).length > TRACK_MAX_PROPS_BYTES) return;
         if (body.event.startsWith('raid_review_')) {
           if (body.page !== (body.event === 'raid_review_entry' ? 'index:home' : 'index:raid-review')) return;
-          props = {};
-        }
-        if (body.event.startsWith('calendar_')) {
-          if (body.page !== 'index:home') return;
           props = {};
         }
         if (body.event.startsWith('wow_token_')) {

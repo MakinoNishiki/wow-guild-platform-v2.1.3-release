@@ -100,3 +100,73 @@
   #calendarPanel li img,#calendarPanel .hc-mark { width:30px;height:30px }
   #calendarPanel .hc-head strong { font-size:16px }
 }
+
+
+/* REQ-254 · Keep the headline, festival and inline date in the existing banner. */
+#page-home #calendarSeason:not([hidden]) {
+  display:inline-flex; align-items:center; gap:8px; isolation:isolate; max-width:100%;
+  font:inherit; font-size:14px; font-weight:500; line-height:22px; color:var(--text-primary);
+  border:0; padding:0; background:none; cursor:pointer; text-align:left;
+}
+#calendarSeason svg,#calendarSeasonLink svg { color:var(--gold); flex:none }
+#calendarSeason b,#calendarSeason i,#calendarSeasonLink b { color:#ffda8a; font-weight:600 }
+#calendarSeason b { border-left:1px solid #64706e; padding-left:10px }
+#calendarSeason i,#calendarSeasonLink span { font:20px/1 sans-serif }
+#calendarSeason:hover :is(span,b),#calendarSeasonModal a:hover {
+  color:#fff0c9; text-decoration:underline; text-underline-offset:4px;
+}
+#calendarSeason:active { transform:translateY(1px) }
+#calendarSeason:focus-visible,#calendarSeasonModal :is(a,button):focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+#homeCalendar #calendarSeasonLink:not([hidden]) {
+  display:flex; width:100%; align-items:center; gap:6px; margin-bottom:10px;
+  padding:8px 10px; font-size:13px; color:var(--text-primary); border:1px solid #415064; background:#1a2734;
+}
+#homeCalendar #calendarSeasonLink:is(:hover,:focus-visible) { border-color:var(--gold) }
+#homeCalendar #calendarSeasonLink:active { background:#4a3924 }
+#calendarSeasonLink b { margin-left:auto; font-weight:500 }
+#calendarSeasonModal .modal { max-width:465px; border-color:#516070; border-radius:8px }
+#calendarSeasonModal .modal-header { padding:17px 21px; background:#1a222d; border-radius:8px 8px 0 0 }
+#calendarSeasonModal .modal-close { border:1px solid var(--border-color); color:var(--text-secondary); background:var(--bg-secondary) }
+#calendarSeasonModal small { color:var(--gold); font-size:13px }
+#calendarSeasonTitle { font:700 21px/1.45 var(--ws-book); margin:5px 0 0 }
+#calendarSeasonModal .modal-body { padding:18px 21px; font-size:14px; line-height:1.65; overscroll-behavior:contain }
+#calendarSeasonModal :is(.hc-season-range,.hc-release,.hc-next-season,.hc-sources,footer) {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+}
+#calendarSeasonModal :is(.hc-season-range span,.hc-next-season span,p,.hc-sources) { color:var(--text-secondary); font-size:13px }
+#calendarSeasonModal .hc-season-range div { display:grid }
+#calendarSeasonModal .hc-season-range time { font-weight:600 }
+#calendarSeasonModal .hc-season-range div:last-child { order:2; text-align:right }
+#calendarSeasonModal .hc-season-range::after { content:''; flex:1; height:1px; background:#735f37; margin:0 6px }
+#calendarSeasonModal .hc-release {
+  flex-wrap:wrap; margin:18px 0 10px; padding:16px; border:1px solid #455771;
+  border-radius:6px; background:linear-gradient(97deg,#1c2c41,#192233);
+}
+#calendarSeasonModal h3 { font:700 22px/1.5 var(--ws-book); margin:3px 0 }
+#calendarSeasonModal .hc-release time { color:#b8cada; font-size:13px }
+#calendarSeasonModal .hc-release strong { color:#ffdb8e; white-space:nowrap; font-weight:500 }
+#calendarSeasonModal em { font-style:normal; font-size:36px; line-height:1.3; font-weight:700 }
+#calendarSeasonModal p { margin:0 0 14px }
+#calendarSeasonModal :is(.hc-sources,.hc-next-season) { padding:13px 0; border-top:1px solid var(--border-color) }
+#calendarSeasonModal .hc-sources { justify-content:flex-start; gap:6px 12px; flex-wrap:wrap }
+#calendarSeasonModal a { color:#ffd078; text-decoration:none; white-space:nowrap }
+#calendarSeasonModal footer { padding-top:7px; flex-wrap:wrap }
+@media(max-width:1049px) {
+  #page-home #calendarSeason { margin-top:8px }
+}
+@media(min-width:769px) and (max-width:1049px) {
+  #page-home .home-hero:has(#calendarSeason:not([hidden])) { align-items:flex-start; padding-block:16px 30px }
+  #page-home .home-hero:has(#calendarSeason:not([hidden])) .home-signature {
+    inset:auto 32px 28px auto; width:58px; height:50px; transform:none;
+  }
+}
+@media(min-width:1050px) and (max-width:1184px) {
+  #homeCalendar #calendarFeast>span { display:none }
+}
+@media(max-width:768px) {
+  #page-home #calendarSeason:not([hidden]) { font-size:13px; gap:5px; padding:2px 6px }
+  #page-home .home-hero:has(#calendarSeason:not([hidden])) { min-height:157px; height:auto; padding-top:76px }
+  #page-home .home-hero:has(#calendarSeason:not([hidden])):not([data-feast]) { padding-top:54px; min-height:135px }
+  #homeCalendar #calendarSeasonLink:not([hidden]) { font-size:12px; white-space:normal }
+  #calendarSeasonModal .modal-body { padding:14px }
+}

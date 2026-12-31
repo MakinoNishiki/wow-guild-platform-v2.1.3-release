@@ -41,6 +41,7 @@
 
   // 端上和接收端共用。true 只记次数，false 拒绝跨页，其他事件走原有规则。
   function guideAndTermAction(page, event) {
+    if (/^calendar_/.test(event)) return page === 'index:home';
     if (/^keystone_/.test(event)) return page === 'index:rankings';
     if (/^decor_recent_/.test(event)) return page === 'index:decor';
     if (/^collection_recent_/.test(event)) return page === 'index:collection';
