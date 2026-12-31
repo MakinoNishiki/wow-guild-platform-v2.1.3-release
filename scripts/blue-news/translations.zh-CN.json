@@ -2765,5 +2765,14 @@
       "summary": "针对9月17日的《魔兽世界》直播问答，社区经理请大家把问题统一发到官方征集帖中。",
       "bodyHtml": "<p>请把所有问题都发到这篇帖子里。 <a href=\"https://us.forums.blizzard.com/en/wow/t/submit-your-question-for-the-live-wow-qa-on-september-17/2347251\" target=\"_blank\" rel=\"noopener noreferrer\">9月17日《魔兽世界》直播问答征集问题</a></p>"
     }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2402367/2": {
+    "product": "forever",
+    "digest": "559a75cee232904189ac1768b314fa2b482fb1b91c890ca1e32eeb84f7a31402",
+    "translation": {
+      "title": "无限服组队后仍看不到队友？暴雪询问位面刷新情况",
+      "summary": "有玩家反映，测试时遇到的组队位面问题仍然存在。暴雪请玩家确认，接受邀请后能否点击蓝色提示，刷新后能否看到队友。",
+      "bodyHtml": "<p>我想问几个问题！</p>\n<p>你接受组队邀请、加入好友的队伍后，能看到这条蓝色提示吗（见下图右下角）？</p>\n<p><img src=\"https://us.forums.blizzard.com/en/wow/uploads/short-url/bWnNMxEQwsYexS93gB0UObj8e1B.jpeg\" alt=\"聊天框上方的蓝色位面刷新提示（1920×1105，577 KB）\" loading=\"lazy\" referrerpolicy=\"no-referrer\">图注　原文说的是右下角，截图中的蓝色提示实际在左下方、聊天框上方。提示说，周围的世界将在 30 分钟后刷新。请确保自己已脱离战斗并处于安全区域，也可以点击这条提示立即刷新。</p>\n<p>你能点击这条提示吗？</p>\n<p>点击后，会弹出一个带有“立即刷新”按钮的窗口吗？</p>\n<p><img src=\"https://us.forums.blizzard.com/en/wow/uploads/short-url/8Q5DJqgu9QZ6a3ZaMHV0WtO0ygh.jpeg\" alt=\"带有立即刷新按钮的确认窗口（1920×1105，575 KB）\" loading=\"lazy\" referrerpolicy=\"no-referrer\">图注　弹窗也提示，周围的世界将在 30 分钟后刷新，请确保自己已脱离战斗并处于安全区域。想现在刷新，可以点左侧的“立即刷新”（图中为 Refresh Now）。</p>\n<p>你能点击“立即刷新”吗？</p>\n<p>刷新后，你和其他队友能处在同一个位面了吗？</p>"
+    }
   }
 }
