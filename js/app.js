@@ -2904,7 +2904,7 @@ function iaApplyRoute() {
     page = iaIsLoggedIn() ? h.split('/').at(-1) : 'personal'; tab = 'personal';
   } else if (['#/rankings', '#/rankings/hall-cn', '#/rankings/keystone', '#/rankings/keystone/plan'].includes(h) || /^#\/rankings\/pvp\/(2v2|3v3|battlegrounds|shuffle|blitz)$/.test(h)) {
     page = 'rankings'; tab = page;
-  } else if (/^#\/admin(?:\/(?:banners|modules|updates|reports|analytics|library|data))?$/.test(h) && window.MasterData?.isSuperadmin()) {
+  } else if (/^#\/admin(?:\/(?:banners|modules|updates|shop|reports|analytics|library|data))?$/.test(h) && window.MasterData?.isSuperadmin()) {
     page = 'site-admin'; tab = page;
   } else if (h === '#/analytics' && anxCanView()) {
     page = 'analytics'; tab = page;
@@ -9303,6 +9303,10 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req231-preview',version:'v3.22.1',date:'2027-01-01',type:'feature',typeLabel:'新增功能',title:'商栈可提前查看日志奖励',summary:'当月商品公布前，先从首页或历期商栈查看已核实的旅行者日志奖励和外观。',details:[]},
+  {id:'req231-previous',version:'v3.22.1',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'从预告直接回到上一期',summary:'浏览新月奖励时，点击上期月份就能查阅最近一期商品。',details:[]},
+  {id:'req231-wait',version:'v3.22.1',date:'2027-01-01',type:'fix',typeLabel:'修复BUG',title:'修正月初清单未公布时重复加载的问题',summary:'等待新一期时不再反复请求缺失的清单，读取失败可以重试。',details:[]},
+  {id:'req231-monitor',version:'v3.22.1',date:'2027-01-01',type:'refactor',typeLabel:'模块调整',title:'分开标注奖励预告、商品初录和公告核对结果',summary:'网站管理增加商栈监测，单独提醒采集异常、逾期缺单和待核对项。',details:[]},
   {id:'req254-season',version:'v3.22.0',date:'2027-01-01',type:'feature',typeLabel:'新增功能',title:'首页显示国服版本倒计时',summary:'点击首页倒计时，或在活动日历打开「赛季与版本」，查看开赛日期、版本计划和国服公告。未公布的赛季日期单独标注。',details:[]},
   {id:'req254-month',version:'v3.22.0',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'查完赛季可回到原来浏览的月份',summary:'从日历进入赛季详情后，点「查看活动日历」可接着浏览。也可直接去规划大秘境冲分。',details:[]},
   {id:'req254-banner',version:'v3.22.0',date:'2027-01-01',type:'fix',typeLabel:'修复BUG',title:'修正部分窗口宽度下的日历遮挡',summary:'调整节日文字与徽标间距，避免首页日历与标语、徽标重叠。',details:[]},
@@ -16719,7 +16723,7 @@ function renderAnalytics(panel) {
     ['index:home', '主站·首页'], ['index:trading-post', '主站·商栈'], ['index:collection', '主站·幻化图鉴'],
     ['index:blue-news', '主站·官方蓝帖'], ['index:terms', '主站·技能与套装词条'], ['index:guides', '主站·职业攻略'], ['index:team-guide', '主站·团队引导'], ['index:members', '主站·成员管理'],
     ['index:attendance', '主站·考勤记录'], ['index:loot', '主站·装备分配'], ['index:wishlist', '主站·心愿单'],
-    ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·管家更新'], ['index:update-admin', '后台·公告管理'],
+    ['index:reports', '主站·统计报表'], ['index:data', '主站·数据管理'], ['index:changelog', '主站·管家更新'], ['index:update-admin', '后台·公告管理'], ['index:shop-admin','后台·商栈监测'],
     ['index:datacenter', '主站·数据中心'], ['index:lootdrop', '主站·副本掉落'], ['index:decor', '主站·家宅图鉴'],
     ['index:decor-plan', '主站·方案单'], ['index:community', '主站·家宅分享'], ['index:rankings', '主站·排行榜'],
     ['index:font-manager', '主站·字体管理器'], ['index:raid-planner', '主站·战术规划器'], ['index:raid-review', '主站·团本复盘'], ['index:trial', '主站·职业与专精测试']]

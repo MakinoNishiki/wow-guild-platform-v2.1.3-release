@@ -127,7 +127,26 @@ async function monthly() {
     assert(d.month>'2026-12','自动收录覆盖已核准月单 '+d.month);
     assert.deepEqual(JSON.parse(await read('data/'+d.month+'.json')),d,'月单索引与单月详情不一致 '+d.month);
   }
-  console.log('自动月单读取通过，新增',editions.length,'期');
+  // The verified reward can precede the shop list. Check the player projection and all pinned files.
+  const current=JSON.parse(await read('data/current.json'));
+  assert.deepEqual(Object.keys(current).sort(),['art','build','checkedAt','estimated','month','previous','rewards','stage','startsOn']);
+  assert(Array.isArray(current.art)&&Array.isArray(current.rewards));
+  for(const row of current.rewards)assert.deepEqual(Object.keys(row).sort(),['id','name','type']);
+  const live=editions.find(d=>d.month===current.month);
+  assert.equal(current.stage,live?(live.provisional?'provisional':'official'):current.rewards.length?'preview':'waiting');
+  assert.equal(current.previous,editions.map(d=>d.month).filter(m=>m<current.month).sort().pop()||'2026-12');
+  for(const {id,month,files} of require('../lib/trading-post/reward-art.cjs').rewards){
+    if(month>current.month)continue;
+    const list=month===current.month?current:editions.find(d=>d.month===month);
+    assert(list?.rewards.some(r=>r.id===id),month+' 已核日志奖励未出现在公开页 '+id);
+    assert(current.art.includes(id),month+' 奖励美术包未挂载 '+id);
+    for(const [key,size,digest] of files){
+      const bytes=await read('reward-art/'+key);
+      assert(bytes.length===size&&sha(bytes)===digest,key+' 与核准文件不一致');
+    }
+    console.log(month,'日志奖励和独立资源通过',id,files.length);
+  }
+  console.log('动态商栈读取通过，本期',current.month,current.stage,'新增完整月单',editions.length,'期');
 }
 async function checkEntry(){
   const {page,redirect}=require('./verify-library-page.cjs')(origin);

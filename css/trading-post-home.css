@@ -104,3 +104,23 @@
 @media(max-width:372px) {
   #homeTradingPost { column-gap:4px }
 }
+
+/* REQ-231 · 沿用日志奖励入口，完整月单仍用原有选品位。 */
+#homeTradingPost .tp-teaser { min-height:184px; background:radial-gradient(ellipse at 78% 46%,#385367 0,#22384b 35%,transparent 68%),linear-gradient(115deg,#172338,#192737); }
+#homeTradingPost .tp-teaser .tp-art { width:57%; background:none; max-width:430px; mask-image:linear-gradient(90deg,transparent,#000 15%); }
+#homeTradingPost .tp-teaser .tp-art img { object-fit:contain; filter:drop-shadow(0 9px 6px #09101d77) }
+#homeTradingPost .tp-teaser .tp-copy small img { width:23px;height:23px;border:1px solid #8d7952;border-radius:4px }
+#homeTradingPost .tp-teaser .tp-copy { width:51%; text-shadow:0 1px 4px #101824 }
+#homeTradingPost .tp-teaser .tp-copy h3 { color:var(--text-primary);font-size:22px }
+#homeTradingPost .tp-release { grid-column:1/-1;display:flex;align-items:center;gap:5px 14px;flex-wrap:wrap;justify-content:space-between;color:var(--tp-soft);font-size:13px }
+#homeTradingPost a:focus-visible { outline:2px solid var(--gold);outline-offset:3px }
+#homeTradingPost .tp-release a:hover { text-decoration:underline }
+#homeTradingPost .tp-teaser:active { border-color:var(--gold) }
+@container trading-home (max-width:430px){
+  #homeTradingPost .tp-teaser { min-height:158px;padding:12px }
+  #homeTradingPost .tp-teaser .tp-copy { width:58% }
+  #homeTradingPost .tp-teaser .tp-copy small { font-size:12px;gap:4px }
+  #homeTradingPost .tp-teaser .tp-copy h3 { font-size:18px }
+  #homeTradingPost .tp-teaser .tp-copy p { max-width:11em; text-wrap:balance }
+  #homeTradingPost .tp-teaser .tp-art { width:49% }
+}

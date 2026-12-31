@@ -449,6 +449,8 @@ const TRACK_EVENTS = [
   "decor_plan_create", "decor_plan_switch", "decor_plan_export_image",
   "tab_click", "font_apply_success", "raid_roster_apply", "home_banner_click", "home_banner_visible", "blue_news_interaction",
   "raid_review_entry", "raid_review_loaded", "raid_review_fight", "raid_review_copy",
+  "shop_admin_open", "shop_admin_refresh", "shop_admin_alert", "shop_admin_error",
+  "shop_preview", "shop_provisional", "shop_official", "shop_previous",
   "shop_visible", "shop_entry", "shop_month", "shop_detail", "shop_model", "shop_demo",
   "shop_try", "shop_body", "shop_save", "shop_share", "shop_receive", "shop_import",
   "lootdrop_search", "lootdrop_empty", "lootdrop_season", "lootdrop_source",
@@ -2086,10 +2088,10 @@ const server = http.createServer(async (req, res) => {
         } else if (!scoped && body.page === 'index:collection' && body.event !== 'page_view') return;
         if (body.event.startsWith('shop_')) {
           const home = body.event === 'shop_visible' || body.event === 'shop_entry';
-          if (body.page !== (home ? 'index:home' : 'index:trading-post')) return;
+          if (body.page !== (home ? 'index:home' : body.event.startsWith('shop_admin_') ? 'index:shop-admin' : 'index:trading-post')) return;
           // 仅保存入口枚举，不接收商品、角色或分享内容。
           if (body.event === 'shop_entry') {
-            if (!['all','reward','pick','return','3d','try'].includes(props.target)) return;
+            if (!['all','reward','pick','return','3d','try','previous'].includes(props.target)) return;
             props = { target: props.target };
           } else props = {};
         }

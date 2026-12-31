@@ -27,6 +27,11 @@ module.exports = async function clicks(browser) {
     await page.goto(origin+'/#/home',{waitUntil:'domcontentloaded'});
     await page.waitForSelector('#homeTradingPost a[data-shop-entry=pick]');
     await page.waitForSelector('#homeHeadlines .headline');
+    // Wait for the campaign, tool layout and fonts before placing the mouse.
+    // A late banner resize can otherwise move the calendar out from under hover.
+    await page.waitForLoadState('load');
+    await page.locator('#homeModules').waitFor();
+    await page.evaluate(()=>document.fonts.ready);
     const rows=await page.locator('#homeHeadlines .headline').count();
     assert.ok(rows>0&&rows<=15);
     const [tools,news,guides,shop]=await page.evaluate(()=>['homeModules','homeNews','homeReading','homeTradingPost']

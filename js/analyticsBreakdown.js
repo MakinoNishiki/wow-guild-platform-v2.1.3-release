@@ -156,6 +156,8 @@ const ANX_EVENT_LABEL = {
   collection_import:'图鉴导入搭配', collection_receive:'图鉴从分享应用搭配',
   collection_outfit:'查看搭配来源', collection_retry:'图鉴重试成功',
   collection_error:'图鉴预览失败',
+  shop_admin_open:'查看商栈监测', shop_admin_refresh:'刷新商栈监测', shop_admin_alert:'看到商栈异常提醒', shop_admin_error:'商栈监测读取失败',
+  shop_preview:'查看奖励预告', shop_provisional:'查看初录月单', shop_official:'查看公告核对月单', shop_previous:'从商栈直达上期',
   shop_visible:'首页商栈曝光', shop_entry:'点击首页商栈入口',
   calendar_open:'打开活动日历', calendar_month:'切换日历月份', shop_body:'切换试穿种族或体型',
   calendar_season_banner:'从横幅查看赛季与版本', calendar_season_panel:'从日历查看赛季与版本',
@@ -409,6 +411,10 @@ function anxHomeAndTermsHtml(d, page) {
     context:page==='index:home'?'展示按同一页面内的同一期提醒计一次。':'本期亮点和完整日志共用原更新日志的访问口径。首次查看按浏览器记录。',
     note:()=> '关闭只影响本浏览器。持续提醒在阅读后仍显示至截止时间。跳转只统计点击。'
   }) + anxActivityPanelHtml(d, page, {
+    key:'index:shop-admin',title:'商栈监测',actions:labels('shop_admin_'),
+    context:'仅统计管理页操作。排除超管访问后，这些操作也会被排除。',
+    note:()=> '异常按每次进入监测页看到提醒计一次，连续刷新相同异常不会重复计数。'
+  }) + anxActivityPanelHtml(d, page, {
     key:'index:update-admin',title:'公告管理',actions:labels('update_admin_'),
     context:'仅统计后台操作，不计入玩家浏览量。勾选排除超管访问时，相应操作也会被排除。',
     note:()=> '保存与发布在回读核对成功后计数。带时间范围的保存包含草稿、发布与预约，与这三项有重合。预约统计提交次数，不代表已到发布时间。'
@@ -573,9 +579,9 @@ function anxShopPanelHtml(d, page) {
   return anxActivityPanelHtml(d, page, {
     key:'index:trading-post', title:'商栈', summary:'月单和详情合计',
     entry:{shop_visible:'首页曝光',shop_entry:'入口点击'},
-    actions:{shop_month:'查看月单',shop_detail:'查看详情',shop_model:'查看 3D',shop_demo:'播放展示视频',shop_try:'试衣间试穿',
+    actions:{shop_month:'查看月单',shop_preview:'奖励预告',shop_provisional:'商品初录',shop_official:'公告核对',shop_previous:'直达上期',shop_detail:'查看详情',shop_model:'查看 3D',shop_demo:'播放展示视频',shop_try:'试衣间试穿',
       shop_body:'切换种族或体型',shop_save:'保存搭配',shop_import:'手动导入',shop_share:'复制链接或代码',shop_receive:'从分享应用搭配'},
-    note:home=>(home?'首页展示过半满 1 秒计曝光，每次进入最多一次。':'当前筛选不含首页曝光和点击。')+'操作按次，访客去重。复制成功不代表已发送。'
+    note:home=>(home?'首页过半可见满 1 秒，每次进入计 1 次。':'不含首页曝光和点击。')+'操作按次，访客去重。复制仅计成功。'
   });
 }
 

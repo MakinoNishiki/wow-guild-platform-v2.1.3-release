@@ -31,7 +31,7 @@ function verify(read = file => fs.readFileSync(path.join(root,file),'utf8')) {
   }
   // Scan literal names in the public clients. Dynamic names still need scenario tests.
   const clients = ['js/mythicPlanner.js','js/cnLeaderboards.js','js/updates.js','js/app.js','js/auth-email/view.js','js/blueNews.js','js/decorData.js','js/decorModelPreview.js','js/homeTools.js','js/homeLayout.js','js/wbTerms.js',
-    'js/personAttendance.js','js/portalHome.js','js/tradingPostHome.js','js/raidReview.js','js/homeCalendar.js','js/wowToken.js',
+    'js/personAttendance.js','js/portalHome.js','js/portalAdmin.js','js/tradingPostHome.js','js/raidReview.js','js/homeCalendar.js','js/wowToken.js',
     'js/track.js','js/libraryNav.js','js/lootExplorer.js','js/lootHistory.js','font-manager/font-install-panel.js','design-plans/req219-tactics/roster-import.js',
     'design-plans/req228-collection/analytics.js','guides/metrics.js','guides/app.js','js/articleShare.js',
     'design-plans/req231-trading-post/shop.js','design-plans/req229-dressing-room/room.js',

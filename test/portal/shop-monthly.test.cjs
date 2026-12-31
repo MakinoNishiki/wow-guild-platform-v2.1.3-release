@@ -87,7 +87,7 @@ test('提前发现、重复执行、试跑、静态期保护、补全、断网�
   files.set(source,html.replace('节庆假人','新物品'));
   assert.match((await run()).problems[0],/缺失/);
   assert.deepEqual(readMonthly(dir),[d]);
-  assert.deepEqual(fs.readdirSync(dir),['monthly.json']);
+  assert.deepEqual(fs.readdirSync(dir).sort(),['monthly.json','status.json']);
   assert.deepEqual(fs.readdirSync(privateDir),['previous.json']);
 });
 
@@ -116,4 +116,138 @@ test('读写仅允许独立目录中的已校验字段及来源，不泄露其�
   assert.throws(()=>readMonthly(dir));
   fs.writeFileSync(file,JSON.stringify([d]).replace('wow.res.netease.com','example.com'));
   assert.throws(()=>readMonthly(dir));
+});
+
+const {publicStatus,adminStatus}=require('../../lib/trading-post/monthly-status.cjs');
+const bj=short=>new Date('2027-'+short+':00+08:00');
+function tick(dir,short,overrides={}) {
+  const now=bj(short);
+  return collect({dir,client,now,today:'2027-'+short.slice(0,5),write:true,baseline:[],
+    fetchText:async url=>url.startsWith(news)?unrelated:'',...overrides});
+}
+
+test('客户端只预告当期奖励，不泄露报价、次月、抓取日志或字典。月单和回放彼此隔离',async t=>{
+  const dir=temp(t);
+  const both={...client,items:[...client.items.slice(0,2),{...client.items[2],prices:[525]},...client.items.slice(3)],
+    rewards:{[month]:[32],'2027-02':[31]}};
+  const result=await tick(dir,'01-01T01:15',{client:both});
+  assert.deepEqual(result.problems,[]);
+  assert.deepEqual(fs.readdirSync(dir),['status.json']);
+  const now=bj('01-01T01:16');
+  assert.deepEqual(publicStatus(dir,now),{month,stage:'preview',build:client.build,checkedAt:'2026-12-31T17:15:00.000Z',
+    rewards:[{id:32,name:'小鸭',type:'宠物'}],startsOn:'2027-01-02',estimated:true});
+  assert.deepEqual(adminStatus(dir,now).alerts,[]);
+  assert.equal(adminStatus(dir,now).nextCheckAt,bj('01-01T09:15').toISOString());
+  const before=fs.readFileSync(path.join(dir,'status.json'));
+  assert.doesNotMatch(before.toString(),/prices|别名|525/);
+  await tick(dir,'01-02T09:15',{write:false,article:'12345678',fetchText:async url=>url===source?html:''});
+  assert.deepEqual(fs.readFileSync(path.join(dir,'status.json')),before);
+  assert.deepEqual(readMonthly(dir),[]);
+  assert.equal(publicStatus(dir,bj('02-01T00:00')).rewards[0].id,31);
+  assert.deepEqual(publicStatus(dir,bj('03-01T00:00')).rewards,[]);
+  assert.equal(publicStatus(dir,bj('03-01T00:00')).stage,'waiting');
+});
+
+test('2 日最后一轮前不误报，任务停摆、逾期、重试、初录与国服收录分开判断',async t=>{
+  const dir=temp(t);
+  const status=short=>adminStatus(dir,bj(short));
+  assert.deepEqual((await tick(dir,'01-02T09:15')).problems,[]);
+  assert.equal(status('01-02T17:14').health,'ok');
+  assert.equal(status('01-02T17:19').health,'ok');
+  assert.equal(status('01-02T17:25').health,'error');
+  assert.deepEqual(status('01-02T17:25').alerts.map(a=>a.code),['stale','overdue']);
+  assert.match((await tick(dir,'01-02T17:15')).problems[0],/尚未发现月单/);
+  assert.deepEqual(status('01-02T17:16').alerts.map(a=>a.code),['overdue']);
+  const before=await tick(dir,'01-02T17:17',{fetchText:async url=>url===editionUrl(month)?directory:url.startsWith(news)?unrelated:''});
+  assert.deepEqual(before.problems,[]);
+  assert.equal(status('01-02T17:17').health,'ok');
+  assert.equal(status('01-02T17:17').stage,'provisional');
+  assert.equal(status('01-02T17:17').items,2);
+  const fetchText=async url=>url===source?html:url.startsWith(news)?listing:'';
+  assert.deepEqual((await tick(dir,'01-02T17:20',{fetchText})).problems,[]);
+  const confirmed=status('01-02T17:21');
+  assert.equal(confirmed.stage,'official');
+  assert.equal(confirmed.estimated,false);
+  assert.equal(confirmed.startsOn,'2027-01-03');
+  assert.equal(confirmed.deadlineAt,bj('01-03T17:15').toISOString());
+  assert.equal(confirmed.health,'warning'); // one ambiguous name
+  assert.deepEqual(confirmed.alerts.map(a=>a.code),['pending']);
+  assert.equal(confirmed.pending,1);
+  assert.equal(confirmed.items,3);
+  assert.equal(readMonthly(dir)[0].items[0].price,15);
+  const retry=async url=>url===source?html.replace('同名','<a href="https://www.wowhead.com/item=33">同名</a>'):fetchText(url);
+  assert.deepEqual((await tick(dir,'01-02T17:24',{fetchText:retry})).problems,[]);
+  assert.equal(status('01-02T17:24').health,'ok');
+  assert.equal(status('01-02T17:24').pending,0);
+});
+
+test('采集和对账失败即时提醒，保护有效商品、上次成功时间，恢复后清除',async t=>{
+  const dir=temp(t);
+  const files=new Map([[news,unrelated],[news+'index_2.html',unrelated],[editionUrl(month),directory]]);
+  const fetchText=async url=>files.get(url)||'';
+  await tick(dir,'01-01T01:15',{fetchText});
+  const before=readMonthly(dir);
+  const status=short=>adminStatus(dir,bj(short));
+  await tick(dir,'01-01T01:19',{fetchText:async url=>{
+    if (url===news) throw Error('PRIVATE_DETAILS');
+    return fetchText(url);
+  }});
+  const failure=status('01-01T01:20');
+  assert.equal(failure.stage,'provisional');
+  assert.equal(failure.health,'error');
+  assert.deepEqual(failure.alerts.map(a=>a.code),['index']);
+  assert.equal(failure.checkedAt,bj('01-01T01:15').toISOString());
+  assert.equal(failure.lastAttemptAt,bj('01-01T01:19').toISOString());
+  assert.doesNotMatch(JSON.stringify(failure),/PRIVATE_DETAILS/);
+  assert.doesNotMatch(fs.readFileSync(path.join(dir,'status.json'),'utf8'),/PRIVATE_DETAILS/);
+  files.set(editionUrl(month),directory.replace('/item/32','/item/99'));
+  await tick(dir,'01-01T01:21',{fetchText});
+  assert.deepEqual(status('01-01T01:21').alerts.map(a=>a.code),['verify']);
+  assert.deepEqual(readMonthly(dir),before);
+  files.set(editionUrl(month),directory);
+  await tick(dir,'01-01T09:15',{fetchText});
+  assert.equal(status('01-01T09:16').health,'ok');
+  assert.equal(status('01-01T09:16').checkedAt,bj('01-01T09:15').toISOString());
+  assert.equal(status('01-01T17:26').alerts[0].code,'stale');
+});
+
+test('坏 JSON、越界字段、错误月份、异常字典和过大文件均不扩展公开字段',async t=>{
+  const dir=temp(t), file=path.join(dir,'status.json');
+  const now=bj('01-01T01:16');
+  assert.equal(adminStatus(dir,now).alerts[0].code,'missing');
+  await tick(dir,'01-01T01:15');
+  const valid=JSON.parse(fs.readFileSync(file,'utf8'));
+  for (const bad of ['{',' '.repeat(32769),JSON.stringify({...valid,extra:'private'}),
+    JSON.stringify(valid).replace('小鸭','<svg>'),JSON.stringify(valid).replace('2027-02','2027-03'),
+    JSON.stringify(valid).replace('"issues":[]','"issues":["raw_details"]')]) {
+    fs.writeFileSync(file,bad);
+    assert.deepEqual(publicStatus(dir,now).rewards,[]);
+    assert.equal(adminStatus(dir,now).alerts[0].code,'invalid');
+  }
+  await tick(dir,'01-01T01:17');
+  const latest=publicStatus(dir,bj('01-01T01:17'));
+  assert.equal(latest.stage,'preview');
+  await tick(dir,'01-01T01:18',{client:{...client,rewards:{[month]:[999]}}});
+  assert.deepEqual(publicStatus(dir,bj('01-01T01:18')),latest);
+  assert.deepEqual(adminStatus(dir,bj('01-01T01:18')).alerts.map(a=>a.code),['client']);
+  fs.writeFileSync(path.join(dir,'monthly.json'),'{');
+  const rerun=await tick(dir,'01-01T01:19');
+  assert.ok(rerun.problems.length);
+  assert.deepEqual(adminStatus(dir,bj('01-01T01:19')).alerts.map(a=>a.code),['storage']);
+  assert.deepEqual(publicStatus(dir,bj('01-01T01:19')),latest);
+});
+
+test('跨年沿用新月预告，日常跨周与月底检查节奏遵守原定时器',async t=>{
+  const dir=temp(t);
+  await collect({dir,today:'2026-12-31',now:new Date('2026-12-31T17:15:00+08:00'),client,write:true,baseline:[{month:'2026-12',items:[]}],
+    fetchText:async url=>url.startsWith(news)?unrelated:''});
+  const midnight=adminStatus(dir,bj('01-01T00:00'));
+  assert.equal(midnight.month,month);
+  assert.equal(midnight.stage,'preview');
+  assert.equal(midnight.health,'ok');
+  assert.equal(midnight.nextCheckAt,bj('01-01T01:15').toISOString());
+  const next=short=>adminStatus(dir,bj(short)).nextCheckAt;
+  assert.equal(next('01-03T17:16'),bj('01-04T09:15').toISOString());
+  assert.equal(next('01-24T09:16'),bj('01-25T01:15').toISOString());
+  assert.equal(next('01-31T17:15'),bj('02-01T01:15').toISOString());
 });

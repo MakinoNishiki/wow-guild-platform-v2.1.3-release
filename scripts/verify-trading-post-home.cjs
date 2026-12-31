@@ -42,14 +42,14 @@ async function run(browser) {
     if (file === '/api/blue-news/latest') return route.fulfill({json:{items:news}});
     if (file === '/trading-post/data/2026-12.json') return route.fulfill({json:current});
     if (file === '/trading-post/models.json' && !modelError) return route.fulfill({json:models});
-    if (/^\/trading-post\/models\/\d+(-lit)?\.jpg$/.test(file)) {
+    if (/^\/trading-post\/(?:reward-art\/)?models\/\d+(-lit)?\.jpg$/.test(file)) {
       return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"/>'});
     }
     return route.fulfill({status:404});
   });
-  const shelf = page.locator('#homeModules + #homeTradingPost');
+  const shelf = page.locator('#homeReading + #homeTradingPost');
   const visible = () => events.filter(e=>e.event==='shop_visible');
-  const headlines = page.locator('#homeTradingPost + #homeNews .headline');
+  const headlines = page.locator('#homeModules + #homeNews .headline');
   await page.goto(origin+'/#/home');
   await shelf.locator('.tp-pick').last().waitFor();
   await headlines.nth(14).waitFor();
@@ -80,7 +80,7 @@ async function run(browser) {
   assert.ok(!events.some(e=>e.event==='shop_entry'));
   for (const [target,suffix] of Object.entries(links)) {
     const a = shelf.locator('[data-shop-entry="'+target+'"]').first();
-    assert.equal(await a.getAttribute('href'),'/trading-post/#shop/2026-12'+suffix);
+    assert.equal(await a.getAttribute('href'),'/library/trading-post/#shop/2026-12'+suffix);
     await a.click();
   }
   for (const width of [390,320,660,1366]) {
@@ -147,7 +147,42 @@ async function run(browser) {
   await shelf.getByText('查看往期').waitFor();
   assert.equal(await shelf.locator('.tp-pick').count(),0);
   assert.equal(await headlines.count(),15);
+  // A slow status request must not block headlines or start duplicate reads after tab changes.
+  const status='/trading-post/data/current.json';
+  await shelf.getByRole('button',{name:'重试'}).waitFor();
+  let calls=0,release;
+  const pending=new Promise(resolve=>{release=resolve;});
+  const requested=[];
+  page.on('request',r=>{if(r.url().startsWith(origin+'/trading-post/'))requested.push(new URL(r.url()).pathname);});
+  await page.route(origin+status,async r=>{
+    calls++;
+    await pending;
+    return r.fulfill({json:{stage:'preview',month:'2027-01',startsOn:'2027-01-02',estimated:true,
+      previous:'2026-12',art:[286635],rewards:[{id:286635,type:'坐骑',name:'雷霆原始剑龙'}]}});
+  });
+  const retry=shelf.getByRole('button',{name:'重试'});
+  await Promise.all([page.waitForRequest(origin+status),retry.click()]);
+  assert.equal(await retry.isDisabled(),true);
+  await setHidden(true);
+  await setHidden(false);
+  assert.equal(await headlines.count(),15);
+  release();
+  await shelf.locator('.tp-teaser').waitFor();
+  await shelf.evaluate(center);
+  // Simulated WebP failure falls back to the existing JPEG route.
+  await shelf.locator('.tp-teaser .tp-art img[src$="286635.jpg"]').waitFor();
+  await setHidden(true);
+  await setHidden(false);
+  assert.equal(calls,1);
+  assert(!requested.some(x=>/2027-01\.json|models\.json|\.glb$/.test(x)));
+  assert.equal(await shelf.locator('.tp-previous').getAttribute('href'),'/library/trading-post/#shop/2026-12');
+  assert.equal(await shelf.locator('.tp-teaser').getAttribute('href'),'/library/trading-post/#shop/2027-01/286635');
+  for(const width of [1366,390,320]){
+    await page.setViewportSize({width,height:768});
+    assert.ok(await shelf.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth));
+  }
   assert.deepEqual(errors,[]);
+  console.log('PASS: retry, slow status coalesced, image fallback, reward and previous month links, no premature catalog or model download');
   console.log('PASS: 12 seasonal headings, 4 modules, 15 headlines, 3 entry targets, non-clickable capability hint, foreground timing and re-entry, 320/390/660/1366px, tracker failure, missing images/models and Beijing month rollover');
 }
 

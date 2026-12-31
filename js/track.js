@@ -45,6 +45,8 @@
     if (/^keystone_/.test(event)) return page === 'index:rankings';
     if (/^decor_recent_/.test(event)) return page === 'index:decor';
     if (/^collection_recent_/.test(event)) return page === 'index:collection';
+    if (/^shop_admin_/.test(event)) return page === 'index:shop-admin';
+    if (page==='index:shop-admin') return false;
     if (/^update_admin_/.test(event)) return page === 'index:update-admin';
     if (/^update_home_/.test(event)) return page === 'index:home';
     if (/^update_/.test(event)) return page === 'index:changelog';
@@ -249,6 +251,10 @@
     event: function (name, props) {
       try {
         var page = currentPage || derivePage();
+        if (/^shop_admin_/.test(name)) {
+          if (location.hash !== '#/admin/shop' || !window.MasterData?.isSuperadmin()) return;
+          page = 'index:shop-admin';
+        }
         if (/^update_admin_/.test(name)) {
           if (location.hash !== '#/admin/updates' || !window.MasterData?.isSuperadmin()) return;
           page = 'index:update-admin';

@@ -32,6 +32,7 @@ jobs:
             /scripts/verify-loot-public.cjs
             /scripts/verify-trading-post-public.cjs
             /lib/trading-post/monthly.cjs
+            /lib/trading-post/reward-art.cjs
             /lib/trading-post/release.cjs
             /design-plans/req231-trading-post/data/*.json
             /server.js

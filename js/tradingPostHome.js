@@ -100,7 +100,7 @@
   }
   const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
   let shownBeforeStart=false;
-  function render(key, data, assets) {
+  function render(key, data, assets, supplements=[]) {
     const ids = field => new Set(Array.isArray(assets?.[field]) ? assets[field].filter(Number.isSafeInteger) : []);
     const models = ids('ids'), posters = ids('posters'), clips = ids('clips'), fitting = ids('tryOn');
     const pieces = i => Array.isArray(i.pieces) ? i.pieces : [];
@@ -123,7 +123,7 @@
       if (original) covers.push([original]);
       const piece = pieces(item).find(p => posters.has(p.itemId));
       const poster = posters.has(item.id) ? item.id : piece?.itemId;
-      if (poster) covers.push([base+'models/'+poster+'.jpg', partial(item)]);
+      if (poster) covers.push([base+(supplements.includes(poster)?'reward-art/':'')+'models/'+poster+'.jpg', partial(item)]);
       function next() {
         const cover = covers.shift();
         if (!cover) { frame.replaceChildren(node('span','tp-missing','暂无外观图')); return; }
@@ -141,7 +141,7 @@
     gift.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M2 8h20v5H2zM4 13v8h16v-8M12 8v13M12 8C11 1 5 1 5 5c0 2 3 3 7 3s7-1 7-3c0-4-6-4-7 3Z"/></svg>';
     gift.append('旅行者日志奖励');
     shownBeforeStart=data.startsOn>today()?data.startsOn:null;
-    const note=data.provisional?'国服供应待核，以游戏内为准':shownBeforeStart?data.availableFrom:'填满本月进度条即可领取';
+    const note=data.provisional?'商品初录 · 国服供应待核':shownBeforeStart||data.availableFrom?.startsWith('预计')?data.availableFrom:'填满本月进度条即可领取';
     copy.append(gift,node('h3','',label(reward)),node('p','',note),node('span','',hasArtwork(reward)||reward.image?'查看外观 →':'查看详情 →'));
     hero.append(artwork(reward),copy);
     row.append(hero);
@@ -162,7 +162,7 @@
     if (shortcuts.some(([key]) => key === '3d')) previews.push(' 3D 预览');
     if (shortcuts.some(([key]) => key === 'try')) previews.push('多种族试穿');
     const heading = root.querySelector('h2');
-    heading.textContent=shownBeforeStart?'商栈预告':'本月商栈';
+    heading.textContent=data.provisional?'商栈初录':shownBeforeStart?'商栈预告':'本月商栈';
     const date=seasonDate(key);
     root.replaceChildren(heading,date);
     if (previews.length) root.append(node('span','tp-hint','部分商品支持'+previews.join('和')));
@@ -174,23 +174,77 @@
     if (!response.ok) throw Error('商栈资料未就绪');
     return response.json();
   }
-  function fallback() {
+  let retryAfter=0, lastKey;
+  const lastMonth = key => {
+    const [y,m]=key.split('-').map(Number);
+    return new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7);
+  };
+  function forecast(state) {
+    const {month:key,startsOn,rewards,previous}=state;
+    const reward=rewards[0];
+    const art=state.art?.includes(reward.id);
+    const route='#shop/'+key;
+    const title=root.querySelector('h2');
+    title.textContent='商栈预告';
+    const row=node('div','tp-shelf');
+    const hero=link('reward',route+'/'+reward.id);
+    hero.classList.add('tp-teaser');
+    const copy=node('div','tp-copy');
+    const meta=node('small','','旅行者日志奖励 · '+reward.type);
+    if(art){
+      const frame=node('div','tp-art'), image=node('img');
+      image.alt='';image.decoding='async';image.loading='lazy';
+      image.src=base+'reward-art/models/'+reward.id+'.webp';
+      image.onerror=()=>{image.onerror=()=>frame.remove();image.src=base+'reward-art/models/'+reward.id+'.jpg';};
+      frame.append(image);hero.append(frame);
+      const icon=node('img');icon.alt='';icon.src=base+'reward-art/icons/'+reward.id+'.webp';icon.onerror=()=>icon.remove();
+      meta.prepend(icon);
+    }
+    copy.append(meta,node('h3','',reward.name),node('p','','完成当月旅行者日志后领取'),node('span','',art?'查看奖励外观 →':'查看奖励详情 →'));
+    hero.append(copy);
+    row.append(hero);
+    const strip=node('div','tp-release');
+    const [,m,d]=startsOn.split('-');
+    strip.append(node('span','',startsOn<today()?'商品清单待核对':(state.estimated?'预计 ':'')+Number(m)+' 月 '+Number(d)+' 日更新商品'),
+      link('previous','#shop/'+previous,'查看 '+Number(previous.slice(-2))+' 月商栈 →'));
+    root.replaceChildren(title,seasonDate(key),link('all',route,'本期详情'),row,strip);
+    displayed=key;
+    shownBeforeStart=false;
+  }
+  function fallback(key,error=false,prev=lastMonth(key)) {
     root.querySelector('h2').textContent='本月商栈';
-    root.replaceChildren(root.querySelector('h2'),node('small','tp-month','本月清单待更新'),link('all','','查看往期'));
+    root.replaceChildren(root.querySelector('h2'),node('small','tp-month',error?'清单暂时无法读取':'商品清单待公布'),link('previous','#shop/'+prev,'查看往期'));
+    if(error){
+      const retry=node('button','btn btn-sm','重试');retry.type='button';
+      retry.onclick=()=>{if(!requested){retry.disabled=true;retryAfter=0;sync();}};
+      root.append(retry);
+    }
   }
   async function load(key) {
-    requested = key;
+    requested=key;
+    retryAfter=Date.now()+300000;
     try {
+      let state;
+      if(key>'2026-12') {
+        state=await read('data/current.json',5000);
+        if(requested!==key || key!==current())return;
+        if(state.month!==key)throw Error('商栈月份不符');
+        if(state.stage==='preview'){forecast(state);watch();return;}
+        if(state.stage==='waiting'){fallback(key,false,state.previous);return;}
+      }
       const [data, assets] = await Promise.all([read('data/'+key+'.json',8000),read('models.json',3000).catch(()=>null)]);
       if (requested !== key || key !== current()) return;
-      if (data?.month !== key || !data.rewards?.[0]?.name || !Array.isArray(data.items) ||
+      if (data?.month !== key || !data.rewards?.[0]?.name || !Array.isArray(data.items) || !data.items.length ||
           !data.items.every(i => i?.name && i.type && Number.isInteger(i.price) && i.price >= 0)) throw Error('月份或商品不完整');
-      render(key,data,assets);
+      const index=assets||{};
+      for(const kind of ['ids','posters'])index[kind]=[...(index[kind]||[]),...(state?.art||[])];
+      render(key,data,index,state?.art);
+      if(!data.provisional) retryAfter=Infinity;
       watch();
     } catch {
-      if (requested === key) fallback();
+      if(requested===key && !displayed)fallback(key,true);
     } finally {
-      if (requested === key) requested = null;
+      if(requested===key)requested=null;
     }
   }
   function pause() {
@@ -202,15 +256,16 @@
     if (!page.classList.contains('active')) seen = false;
     if (!active()) { pause(); return; }
     const key = current();
-    if (displayed && (displayed !== key || shownBeforeStart && today()>=shownBeforeStart)) {
+    if ((displayed && displayed !== key) || (requested && requested!==key) || (shownBeforeStart && today()>=shownBeforeStart)) {
       stopWatching();
       displayed = null;
-      fallback();
+      requested=null;retryAfter=0;shownBeforeStart=false;seen=false;
+      fallback(key);
     }
-    if (!displayed && requested !== key) load(key);
+    if (requested !== key && (key!==lastKey || Date.now()>=retryAfter)) {lastKey=key;load(key);}
     else watch();
     // Local clock check only. Retry missing months periodically while the homepage is visible.
-    wakeup = setTimeout(sync,displayed ? 60000 : 300000);
+    wakeup = setTimeout(sync,60000);
   }
   new MutationObserver(sync).observe(page,{attributes:true,attributeFilter:['class']});
   document.addEventListener('visibilitychange',sync);

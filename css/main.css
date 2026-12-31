@@ -4742,6 +4742,9 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 .anx-shop-counts > div { display:flex; justify-content:space-between; gap:6px; padding:5px 0; line-height:18px; border-bottom:1px solid var(--border-color); }
 @media (min-width:421px) {
   .anx-loot-counts > div { padding-block:4px; }
+  /* 商栈 16 项分两列，保留可读的统计口径说明。 */
+  .anx-panel[aria-label="商栈统计"]:has(.anx-loot-counts) :is(.anx-panel-title,.anx-invite-line) { margin-bottom:6px; }
+  .anx-panel[aria-label="商栈统计"] .anx-loot-counts:has(> :nth-child(16)) > div { padding-block:2px; }
   /* 首页工具七行、掉落查询八行，保留 320px 等高卡片和底部说明。 */
   .anx-loot-counts:has(> :nth-child(14)) > div { padding-block:2px 3px; }
 }

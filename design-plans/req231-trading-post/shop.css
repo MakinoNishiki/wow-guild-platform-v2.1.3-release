@@ -279,3 +279,16 @@ body:has(#photoViewer[open]) { overflow:hidden }
   .btn,.home-entry-card { transition:none }
   .btn:hover,.home-entry-card:hover { transform:none }
 }
+
+/* 月单和预告共用奖励和详情组件。 */
+.sp-phase { display:flex; gap:12px 26px; justify-content:space-between; align-items:center; flex-wrap:wrap; padding:14px 18px; background:var(--bg-secondary); border:1px solid var(--edge); border-radius:7px; margin:14px 0 20px; font-size:14px; color:var(--soft);line-height:1.65 }
+.sp-phase[hidden], #shopProducts[hidden] { display:none }
+.sp-phase>div { display:flex; align-items:baseline; flex-wrap:wrap; gap:5px 16px }
+.sp-phase strong { color:var(--gold);font-size:16px }
+.sp-phase.verified strong { color:var(--success,#6fe8b6) }
+.sp-phase small { font-size:13px }
+.sp-phase a { color:var(--gold);white-space:nowrap }
+.sp-phase a:hover,.sp-phase a:focus-visible { text-decoration:underline }
+.sp-phase a:active { color:var(--text-primary) }
+.cover-art.client-art,.cover-art.client-art .photo { background:transparent; mask-image:none }
+.facts h1 img.icon { display:inline-block; width:38px; height:38px; margin:0 10px 0 0; vertical-align:-8px; border-radius:5px }

@@ -27,10 +27,10 @@
   }).format(new Date());
   const title = key => key.slice(0,4)+' 年 '+Number(key.slice(5))+' 月';
   const catalog = new Map();
-  const models = new Set();
+  const models = new Set(), supplements=new Set();
   const clips = new Set();
   const fitting = new Set(), restricted = new Set();
-  const isPreview = d=>d.month>current() || d.startsOn>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
+  const isPreview = d=>d.rewardOnly || d.month>current() || d.startsOn>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
   const posters = new Set();
   const icons = new Set();
   // Article ID and the matching Blizzard figure. The other parasol colours
@@ -57,9 +57,10 @@
   const canTry = item => fitting.has(item.id)||(item.bundle&&item.pieces.every(p=>fitting.has(p.itemId)));
   const featuredId = item => item.bundle?item.pieces[0].itemId:item.id;
   const partial = item => item.pieces?.length>0||partsOnly.has(item.id);
+  const mediaRoot=id=>supplements.has(id)?root+'/reward-art':root;
   const poster = item => {
     const target=posters.has(item.id)?item:variants(item).find(v=>posters.has(v.id));
-    return target ? root+'/models/'+target.id+'.jpg' : '';
+    return target ? mediaRoot(target.id)+'/models/'+target.id+'.jpg' : '';
   };
   const previewName = item => partsOnly.get(item.id)||variants(item)[0]?.name||item.name;
   const hasArtwork = item => !!(item.image||poster(item)||clips.has(item.id));
@@ -79,7 +80,7 @@
   const link = (key,item) => '#shop/'+key+(item ? '/'+encodeURIComponent(keyOf(item)) : '');
   const iconPath = item => {
     const file=icons.has(item.id)?item.id:item.archiveIcon?'history-'+item.archiveIcon:'';
-    return file?root+'/icons/'+file+'.webp':'';
+    return file?mediaRoot(item.id)+'/icons/'+file+'.webp':'';
   };
   const icon = item => {
     const src=iconPath(item);
@@ -253,10 +254,10 @@
     else id('homeLink').removeAttribute('aria-current');
   }
   function noMonth(key) {
-    const fallback=months.find(m=>catalog.has(m));
+    const fallback=earlier(key)||months.find(m=>catalog.has(m));
     return `<div class="empty"><h2>${key===current()?'本月清单待更新':'暂未收录这一期'}</h2>
       <p>${esc(title(key))}的商品还在核对，可以先查其他月份。</p>
-      ${fallback?`<a class="btn btn-secondary" href="${link(fallback)}">查看 ${title(fallback)}</a>`:''}</div>`;
+      <button type="button" class="btn" data-retry>重新读取</button> ${fallback?`<a data-previous class="btn btn-secondary" href="${link(fallback)}">查看 ${title(fallback)}</a>`:''}</div>`;
   }
   function home() {
     const key=current(), data=catalog.get(key);
@@ -290,7 +291,7 @@
   function heading(key) {
     id('heading').textContent=title(key)+'商栈';
     document.title=title(key)+'商栈 · 魔兽管家';
-    id('monthCount').textContent='已收录 '+catalog.size+' 期';
+    id('monthCount').textContent='已收录 '+[...catalog.values()].filter(d=>!d.rewardOnly).length+' 期';
     const groups=new Map();
     for (const m of Array.from(catalog.keys()).sort().reverse()) {
       const year=m.slice(0,4);
@@ -302,7 +303,28 @@
   }
 
   function rewardText(r,key) {
-    return r.note||((key<current()||isPreview(catalog.get(key))?'该期':'本月')+'完成旅行者日志，填满进度条即可领取。');
+    return r.note||(key<current()?'当期旅行者日志奖励，现已结束。':'填满本期旅行者日志进度条即可领取。');
+  }
+  const earlier=key=>[...catalog.keys()].filter(m=>m<key && !catalog.get(m).rewardOnly).sort().pop();
+  const timeText=iso=>iso?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(iso)):'';
+  function phase(data){
+    const panel=id('shopPhase'), teaser=!!data.rewardOnly;
+    id('shopProducts').hidden=teaser;
+    panel.hidden=!data.auto;
+    panel.replaceChildren();
+    if(panel.hidden)return;
+    const previous=earlier(data.month);
+    const checked=timeText(data.checkedAt);
+    const headline=teaser?'商品清单待公布':data.provisional?'商品初录':'国服公告已收录';
+    const date=teaser?data.availableFrom:data.provisional?'商品与标价来自辅助目录，国服供应待核。':'商品与标价按国服公告整理。';
+    panel.className='sp-phase'+(teaser?' forecast':data.provisional?' unconfirmed':' verified');
+    panel.innerHTML=`<div><strong>${headline}</strong><span>${esc(date)}</span></div>
+      <div>${checked?'<small>最近核对 '+esc(checked)+'（北京时间）</small>':''}
+      ${previous?'<a data-previous href="'+link(previous)+'">查看 '+title(previous)+'商栈 →</a>':''}</div>`;
+    if(!teaser)return;
+    id('items').replaceChildren();
+    id('sourceNote').hidden=true;
+    id('notes').innerHTML='<details><summary>奖励来源与更新说明</summary><p>日志奖励来自国服正式服客户端 '+esc(data.build||'')+'。商品公布后会先标明来源，再按国服公告核对。实际开放时间以游戏内为准。</p></details>';
   }
   function list(data) {
     const key=data.month;
@@ -310,12 +332,14 @@
     heading(key);
     id('reward').classList.toggle('reward-tiers',data.rewards.length>1);
     id('reward').innerHTML=data.rewards.map(r=>`<a class="cover${hasArtwork(r)?'':' no-art'}" href="${link(key,r)}">
-       ${hasArtwork(r)?`<div class="cover-art">${photo(r,true)}</div>`:''}
+       ${hasArtwork(r)?`<div class="cover-art${supplements.has(r.id)?' client-art':''}">${photo(supplements.has(r.id)?{...r,image:mediaRoot(r.id)+'/models/'+r.id+'.webp'}:r,true)}</div>`:''}
        <div class="cover-copy"><div class="kicker">${symbol('gift',19)} 旅行者日志　/　${timeLabel}</div>
        <h2>${esc(label(r))}</h2>
        <p>${esc(rewardText(r,key))}</p>
        <span class="btn btn-primary">查看${hasArtwork(r)?(r.type==='套装'?'套装外观':'奖励外观'):'奖励详情'} <span aria-hidden="true">→</span></span></div>
      </a>`).join('');
+    phase(data);
+    if(data.rewardOnly){switchView('catalog');return;}
     id('dates').textContent=key<current()?'该期已结束':(data.provisional?'国服供应待核 · ':'')+(data.availableFrom||'');
     const counts=new Map();
     data.items.forEach(i=>counts.set(category(i),(counts.get(category(i))||0)+1));
@@ -463,7 +487,7 @@
       if(item.archiveKey&&!handheld&&!archiveView) ({archiveView}=await import('./archive-view.js?v=20261216.240'));
       const {createViewer}=handheld?await import('./display.js?v=20261225.7'):await import('/js/decorModelViewer.js?v=20261216.240');
       if (signal.aborted) return;
-      const viewer=await createViewer({host,itemId:item.id,url:root+'/models/'+item.id+'.glb',metadata:{name:label(item),type:item.type},signal,onError:fail});
+      const viewer=await createViewer({host,itemId:item.id,url:mediaRoot(item.id)+'/models/'+item.id+'.glb',metadata:{name:label(item),type:item.type},signal,onError:fail});
       if (signal.aborted) return;
       stage=viewer;
       id('flat').hidden=true;
@@ -507,14 +531,14 @@
         ${item.use&&clips.has(item.id)?`<details class="toy-demo"><summary>观看待机动作</summary><video controls loop muted playsinline preload="none" aria-label="虚灵织幻者待机动作" src="${root}/models/${item.id}.mp4"></video></details>`:''}`:
         `<div class="unavailable">${icon(item)}<strong>${wearable?'在角色身上看外观':gap(item)[0]}</strong><span>${wearable?'打开试衣间，可切换种族和体型。':missing}</span></div>`}
         </div>
-        <details class="sources"><summary>资料来源（外部链接）</summary>
-          <p>${out(data.source,'本期资讯')} ${data.idSource?out(data.idSource,'补充来源'):''} ${item.pictureSource?out(item.pictureSource,'配图出处'):''}</p>
+        <details class="sources"><summary>${data.rewardOnly?'奖励来源与模型说明':'资料来源（外部链接）'}</summary>
+          <p>${data.rewardOnly?'国服正式服客户端 '+esc(data.build||''):out(data.source,'本期资讯')} ${data.idSource?out(data.idSource,'补充来源'):''} ${item.pictureSource?out(item.pictureSource,'配图出处'):''}</p>
           ${item.id?`<p>物品编号 ${item.id}${choices.length?'　模型来自国服正式服客户端':''}</p>`:''}
         </details>
       </div>
       <div class="facts">
         <small>${title(edition)}商栈　/　${esc(item.type)}</small>
-        <h1>${esc(label(item))}</h1>
+        <h1>${supplements.has(item.id)?icon(item):''}${esc(label(item))}</h1>
         <div class="value">${price(item)}${r?'':'<span>商贩标币</span>'} ${status(item)}</div>
         ${item.use?`<p class="toy-use">使用：${esc(item.use)}</p>`:''}
         ${wearable?'<button type="button" class="btn btn-primary" id="tryOn" aria-haspopup="dialog">'+(item.bundle?'试穿所选部件':'角色试穿')+'</button><p role="status" id="tryHint"></p>':''}
@@ -523,7 +547,7 @@
         ${issues.map(s=>`<p class="help">${esc(s)}</p>`).join('')}
         ${pieces?.length?`<h3>${item.type==='军械'?'包含物品':'套装部件'} · ${pieces.length}</h3><ul class="parts">${pieces.map(s=>'<li>'+s+'</li>').join('')}</ul>`:''}
         ${comparison(item)}
-        <a class="btn btn-secondary" href="${link(edition)}?all">查看全部</a>
+        ${data.rewardOnly&&earlier(edition)?`<a class="btn btn-secondary" data-previous href="${link(earlier(edition))}">查看 ${title(earlier(edition))} 商栈</a>`:`<a class="btn btn-secondary" href="${link(edition)}?all">${data.rewardOnly?'返回奖励预告':'查看全部'}</a>`}
       </div></div>`;
     switchView('detail');
     const demo=id('flat').querySelector('.toy-demo');
@@ -603,7 +627,12 @@
       if (!returning&&hash.endsWith('?try')&&data.items.some(canTry)) f.scope='try';
       if (!returning&&hash.endsWith('?hands')&&data.items.some(i=>category(i)==='武器与副手')) f.category='武器与副手';
       list(data);
-      if(!reloaded) track('shop_month');
+      if(!reloaded) {
+        track('shop_month');
+        if(data.rewardOnly)track('shop_preview');
+        else if(data.provisional)track('shop_provisional');
+        else if(data.auto)track('shop_official');
+      }
       toList=returning&&saved;
       if (toList) focusHref=saved.focus;
     }
@@ -621,6 +650,8 @@
     switchView('load');
     id('load').textContent='正在读取商栈清单…';
     warnings=[];
+    const statusRequest=live ? fetch(root+'/data/current.json',{cache:'no-cache',signal:AbortSignal.timeout(4500)})
+      .then(r=>r.ok?r.json():null).catch(()=>null) : null;
     const resources=fetch(root+'/models.json',{cache:'no-store',signal:AbortSignal.timeout(8500)})
       .then(r=>r.ok?r.json():null).catch(()=>null);
     // Preserve the four releases used by the pinned media index. Fetch the
@@ -650,6 +681,19 @@
     if(!Array.isArray(extra))warnings.push('新月单暂时无法读取，已保留往期。');
     else for(const d of extra)if(d?.auto===true && /^20\d\d-(0[1-9]|1[0-2])$/.test(d.month) &&
       d.month>'2026-12' && Array.isArray(d.rewards)&&d.rewards.length && Array.isArray(d.items)&&d.items.length) values.push(d);
+    const state=await statusRequest;
+    supplements.clear();
+    for(const id of state?.art||[])if(Number.isSafeInteger(id)&&id>0)supplements.add(id);
+    if(state?.month===current()){
+      const active=values.find(d=>d.month===state.month);
+      if(active)active.checkedAt=state.checkedAt;
+      else if(state.stage==='preview' && state.rewards?.length) {
+        const [,m,d]=state.startsOn.split('-');
+        values.push({...state,auto:true,rewardOnly:true,items:[],
+          availableFrom:state.startsOn<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date()) ?
+            '商品仍待核对，实际供应以游戏内为准' : (state.estimated?'预计 ':'')+Number(m)+' 月 '+Number(d)+' 日更新，实际开放时间以游戏内为准'});
+      } else if(state.stage==='official'||state.stage==='provisional')warnings.push('商栈正在更新，请重新读取。');
+    }
     catalog.clear();
     restricted.clear();
     models.clear();
@@ -658,6 +702,7 @@
     posters.clear();
     icons.clear();
     const available=await resources;
+    for(const id of supplements){icons.add(id);posters.add(id);models.add(id);}
     if(!['ids','posters','clips','tryOn','icons','pastIcons','archive'].every(k=>Array.isArray(available?.[k])&&available[k].length))
       warnings.push('外观资源加载不完整，3D、动态预览或角色试穿暂时不可用。商品和价格仍可查看。');
     if (Array.isArray(available?.restricted)) for (const id of available.restricted) restricted.add(id);
@@ -763,6 +808,7 @@
   id('main').addEventListener('click',e=>{
     const action=e.target.closest('a,button');
     if (!action) return;
+    if (action.closest('[data-previous]'))track('shop_previous');
     if (action.matches('[data-retry]')) return load();
     if (action.matches('a')&&!id('catalog').hidden) previousFocus=action.hash;
     if (action.id==='reset'||action.id==='clear') {
@@ -782,7 +828,7 @@
   });
   window.addEventListener('hashchange',()=>{if (!loadInProgress) route()});
   function checkMonth() {
-    if (!loadInProgress&&edition!==current()&&['','#home','#shop'].includes(location.hash)) route();
+    if (!loadInProgress&&edition!==current()&&['','#home','#shop'].includes(location.hash)) load();
   }
   window.addEventListener('pageshow',e=>{if (e.persisted) checkMonth()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden) checkMonth()});

@@ -1,10 +1,10 @@
 // REQ-226. Drafts and schedules use verified site-admin requests and cloudCrud readback.
 (() => {
   'use strict';
-  const names = {banners:'广告与排期',modules:'首页功能卡',updates:'公告管理',reports:'家宅举报',analytics:'访问统计',library:'素材与版本',data:'游戏数据中心'};
-  const groups = [['首页运营',['banners','modules','updates']],['数据统计',['analytics']],['内容管理',['reports']],['站点资料',['library','data']]];
+  const names = {banners:'广告与排期',modules:'首页功能卡',updates:'公告管理',shop:'商栈监测',reports:'家宅举报',analytics:'访问统计',library:'素材与版本',data:'游戏数据中心'};
+  const groups = [['首页运营',['banners','modules','updates','shop']],['数据统计',['analytics']],['内容管理',['reports']],['站点资料',['library','data']]];
   const moduleNames = {trial:'职业与专精测试',fonts:'字体管理器',planner:'战术规划器',review:'团本复盘',drops:'副本掉落',collection:'幻化图鉴',token:'时光徽章',news:'官方蓝帖',wishlist:'装备心愿单',ranks:'排行榜',keystone:'目标分数规划器'};
-  let restorePanel;
+  let restorePanel,stopShop;
   const modalId = 'portalCampaignModal';
   const uid = () => window.CloudSync?.getCachedUser()?.id;
   const allowed = () => !!uid() && !!window.MasterData?.isSuperadmin();
@@ -28,6 +28,7 @@
     const binary=body instanceof Blob;
     const response=await fetch('/api/portal/admin/'+path,{
       method:body?'POST':'GET',cache:'no-store',
+      ...(path==='shop'?{signal:AbortSignal.timeout(8000)}:{}),
       headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':binary?'image/png':'application/json'}:{})},
       ...(body?{body:binary?body:JSON.stringify(body)}:{})
     });
@@ -92,6 +93,95 @@
     try{const next=await request('state');if(!current(stamp)||state?.revision>next.revision)return;state=next;message('');draw();}
     catch(err){if(!current(stamp))return;message(err.message,true);const retry=document.createElement('button');retry.className='btn';retry.textContent='重新读取';retry.onclick=refresh;host().querySelector('.pa-notice').append(' ',retry);}
   }
+  // A refresh only re-reads the latest scheduled run. It never starts a vendor sync.
+  function monitorShop(pane,stamp) {
+    const item=host().querySelector('a[href="#/admin/shop"]');
+    const page=section==='shop';
+    const fmt=iso=>iso?clock.format(new Date(iso)):'暂无记录';
+    const stageTitle={preview:'奖励预告',waiting:'待公布',provisional:'商品初录',official:'公告已收录'};
+    let loading=false,reported=false,signature='';
+    let refreshButton;
+    if(page){
+      window.WBTrack?.event('shop_admin_open',{});
+      refreshButton=document.createElement('button');
+      refreshButton.type='button';refreshButton.className='btn btn-sm';
+      refreshButton.textContent='刷新状态';refreshButton.onclick=()=>update(true);
+      host().querySelector('.pa-heading').append(refreshButton);
+      message('正在读取最近一次采集结果…');
+    }
+    function badge(text){
+      item.querySelector('.pa-shop-dot')?.remove();
+      if(text){
+        const dot=document.createElement('span');
+        dot.className='pa-shop-dot';dot.textContent=text;
+        item.append(dot);
+      }
+    }
+    function render(s){
+      const problem=s.alerts.length>0;
+      const [y,m,d]=s.startsOn.split('-');
+      const date=(s.estimated?'预计 ':'')+Number(m)+' 月 '+Number(d)+' 日';
+      const names=s.rewards.map(r=>r.name).join('、')||'尚未确认';
+      const metrics=[['最近执行',fmt(s.lastAttemptAt)],['成功核对',fmt(s.checkedAt)],['下次采集',fmt(s.nextCheckAt)],['缺单检查',fmt(s.deadlineAt)]];
+      const head=problem?(s.health==='error'?'采集异常':'需要核对'):'采集正常';
+      const wait=['preview','waiting'].includes(s.stage);
+      const summary=wait?'等待商品清单。'+date+'更新，最后一轮采集后仍未收录才提示缺单。':
+        s.stage==='provisional'?'已从辅助目录收录，等待国服公告核价。':'已按国服公告核对商品和标价。';
+      const html=`<section class="pa-shop">
+        <div class="pa-shop-info" data-health="${e(s.health)}">
+          <strong>${head}</strong>
+          ${problem?'<ul>'+s.alerts.map(a=>'<li>'+e(a.month)+'　'+e(a.message)+'</li>').join('')+'</ul>':'<span>'+e(summary)+'</span>'}
+        </div>
+        <article><div class="pa-actions"><h3>${y} 年 ${Number(m)} 月商栈</h3>
+          <a href="/library/trading-post/" target="_blank" rel="noopener">查看玩家页 ↗</a></div>
+          <p><b>${e(stageTitle[s.stage])}</b>　${wait?'商品待公布':s.items+' 件商品'}${s.pending?' · '+s.pending+' 项编号待核':''}</p>
+          <p>旅行者日志奖励　<strong>${e(names)}</strong></p>
+          <p class="pa-shop-sub">国服客户端 ${e(s.build||'版本待核')}　·　${e(date)}更新</p>
+        </article>
+        <article><div class="pa-actions"><h3>自动采集与对账</h3><small>北京时间</small></div>
+          <dl>${metrics.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+e(v)+'</dd></div>').join('')}</dl>
+          <p class="pa-shop-sub">每月 25 日至次月 3 日每天三次，其余日期每天一次。刷新只读取最新记录。采集失败、对账冲突和任务停跑单独提醒。</p>
+        </article>
+      </section>`;
+      if(signature!==html){pane.innerHTML=html;signature=html;}
+      if(problem&&!reported)window.WBTrack?.event('shop_admin_alert',{});
+      reported=problem;
+    }
+    let poll;
+    async function update(manual=false) {
+      if(loading||!current(stamp))return;
+      loading=true;
+      if(refreshButton){refreshButton.disabled=true;refreshButton.textContent='读取中…';}
+      if(manual)window.WBTrack?.event('shop_admin_refresh',{});
+      try {
+        const state=await request('shop');
+        if(!current(stamp))return;
+        badge(state.health==='ok'?'':state.health==='error'?'异常':'待核');
+        if(page){
+          render(state);
+          message(manual?'已刷新 · '+fmt(Date.now()):'');
+        }
+      } catch {
+        if(!current(stamp))return;
+        badge('未读到');
+        if(page){
+          message('暂时无法读取商栈状态，请刷新重试。'+(signature?'下方保留上次读取结果。':''),true);
+          window.WBTrack?.event('shop_admin_error',{});
+        }
+      } finally {
+        loading=false;
+        if(refreshButton){refreshButton.disabled=false;refreshButton.textContent='刷新状态';}
+        if(current(stamp)){
+          clearTimeout(poll);
+          poll=setTimeout(()=>{if(!document.hidden)update();},300000);
+        }
+      }
+    }
+    const wake=()=>{if(!document.hidden)update();};
+    document.addEventListener('visibilitychange',wake);
+    stopShop=()=>{clearTimeout(poll);document.removeEventListener('visibilitychange',wake);};
+    update();
+  }
   async function mount(next='banners'){
     if(!host())return;
     if(!allowed()){unmount();host().textContent='需要网站超管权限';return;}
@@ -100,6 +190,8 @@
     unmount();actor=uid();section=next;chrome();
     window.addEventListener('beforeunload',protectChanges);
     const pane=host().querySelector('.pa-content');
+    monitorShop(pane,version);
+    if(section==='shop')return;
     if(section==='updates'){
       host().querySelector('.pa-heading').insertAdjacentHTML('beforeend','<a class="wu-reader" href="#/updates" target="_blank" rel="noopener">查看玩家页 ↗</a>');
       const stamp=version;
@@ -150,6 +242,7 @@
   function unmount(){
     if(section==='updates')window.WBUpdatesAdmin.unmount();
     ++version;clearTimeout(revisionTimer);
+    stopShop?.();stopShop=null;
     window.removeEventListener('beforeunload',protectChanges);
     if(document.getElementById(modalId)?.classList.contains('show'))closeModal(modalId);
     closeEditor();state=null;section=null;actor=null;pending=false;modulesDirty=false;

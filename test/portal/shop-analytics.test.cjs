@@ -300,6 +300,17 @@ async function sample() {
   return rows;
 }
 
+test('商栈监测和玩家阶段操作不跨页，首页回看往期只存入口',async()=>{
+  const staff='index:shop-admin',requests=[{event:'shop_entry',page:home,props:{target:'previous',item:286635}}];
+  for(const event of ['shop_preview','shop_provisional','shop_official','shop_previous',
+      'shop_admin_open','shop_admin_alert','shop_admin_refresh','shop_admin_error']){
+    const allowed=event.startsWith('shop_admin_')?staff:shop;
+    for(const page of [home,shop,staff,'index:update-admin'])if(page!==allowed)requests.push({event,page,props:{}});
+  }
+  const saved=await collect(requests.map(r=>({...r,vid:'reader'})));
+  assert.deepEqual(saved.map(r=>[r.page,r.event,r.props]),[[home,'shop_entry',{target:'previous'}]]);
+});
+
 test('商栈和日历只接收约定页面和入口，拒绝超限参数，不存角色、搭配和日历选择', sample);
 
 test('幻化图鉴预览不发送事件，公开页单次浏览仅一次，试衣间不混入商栈统计',()=>{
@@ -540,7 +551,7 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
   assert.equal(await page.getByLabel('排除我的访问').isChecked(),true);
   assert.match(await page.locator('#anxApplied').innerText(),/已排除本人/);
   assert.match(await page.locator('#anxBody > .anx-count-note').first().innerText(),/原始 4 次浏览，已排除本人 1 次，保留 3 次/);
-  assert.equal(await rows(),12);
+  assert.equal(await rows(),16);
   await checkActions('index',1);
   assert.equal(await count('切换种族或体型'),'1');
   assert.match(await panel.innerText(),/2 PV.*1 UV/);
@@ -555,7 +566,7 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
   assert.equal(await rows(),2);
   await checkActions(home,1);
   await query(shop);
-  assert.equal(await rows(),10);
+  assert.equal(await rows(),14);
   await checkActions(shop,1);
   assert.equal(await count('详情'),'1');
   await page.locator('#anxExcludeSelf').uncheck();
@@ -577,6 +588,23 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
         [row.event,row.page,row.uid,row.vid,JSON.stringify(row.props)]);
     }
     return captured;
+  }
+  {
+    const actions=await require('./shop-stage-clicks.cjs')(browser);
+    const saved=await replay(actions.map(r=>({...r,props:{title:'discard',month:'discard',id:1}})));
+    assert.ok(saved.every(r=>!Object.keys(r.props).length));
+    for(const [filter,title] of [[shop,'商栈'],['index:shop-admin','商栈监测']]){
+      await query(filter);
+      const section=page.getByRole('region',{name:title+'统计',exact:true});
+      await section.waitFor();
+      for(const key of new Set(actions.map(r=>r.event))){
+        const label=await page.evaluate(k=>ANX_EVENT_LABEL[k],key);
+        const n=actions.filter(r=>r.page===filter&&r.event===key).length;
+        const value=section.locator('dt[title="'+label+'"] + dd');
+        assert.deepEqual(await value.allTextContents(),n?[String(n)]:[],key);
+      }
+    }
+    t.diagnostic('商栈阶段、往期与后台异常恢复 8 项行为，浏览器 → 接收 → 隔离库 → 分页签中文统计。');
   }
   {
     await replay(noticeActions.map(row=>({...row,vid:'reader',props:{title:'discard',id:1}})));

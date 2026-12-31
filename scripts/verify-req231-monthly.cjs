@@ -13,6 +13,11 @@ const {saveMonth} = require('../lib/trading-post/monthly.cjs');
 const {items,rewards} = require('../design-plans/req231-trading-post/data/2026-12.json');
 
 const next='2027-01', published='2026-12-29';
+// The browser and the server must agree on the simulated Beijing month, even on a later CI run.
+const status=require('../lib/trading-post/monthly-status.cjs');
+const realStatus=status.publicStatus;
+let serverClock;
+status.publicStatus=dir=>realStatus(dir,serverClock);
 const sample=items.filter(i=>[248733,248994].includes(i.id));
 const client={
   build:'12.1.7.71423', aliases:{'测试别名':248994}, rewards:{[next]:[249745]},
@@ -33,7 +38,10 @@ function fixture(url) {
 async function check(origin,page,events,dir) {
   const shop=origin+'/trading-post/';
   const get=file=>page.request.get(shop+'data/'+file+'.json');
-  const day=async date=>page.clock.setFixedTime(new Date(date+'T00:05:00+08:00'));
+  const day=async date=>{
+    serverClock=new Date(date+'T00:05:00+08:00');
+    await page.clock.setFixedTime(serverClock);
+  };
   const month=async m=>page.waitForFunction(m=>document.querySelector('#items .good')?.hash.startsWith('#shop/'+m+'/'),m);
   const home=async m=>{
     await page.goto(origin+'/?visit='+m+'#/home',{waitUntil:'domcontentloaded'});
@@ -141,6 +149,7 @@ async function main() {
     await page.exposeFunction('__wbTrackTestSink',row=>events.push(row));
     await check('http://127.0.0.1:'+server.address().port,page,events,dir);
   } finally {
+    status.publicStatus=realStatus;
     await browser?.close();
     server?.close();
     server?.closeAllConnections();
