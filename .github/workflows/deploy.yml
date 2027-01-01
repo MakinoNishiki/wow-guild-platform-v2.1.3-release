@@ -42,6 +42,16 @@ jobs:
             /scripts/collection-looks.cjs
             /scripts/verify-library-page.cjs
             /scripts/verify-loot-public.cjs
+            /test/release/loot-imports.test.cjs
+            /design-plans/loot-refresh/appearance.viewer.js
+            /lib/collection/routes.cjs
+            /lib/lootAppearance.cjs
+            /design-plans/req228-collection/index.html
+            /design-plans/req228-collection/clothes.js
+            /design-plans/req228-collection/quick.js
+            /design-plans/req228-collection/preview-renderer/display.js
+            /design-plans/req228-collection/raid-effects.js
+            /design-plans/req228-collection/shader191/layer.js
             /scripts/verify-trading-post-public.cjs
             /lib/trading-post/monthly.cjs
             /lib/trading-post/reward-art.cjs
@@ -63,6 +73,9 @@ jobs:
             /design-plans/loot-refresh/appearance.js
             /design-plans/req229-dressing-room/room.js
             /design-plans/req229-dressing-room/looks.js
+
+      - name: Check shared loot script dependencies before deployment
+        run: node --test test/release/loot-imports.test.cjs
 
       - name: Check analytics registration before deployment
         run: node scripts/verify-analytics-contract.cjs

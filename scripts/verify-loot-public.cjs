@@ -58,6 +58,45 @@ async function verifyMedia(){
   await Promise.all([worker(),worker(),worker()]);
   console.log('掉落配图、八种货币、试衣间索引、动作和模型校验通过');
 }
+// Loot and the gallery share script sources, not a single version number.
+// Only read checkout files during entry validation, never in the media container.
+function lootImports() {
+  const source=file=>require('node:fs').readFileSync(require('node:path').join(__dirname,'../design-plans',file),'utf8').replace(/\r\n/g,'\n');
+  const gallery=file=>source('req228-collection/'+file);
+  const html=gallery('index.html');
+  const ui=html.match(/src="collection\.js\?v=(\d{8}\.\d+)"/)?.[1];
+  const model=html.match(/href="wardrobe\/quick\/[^"]*catalog\.json\?v=(\d{8}\.\d+)"/)?.[1];
+  assert.ok(ui && model,'图鉴脚本或模型版本缺失');
+  const viewer=source('loot-refresh/appearance.viewer.js');
+  const clothes=gallery('clothes.js');
+  const quick=gallery('quick.js');
+  const clothing=viewer.match(/import\(['"]\.\/clothes\.js\?v=(\d{8}\.\d+)['"]\)/)?.[1];
+  assert.ok(clothing,'缺少掉落护甲预览入口');
+  assert.equal(clothes.match(/from\s*['"]\.\/quick\.js\?v=([\d.]+)['"]/)?.[1],ui,
+    '掉落护甲与共享预览脚本版本不一致');
+  const display=gallery('preview-renderer/display.js');
+  const effects=gallery('raid-effects.js');
+  const shader=gallery('shader191/layer.js');
+  const entry=viewer.match(/import\(['"]\.\/display\.js\?v=(\d{8}\.\d+)['"]\)/)?.[1];
+  assert.ok(entry,'缺少掉落武器预览入口');
+  assert.equal(display.match(/from\s*['"]\.\/wardrobe\/effects\.js\?v=([\d.]+)['"]/)?.[1],ui,
+    '掉落装备光效模块与图鉴脚本版本不一致');
+  assert.equal(effects.match(/from\s*['"]\.\/shader191\.js\?v=([\d.]+)['"]/)?.[1],model,
+    '掉落着色脚本与模型版本不一致');
+  assert.match(effects,/export\s+async\s+function\s+makeEffects\b/);
+  assert.match(shader,/export\s+function\s+bindLayerShader\b/);
+  return [
+    ['appearance.viewer.js',viewer],['clothes.js?v='+clothing,clothes],['quick.js?v='+ui,quick],
+    ['display.js?v='+entry,display],
+    ['wardrobe/effects.js?v='+ui,effects],['wardrobe/shader191.js?v='+model,shader]
+  ];
+}
+async function verifyLootImports(read) {
+  for(const [file,expected] of lootImports()) {
+    const published=(await read('/loot-appearance/'+file)).toString().replace(/\r\n/g,'\n');
+    assert.equal(sha(published),sha(expected),file+' 与发布版本内容不一致');
+  }
+}
 async function verify(){
   const entryOnly=process.argv.includes('--entry-only');
   assert(!(entryOnly && process.argv.includes('--media-only')));
@@ -89,14 +128,8 @@ async function verify(){
   assert.match((await get('/loot-appearance/wardrobe/game.js')).toString(),/13,15,17,21,26/);
   // Shared gallery modules resolve relative to the loot URL. Check the actual
   // static dependency after the app rollout, outside the media-only preflight.
-  const display=(await get('/loot-appearance/display.js')).toString();
-  const version=display.match(/from\s*['"]\.\/wardrobe\/effects\.js\?v=([\d.]+)['"]/)?.[1];
-  assert.ok(version,'掉落 3D 缺少带版本的装备光效模块');
-  const effects=(await get('/loot-appearance/wardrobe/effects.js?v='+version)).toString();
-  assert.equal(effects.match(/from\s*['"]\.\/shader191\.js\?v=([\d.]+)['"]/)?.[1],version,
-    '掉落着色脚本与装备光效版本不一致');
-  assert.match((await get('/loot-appearance/wardrobe/shader191.js?v='+version)).toString(),
-    /export\s+function\s+bindLayerShader\b/);
+  await verifyLootImports(get);
   console.log('正式主壳和试穿脚本已接通');
 }
-verify().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={lootImports,verifyLootImports};
+if(require.main===module)verify().catch(e=>{console.error(e);process.exitCode=1;});

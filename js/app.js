@@ -9305,6 +9305,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug215-loot-preview',version:'v3.22.21',date:'2027-01-02',type:'fix',typeLabel:'修复BUG',title:'修复副本掉落中部分护甲无法预览的问题',summary:'从副本掉落查看外观时，侵蚀巨怪罩帽、具象恐惧护胸等 4 件护甲的不同难度配色可正常加载。',details:[]},
   {id:'req259-preview-look',version:'v3.22.20',date:'2027-01-02',type:'improve',typeLabel:'功能优化',title:'幻化图鉴优先加载正在看的装备',summary:'弱网下先显示可见的外观图，模型和特效一起加载。切换护甲时可复用已加载的角色体型。首页和图鉴的部分脚本也缩小了下载体积。',details:[]},
   {id:'req259-gallery-skin',version:'v3.22.19',date:'2027-01-02',type:'improve',typeLabel:'功能优化',title:'幻化图鉴更快显示装备预览',summary:'打开护甲外观时，优先加载这件装备和角色所需的动作数据。切换体型和完整动作仍可进入试衣间查看。',details:[]},
   {id:'req259-decor-pace',version:'v3.22.18',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'家宅图鉴更快打开',summary:'优先加载家具列表。短时间内返回图鉴时，沿用刚读完的目录，保留搜索和筛选条件。',details:[]},
