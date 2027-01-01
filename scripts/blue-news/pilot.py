@@ -397,7 +397,7 @@ def forum_item(product, topic, post):
     product = forum_product(product, topic)
     topic_id = topic['id']
     url = f"{FORUM}/t/{topic_id}/{post['post_number']}"
-    markup = sanitize_article(post['cooked'], url)
+    markup = sanitize_article(post['cooked'], url, raw_forum=True)
     body = plain(markup)
     if not body and '<img ' not in markup:
         return None
@@ -572,7 +572,7 @@ def enrich_history(db, source):
                          if p['post_number'] == int(match[2]) and official_post(p)), None)
             if not post:
                 continue
-            markup = sanitize_article(post['cooked'], url)
+            markup = sanitize_article(post['cooked'], url, raw_forum=True)
         if markup:
             with_content(item, markup)
             db.execute('UPDATE revisions SET digest=?,payload=? WHERE url=? AND seq=?',

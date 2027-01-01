@@ -531,6 +531,68 @@ class RecoveryTests(unittest.TestCase):
             self.assertFalse(self.run_check()['recovered'])
         self.fetch.assert_called_once()
 
+    def test_video_cards_keep_their_place_among_forum_paragraphs(self):
+        from richtext import video_link
+        box = ('<div class="youtube-onebox lazy-video-container" data-video-id="abc12345_X-" '
+               'data-video-title="Rain &amp; wind" data-provider-name="youtube">'
+               '<a href="https://www.youtube.com/watch?v=abc12345_X-" onclick="bad()">'
+               '<img src="https://img.youtube.com/vi/abc12345_X-/maxresdefault.jpg"></a></div>')
+        timed = box.replace('abc12345_X-', 'xyz12345_X-').replace(
+            'data-video-title=', 'data-video-start-time="35" data-video-title=').replace(
+            'xyz12345_X-" onclick', 'xyz12345_X-&amp;t=35" onclick')
+        raw = '<p>Before</p>' + box + '<p>Middle</p>' + timed + '<p>After</p>'
+        expected = ('<p>Before</p>' + video_link('abc12345_X-', 'Rain & wind') + '<p>Middle</p>'
+                    + video_link('xyz12345_X-', 'Rain & wind', '35') + '<p>After</p>')
+        self.assertEqual(sanitize_article(raw, self.url), expected)
+        self.assertEqual(sanitize_article(expected, self.url), expected)
+        self.assertNotIn('youtube', sanitize_article(raw, pilot.CN + '/news/1'))
+        self.assertEqual(sanitize_article('<script>' + box + '</script>', self.url), '')
+
+    def test_video_cannot_borrow_an_anchor_or_leak_its_state(self):
+        import richtext
+        href = 'https://www.youtube.com/watch?v=abc12345_X-'
+        box = ('<div class="youtube-onebox" data-video-id="abc12345_X-" '
+               'data-video-title="Title"><a href="' + href + '"></a></div>')
+        other = 'https://worldofwarcraft.blizzard.com/news/123'
+        for bad in [box.replace('watch?v=a', 'watch?v=b'), box.replace(href, href + '&amp;x=1'),
+                    box.replace('youtube.com', 'youtube.com.example'),
+                    box.replace('</div>', '<a href="' + href + '"></a></div>'),
+                    box.replace('<a ', '</div><a '), box.replace('Title', '   ')]:
+            self.assertEqual(sanitize_article('<p>Text</p>' + bad, self.url), '<p>Text</p>')
+        with patch.dict(richtext.REVIEWED_LINKS, {self.url: other}):
+            result = sanitize_article(box + '<p><a href="' + other + '">News</a></p>', self.url)
+            self.assertIn(other, result)
+            self.assertEqual(result.count('<a '), 2)
+
+    def test_raw_forum_post_cannot_supply_its_own_rendered_video(self):
+        from richtext import video_link
+        forged = video_link('abc12345_X-', 'A title')
+        topic = self.topics[self.url]
+        post = topic['post_stream']['posts'][0]
+        post['cooked'] = '<p>Intro</p>' + forged
+        item = pilot.forum_item('forever', topic, post)
+        self.assertEqual(item['bodyHtml'], '<p>Intro</p><p>A title</p>')
+        for bad in [forged.replace('youtube.com', 'youtube.com.invalid'),
+                    forged.replace('target=', 'onclick="bad()" target=')]:
+            self.assertNotIn('<a ', sanitize_article(bad, self.url))
+
+    def test_publication_compares_video_ids_order_and_start_times(self):
+        import richtext
+        a = richtext.video_link('abc12345_X-', '雨')
+        b = richtext.video_link('xyz12345_X-', '雪', '35')
+        topic = self.topics[self.url]
+        post = topic['post_stream']['posts'][0]
+        item = pilot.forum_item('forever', topic, post)
+        item['bodyHtml'] = '<p>Preview</p>' + a + b
+        entry = self.catalog[self.url]
+        with patch.object(richtext, '_editions', self.catalog):
+            for links in [a + b, a, b + a, a + a, a + b.replace('t=35', 't=36'), '']:
+                entry['translation']['bodyHtml'] = '<p>预告</p>' + links
+                held = []
+                rows = list(publish.publication_rows([item], held=held))
+                self.assertEqual(len(rows), int(links == a + b))
+                self.assertEqual(len(held), int(links != a + b))
+
     def test_only_matching_video_link_survives_and_title_is_escaped(self):
         raw = ('<div class="youtube-onebox" data-video-id="abc12345_X-" '
                'data-video-title="Show &lt;script&gt;">'

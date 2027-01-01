@@ -171,8 +171,28 @@ def image_url(value, base):
     return ''
 
 
+VIDEO_ANCHOR = re.compile(
+    r'<a href="https://www\.youtube\.com/watch\?v=[a-zA-Z0-9_-]{11}(?:&amp;t=[1-9][0-9]{0,5})?" '
+    r'target="_blank" rel="noopener noreferrer">')
+
+
+def forum_video(attrs, links):
+    """Render one verified Discourse card as a text link without a player or thumbnail."""
+    key = attrs.get('data-video-id') or ''
+    title = (attrs.get('data-video-title') or '').strip()
+    offset = attrs.get('data-video-start-time') or '0'
+    if (attrs.get('data-provider-name', 'youtube') != 'youtube' or not title
+            or not re.fullmatch(r'[A-Za-z0-9_-]{11}', key)
+            or not re.fullmatch(r'0|[1-9][0-9]{0,5}', offset)):
+        return ''
+    start = '' if offset == '0' else '&t=' + offset
+    if links != ['https://www.youtube.com/watch?v=' + key + start]:
+        return ''
+    return video_link(key, title, offset)
+
+
 class ArticleParser(HTMLParser):
-    def __init__(self, base, detail_only):
+    def __init__(self, base, detail_only, raw_forum=False):
         super().__init__(convert_charrefs=True)
         self.base = base
         self.detail_only = detail_only
@@ -180,8 +200,9 @@ class ArticleParser(HTMLParser):
         self.hidden = []
         self.stack = []
         self.parts = []
-        self.video = None
-        self.video_links = []
+        self.forum = not detail_only and bool(FLOOR_URL.fullmatch(base))
+        self.raw_forum = raw_forum
+        self.card_depth = 0
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -193,13 +214,26 @@ class ArticleParser(HTMLParser):
             if tag in HIDDEN:
                 self.hidden.append(tag)
             return
+        if self.card_depth:
+            if tag == 'div':
+                self.card_depth += 1
+            if tag == 'a':
+                self.card_links.append(attrs.get('href'))
+            elif tag != 'img':
+                self.card_attrs = {}  # Nested cards or active content invalidate this card.
+            return
         if tag in HIDDEN:
             self.hidden.append(tag)
-        elif not self.detail_only and tag == 'div' and 'youtube-onebox' in (attrs.get('class') or '').split():
-            self.video = (attrs.get('data-video-id') or '', attrs.get('data-video-title') or '',
-                          attrs.get('data-video-start-time') or '0')
-        elif tag == 'a' and self.video:
-            self.video_links.append(attrs.get('href'))
+        elif (self.forum and tag == 'div' and not self.stack
+              and 'youtube-onebox' in (attrs.get('class') or '').split()):
+            self.card_depth = 1
+            self.card_attrs = attrs
+            self.card_links = []
+        elif (self.forum and not self.raw_forum and tag == 'a' and self.stack == ['p']
+              and self.parts[-1] == '<p>' and VIDEO_ANCHOR.fullmatch(self.get_starttag_text())):
+            # Re-clean our generated video links, never free-form anchors from a raw post.
+            self.parts.append(self.get_starttag_text())
+            self.stack.append('a')
         elif (tag == 'a' and 'a' not in self.stack and CN_NEWS.fullmatch(self.base)
               and CN_PDF.fullmatch(attrs.get('href') or '')):
             href = attrs['href']
@@ -238,6 +272,12 @@ class ArticleParser(HTMLParser):
                 break
 
     def handle_endtag(self, tag):
+        if self.card_depth:
+            if tag == 'div':
+                self.card_depth -= 1
+                if not self.card_depth:
+                    self.parts.append(forum_video(self.card_attrs, self.card_links))
+            return
         if self.hidden:
             if tag == self.hidden[-1]:
                 self.hidden.pop()
@@ -252,7 +292,7 @@ class ArticleParser(HTMLParser):
             self.close_until(tag)
 
     def handle_data(self, text):
-        if not self.hidden and (not self.detail_only or self.depth):
+        if not self.card_depth and not self.hidden and (not self.detail_only or self.depth):
             self.parts.append(html.escape(text, quote=False))
 
 
@@ -316,25 +356,9 @@ def reviewed_video(original, body):
     return body if last >= 0 and prose else None
 
 
-def sanitize_article(markup, base_url, *, detail_only=False):
-    forum = not detail_only and base_url.startswith('https://us.forums.blizzard.com/en/wow/t/')
-    if forum:
-        # Preserve only our complete, fixed video link across translation and publication.
-        match = re.fullmatch(r'<p><a href="https://www\.youtube\.com/watch\?v=([\w-]{11})(?:&amp;t=([1-9][0-9]{0,5}))?" '
-                             r'target="_blank" rel="noopener noreferrer">([^<>]+)</a></p>', markup, re.ASCII)
-        if match:
-            return video_link(match[1], html.unescape(match[3]), match[2] or '0')
-    parser = ArticleParser(base_url, detail_only)
+def sanitize_article(markup, base_url, *, detail_only=False, raw_forum=False):
+    parser = ArticleParser(base_url, detail_only, raw_forum)
     parser.feed(markup)
     parser.close()
     parser.close_until()
-    body = ''.join(parser.parts).strip()
-    if forum and not body and parser.video:
-        key, title, offset = parser.video
-        if not re.fullmatch(r'0|[1-9][0-9]{0,5}', offset):
-            return ''
-        start = '' if offset == '0' else '&t=' + offset
-        if (re.fullmatch(r'[A-Za-z0-9_-]{11}', key) and title.strip()
-                and parser.video_links == ['https://www.youtube.com/watch?v=' + key + start]):
-            return video_link(key, title.strip(), offset)
-    return body
+    return ''.join(parser.parts).strip()

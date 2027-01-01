@@ -1950,11 +1950,18 @@
   },
   "https://us.forums.blizzard.com/en/wow/t/2347170/1": {
     "product": "forever",
-    "digest": "235e7253a68256595586adb1a728ea3b9405c203c56137baac15cb0619a10a94",
+    "digest": "57372715c9086a4e703960a32739f832260ba88802aec343bd7dc79d60d68a9a",
     "translation": {
       "title": "暴雪嘉年华2026：无限服首批资料汇总",
-      "summary": "社区经理在这里汇集首批公布的无限服资料，包括宣传片、路线图和开发者专题。",
-      "bodyHtml": "<p>我们会把大家需要了解的《魔兽世界》无限服资料集中整理到这个帖子里。</p>"
+      "summary": "暴雪在2026年嘉年华公布了《魔兽世界》无限服。资料汇总帖的首楼收录了动画预告片和玩法预告片。",
+      "bodyHtml": "<p>我们会把大家需要了解的《魔兽世界》无限服资料集中整理到这个帖子里。</p>\n<p><a href=\"https://www.youtube.com/watch?v=xXaXYxcbA6A\" target=\"_blank\" rel=\"noopener noreferrer\">《魔兽世界》无限服动画预告片《New Horizons》</a></p>\n\n<p><a href=\"https://www.youtube.com/watch?v=uQuKE0KDgiM\" target=\"_blank\" rel=\"noopener noreferrer\">《魔兽世界》无限服玩法预告片</a></p>"
+    },
+    "previousTranslations": {
+      "235e7253a68256595586adb1a728ea3b9405c203c56137baac15cb0619a10a94": {
+        "title": "暴雪嘉年华2026：无限服首批资料汇总",
+        "summary": "社区经理在这里汇集首批公布的无限服资料，包括宣传片、路线图和开发者专题。",
+        "bodyHtml": "<p>我们会把大家需要了解的《魔兽世界》无限服资料集中整理到这个帖子里。</p>"
+      }
     }
   },
   "https://us.forums.blizzard.com/en/wow/t/2347170/4": {
@@ -3079,6 +3086,15 @@
       "title": "暴雪说明美服部分服务器在八月初三次离线的原因",
       "summary": "暴雪确认，合作方机房的硬件反复出现故障，导致美服部分服务器在8月2日、5日和6日三次离线。下文时间均为美国东部夏令时。",
       "bodyHtml": "<p>大家好。</p>\n<p>我们确认，近期合作方的一处机房反复出现硬件故障。这处机房为本地区的众多服务器提供支持。“至暗之夜”正式服以及“经典旧世”和“熊猫人之谜”怀旧服的部分服务器在八月先后三次离线，具体时间如下。</p>\n<ul>\n<li>2日（周日）美国东部夏令时下午3:00，持续3小时</li>\n<li>5日（周三）美国东部夏令时凌晨3:30，持续3.5小时</li>\n<li>今天，也就是6日（周四）美国东部夏令时下午4:30，持续约45分钟</li>\n</ul>\n<p>每次出现这类情况，我们都会把协助服务合作方处理故障放在首位，尽我们所能提供支持。</p>\n<p>我们正与相关合作方紧密协作，争取尽快解决根本问题。非常感谢各位玩家在此期间的耐心等待。</p>"
+    }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2359491/1": {
+    "product": "forever",
+    "digest": "5ca76d3c123a0142e04891e2008f5708c3d23e38f9bd0d6afc7344f7b80fd268",
+    "translation": {
+      "title": "无限服天气效果增强预告（Beta 测试）",
+      "summary": "暴雪在2026年9月的测试预告中宣布，无限服测试区域即将增强天气效果，并放出了演示视频。",
+      "bodyHtml": "<p>这项改动即将加入 Beta 测试。</p>\n<p><a href=\"https://www.youtube.com/watch?v=grhjK8xH3H4\" target=\"_blank\" rel=\"noopener noreferrer\">《魔兽世界》无限服测试区域即将迎来更强的天气效果</a></p>"
     }
   }
 }

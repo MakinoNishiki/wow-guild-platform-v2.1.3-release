@@ -57,10 +57,10 @@ def publication_rows(items, queue=None, held=None):
             if translated:
                 timed = reviewed_video(payload['bodyHtml'], translated['bodyHtml']) if edition else None
                 translated['bodyHtml'] = timed or sanitize_article(translated['bodyHtml'], url)
-                # Equal counts alone cannot catch a duplicated or swapped news destination.
+                # Only a reviewed timeline may add time links to the original video.
                 if not same_retractions(payload['bodyHtml'], translated['bodyHtml']):
                     translated = {}
-                elif url in REVIEWED_LINKS:
+                elif url in REVIEWED_LINKS or not timed:
                     source_links = re.findall(r'<a href="([^"]+)"', payload['bodyHtml'])
                     translated_links = re.findall(r'<a href="([^"]+)"', translated['bodyHtml'])
                     if url == BETA_RECAP and any(
