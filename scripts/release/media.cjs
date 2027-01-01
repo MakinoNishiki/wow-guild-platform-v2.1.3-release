@@ -39,15 +39,18 @@ async function checkAsset(row,send=fetch){
   const url=checked(path);
   // Keep the original clip range and compressed index checks. For larger
   // files use two separate ranges so that ignoring a Range is never success.
-  async function part(start,end,digest){
+  const supported=/^(gzip|br|zstd|deflate)$/i;
+  async function part(start,end,digest,compressedGet=false){
     const range=start!==null;
-    const headers=range?{Range:'bytes='+start+'-'+end,'Accept-Encoding':'identity'}:{};
-    const response=await send(url,{redirect:'error',signal:AbortSignal.timeout(35000),headers});
+    const headers=range?{Range:'bytes='+start+'-'+end,'Accept-Encoding':'identity'}:
+      compressedGet?{'Accept-Encoding':'gzip'}:{};
+    const response=await send(url,{redirect:'error',signal:AbortSignal.timeout(compressedGet?90000:35000),headers,compressedGet});
     const {status}=response;
     const h=k=>response.headers.get(k)||'';
     try{
       if([408,429,502,503,504].includes(status))throw Object.assign(Error('temporary HTTP '+status),{retry:true});
       assert.equal(status,range?206:200,path+' HTTP '+status);
+      if(compressedGet)assert.match(h('content-encoding'),supported,path+' GET did not confirm compression');
       if(range)assert.equal(h('content-range'),'bytes '+start+'-'+end+'/'+(path===movie?307648:size),path);
       if(path===movie)assert.match(h('content-type'),/^video\/mp4/);
       if(path.startsWith('/trading-post/calendar/'))assert.match(h('content-type'),/^image\/webp\b/);
@@ -60,19 +63,26 @@ async function checkAsset(row,send=fetch){
     }
   }
   if(path===movie)return part(0,15,hash);
+  let extra=0;
   if(path===compressed){
-    // Validate the public compression negotiation separately. Keep the full
-    // compressed body + SHA verification on the host, not the public runner.
+    // Some edge nodes omit Content-Encoding on HEAD. Only an actual
+    // compressed GET with the exact decoded length and hash can replace it.
+    let encoding;
     const r=await send(url,{method:'HEAD',headers:{'Accept-Encoding':'gzip'},redirect:'error',signal:AbortSignal.timeout(15000)});
     try{
       if([408,429,502,503,504].includes(r.status))throw Object.assign(Error('temporary HTTP '+r.status),{retry:true});
       assert.equal(r.status,200,path);
-      assert.match(r.headers.get('content-encoding')||'',/^(gzip|br|zstd|deflate)$/i);
+      encoding=r.headers.get('content-encoding');
     }finally{await r.body?.cancel()}
+    if(encoding)assert.match(encoding,supported,path+' unexpected HEAD encoding');
+    else {
+      extra=await part(null,null,hash,true);
+      console.log('Compressed GET and full digest verified after incomplete HEAD',extra);
+    }
   }
-  if(size<=slice*4)return part(null,null,hash);
+  if(size<=slice*4)return extra || part(null,null,hash);
   const n=await part(0,slice-1,first);
-  return n+await part(size-slice,size-1,last);
+  return extra+n+await part(size-slice,size-1,last);
 }
 // One transfer at a time. A batch boundary gives other traffic a quiet window.
 // Never retry wrong content, redirect, 404, or a missing range.
@@ -89,6 +99,7 @@ async function publicBatch(rows,send=fetch,pause=wait){
         await pause(2000*(attempt+1));
       }
     }
+    if((i+1)%48===0)console.log('Public media progress',i+1,'of',rows.length);
     await pause(i%12===11?900:90);
   }
   return {files:rows.length,requests,decodedBytes:bytes,retries};

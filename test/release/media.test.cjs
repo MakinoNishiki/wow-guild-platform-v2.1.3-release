@@ -73,3 +73,25 @@ test('public compressed index, video digest and transient responses',async()=>{
   const r=await publicBatch([row],(...a)=>++calls===1?new Response(null,{status:503}):transport()(...a),async()=>{});
   assert.deepEqual(r,{files:1,requests:3,decodedBytes:4096,retries:1});
 });
+
+test('incomplete index HEAD requires a compressed, full and matching GET as well as both ranges',async()=>{
+  const index=describeAsset('/trading-post/wardrobe/index.json',data);
+  const seen=[];
+  function respond(mode){
+    return (url,init)=>{
+      if(init.method==='HEAD'){seen.push('HEAD');return new Response(null)}
+      if(init.headers.Range){seen.push('range');return transport(mode)(url,init)}
+      seen.push('GET');
+      assert.equal(init.headers['Accept-Encoding'],'gzip');
+      assert.equal(init.compressedGet,true);
+      const body=Buffer.from(data);
+      if(mode==='middle')body[42000]++;
+      return new Response(mode==='short'?body.subarray(0,-1):body,
+        {headers:mode==='identity'?{}:{'Content-Encoding':'gzip'}});
+    };
+  }
+  assert.equal(await checkAsset(index,respond('ok')),data.length+4096);
+  assert.deepEqual(seen,['HEAD','GET','range','range']);
+  for(const m of ['middle','short','identity','ignored','tail'])
+    await assert.rejects(checkAsset(index,respond(m)),m);
+});

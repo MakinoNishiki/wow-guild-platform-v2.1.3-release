@@ -15,7 +15,8 @@ async function read(input,init={}){
   const r=await send(input,{...init,signal:AbortSignal.timeout(90000)});
   calls++;
   const partial=init.headers?.Range;
-  if(init.method==='HEAD' || (partial && r.status!==206)){
+  if(init.method==='HEAD' || (partial && r.status!==206) ||
+     (init.compressedGet && (r.status!==200 || !/^(gzip|br|zstd|deflate)$/i.test(r.headers.get('content-encoding')||'')))){
     await r.body?.cancel();
     return new Response(null,r);
   }
