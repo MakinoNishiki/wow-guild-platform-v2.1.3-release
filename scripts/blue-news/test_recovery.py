@@ -406,6 +406,20 @@ class RecoveryTests(unittest.TestCase):
                       target.replace('https:', 'http:'), target + '?redirect=x', target + '#extra']:
             self.assertNotIn('<a ', sanitize_article(raw.replace(target, other), url))
 
+    def test_archived_beta_board_only_on_reviewed_forever_announcement(self):
+        source = pilot.FORUM + '/t/2352595/1'
+        board = pilot.FORUM + '/c/in-development/wow-forever-beta-discussion/349'
+        raw = f'<p><a href="{board}" onclick="alert(1)">Forum</a></p>'
+        clean = sanitize_article(raw, source)
+        self.assertEqual(clean, f'<p><a href="{board}" target="_blank" rel="noopener noreferrer">Forum</a></p>')
+        self.assertEqual(sanitize_article(clean, source), clean)
+        for other in [source[:-1] + '2', pilot.FORUM + '/t/2333563/139']:
+            self.assertEqual(sanitize_article(raw, other), '<p>Forum</p>')
+        for other in [board.replace('https:', 'http:'), board.replace('.com/', '.com.example/'),
+                      board[:-1] + '8', board + '?redirect=x', board + '#extra', board + '/']:
+            self.assertEqual(sanitize_article(raw.replace(board, other), source), '<p>Forum</p>')
+        self.assertEqual(sanitize_article('<p>Forum</p>', source), '<p>Forum</p>')
+
     def test_forever_launch_stream_is_pinned_to_original_floor_and_channel(self):
         url = pilot.FORUM + '/t/2400905/1'
         link = 'https://www.twitch.tv/warcraft'

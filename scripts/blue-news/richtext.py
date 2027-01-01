@@ -129,6 +129,9 @@ REVIEWED_LINKS = {
     **reviewed_references(_editions or {}),
     'https://us.forums.blizzard.com/en/wow/t/2328972/61':
         'https://www.reddit.com/r/wow/comments/1v2xfpr/comment/oyznmbe/',
+    # Archived link as printed by Blizzard. The public board now returns 404.
+    'https://us.forums.blizzard.com/en/wow/t/2352595/1':
+        'https://us.forums.blizzard.com/en/wow/c/in-development/wow-forever-beta-discussion/349',
     'https://us.forums.blizzard.com/en/wow/t/2400905/1': 'https://www.twitch.tv/warcraft',
     'https://us.forums.blizzard.com/en/wow/t/2429074/567':
         'https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-23-2026/2403040/',
