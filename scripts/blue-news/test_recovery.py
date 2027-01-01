@@ -64,6 +64,67 @@ class RecoveryTests(unittest.TestCase):
                     href.replace('.com/', '.com.example/'), href.replace('news/', 'news/%2e%2e/')):
             self.assertEqual(reviewed_news_links({self.url: {'reviewedNewsLink': bad}}), {})
 
+    def test_two_reviewed_news_links_keep_distinct_destinations_and_reject_other_floors(self):
+        import richtext
+        links = ['https://worldofwarcraft.blizzard.com/news/123/',
+                 'https://worldofwarcraft.blizzard.com/en-us/news/456/']
+        entry = {'reviewedNewsLinks': links}
+        canonical = links[0].replace('.com/news/', '.com/en-us/news/')
+        raw = ''.join(f'<p><a href="{link}" onclick="no()">News</a></p>' for link in links)
+        with patch.dict(richtext.REVIEWED_LINKS, richtext.reviewed_news_links({self.url: entry})):
+            safe = sanitize_article(raw, self.url)
+            self.assertEqual(safe, raw.replace(links[0], canonical).replace(' onclick="no()"', ' target="_blank" rel="noopener noreferrer"'))
+            self.assertEqual(safe, sanitize_article(safe, self.url))
+            self.assertNotIn('<a ', sanitize_article(raw, self.url + '1'))
+            for suffix in ('?tracking=1', '#here', 'more'):
+                self.assertNotIn('<a ', sanitize_article(raw.replace('/" onclick', '/' + suffix + '" onclick'), self.url))
+
+    def test_news_links_pin_us_article_instead_of_broken_language_redirect(self):
+        import richtext
+        source = 'https://us.forums.blizzard.com/en/wow/t/2331696/1'
+        links = ['https://worldofwarcraft.blizzard.com/news/24294370/',
+                 'https://worldofwarcraft.blizzard.com/news/24295085/']
+        approved = richtext.reviewed_news_links({source: {'reviewedNewsLinks': links}})
+        with patch.dict(richtext.REVIEWED_LINKS, approved):
+            for link in links:
+                safe = sanitize_article(f'<a href="{link}">News</a>', source)
+                self.assertIn(link.replace('.com/news/', '.com/en-us/news/'), safe)
+                self.assertEqual(safe, sanitize_article(safe, source))
+                for bad in (link.replace('/news/', '/zh-cn/news/'), link.replace('/24', '/14')):
+                    self.assertNotIn('<a ', sanitize_article(f'<a href="{bad}">News</a>', source))
+
+    def test_news_link_list_rejects_mixed_metadata_and_invalid_destinations(self):
+        import richtext
+        a = 'https://worldofwarcraft.blizzard.com/news/123/'
+        b = a.replace('123', '456')
+        for bad in ([], [a], [a, a], [a, a.replace('.com/news/', '.com/en-us/news/')], [a, None], [a, {}], [a, b+'?q'], [a, b.replace('.com/', '.com.example/')], a):
+            self.assertEqual(richtext.reviewed_news_links({self.url: {'reviewedNewsLinks': bad}}), {})
+        for key in ('reviewedNewsLink', 'reviewedTopicLink', 'reviewedTopicHttpSource'):
+            entry = {'reviewedNewsLinks': [a, b], key: a}
+            self.assertEqual(richtext.reviewed_news_links({self.url: entry}), {})
+        self.assertEqual(richtext.reviewed_news_links({self.url+'?x': {'reviewedNewsLinks': [a, b]}}), {})
+
+    def test_distinct_news_links_require_same_order_and_count_in_both_languages(self):
+        import richtext
+        a = 'https://worldofwarcraft.blizzard.com/news/123/'
+        b = a.replace('123', '456')
+        topic = self.topics[self.url]
+        post = topic['post_stream']['posts'][0]
+        def markup(links):
+            return ''.join(f'<p><a href="{h}">公告</a></p>' for h in links)
+        post['cooked'] = markup([a, b])
+        approved = richtext.reviewed_news_links({self.url: {'reviewedNewsLinks': [a, b]}})
+        with patch.dict(richtext.REVIEWED_LINKS, approved), patch.object(richtext, '_editions', self.catalog):
+            item = pilot.forum_item('forever', topic, post)
+            entry = self.catalog[self.url]
+            entry['digest'] = item['digest']
+            for targets in ([a], [b, a], [a, a], [a, b, b], [a, b]):
+                entry['translation']['bodyHtml'] = markup(targets)
+                held = []
+                rows = list(publish.publication_rows([item], held=held))
+                self.assertEqual(len(rows), int(targets == [a, b]))
+                self.assertEqual(len(held), int(targets != [a, b]))
+
     def test_mid_collection_deploy_cannot_mix_new_editions_with_old_link_rules(self):
         # The worker imported the sanitizer before a deploy introduced a new reviewed link.
         from pathlib import Path

@@ -21,12 +21,23 @@ NEWS_URL = re.compile(r'https://worldofwarcraft\.blizzard\.com/(?:en-us/)?news/[
 
 
 def reviewed_news_links(catalog):
-    """Preserve one editor-verified official news permalink per forum floor."""
+    """Allow only the exact official news permalinks reviewed for this floor."""
     approved = {}
     for source, entry in catalog.items():
+        if not FLOOR_URL.fullmatch(source) or 'reviewedTopicLink' in entry or 'reviewedTopicHttpSource' in entry:
+            continue
+        if 'reviewedNewsLinks' in entry:
+            links = entry['reviewedNewsLinks']
+            if ('reviewedNewsLink' not in entry and isinstance(links, list) and len(links) > 1
+                    and all(isinstance(link, str) and NEWS_URL.fullmatch(link) for link in links)):
+                # Unlocalized links can redirect zh-CN clients to a missing article.
+                # Editors check both spellings. Only insert the locale on the same host and ID.
+                targets = [link.replace('.com/news/', '.com/en-us/news/') for link in links]
+                if len(set(targets)) == len(links):
+                    approved[source] = {**dict(zip(links, targets)), **{url: url for url in targets}}
+            continue
         href = entry.get('reviewedNewsLink')
-        if (isinstance(href, str) and FLOOR_URL.fullmatch(source) and NEWS_URL.fullmatch(href)
-                and not entry.get('reviewedTopicLink')):
+        if isinstance(href, str) and NEWS_URL.fullmatch(href):
             approved[source] = href
     return approved
 
@@ -35,6 +46,8 @@ def reviewed_topic_links(catalog):
     """Only the editor's exact forum link to an indexed topic, never a URL from translated HTML."""
     approved = {}
     for source, entry in catalog.items():
+        if 'reviewedNewsLinks' in entry or 'reviewedNewsLink' in entry:
+            continue
         href = entry.get('reviewedTopicLink')
         if not isinstance(href, str) or not FLOOR_URL.fullmatch(source):
             continue
@@ -70,10 +83,12 @@ REVIEWED_LINKS = {
 
 
 def matches_reviewed_link(source, href):
-    """Only upgrade an independently checked legacy spelling of an indexed forum topic."""
+    """Check the exact source and approved URL, including reviewed spelling variants."""
     target = REVIEWED_LINKS.get(source)
     if not target or not href:
         return False
+    if isinstance(target, dict):
+        return href in target
     if href == target:
         return True
     entry = (_editions or {}).get(source, {})
@@ -126,7 +141,8 @@ class ArticleParser(HTMLParser):
             self.video_links.append(attrs.get('href'))
         elif (tag == 'a' and not self.detail_only and 'a' not in self.stack
               and matches_reviewed_link(self.base, attrs.get('href'))):
-            href = html.escape(REVIEWED_LINKS[self.base], quote=True)
+            target = REVIEWED_LINKS[self.base]
+            href = html.escape(target[attrs['href']] if isinstance(target, dict) else target, quote=True)
             self.parts.append(f'<a href="{href}" target="_blank" rel="noopener noreferrer">')
             self.stack.append('a')
         elif tag == 'div' and self.detail_only:

@@ -56,10 +56,12 @@ def publication_rows(items, queue=None, held=None):
             if translated:
                 timed = reviewed_video(payload['bodyHtml'], translated['bodyHtml']) if edition else None
                 translated['bodyHtml'] = timed or sanitize_article(translated['bodyHtml'], url)
-                # For a reviewed outbound destination, keep the exact link count in both languages.
-                if (url in REVIEWED_LINKS and
-                        translated['bodyHtml'].count('<a href=') != payload['bodyHtml'].count('<a href=')):
-                    translated = {}
+                # Equal counts alone cannot catch a duplicated or swapped news destination.
+                if url in REVIEWED_LINKS:
+                    source_links = re.findall(r'<a href="([^"]+)"', payload['bodyHtml'])
+                    translated_links = re.findall(r'<a href="([^"]+)"', translated['bodyHtml'])
+                    if translated_links != source_links:
+                        translated = {}
             if not complete(translated):
                 print('Held for Chinese edition:', url, flush=True)
                 if held is not None:
