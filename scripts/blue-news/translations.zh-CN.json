@@ -2774,5 +2774,14 @@
       "summary": "有玩家反映，测试时遇到的组队位面问题仍然存在。暴雪请玩家确认，接受邀请后能否点击蓝色提示，刷新后能否看到队友。",
       "bodyHtml": "<p>我想问几个问题！</p>\n<p>你接受组队邀请、加入好友的队伍后，能看到这条蓝色提示吗（见下图右下角）？</p>\n<p><img src=\"https://us.forums.blizzard.com/en/wow/uploads/short-url/bWnNMxEQwsYexS93gB0UObj8e1B.jpeg\" alt=\"聊天框上方的蓝色位面刷新提示（1920×1105，577 KB）\" loading=\"lazy\" referrerpolicy=\"no-referrer\">图注　原文说的是右下角，截图中的蓝色提示实际在左下方、聊天框上方。提示说，周围的世界将在 30 分钟后刷新。请确保自己已脱离战斗并处于安全区域，也可以点击这条提示立即刷新。</p>\n<p>你能点击这条提示吗？</p>\n<p>点击后，会弹出一个带有“立即刷新”按钮的窗口吗？</p>\n<p><img src=\"https://us.forums.blizzard.com/en/wow/uploads/short-url/8Q5DJqgu9QZ6a3ZaMHV0WtO0ygh.jpeg\" alt=\"带有立即刷新按钮的确认窗口（1920×1105，575 KB）\" loading=\"lazy\" referrerpolicy=\"no-referrer\">图注　弹窗也提示，周围的世界将在 30 分钟后刷新，请确保自己已脱离战斗并处于安全区域。想现在刷新，可以点左侧的“立即刷新”（图中为 Refresh Now）。</p>\n<p>你能点击“立即刷新”吗？</p>\n<p>刷新后，你和其他队友能处在同一个位面了吗？</p>"
     }
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2401806/27": {
+    "product": "forever",
+    "digest": "823991a0a6035dcb2cf48969fbff4b4e6c456504eed08ccf3b7d4292f14134d2",
+    "translation": {
+      "title": "为什么我在主城里好像只看到了 8 个人？",
+      "summary": "有玩家反映主城里看不到多少人。暴雪表示，部分区域的玩家人数看起来比预期少，计划在发帖次日微调相关数值。",
+      "bodyHtml": "<p>大家好！</p>\n<p>我也来回应一下。我们已经注意到，有些区域看起来没有预想中那么多人。明天我们会微调一些数值，让这些地方热闹一点。</p>\n<p>谢谢大家反馈这个问题！</p>"
+    }
   }
 }
