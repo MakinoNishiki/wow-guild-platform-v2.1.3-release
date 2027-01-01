@@ -370,6 +370,42 @@ class RecoveryTests(unittest.TestCase):
             with patch('publish.reviewed_catalog', return_value={url: entry}):
                 self.assertEqual(len(list(publish.publication_rows([item]))), count)
 
+    def test_forum_retracted_changes_keep_strike_but_discard_attributes(self):
+        raw = '<p><s class="old" onclick="bad()">Cancelled</s></p><p>Still valid</p>'
+        expected = '<p><s>Cancelled</s></p><p>Still valid</p>'
+        self.assertEqual(sanitize_article(raw, self.url), expected)
+        self.assertEqual(sanitize_article(expected, self.url), expected)
+        self.assertNotIn('<s>', sanitize_article(raw, 'https://wow.blizzard.cn/24266320/index.html'))
+        self.assertEqual(sanitize_article('<p><s>Part one</p><p>Part two</p>', self.url),
+                         '<p><s>Part one</s></p><p>Part two</p>')
+
+    def test_retraction_cannot_disappear_or_move_to_the_next_line_in_translation(self):
+        body = '<ul><li><s>Removed</s></li><li>Current</li></ul>'
+        item = dict(url=self.url, product='retail', date='2026-06-29', title='Tuning',
+                    source='美服蓝帖', digest='test', bodyHtml=body)
+        tr = dict(title='改动撤回', summary='撤回第一项', bodyHtml='<ul><li><s>撤回</s></li><li>保留</li></ul>')
+        catalog = {self.url: dict(product='retail', digest='test', translation=tr)}
+        with patch('publish.reviewed_catalog', return_value=catalog):
+            row, = publish.publication_rows([item])
+            self.assertEqual(row['payload']['translation']['bodyHtml'], tr['bodyHtml'])
+            for bad in ['<ul><li>撤回</li><li>保留</li></ul>',
+                        '<ul><li>撤回</li><li><s>保留</s></li></ul>',
+                        '<ul><li><s></s>撤回</li><li>保留</li></ul>']:
+                tr['bodyHtml'] = bad
+                self.assertEqual(list(publish.publication_rows([item])), [])
+
+    def test_report_reference_is_pinned_to_staff_reply_and_exact_comment(self):
+        url = pilot.FORUM + '/t/2328972/61'
+        target = 'https://www.reddit.com/r/wow/comments/1v2xfpr/comment/oyznmbe/'
+        raw = f'<p><a href="{target}" style="color:red">Report</a></p>'
+        clean = sanitize_article(raw, url)
+        self.assertEqual(clean, f'<p><a href="{target}" target="_blank" rel="noopener noreferrer">Report</a></p>')
+        self.assertEqual(sanitize_article(clean, url), clean)
+        self.assertNotIn('<a ', sanitize_article(raw, url[:-2] + '60'))
+        for other in [target.replace('oyznmbe', 'another'), target.replace('.com/', '.com.example/'),
+                      target.replace('https:', 'http:'), target + '?redirect=x', target + '#extra']:
+            self.assertNotIn('<a ', sanitize_article(raw.replace(target, other), url))
+
     def test_forever_launch_stream_is_pinned_to_original_floor_and_channel(self):
         url = pilot.FORUM + '/t/2400905/1'
         link = 'https://www.twitch.tv/warcraft'

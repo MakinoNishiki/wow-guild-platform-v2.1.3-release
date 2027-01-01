@@ -127,6 +127,8 @@ REVIEWED_LINKS = {
     **reviewed_topic_links(_editions or {}),
     **reviewed_news_links(_editions or {}),
     **reviewed_references(_editions or {}),
+    'https://us.forums.blizzard.com/en/wow/t/2328972/61':
+        'https://www.reddit.com/r/wow/comments/1v2xfpr/comment/oyznmbe/',
     'https://us.forums.blizzard.com/en/wow/t/2400905/1': 'https://www.twitch.tv/warcraft',
     'https://us.forums.blizzard.com/en/wow/t/2429074/567':
         'https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-23-2026/2403040/',
@@ -215,7 +217,7 @@ class ArticleParser(HTMLParser):
             if src:
                 self.parts.append('<img src="{}" alt="{}" loading="lazy" referrerpolicy="no-referrer">'.format(
                     html.escape(src, quote=True), html.escape(attrs.get('alt') or '', quote=True)))
-        elif tag in ALLOWED:
+        elif tag in ALLOWED or (tag == 's' and not self.detail_only and FLOOR_URL.fullmatch(self.base)):
             spans = []
             if tag in ('th', 'td'):
                 for attr in ('rowspan', 'colspan'):
@@ -249,6 +251,18 @@ class ArticleParser(HTMLParser):
     def handle_data(self, text):
         if not self.hidden and (not self.detail_only or self.depth):
             self.parts.append(html.escape(text, quote=False))
+
+
+def same_retractions(source, translated):
+    """Compare sanitized structure including text positions for withdrawn changes."""
+    if '<s>' not in source and '<s>' not in translated:
+        return True
+
+    def layout(body):
+        return [part if part.startswith('<') else 'text'
+                for part in re.split(r'(<[^>]+>)', body) if part.strip()]
+
+    return layout(source) == layout(translated)
 
 
 def video_link(key, title, offset='0'):
