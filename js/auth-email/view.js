@@ -214,5 +214,5 @@
     window.addEventListener('pagehide', () => { clearInterval(timer); clearPasswords(); });
   }
   window.AuthEmailUI = { enabled, register, changePassword, navigate, message };
-  document.addEventListener('DOMContentLoaded', () => { init().catch(() => {}); });
+  document.addEventListener(document.documentElement?.dataset?.wbReady || 'DOMContentLoaded', () => { init().catch(() => {}); });
 })();

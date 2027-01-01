@@ -167,7 +167,7 @@
       };
       season.addEventListener('click',dismissEarly,{signal:early.signal});
       document.addEventListener('keydown',dismissEarly,{signal:early.signal});
-      document.addEventListener('DOMContentLoaded',()=>{
+      document.addEventListener(document.documentElement?.dataset?.wbReady || 'DOMContentLoaded',()=>{
         if(window.openModal)early.abort();
       },{once:true});
     }

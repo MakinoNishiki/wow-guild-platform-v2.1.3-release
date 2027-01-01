@@ -181,7 +181,7 @@
   /* 还原带内边距的卡宽，按 104% 绘制并限制到原图尺寸。主体位于 82% / 50%。 */
   --tile:clamp(248px,(100cqi + 2 * var(--card-pad)) * 1.04,362px);
   --top:calc(50% + var(--lift,0px) - var(--tile) * var(--y) / 362);
-  background-image:url("/assets/home-cards/v2/features.webp"),
+  background-image:var(--wb-card-art,url("/assets/home-cards/v2/features.webp")),
     radial-gradient(ellipse at 85% 40%,rgb(var(--tint) / .56),transparent 68%);
   background-repeat:no-repeat;
   background-size:calc(4 * var(--tile)) auto,100% 100%;

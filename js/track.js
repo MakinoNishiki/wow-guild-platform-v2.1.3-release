@@ -240,7 +240,11 @@
     if (p === "decor" || p === "data" || p === "index:blue-news" || p === "index:terms") reportPageView();
   }
 
-  if (document.readyState === "loading") {
+  // 首页的主程序可能晚于 DOM 就绪，必须等 switchPage 定义后再安装一次包装器。
+  const ready = document.documentElement?.dataset?.wbReady;
+  if (ready) {
+    document.addEventListener(ready, boot, {once:true});
+  } else if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);
   } else {
     boot();

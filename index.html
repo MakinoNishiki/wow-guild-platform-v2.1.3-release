@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-wb-ready="wb-app-ready">
 <head>
 <meta charset="UTF-8">
 <base href="/">
@@ -10,23 +10,36 @@
 <title>魔兽管家｜魔兽世界玩家的冒险手册与公会大厅</title>
 <meta name="description" content="魔兽管家是魔兽世界玩家的工具站和公会大厅。查副本掉落、排团队战术、管理装备心愿单，也能看官方蓝帖、查时光徽章价格、逛家宅和体验职业与专精测试。">
 <link rel="canonical" href="https://wow.ddctl.com/">
-<!-- 静态资源版本号：20270101.5（任务书 #22 WP3-②：凡改动 js/css 的 commit 必须同步递增此处与所有 ?v= 查询串，见 docs/开发规范.md 第五章） -->
+<!-- 静态资源版本号：20270101.6（任务书 #22 WP3-②：凡改动 js/css 的 commit 必须同步递增此处与所有 ?v= 查询串，见 docs/开发规范.md 第五章） -->
 <link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon-16.png">
-<link id="wbShellStyle" rel="stylesheet" href="css/home-shell.css?v=20270101.5" fetchpriority="high">
-<link rel="stylesheet" href="css/portal-home.css?v=20270101.5">
-<link rel="stylesheet" href="css/trading-post-home.css?v=20270101.5">
-<link rel="stylesheet" href="css/home-calendar.css?v=20270101.5">
-<link rel="stylesheet" href="css/updates.css?v=20270101.5">
-<link rel="stylesheet" href="css/workspaces.css?v=20270101.5">
-<link rel="stylesheet" href="css/tab-indicators.css?v=20270101.5">
-<link rel="stylesheet" href="css/mythicPlanner.css?v=20270101.5">
-<link rel="stylesheet" href="css/cn-leaderboards.css?v=20270101.5">
-<link rel="stylesheet" href="css/home-layout.css?v=20270101.5">
-<link rel="stylesheet" href="/css/wb-home-link.css?v=20270101.5">
-<link rel="stylesheet" href="/css/library-nav.css?v=20270101.5">
-<script defer src="/js/libraryNav.js?v=20270101.5"></script>
-<link rel="stylesheet" href="css/home-tools.css?v=20270101.5">
+<script>
+// 弱网下顶栏可能先于主程序显示。只在普通首页预留点击入口，app.js 加载后由同名路由函数接管。
+if (['/', '/index.html'].includes(location.pathname) && !location.search && ['', '#/home'].includes(location.hash)) {
+  window.iaPlainClick = event => event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+  window.iaSwitchTab = tab => {
+    const track = () => window.WBTrack?.event('tab_click', {level:1, key:tab});
+    if (window.WBTrack) track();
+    else document.addEventListener(document.documentElement.dataset.wbReady, track, {once:true});
+    // 只更新当前文档的片段。初次路由仍负责权限判断、标准地址和单次浏览统计。
+    location.hash = tab === 'house' ? '#/house/decor' : '#/' + tab;
+  };
+}
+</script>
+<link id="wbShellStyle" rel="stylesheet" href="css/home-shell.css?v=20270101.6" fetchpriority="high">
+<link rel="stylesheet" href="css/portal-home.css?v=20270101.6">
+<link rel="stylesheet" href="css/trading-post-home.css?v=20270101.6">
+<link rel="stylesheet" href="css/home-calendar.css?v=20270101.6">
+<link rel="stylesheet" href="css/updates.css?v=20270101.6">
+<link rel="stylesheet" href="css/workspaces.css?v=20270101.6">
+<link rel="stylesheet" href="css/tab-indicators.css?v=20270101.6">
+<link rel="stylesheet" href="css/mythicPlanner.css?v=20270101.6">
+<link rel="stylesheet" href="css/cn-leaderboards.css?v=20270101.6">
+<link rel="stylesheet" href="css/home-layout.css?v=20270101.6">
+<link rel="stylesheet" href="/css/wb-home-link.css?v=20270101.6">
+<link rel="stylesheet" href="/css/library-nav.css?v=20270101.6">
+<script defer src="/js/libraryNav.js?v=20270101.6"></script>
+<link rel="stylesheet" href="css/home-tools.css?v=20270101.6">
 </head>
 <body>
 
@@ -155,35 +168,35 @@
     <!-- 团队管理二级导航（任务书 #59 WP1：原侧栏纵向导航 pill 化，数据中心显隐与 #navDatacenter 同步） -->
     <div class="ia-subnav" role="navigation" aria-label="团队管理" id="iaSubnavTeam" style="display:none">
       <span class="ws-rail-title">公会大厅</span>
-      <button type="button" class="ia-pill" data-ia-key="guild-settings" onclick="iaGoKey('guild-settings')"><img class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/members.svg" alt="">公会资料</button>
+      <button type="button" class="ia-pill" data-ia-key="guild-settings" onclick="iaGoKey('guild-settings')"><img loading="lazy" class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/members.svg" alt="">公会资料</button>
       <button type="button" class="ia-pill" data-ia-key="guild-permissions" onclick="iaGoKey('guild-permissions')"><img class="wb-nav-icon" width="20" height="20" src="assets/icons/guild-roles/king.svg" alt="">成员权限</button>
-      <button type="button" class="ia-pill" data-ia-key="guild" onclick="iaGoKey('guild')"><img class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/guild-banner.svg" alt="">公会战报</button>
+      <button type="button" class="ia-pill" data-ia-key="guild" onclick="iaGoKey('guild')"><img loading="lazy" class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/guild-banner.svg" alt="">公会战报</button>
       <span class="ws-rail-title">团队管理</span>
-      <button type="button" class="ia-pill" data-ia-key="dashboard" onclick="iaGoKey('dashboard')"><img class="wb-nav-icon" src="assets/icons/nav/dashboard.svg" width="20" height="20" alt=""><span>仪表盘</span></button>
-      <button type="button" class="ia-pill" data-ia-key="members" onclick="iaGoKey('members')"><img class="wb-nav-icon" src="assets/icons/nav/members.svg" width="20" height="20" alt=""><span>成员管理</span></button>
-      <button type="button" class="ia-pill" data-ia-key="attendance" onclick="iaGoKey('attendance')"><img class="wb-nav-icon" src="assets/icons/nav/attendance.svg" width="20" height="20" alt=""><span>考勤记录</span></button>
-      <button type="button" class="ia-pill" data-ia-key="loot" onclick="iaGoKey('loot')"><img class="wb-nav-icon" src="assets/icons/nav/loot.svg" width="20" height="20" alt=""><span>装备分配</span></button>
-      <button type="button" class="ia-pill" data-ia-key="wishlist" onclick="iaGoKey('wishlist')"><img class="wb-nav-icon" src="assets/icons/nav/wishlist.svg" width="20" height="20" alt=""><span>心愿单</span></button>
-      <button type="button" class="ia-pill" data-ia-key="reports" onclick="iaGoKey('reports')"><img class="wb-nav-icon" src="assets/icons/nav/reports.svg" width="20" height="20" alt=""><span>统计报表</span></button>
-      <button type="button" class="ia-pill" data-ia-key="data" onclick="iaGoKey('data')"><img class="wb-nav-icon" src="assets/icons/nav/data.svg" width="20" height="20" alt=""><span>数据管理</span></button>
-      <button type="button" class="ia-pill" data-ia-key="datacenter" id="iaPillDatacenter" style="display:none" onclick="iaGoKey('datacenter')"><img class="wb-nav-icon" src="assets/icons/nav/datacenter.svg" width="20" height="20" alt=""><span>数据中心</span></button>
+      <button type="button" class="ia-pill" data-ia-key="dashboard" onclick="iaGoKey('dashboard')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/dashboard.svg" width="20" height="20" alt=""><span>仪表盘</span></button>
+      <button type="button" class="ia-pill" data-ia-key="members" onclick="iaGoKey('members')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/members.svg" width="20" height="20" alt=""><span>成员管理</span></button>
+      <button type="button" class="ia-pill" data-ia-key="attendance" onclick="iaGoKey('attendance')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/attendance.svg" width="20" height="20" alt=""><span>考勤记录</span></button>
+      <button type="button" class="ia-pill" data-ia-key="loot" onclick="iaGoKey('loot')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/loot.svg" width="20" height="20" alt=""><span>装备分配</span></button>
+      <button type="button" class="ia-pill" data-ia-key="wishlist" onclick="iaGoKey('wishlist')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/wishlist.svg" width="20" height="20" alt=""><span>心愿单</span></button>
+      <button type="button" class="ia-pill" data-ia-key="reports" onclick="iaGoKey('reports')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/reports.svg" width="20" height="20" alt=""><span>统计报表</span></button>
+      <button type="button" class="ia-pill" data-ia-key="data" onclick="iaGoKey('data')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/data.svg" width="20" height="20" alt=""><span>数据管理</span></button>
+      <button type="button" class="ia-pill" data-ia-key="datacenter" id="iaPillDatacenter" style="display:none" onclick="iaGoKey('datacenter')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/datacenter.svg" width="20" height="20" alt=""><span>数据中心</span></button>
     </div>
     <!-- 家宅房屋二级导航（任务书 #59 WP1；#dhNavPlanBadge 徽标自侧栏 nav-item 整节点迁入，id 唯一、decorData.js 绑定不变） -->
     <div class="ia-subnav" role="navigation" aria-label="家宅房屋" id="iaSubnavHouse" style="display:none">
-      <button type="button" class="ia-pill" data-ia-key="decor" onclick="iaGoKey('decor')"><img class="wb-nav-icon" src="assets/icons/nav/decor.svg" width="20" height="20" alt=""><span>家宅图鉴</span></button>
-      <button type="button" class="ia-pill" data-ia-key="decor-plan" onclick="iaGoKey('decor-plan')"><img class="wb-nav-icon" src="assets/icons/nav/decor-plan.svg" width="20" height="20" alt=""><span>方案单 <span class="dh-nav-plan-badge" id="dhNavPlanBadge" style="display:none">0</span></span></button>
-      <button type="button" class="ia-pill" data-ia-key="community" onclick="iaGoKey('community')"><img class="wb-nav-icon" src="assets/icons/nav/community.svg" width="20" height="20" alt=""><span>家宅分享</span></button>
+      <button type="button" class="ia-pill" data-ia-key="decor" onclick="iaGoKey('decor')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/decor.svg" width="20" height="20" alt=""><span>家宅图鉴</span></button>
+      <button type="button" class="ia-pill" data-ia-key="decor-plan" onclick="iaGoKey('decor-plan')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/decor-plan.svg" width="20" height="20" alt=""><span>方案单 <span class="dh-nav-plan-badge" id="dhNavPlanBadge" style="display:none">0</span></span></button>
+      <button type="button" class="ia-pill" data-ia-key="community" onclick="iaGoKey('community')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/community.svg" width="20" height="20" alt=""><span>家宅分享</span></button>
     </div>
       <nav class="ia-subnav" id="iaSubnavPersonal" aria-label="个人档案" style="display:none">
        <span class="ws-rail-title">个人档案</span>
        <button type="button" class="ia-pill" data-ia-key="personal" onclick="iaGoKey('personal')">
-        <img class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/profile.svg" alt="">档案总览</button>
+        <img loading="lazy" class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/profile.svg" alt="">档案总览</button>
         <button type="button" class="ia-pill" data-ia-key="characters" onclick="iaGoKey('characters')">
-         <img class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/characters.svg" alt="">我的角色</button>
-         <button type="button" class="ia-pill" data-ia-key="privacy" onclick="iaGoKey('privacy')"><img class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/profile.svg" alt="">展示与隐私</button>
-         <button type="button" class="ia-pill" data-ia-key="assets" onclick="iaGoKey('assets')"><img class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/decor-plan.svg" alt="">我的资产</button>
+         <img loading="lazy" class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/characters.svg" alt="">我的角色</button>
+         <button type="button" class="ia-pill" data-ia-key="privacy" onclick="iaGoKey('privacy')"><img loading="lazy" class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/profile.svg" alt="">展示与隐私</button>
+         <button type="button" class="ia-pill" data-ia-key="assets" onclick="iaGoKey('assets')"><img loading="lazy" class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/decor-plan.svg" alt="">我的资产</button>
          <button type="button" class="ia-pill" data-ia-key="claims" onclick="iaGoKey('claims')">
-          <img class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/claims.svg" alt="">公会与认领</button>
+          <img loading="lazy" class="wb-nav-icon" width="20" height="20" src="assets/icons/nav/claims.svg" alt="">公会与认领</button>
          </nav>
     <!-- 顶部栏 -->
     <header class="topbar">
@@ -241,33 +254,33 @@
           </div>
         </div>
         <div id="stackHead"><strong>常用工具</strong><small id="wbToolsLoading" role="status">正在读取…</small><span id="wbFeature" hidden></span><button type="button" id="wbArrange" disabled>调整首页</button><button type="button" id="wbAll" disabled>全部工具 →</button></div>
-        <div class="home-entry-grid" id="homeModules" aria-label="首页功能" hidden>
+        <div class="home-entry-grid" id="homeModules" style="--wb-card-art:none" aria-label="首页功能" hidden>
           <a class="home-entry-card" data-home-module="trial" href="/trial/">
-            <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/wishlist.svg" alt="">职业与专精测试 <span class="home-chip-free">免登录</span><span class="home-entry-arrow" aria-hidden="true">→</span></div>
+            <div class="home-entry-title"><img loading="lazy" width="24" height="24" src="assets/icons/nav/wishlist.svg" alt="">职业与专精测试 <span class="home-chip-free">免登录</span><span class="home-entry-arrow" aria-hidden="true">→</span></div>
             <div class="home-entry-desc">经历六幕冒险，探索适合的专精</div>
           </a>
           <a class="home-entry-card" data-home-module="fonts" href="/font-manager/">
-            <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/font-manager.svg" alt="">字体管理器<span class="home-entry-arrow" aria-hidden="true">→</span></div>
+            <div class="home-entry-title"><img loading="lazy" width="24" height="24" src="assets/icons/nav/font-manager.svg" alt="">字体管理器<span class="home-entry-arrow" aria-hidden="true">→</span></div>
             <div class="home-entry-desc">试读字体，检查角色名缺字</div>
           </a>
           <a class="home-entry-card" data-home-module="planner" href="/raid-planner/">
-            <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/decor-plan.svg" alt="">战术规划器<span class="home-entry-arrow" aria-hidden="true">→</span></div>
+            <div class="home-entry-title"><img loading="lazy" width="24" height="24" src="assets/icons/nav/decor-plan.svg" alt="">战术规划器<span class="home-entry-arrow" aria-hidden="true">→</span></div>
             <div class="home-entry-desc">安排团队站位和技能分配</div>
           </a>
           <a class="home-entry-card" data-home-module="replay" hidden href="/replay.html">
-            <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/reports.svg" alt="">灭团研究所 <span class="home-chip-free">超管内测</span><span class="home-entry-arrow" aria-hidden="true">→</span></div>
+            <div class="home-entry-title"><img loading="lazy" width="24" height="24" src="assets/icons/nav/reports.svg" alt="">灭团研究所 <span class="home-chip-free">超管内测</span><span class="home-entry-arrow" aria-hidden="true">→</span></div>
             <div class="home-entry-desc">按场查首减、阵亡和重复受击。</div>
           </a>
           <a class="home-entry-card" data-home-module="review" href="/#/raid-review" hidden>
-            <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/raid-review.svg" alt="">团本复盘<span class="home-entry-arrow" aria-hidden="true">→</span></div>
+            <div class="home-entry-title"><img loading="lazy" width="24" height="24" src="assets/icons/nav/raid-review.svg" alt="">团本复盘<span class="home-entry-arrow" aria-hidden="true">→</span></div>
             <div class="home-entry-desc">登录查看史诗乌拉特克阵亡记录</div>
           </a>
           <a class="home-entry-card" data-home-module="drops" href="/library/loot/">
-            <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/lootdrop.svg" alt="">副本掉落<span class="home-entry-arrow" aria-hidden="true">→</span></div>
+            <div class="home-entry-title"><img loading="lazy" width="24" height="24" src="assets/icons/nav/lootdrop.svg" alt="">副本掉落<span class="home-entry-arrow" aria-hidden="true">→</span></div>
             <div class="home-entry-desc">对比装备属性、套装和升级</div>
           </a>
           <a class="home-entry-card" data-home-module="collection" id="homeCollectionLink" href="/library/collection/" hidden>
-            <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/characters.svg" alt="">幻化图鉴<span class="home-entry-arrow" aria-hidden="true">→</span></div>
+            <div class="home-entry-title"><img loading="lazy" width="24" height="24" src="assets/icons/nav/characters.svg" alt="">幻化图鉴<span class="home-entry-arrow" aria-hidden="true">→</span></div>
             <div class="home-entry-desc">跨种族试穿，预览武器幻象</div>
           </a>
           <div class="home-entry-card portal-token-card" data-home-module="token">
@@ -284,19 +297,19 @@
             </details>
           </div>
           <a class="home-entry-card" data-home-module="news" href="/blue-news/">
-            <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/notifications.svg" alt="">官方蓝帖<span class="home-entry-arrow" aria-hidden="true">→</span></div>
+            <div class="home-entry-title"><img loading="lazy" width="24" height="24" src="assets/icons/nav/notifications.svg" alt="">官方蓝帖<span class="home-entry-arrow" aria-hidden="true">→</span></div>
             <div class="home-entry-desc">看官方公告、热修和测试服动态。</div>
           </a>
           <a class="home-entry-card" data-home-module="wishlist" href="/#/team/wishlist" hidden>
-            <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/loot.svg" alt="">装备心愿单<span class="home-entry-arrow" aria-hidden="true">→</span></div>
+            <div class="home-entry-title"><img loading="lazy" width="24" height="24" src="assets/icons/nav/loot.svg" alt="">装备心愿单<span class="home-entry-arrow" aria-hidden="true">→</span></div>
             <div class="home-entry-desc">查团员需求及装备竞争情况。</div>
           </a>
           <a class="home-entry-card" data-home-module="ranks" href="/rankings" hidden>
-            <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/reports.svg" alt="">排行榜<span class="home-entry-arrow" aria-hidden="true">→</span></div>
+            <div class="home-entry-title"><img loading="lazy" width="24" height="24" src="assets/icons/nav/reports.svg" alt="">排行榜<span class="home-entry-arrow" aria-hidden="true">→</span></div>
             <div class="home-entry-desc">查看团本、大秘境与 PvP 排名</div>
           </a>
           <a class="home-entry-card" data-home-module="keystone" href="/#/rankings/keystone/plan" hidden>
-            <div class="home-entry-title"><img width="24" height="24" src="assets/icons/nav/dashboard.svg" alt="">目标分数规划器<span class="home-entry-arrow" aria-hidden="true">→</span></div>
+            <div class="home-entry-title"><img loading="lazy" width="24" height="24" src="assets/icons/nav/dashboard.svg" alt="">目标分数规划器<span class="home-entry-arrow" aria-hidden="true">→</span></div>
             <div class="home-entry-desc">查看大秘境冲分路线</div>
           </a>
         </div>
@@ -352,7 +365,7 @@
       <div class="page" id="page-rankings">
         <header class="ws-hero rb-hero">
           <div><h2 data-page-heading="rankings">排行榜</h2><p>查看史诗团本公会名次，或查询国服大秘境队伍和 PvP 玩家成绩。</p><p id="rbPeriod"></p></div>
-          <div class="ws-crest" aria-hidden="true"><img src="assets/icons/nav/reports.svg" width="36" height="36" alt=""></div>
+          <div class="ws-crest" aria-hidden="true"><img loading="lazy" src="assets/icons/nav/reports.svg" width="36" height="36" alt=""></div>
         </header>
         <nav class="rb-scenes" aria-label="排行榜玩法">
           <a id="rbGlobal" href="#/rankings">全球名人堂</a>
@@ -378,20 +391,20 @@
 
 <!-- REQ-259 · 首页和榜单容器就绪即启用公开工具，正文慢时不必等其他面板到齐。
      外观分享仍先于统计和路由执行，账号与私有模块继续等完整应用。 -->
-<script src="/loot-appearance/appearance.js?v=20270101.5"></script>
-<script src="js/track.js?v=20270101.5"></script><!-- 任务书 #54 WP1：全站埋点采集层（REQ-141，零依赖静默兜底） -->
-<script src="js/homeTools.js?v=20270101.5"></script>
-<script src="js/homeLayout.js?v=20270101.5"></script>
-<script src="js/portalHome.js?v=20270101.5"></script>
+<script src="/loot-appearance/appearance.js?v=20270101.6"></script>
+<script src="js/track.js?v=20270101.6"></script><!-- 任务书 #54 WP1：全站埋点采集层（REQ-141，零依赖静默兜底） -->
+<script src="js/homeTools.js?v=20270101.6"></script>
+<script src="js/homeLayout.js?v=20270101.6"></script>
+<script src="js/portalHome.js?v=20270101.6"></script>
 <!-- 任务书 #22 WP2：职业/专精/职责图标集中映射（全站唯一取图处） -->
-<script src="js/iconMap.js?v=20270101.5"></script>
-<script src="js/lootExplorer.js?v=20270101.5"></script>
+<script src="js/iconMap.js?v=20270101.6"></script>
+<script src="js/lootExplorer.js?v=20270101.6"></script>
 <!-- 公开规划器随首页就绪，只有进入规划器才请求赛季数据。 -->
-<script src="js/mythicPlanMath.js?v=20270101.5"></script>
-<script src="js/mythicPlanner.js?v=20270101.5"></script>
-<script src="js/cnLeaderboards.js?v=20270101.5"></script>
-<script src="js/tradingPostPicks.js?v=20270101.5"></script>
-<script src="js/tradingPostHome.js?v=20270101.5"></script>
+<script src="js/mythicPlanMath.js?v=20270101.6"></script>
+<script src="js/mythicPlanner.js?v=20270101.6"></script>
+<script src="js/cnLeaderboards.js?v=20270101.6"></script>
+<script src="js/tradingPostPicks.js?v=20270101.6"></script>
+<script src="js/tradingPostHome.js?v=20270101.6"></script>
 
       <!-- 仪表盘 -->
       <div class="page" id="page-guild">
@@ -405,7 +418,7 @@
          </p>
         </div>
         <span class="ws-crest">
-         <img src="assets/icons/nav/guild-banner.svg" width="40" height="40" alt="">
+         <img loading="lazy" src="assets/icons/nav/guild-banner.svg" width="40" height="40" alt="">
         </span>
        </header>
        <div id="wsWriteReport" class="ws-actions" hidden>
@@ -428,7 +441,7 @@
          </p>
         </div>
         <span class="ws-crest">
-         <img src="assets/icons/nav/guild-banner.svg" width="40" height="40" alt="">
+         <img loading="lazy" src="assets/icons/nav/guild-banner.svg" width="40" height="40" alt="">
         </span>
        </header>
        <div class="gp-grid">
@@ -532,7 +545,7 @@
          </p>
         </div>
         <span class="ws-crest">
-         <img src="assets/icons/nav/characters.svg" width="40" height="40" alt="">
+         <img loading="lazy" src="assets/icons/nav/characters.svg" width="40" height="40" alt="">
         </span>
        </header>
        <div id="wsPersonalGuest" class="card" hidden>
@@ -562,14 +575,14 @@
          <p>仅本人可见</p>
         </div>
         <span class="ws-crest">
-         <img src="assets/icons/nav/characters.svg" width="40" height="40" alt="">
+         <img loading="lazy" src="assets/icons/nav/characters.svg" width="40" height="40" alt="">
         </span>
        </header>
        <div class="ws-panel-host card">
        </div>
       </div>
       <div class="page" id="page-privacy">
-       <header class="ws-hero"><div><p class="ws-kicker">个人档案</p><h2 data-page-heading="privacy">展示与隐私</h2><p>选择代表你的角色，查看不同身份能看到的资料。</p></div><span class="ws-crest"><img src="assets/icons/nav/characters.svg" width="40" height="40" alt=""></span></header>
+       <header class="ws-hero"><div><p class="ws-kicker">个人档案</p><h2 data-page-heading="privacy">展示与隐私</h2><p>选择代表你的角色，查看不同身份能看到的资料。</p></div><span class="ws-crest"><img loading="lazy" src="assets/icons/nav/characters.svg" width="40" height="40" alt=""></span></header>
        <div class="pa-grid">
         <section class="card"><h2>对外展示角色</h2><p>最多展示一个角色，可随时更换或撤下。</p><div id="paChoices"></div><button class="btn" id="paWithdraw" disabled>撤下展示</button><p role="status" id="paSaveStatus"></p></section>
         <section class="card"><h2>可见内容预览</h2><div class="pa-views" aria-label="查看视角" role="group"><button class="btn" data-pa-view="self" aria-pressed="false">本人</button><button class="btn" data-pa-view="guild" aria-pressed="false">本会团员</button><button class="btn" data-pa-view="visitor" aria-pressed="true">访客</button></div><div id="paPreview" aria-live="polite"></div></section>
@@ -577,7 +590,7 @@
        <a href="#/personal/claims" class="pa-entry">管理公会认领 <span aria-hidden="true">›</span></a>
       </div>
       <div class="page" id="page-assets">
-       <header class="ws-hero"><div><p class="ws-kicker">个人档案</p><h2 data-page-heading="assets">我的资产</h2><p>查看家宅方案，以及已认领角色的装备心愿与最终分配。</p></div><span class="ws-crest"><img src="assets/icons/nav/decor-plan.svg" width="40" height="40" alt=""></span></header>
+       <header class="ws-hero"><div><p class="ws-kicker">个人档案</p><h2 data-page-heading="assets">我的资产</h2><p>查看家宅方案，以及已认领角色的装备心愿与最终分配。</p></div><span class="ws-crest"><img loading="lazy" src="assets/icons/nav/decor-plan.svg" width="40" height="40" alt=""></span></header>
        <div class="pa-grid"><section class="card"><h2>我的家宅方案</h2><p>选一份方案，进入方案单调整家具用量。</p><div id="paPlans"></div></section><section class="card"><h2>我的团队记录</h2><div id="paRecords"></div><a class="pa-entry" href="#/personal/claims">查看公会与认领 <span aria-hidden="true">›</span></a></section></div>
       </div>
       <div class="page" id="page-claims">
@@ -588,7 +601,7 @@
          <p>切换公会，管理你在当前公会名册里的角色。</p>
         </div>
         <span class="ws-crest">
-         <img src="assets/icons/nav/claims.svg" width="40" height="40" alt="">
+         <img loading="lazy" src="assets/icons/nav/claims.svg" width="40" height="40" alt="">
         </span>
        </header>
        <div class="pa-grid"><section class="card"><h2>我加入的公会</h2><div id="paGuilds"></div><details class="pa-ledger"><summary>用邀请码加入公会</summary><form id="paJoin"><label for="paCode">公会邀请码</label><input class="form-input" id="paCode" required maxlength="32" autocomplete="off"><button class="btn btn-primary" type="submit">加入公会</button><p id="paJoinStatus" role="status"></p></form></details></section><section class="card"><h2>当前公会认领</h2><div id="paRoster"></div></section></div>
@@ -1347,9 +1360,9 @@
       <div class="form-group">
         <label class="form-label">职责<span style="color:var(--text-muted);font-weight:400">（非必填）</span></label>
         <div class="role-tags" id="memberRoleTags">
-          <span class="role-tag" data-role="坦克" onclick="toggleMemberRole('坦克')"><img class="class-icon" src="assets/icons/roles/tank.png" alt="" onerror="this.style.display='none'">坦克</span>
-          <span class="role-tag" data-role="治疗" onclick="toggleMemberRole('治疗')"><img class="class-icon" src="assets/icons/roles/healer.png" alt="" onerror="this.style.display='none'">治疗</span>
-          <span class="role-tag" data-role="输出" onclick="toggleMemberRole('输出')"><img class="class-icon" src="assets/icons/roles/dps.png" alt="" onerror="this.style.display='none'">输出</span>
+          <span class="role-tag" data-role="坦克" onclick="toggleMemberRole('坦克')"><img loading="lazy" class="class-icon" src="assets/icons/roles/tank.png" alt="" onerror="this.style.display='none'">坦克</span>
+          <span class="role-tag" data-role="治疗" onclick="toggleMemberRole('治疗')"><img loading="lazy" class="class-icon" src="assets/icons/roles/healer.png" alt="" onerror="this.style.display='none'">治疗</span>
+          <span class="role-tag" data-role="输出" onclick="toggleMemberRole('输出')"><img loading="lazy" class="class-icon" src="assets/icons/roles/dps.png" alt="" onerror="this.style.display='none'">输出</span>
         </div>
       </div>
       <div class="form-group" id="specFieldGroup">
@@ -2360,11 +2373,11 @@
         </div>
         <!-- 标签页导航 -->
         <div class="uc-tabs">
-          <button class="uc-tab active" data-tab="profile" onclick="switchUserTab('profile')"><img class="wb-nav-icon" src="assets/icons/nav/profile.svg" width="20" height="20" alt=""><span>个人资料</span></button>
-          <button class="uc-tab" data-tab="password" onclick="switchUserTab('password')"><img class="wb-nav-icon" src="assets/icons/nav/password.svg" width="20" height="20" alt=""><span>修改密码</span></button>
-          <button class="uc-tab" data-tab="characters" onclick="switchUserTab('characters')"><img class="wb-nav-icon" src="assets/icons/nav/characters.svg" width="20" height="20" alt=""><span>我的角色</span></button>
-          <button class="uc-tab" data-tab="claims" onclick="switchUserTab('claims')"><img class="wb-nav-icon" src="assets/icons/nav/claims.svg" width="20" height="20" alt=""><span>我的认领</span></button>
-          <button class="uc-tab" data-tab="notifications" onclick="switchUserTab('notifications')"><img class="wb-nav-icon" src="assets/icons/nav/notifications.svg" width="20" height="20" alt=""><span>通知 <span class="uc-badge" id="notifBadge" style="display:none">0</span></span></button>
+          <button class="uc-tab active" data-tab="profile" onclick="switchUserTab('profile')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/profile.svg" width="20" height="20" alt=""><span>个人资料</span></button>
+          <button class="uc-tab" data-tab="password" onclick="switchUserTab('password')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/password.svg" width="20" height="20" alt=""><span>修改密码</span></button>
+          <button class="uc-tab" data-tab="characters" onclick="switchUserTab('characters')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/characters.svg" width="20" height="20" alt=""><span>我的角色</span></button>
+          <button class="uc-tab" data-tab="claims" onclick="switchUserTab('claims')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/claims.svg" width="20" height="20" alt=""><span>我的认领</span></button>
+          <button class="uc-tab" data-tab="notifications" onclick="switchUserTab('notifications')"><img loading="lazy" class="wb-nav-icon" src="assets/icons/nav/notifications.svg" width="20" height="20" alt=""><span>通知 <span class="uc-badge" id="notifBadge" style="display:none">0</span></span></button>
         </div>
 
         <!-- 个人资料标签页 -->
@@ -2706,7 +2719,7 @@
 </div>
 
 <!-- 完整样式由首页响应头预加载。后续面板在样式就绪后启动，并恢复原有层叠顺序。 -->
-<link rel="stylesheet" href="css/main.css?v=20270101.5" fetchpriority="high"
+<link rel="stylesheet" href="css/main.css?v=20270101.6" fetchpriority="high"
       onload="if (this.sheet) document.getElementById('wbShellStyle')?.replaceWith(this)">
 <script>
   (function (full, shell) {
@@ -2745,57 +2758,58 @@
     </div>
   </section>
 </div>
-<script src="js/homeCalendarDates.js?v=20270101.5"></script>
-<script src="js/homeCalendarFlag.js?v=20270101.5"></script>
-<script src="js/homeCalendar.js?v=20270101.5"></script>
+<script src="js/homeCalendarDates.js?v=20270101.6"></script>
+<script src="js/homeCalendarFlag.js?v=20270101.6"></script>
+<script src="js/homeCalendar.js?v=20270101.6"></script>
 <!-- 非首屏样式在公开工具之后、完整应用脚本之前就绪，保留静态版本和原生样式加载。 -->
-<link rel="stylesheet" href="css/data-public.css?v=20270101.5"><!-- 分配卡片和旧版掉落 -->
-<link rel="stylesheet" href="css/decor-public.css?v=20270101.5"><!-- 任务书 #51：家宅图鉴（选择器全 .dh- 前缀，零泄漏，双壳共用） -->
-<link rel="stylesheet" href="css/resource-admin.css?v=20270101.5">
-<link rel="stylesheet" href="css/raid-review.css?v=20270101.5">
-<link rel="stylesheet" href="css/portal-admin.css?v=20270101.5">
-<link rel="stylesheet" href="css/updates-admin.css?v=20270101.5">
-<link rel="stylesheet" href="css/loot-explorer.css?v=20270101.5">
-<link rel="stylesheet" href="css/loot-history.css?v=20270101.5">
-<link rel="stylesheet" href="css/housing-community.css?v=20270101.5">
-<link rel="stylesheet" href="css/housing-furniture.css?v=20270101.5">
-<link rel="stylesheet" href="css/guild-battle-editor.css?v=20270101.5">
-<link rel="stylesheet" href="css/decor-model.css?v=20270101.5">
-<link rel="stylesheet" href="css/guild-battle-public.css?v=20270101.5">
-<link rel="stylesheet" href="css/guild-intro.css?v=20270101.5">
-<link rel="stylesheet" href="css/catalogRecent.css?v=20270101.5">
-<link rel="stylesheet" href="css/guild-roles.css?v=20270101.5">
-<link rel="stylesheet" href="/loot-appearance/appearance.css?v=20270101.5">
-<script src="assets/vendor/supabase-js-2.js?v=20270101.5"></script>
-<script src="js/auth-email/service.js?v=20270101.5"></script>
-<script src="js/cloud.js?v=20270101.5"></script>
-<script src="js/auth-email/view.js?v=20270101.5"></script>
+<template id="wbWorkspace">
+<link rel="stylesheet" href="css/data-public.css?v=20270101.6"><!-- 分配卡片和旧版掉落 -->
+<link rel="stylesheet" href="css/decor-public.css?v=20270101.6"><!-- 任务书 #51：家宅图鉴（选择器全 .dh- 前缀，零泄漏，双壳共用） -->
+<link rel="stylesheet" href="css/resource-admin.css?v=20270101.6">
+<link rel="stylesheet" href="css/raid-review.css?v=20270101.6">
+<link rel="stylesheet" href="css/portal-admin.css?v=20270101.6">
+<link rel="stylesheet" href="css/updates-admin.css?v=20270101.6">
+<link rel="stylesheet" href="css/loot-explorer.css?v=20270101.6">
+<link rel="stylesheet" href="css/loot-history.css?v=20270101.6">
+<link rel="stylesheet" href="css/housing-community.css?v=20270101.6">
+<link rel="stylesheet" href="css/housing-furniture.css?v=20270101.6">
+<link rel="stylesheet" href="css/guild-battle-editor.css?v=20270101.6">
+<link rel="stylesheet" href="css/decor-model.css?v=20270101.6">
+<link rel="stylesheet" href="css/guild-battle-public.css?v=20270101.6">
+<link rel="stylesheet" href="css/guild-intro.css?v=20270101.6">
+<link rel="stylesheet" href="css/catalogRecent.css?v=20270101.6">
+<link rel="stylesheet" href="css/guild-roles.css?v=20270101.6">
+<link rel="stylesheet" href="/loot-appearance/appearance.css?v=20270101.6">
+<script src="assets/vendor/supabase-js-2.js?v=20270101.6"></script>
+<script src="js/auth-email/service.js?v=20270101.6"></script>
+<script src="js/cloud.js?v=20270101.6"></script>
+<script src="js/auth-email/view.js?v=20270101.6"></script>
 <!-- 任务书 #14：主数据层（快照兜底 + 加载层），须在 app.js 之前 -->
-<script src="js/masterDataSnapshot.js?v=20270101.5"></script>
-<script src="js/masterData.js?v=20270101.5"></script>
+<script src="js/masterDataSnapshot.js?v=20270101.6"></script>
+<script src="js/masterData.js?v=20270101.6"></script>
 <!-- 任务书 #31（REQ-097）：装备分类词表单一真源（公示页 chips / picker 过滤 / BUG-057 回填三处消费，须在 dataPublic.js 与 app.js 之前） -->
-<script src="js/itemQualityData.js?v=20270101.5"></script>
-<script src="js/lootTaxonomy.js?v=20270101.5"></script>
+<script src="js/itemQualityData.js?v=20270101.6"></script>
+<script src="js/lootTaxonomy.js?v=20270101.6"></script>
 <!-- 任务书 #28 WP5：副本掉落渲染层（双壳同源；无 data-public-body 不自动启动，由 app.js 懒挂载，须在 app.js 之前） -->
-<script src="js/lootUpgradeStats.js?v=20270101.5"></script>
-<script src="js/lootUpgradeEffects.js?v=20270101.5"></script>
-<script src="js/lootUpgrades.js?v=20270101.5"></script>
-<script src="js/lootRewards.js?v=20270101.5"></script>
-<script src="js/lootHistory.js?v=20270101.5"></script>
-<script src="js/dataPublic.js?v=20270101.5"></script>
+<script src="js/lootUpgradeStats.js?v=20270101.6"></script>
+<script src="js/lootUpgradeEffects.js?v=20270101.6"></script>
+<script src="js/lootUpgrades.js?v=20270101.6"></script>
+<script src="js/lootRewards.js?v=20270101.6"></script>
+<script src="js/lootHistory.js?v=20270101.6"></script>
+<script src="js/dataPublic.js?v=20270101.6"></script>
 <!-- 任务书 #51（REQ-137 一期）：家宅图鉴词表单一真源（价格/分类/尺寸/来源词表，须在 decorData.js 之前） -->
-<script src="js/decorDict.js?v=20270101.5"></script>
+<script src="js/decorDict.js?v=20270101.6"></script>
 <!-- 任务书 #51：家宅图鉴数据层+渲染层（双壳同源；无 data-decor-body 不自动启动，由 app.js 懒挂载，须在 app.js 之前） -->
-<script src="js/decorIntroducedPatches.js?v=20270101.5"></script>
-<script src="js/decorEffectIds.js?v=20270101.5"></script>
-<script src="js/decorUseFacts.js?v=20270101.5"></script>
-<script src="js/decorFacts.js?v=20270101.5"></script>
-<script src="js/decorEngagement.js?v=20270101.5"></script>
-<script src="js/decorModelManifest.js?v=20270101.5"></script>
-<script src="js/resourceCatalog.js?v=20270101.5"></script>
-<script src="js/decorModelPreview.js?v=20270101.5"></script>
-<script src="js/catalogRecent.js?v=20270101.5"></script>
-<script src="js/decorData.js?v=20270101.5"></script>
+<script src="js/decorIntroducedPatches.js?v=20270101.6"></script>
+<script src="js/decorEffectIds.js?v=20270101.6"></script>
+<script src="js/decorUseFacts.js?v=20270101.6"></script>
+<script src="js/decorFacts.js?v=20270101.6"></script>
+<script src="js/decorEngagement.js?v=20270101.6"></script>
+<script src="js/decorModelManifest.js?v=20270101.6"></script>
+<script src="js/resourceCatalog.js?v=20270101.6"></script>
+<script src="js/decorModelPreview.js?v=20270101.6"></script>
+<script src="js/catalogRecent.js?v=20270101.6"></script>
+<script src="js/decorData.js?v=20270101.6"></script>
 <div id="housingBuildEditor" class="modal-overlay">
   <section class="modal" role="dialog" aria-modal="true" aria-labelledby="hbEditorTitle">
     <div class="modal-header"><h2 class="modal-title" id="hbEditorTitle">创建作品</h2><button type="button" class="modal-close" aria-label="关闭" onclick="requestCloseModal('housingBuildEditor')">×</button></div>
@@ -2839,11 +2853,11 @@
     </div>
   </section>
 </div>
-<script src="js/housingCommunity.js?v=20270101.5"></script>
-<script src="js/housingBuildFurniture.js?v=20270101.5"></script>
-<script src="js/housingBuildTags.js?v=20270101.5"></script>
-<script src="js/housingBuilds.js?v=20270101.5"></script>
-<script src="js/lootEvidence.js?v=20270101.5"></script>
+<script src="js/housingCommunity.js?v=20270101.6"></script>
+<script src="js/housingBuildFurniture.js?v=20270101.6"></script>
+<script src="js/housingBuildTags.js?v=20270101.6"></script>
+<script src="js/housingBuilds.js?v=20270101.6"></script>
+<script src="js/lootEvidence.js?v=20270101.6"></script>
 <template id="tokenTrendTemplate">
   <div class="token-markets" role="group" aria-label="服务器版本">
     <button type="button" data-market="wow_mainline" aria-pressed="true">正式服</button>
@@ -2878,29 +2892,98 @@
     <div class="token-coverage" data-value="coverage"></div>
   </div>
 </template>
-<script src="js/wowTokenTrend.js?v=20270101.5"></script>
-<script src="js/wowToken.js?v=20270101.5"></script>
-<script src="js/guildBattlePublic.js?v=20270101.5"></script>
-<script src="js/guildIntroEditor.js?v=20270101.5"></script>
-<script src="js/guildRecruitment.js?v=20270101.5"></script>
-<script src="js/personalArchive.js?v=20270101.5"></script>
-<script src="js/workspaces.js?v=20270101.5"></script>
-<script src="js/guildRoles.js?v=20270101.5"></script>
-<script src="js/guildBattleEditor.js?v=20270101.5"></script>
-<script src="js/analyticsBreakdown.js?v=20270101.5"></script>
-<script src="js/publicSearchPages.js?v=20270101.5"></script>
-<script src="js/resourceAdmin.js?v=20270101.5"></script>
-<script src="js/portalModulePicker.js?v=20270101.5"></script>
-<script src="js/updates.js?v=20270101.5"></script>
-<script src="js/updatesAdmin.js?v=20270101.5"></script>
-<script src="js/portalAdmin.js?v=20270101.5"></script>
-<script src="js/wbRaidSpecs.js?v=20270101.5"></script>
-<script defer src="/guides/home.js?v=20270101.5"></script>
-<script src="js/raidReviewEvidence.js?v=20270101.5"></script>
-<script src="js/raidReview.js?v=20270101.5"></script>
-<script src="js/app.js?v=20270101.5"></script>
-<script src="js/lootWorkflow.js?v=20270101.5"></script>
-<script src="js/personAttendance.js?v=20270101.5"></script>
-<script src="js/lootDetails.js?v=20270101.5"></script>
+<script src="js/wowTokenTrend.js?v=20270101.6"></script>
+<script src="js/wowToken.js?v=20270101.6"></script>
+<script src="js/guildBattlePublic.js?v=20270101.6"></script>
+<script src="js/guildIntroEditor.js?v=20270101.6"></script>
+<script src="js/guildRecruitment.js?v=20270101.6"></script>
+<script src="js/personalArchive.js?v=20270101.6"></script>
+<script src="js/workspaces.js?v=20270101.6"></script>
+<script src="js/guildRoles.js?v=20270101.6"></script>
+<script src="js/guildBattleEditor.js?v=20270101.6"></script>
+<script src="js/analyticsBreakdown.js?v=20270101.6"></script>
+<script src="js/publicSearchPages.js?v=20270101.6"></script>
+<script src="js/resourceAdmin.js?v=20270101.6"></script>
+<script src="js/portalModulePicker.js?v=20270101.6"></script>
+<script src="js/updates.js?v=20270101.6"></script>
+<script src="js/updatesAdmin.js?v=20270101.6"></script>
+<script src="js/portalAdmin.js?v=20270101.6"></script>
+<script src="js/wbRaidSpecs.js?v=20270101.6"></script>
+<script defer src="/guides/home.js?v=20270101.6"></script>
+<script src="js/raidReviewEvidence.js?v=20270101.6"></script>
+<script src="js/raidReview.js?v=20270101.6"></script>
+<script src="js/app.js?v=20270101.6"></script>
+<script src="js/lootWorkflow.js?v=20270101.6"></script>
+<script src="js/personAttendance.js?v=20270101.6"></script>
+<script src="js/lootDetails.js?v=20270101.6"></script>
+</template>
+<script>
+(() => {
+  // 模板隔开浏览器的预加载扫描。表单、趋势模板和样式立即挂载，脚本保持原依赖顺序。
+  const slot = document.getElementById('wbWorkspace');
+  const contents = slot.content;
+  const scripts = [...contents.querySelectorAll('script[src]')].sort((a,b) => Number(a.defer) - Number(b.defer));
+  for (const script of scripts) script.remove();
+  let stylesReady = false;
+  const css = [...contents.querySelectorAll('link[rel="stylesheet"]')].map(link =>
+    new Promise(resolve => { link.onload = link.onerror = resolve; }));
+  const styled = Promise.all(css).then(() => { stylesReady = true; });
+  slot.replaceWith(contents);
+
+  const shop = document.getElementById('homeTradingPost');
+  const waiting = new AbortController();
+  const observer = new MutationObserver(checkReward);
+  let timer;
+  function start() {
+    if (waiting.signal.aborted) return;
+    waiting.abort();
+    clearTimeout(timer);
+    observer.disconnect();
+    // 面板样式如仍在传输，先并行取脚本，样式完成或失败后再按序执行。
+    if (!stylesReady) for (const source of scripts) {
+      const preload = document.createElement('link');
+      preload.rel = 'preload';
+      preload.as = 'script';
+      preload.href = source.getAttribute('src');
+      document.head.append(preload);
+    }
+    // 同一份高清插画在主图和正文之后加载，保留原有底色和卡片尺寸。
+    document.getElementById('homeModules')?.style.removeProperty('--wb-card-art');
+    styled.then(() => {
+      for (const source of scripts) {
+        const script = document.createElement('script');
+        script.async = false;
+        script.src = source.getAttribute('src');
+        if (script.getAttribute('src').startsWith('js/app.js?')) {
+          script.onload = () => document.dispatchEvent(new Event(document.documentElement.dataset.wbReady));
+        }
+        script.onerror = () => {
+          document.getElementById('loadFailureText').textContent = '部分功能加载失败，请刷新重试。';
+          document.getElementById('loadFailureBanner').style.display = '';
+        };
+        document.body.append(script);
+      }
+    });
+  }
+  function checkReward() {
+    const image = shop.querySelector('.tp-reward .tp-art img');
+    if (image ? image.complete : shop.querySelector('.tp-month')) start();
+  }
+  // 仅公开首页让首屏图片先行。操作、切路由、离开或慢请求均可提前解除等待。
+  if (!shop || document.hidden || location.search || !['/', '/index.html'].includes(location.pathname) ||
+      !['', '#/home'].includes(location.hash) || shop.getBoundingClientRect().top >= innerHeight) {
+    start();
+    return;
+  }
+  const options = {capture:true, signal:waiting.signal};
+  for (const type of ['pointerdown','keydown','click','hashchange','visibilitychange']) {
+    window.addEventListener(type, start, options);
+  }
+  observer.observe(shop, {childList:true, subtree:true});
+  for (const type of ['load','error']) shop.addEventListener(type, checkReward, options);
+  timer = setTimeout(start, 1650);
+  checkReward();
+})();
+</script>
 </body>
 </html>

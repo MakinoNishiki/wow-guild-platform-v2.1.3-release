@@ -9305,6 +9305,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req259-home-priority',version:'v3.22.15',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'弱网下优先加载首页内容',summary:'首次进入首页时，常用工具、蓝帖和商栈图片优先加载。直接打开其他页面或开始操作时，立即加载对应功能。',details:[]},
   {id:'req259-first-content',version:'v3.22.8',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'首页工具和蓝帖更早可用',summary:'进入首页时同步读取工具与蓝帖，减少首次打开的重复请求。完整样式到达前即可开始查看首页、试算目标分数。',details:[]},
   {id:'req259-home-style',version:'v3.22.5',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'首页优先显示常用工具',summary:'优先加载首页主样式，减少弱网首次打开时等待其他模块的时间。工具卡片载入时，蓝帖和攻略的位置更稳定。',details:[]},
   {id:'req257-early-plan',version:'v3.22.4',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'打开目标分数规划器就能先试算',summary:'从首页进入规划器时，八个副本、冲分路线和角色查询可提前使用。登录状态恢复前的查询不写入最近记录。',details:[]},

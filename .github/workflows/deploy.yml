@@ -28,6 +28,10 @@ jobs:
           sparse-checkout: |
             /scripts/release/media.cjs
             /scripts/release/public-fetch.cjs
+            /scripts/release/pace-index.py
+            /scripts/release/egress.py
+            /test/release/test_sampling.py
+            /test/release/test_index_pacing.py
             /scripts/verify-analytics-contract.cjs
             /scripts/verify-collection-public.cjs
             /scripts/verify-library-page.cjs
@@ -59,6 +63,12 @@ jobs:
 
       - name: Check Trading Post month lists before deployment
         run: node scripts/verify-trading-post-public.cjs --offline
+
+      - name: Verify Linux sampling permissions and index pacing before deployment
+        run: |
+          set -euo pipefail
+          python3 -IB test/release/test_sampling.py -v
+          python3 -IB test/release/test_index_pacing.py -v
 
       - name: Configure SSH
         env:

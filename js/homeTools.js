@@ -103,7 +103,8 @@
     arrange.disabled = all.disabled || !defaults.length;
   }
   enableDialogs();
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', enableDialogs, {once:true});
+  const ready = document.documentElement?.dataset?.wbReady;
+  if (ready || document.readyState === 'loading') document.addEventListener(ready || 'DOMContentLoaded', enableDialogs, {once:true});
   function resolve(configured) {
     const keys = Array.isArray(configured) ? configured.filter(key => key !== 'replay') : [];
     if (!valid(keys)) return [];
