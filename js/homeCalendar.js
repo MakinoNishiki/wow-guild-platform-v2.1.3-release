@@ -73,7 +73,7 @@
     clearTimeout(timer);
     if(document.hidden || !page.classList.contains('active')){
       close();
-      if(!page.classList.contains('active') && season?.classList.contains('show'))window.closeModal(season.id);
+      if(!page.classList.contains('active') && season?.classList.contains('show'))closeSeason();
       return;
     }
     const t=now(), current=events.filter(e=>e.theme&&active(e,t)).at(-1);
@@ -125,6 +125,10 @@
 
   // REQ-254. ISO calendar days, never an inferred maintenance hour or season deadline.
   const season=document.getElementById('calendarSeasonModal');
+  function closeSeason() {
+    if(window.closeModal) window.closeModal(season.id);
+    else season.classList.remove('show');
+  }
   const banner=hero.querySelector('#calendarSeason'), jump=panel.querySelector('#calendarSeasonLink');
   let renderSeason=()=>{};
   if(season && banner && jump){
@@ -153,14 +157,30 @@
       else count.textContent=short;
       banner.hidden=jump.hidden=false;
     };
+    // The calendar can be used before the full application's modal stack exists.
+    // app.js adopts a still-open dialog without another click or focus change.
+    if(!window.openModal) {
+      const early=new AbortController();
+      const dismissEarly=e=>{
+        if(window.openModal || !season.classList.contains('show'))return;
+        if(e.type==='keydown' ? e.key==='Escape' : e.target===season)closeSeason();
+      };
+      season.addEventListener('click',dismissEarly,{signal:early.signal});
+      document.addEventListener('keydown',dismissEarly,{signal:early.signal});
+      document.addEventListener('DOMContentLoaded',()=>{
+        if(window.openModal)early.abort();
+      },{once:true});
+    }
     let opener=null, scroll=0;
     function showSeason(from){
-      if(season.classList.contains('show') || !page.classList.contains('active') || !window.openModal)return;
+      if(season.classList.contains('show') || !page.classList.contains('active'))return;
+      if(!window.openModal && window.PortalHome?.canReadHome?.()===false)return;
       opener=from;
       scroll=list.scrollTop;
       close();
       renderSeason(now().slice(0,10));
-      window.openModal(season.id);
+      if(window.openModal)window.openModal(season.id);
+      else season.classList.add('show');
       if(!season.classList.contains('show'))return;
       season.querySelector('.modal-body').scrollTop=0;
       modalClose.focus({preventScroll:true});
@@ -171,7 +191,7 @@
     }
     banner.onclick=()=>showSeason(banner);
     jump.onclick=()=>showSeason(jump);
-    modalClose.onclick=()=>window.requestCloseModal(season.id);
+    modalClose.onclick=()=>window.requestCloseModal ? window.requestCloseModal(season.id) : closeSeason();
     season.querySelector('.hc-sources').onclick=e=>{
       if(!e.target.closest('a') || !season.classList.contains('show'))return;
       try{window.WBTrack?.event('calendar_season_source',{});}catch{}
@@ -181,13 +201,13 @@
       try{window.WBTrack?.event('calendar_season_plan',{});}catch{}
       if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)return;
       opener=null;
-      window.closeModal(season.id);
+      closeSeason();
     };
     back.onclick=()=>{
       if(!season.classList.contains('show'))return;
       const resume=opener===jump;
       opener=null;
-      window.closeModal(season.id);
+      closeSeason();
       open(resume);
       if(panel.hidden)return;
       pinned=true;

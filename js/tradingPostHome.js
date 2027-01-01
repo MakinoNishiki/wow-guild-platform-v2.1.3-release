@@ -8,7 +8,10 @@
   const entry = '/library/trading-post/';
   const month = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit'});
   const current = () => month.format(new Date());
-  const active = () => page.classList.contains('active') && !document.hidden;
+  // Before routing, #page-home is active even on a deep link or sign-in callback.
+  const active = () => (window.PortalHome?.canReadHome?.() ??
+    (page.classList.contains('active') && !document.hidden)) &&
+    document.getElementById('authOverlay')?.style.display !== 'flex';
   const hosts = new Set(['https://i.17173cdn.com','https://wow.res.netease.com','https://nie.res.netease.com']);
   const partialIds = new Set([274051,274056,262838,262843,262820,262825]);
   const label = item => item.name.replace(/^(套装|军械)：/,'');
@@ -220,6 +223,15 @@
       root.append(retry);
     }
   }
+  function stillCurrent(key) {
+    if (requested!==key || key!==current()) return false;
+    if (active()) return true;
+    // The player followed a link during the request. Do not start loading artwork
+    // behind the new page. Recheck the month when the player comes back.
+    lastKey=null;
+    retryAfter=0;
+    return false;
+  }
   async function load(key) {
     requested=key;
     retryAfter=Date.now()+300000;
@@ -227,13 +239,13 @@
       let state;
       if(key>'2026-12') {
         state=await read('data/current.json',5000);
-        if(requested!==key || key!==current())return;
+        if(!stillCurrent(key))return;
         if(state.month!==key)throw Error('商栈月份不符');
         if(state.stage==='preview'){forecast(state);watch();return;}
         if(state.stage==='waiting'){fallback(key,false,state.previous);return;}
       }
       const [data, assets] = await Promise.all([read('data/'+key+'.json',8000),read('models.json',3000).catch(()=>null)]);
-      if (requested !== key || key !== current()) return;
+      if (!stillCurrent(key)) return;
       if (data?.month !== key || !data.rewards?.[0]?.name || !Array.isArray(data.items) || !data.items.length ||
           !data.items.every(i => i?.name && i.type && Number.isInteger(i.price) && i.price >= 0)) throw Error('月份或商品不完整');
       const index=assets||{};
@@ -242,7 +254,7 @@
       if(!data.provisional) retryAfter=Infinity;
       watch();
     } catch {
-      if(requested===key && !displayed)fallback(key,true);
+      if(stillCurrent(key) && !displayed)fallback(key,true);
     } finally {
       if(requested===key)requested=null;
     }
@@ -267,6 +279,14 @@
     // Local clock check only. Retry missing months periodically while the homepage is visible.
     wakeup = setTimeout(sync,60000);
   }
+  // The sign-in overlay is parsed after the early home widgets.
+  function watchSignIn() {
+    const overlay=document.getElementById('authOverlay');
+    if (overlay) new MutationObserver(sync).observe(overlay,{attributes:true,attributeFilter:['style']});
+    sync();
+  }
+  if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',watchSignIn,{once:true});
+  else watchSignIn();
   new MutationObserver(sync).observe(page,{attributes:true,attributeFilter:['class']});
   document.addEventListener('visibilitychange',sync);
   document.addEventListener('freeze',pause);

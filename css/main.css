@@ -1,3 +1,4 @@
+/* home-shell */
 /* ========== 全局样式 ========== */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -538,6 +539,7 @@ body {
 .badge-active { background: rgba(63, 185, 80, 0.2); color: var(--success); }
 .badge-inactive { background: rgba(139, 148, 158, 0.2); color: var(--text-muted); }
 
+/* /home-shell */
 /* 职责标签 - 多选标签 */
 .role-tags {
   display: flex;
@@ -698,6 +700,7 @@ body {
 .class-bg-dk { background: rgba(196, 31, 59, 0.2); }
 .class-bg-evoker { background: rgba(51, 147, 127, 0.2); }
 
+/* home-shell */
 /* ========== 弹窗 ========== */
 .modal-overlay {
   position: fixed;
@@ -803,6 +806,7 @@ body {
   gap: 10px;
 }
 
+/* /home-shell */
 /* ========== 仪表盘 ========== */
 .stats-grid {
   display: grid;
@@ -1780,6 +1784,7 @@ body {
   line-height: 1.5;
 }
 
+/* home-shell */
 /* ========== 提示消息 ========== */
 /* 任务书 #19 WP2：toast 改版——顶部居中（避开右上角用户面板与主操作按钮）、
    背景不透明、z-index 置顶；行为不变（自动消失、多条堆叠） */
@@ -1874,6 +1879,7 @@ body {
   .search-input { width: 100%; }
 }
 
+/* /home-shell */
 /* ========== 装备分配 ========== */
 .loot-name {
   color: var(--gold);
@@ -2275,6 +2281,7 @@ body {
   gap: 6px;
 }
 
+/* home-shell */
 /* ========== 底部导航栏（移动端基础样式，默认隐藏） ========== */
 .bottom-nav {
   display: none;
@@ -2929,6 +2936,7 @@ body {
     font-size: 13px;
   }
 }
+/* /home-shell */
 
 .item-db-modal { max-width: 960px !important; width: 90%; }
 .item-db-container { display: flex; gap: 16px; min-height: 500px; }
@@ -2976,6 +2984,7 @@ body {
 .quality-epic { color: #a335ee !important; }
 .quality-rare { color: #0070dd !important; }
 
+/* home-shell */
 /* ==================== 认证界面 ==================== */
 .auth-overlay {
   position: fixed;
@@ -2987,6 +2996,7 @@ body {
   z-index: 9999;
   padding: 20px;
 }
+/* /home-shell */
 .auth-container {
   width: 100%;
   max-width: 400px;
@@ -3817,6 +3827,7 @@ body:not([data-guild-grants~="attendance"]) .attend-status-select {
   opacity: 0.55;
 }
 
+/* home-shell */
 /* BUG-030（任务书 #12 补丁）：数据模块加载失败横幅 */
 .load-failure-banner {
   display: flex;
@@ -3865,6 +3876,7 @@ body:not([data-guild-grants~="attendance"]) .attend-status-select {
   color-scheme: dark;
 }
 
+/* /home-shell */
 /* ==================== 任务书 #13 BUG-028：活动卡片左对齐信息组 ==================== */
 .activity-item {
   justify-content: flex-start;
@@ -3962,8 +3974,10 @@ body:not([data-guild-grants~="attendance"]) .attend-status-select {
 /* BUG-040（任务书 #13-补丁）：宽表横向滚动兜底（容器内 min-width 保底，窗口不足时表内横滚） */
 /* flex 子项默认 min-width:auto 拒绝收缩——宽表会把整页撑出横向滚动；
    补 min-width:0 让收缩发生在容器层，滚动留在 .table-container 内 */
+/* home-shell */
 .main-content { min-width: 0; }
 .content-area { min-width: 0; }
+/* /home-shell */
 #page-loot .table-container .data-table {
   min-width: 1050px;
 }
@@ -4075,6 +4089,7 @@ body:not([data-guild-grants~="attendance"]) .attend-status-select {
   background: rgba(139, 148, 158, 0.06);
 }
 
+/* home-shell */
 /* ==================== 任务书 #13 REQ-044：头像菜单 ==================== */.user-menu {
   position: relative;
 }
@@ -4193,6 +4208,7 @@ body:not([data-guild-grants~="attendance"]) .attend-status-select {
   color: var(--danger);
 }
 
+/* /home-shell */
 /* ---------- REQ-031 标签体系：统一尺寸 + 语义色板 ---------- */
 /* 语义：金=管理 / 红=危险·离队 / 灰=中性 / 黄=警告 / 蓝=信息 / 绿=成功 */
 .tag {
@@ -4331,6 +4347,7 @@ body:not([data-guild-grants~="attendance"]) .attend-status-select {
 /* 列宽稳定：智能导入预览（已定义列宽）固定布局，不随内容跳动 */
 #importPreviewStep .data-table { table-layout: fixed; }
 
+/* home-shell */
 /* ---------- REQ-027 中小分辨率适配（基准 1366×768） ---------- */
 @media (max-width: 1400px) {
   .main-content { padding: 16px; }
@@ -4353,6 +4370,7 @@ body:not([data-guild-grants~="attendance"]) .attend-status-select {
   text-align: center;
 }
 
+/* /home-shell */
 /* ==================== REQ-052：日期输入中文遮罩 ==================== */
 .date-zh-wrap {
   position: relative;
@@ -4798,6 +4816,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
   .anx-query-btn:active { transform: none; }
 }
 
+/* home-shell */
 /* ==================== 任务书 #59 WP1：门户化 IA（顶部一级 tab + 二级导航迁移 + 侧栏退役） ==================== */
 /* 侧栏退役：DOM 保留（applyNavOrder/#guildName/updateGuildUI 等 JS 写隐藏节点无副作用，零改动），
    视觉整栏隐藏、主内容区左边距归零；.menu-toggle 失去对象一并隐藏；
@@ -5045,6 +5064,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
   .ia-subnav { padding: 8px 12px; }
 }
 
+/* /home-shell */
 /* ==================== 任务书 #59 WP2：团队管理引导卡正式版（REQ-138 主卡权重 ≥2:1） ==================== */
 /* 游客登录行（引导卡顶部，仅游客可见） */
 .ia-guide-login {
@@ -5084,6 +5104,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 .ia-guide-create { width: 100%; justify-content: center; }
 .ia-guide-join-row .btn:disabled, .ia-guide-create:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* home-shell */
 /* ==================== 任务书 #59 WP2 需求 4：导航页预览稿 P1 定稿（结构/文案/跳转；字体/装饰线/光晕纯视觉项随 WP4） ==================== */
 /* hero kicker：金色 + 加宽字距（任务书逐字口径） */
 .home-kicker { font-size: 12px; font-weight: 600; color: var(--gold); letter-spacing: 0.2em; margin-bottom: 12px; }
@@ -5140,6 +5161,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 /* §1（BUG-109）：品牌区可点回首页——pointer + hover 金色高亮（取既有金色变量） */
 .ia-brand { cursor: pointer; }
 .ia-brand:hover .ia-brand-name { color: var(--gold-light); }
+/* /home-shell */
 /* §5（REQ-150）：装备分配/心愿单列表装备名前置小图标（#46 掉落卡片同族：空值不渲染、404 onerror 隐藏不占位） */
 .loot-item-icon { width: 20px; height: 20px; vertical-align: -4px; margin-right: 6px; border-radius: 4px; }
 
@@ -5156,6 +5178,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 .tier-slot-cap.active { background: linear-gradient(135deg, var(--gold-dark), var(--gold)); color: var(--bg-primary); border-color: var(--gold); font-weight: 600; box-shadow: 0 0 10px rgba(240, 192, 96, 0.3); }
 .tier-slot-cap.disabled { opacity: 0.45; cursor: not-allowed; }
 
+/* home-shell */
 /* #85 WP2: layout and action feedback on the existing palette. */
 .home-entry-card:focus-visible,
 #page-members .member-workbar :is(button,input,select):focus-visible {
@@ -5245,6 +5268,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
   }
 }
 
+/* /home-shell */
 /* REQ-089: tokens are the top-level picker rows, actual gear stays selectable inside. */
 .item-db-exchange { margin-bottom: 8px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-card); }
 .item-db-exchange summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; }
@@ -5265,6 +5289,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 .item-db-piece { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid var(--border-color); font-size: 12px; }
 .item-db-piece img { border-radius: 4px; }
 
+/* home-shell */
 /* REQ-179: Warcraft item quality palette, shared by all item artwork. */
 :root {
   --item-quality-0: #9D9D9D;
@@ -5276,6 +5301,7 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
   --item-quality-6: #E6CC80;
   --item-quality-7: #00CCFF;
 }
+/* /home-shell */
 [data-item-quality="0"] { --item-quality-border: var(--item-quality-0); }
 [data-item-quality="1"] { --item-quality-border: var(--item-quality-1); }
 [data-item-quality="2"] { --item-quality-border: var(--item-quality-2); }
@@ -5573,4 +5599,6 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 .hb-discover .form-input,.hb-discover .form-select { width:auto; min-width:130px; }
 .hb-hot-rank { color:var(--gold); font-size:12px; margin:6px 0; }
 
+/* home-shell */
 #attendanceReplay[hidden], #homeModules > [data-home-module="replay"][hidden] { display: none; }
+/* /home-shell */

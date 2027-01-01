@@ -320,7 +320,8 @@
   .ws-columns,#wsPublished .battle-filters+div {
     grid-template-columns: 1fr;
   }
-  .ia-topbar {
+  /* Keep wrapped navigation stable while the full stylesheet takes over. */
+  .main-content > .ia-topbar {
     height: auto;
     min-height: 40px;
     flex-wrap: wrap;

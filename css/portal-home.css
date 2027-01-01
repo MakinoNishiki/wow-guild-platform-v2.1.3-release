@@ -23,6 +23,8 @@
 .token-market-picker select:hover{border-color:var(--gold);color:var(--gold)}
 .token-market-picker select:active{background:var(--bg-primary)}
 .token-market-picker select:focus-visible,.portal-token-card .home-token-meta a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* Keep the reserved space while the trend template is still loading. */
+#homeModules #tokenMenu:not(:has(.token-menu-body .home-token)){visibility:hidden}
 .portal-token-card>.token-menu>summary{display:inline-flex;min-height:28px;margin-top:6px;font-size:12px}
 .portal-token-card .token-menu-body{position:absolute;top:100%;left:var(--token-offset,0px);right:auto;width:min(456px,calc(100vw - 32px));margin:0;padding-top:6px}
 .portal-token-card .token-above .token-menu-body{top:auto;bottom:100%;padding:0 0 6px}

@@ -165,20 +165,36 @@ test('额外参数、未知版本、未版本化、登录回跳、资料库、�
 });
 
 test('首页响应头提前提示同一主样式，不接受查询参数提供的地址',async()=>{
-  const style=assets.find(a=>a.startsWith('/css/main.css?'));
-  assert.ok(style);
+  const styles=['home-shell','main'].map(name=>assets.find(a=>a.startsWith('/css/'+name+'.css?')));
+  for(const url of styles) assert.equal(assets.filter(a=>a===url).length,1);
   for(const url of ['/','/index.html']) {
     const r=await request(url,{'Accept-Encoding':'br'});
-    assert.equal(r.headers.link,'<'+style+'>; rel=preload; as=style');
-    assert.equal(assets.filter(a=>a===style).length,1);
+    assert.equal(r.headers.link,styles.map(url=>'<'+url+'>; rel=preload; as=style').join(', '));
   }
   assert.equal((await request('/?v=caller')).headers.link,undefined);
   assert.equal((await request(current)).headers.link,undefined);
 });
 
-test('主样式编码独立校验，切换探针、旧版本和未带版路径保持原协议',async()=>{
-  const style=assets.find(a=>a.startsWith('/css/main.css?'));
-  const raw=fs.readFileSync(path.join(root,'css/main.css'));
+test('首页基础样式与标记区段一致，完整版在公开工具后、账号恢复前接管',()=>{
+  const {homeShell}=require('../../scripts/sync-home-shell.cjs');
+  const data=fs.readFileSync(path.join(root,'css/home-shell.css'),'utf8').replace(/\r\n/g,'\n');
+  assert.equal(data,homeShell());
+  assert.ok(zlib.brotliCompressSync(Buffer.from(data)).length<10240);
+  const order=['/css/home-shell.css','/css/portal-home.css','/js/homeLayout.js','/js/portalHome.js',
+    '/js/cnLeaderboards.js','/js/tradingPostPicks.js','/js/tradingPostHome.js','/css/main.css',
+    '/js/homeCalendarDates.js','/js/homeCalendarFlag.js','/js/homeCalendar.js','/css/data-public.css','/css/decor-public.css','/js/cloud.js'];
+  let last=-1;
+  for (const prefix of order) {
+    const index=assets.findIndex(a=>a.startsWith(prefix+'?'));
+    assert.ok(index>last,prefix);
+    last=index;
+  }
+});
+
+for (const name of ['main','home-shell']) test(name+' 编码独立校验，切换探针、旧版本和未带版路径保持原协议',async()=>{
+  const file='/css/'+name+'.css';
+  const style=assets.find(a=>a.startsWith(file+'?'));
+  const raw=fs.readFileSync(path.join(root,file));
   const tags=new Set();
   for(const coding of ['identity','br','gzip']) {
     const headers={'Accept-Encoding':coding};
@@ -201,7 +217,7 @@ test('主样式编码独立校验，切换探针、旧版本和未带版路径�
   }
   assert.equal(tags.size,3);
   assert.equal((await request(style,{'Accept-Encoding':'*;q=0'})).code,406);
-  for (const url of [style,'/css/main.css','/css/main.css?v=other']) {
+  for (const url of [style,file,file+'?v=other']) {
     const r=await request(url,{'Accept-Encoding':'br',...(url===style?{'X-WB-Check':'handover'}:{})});
     assert.equal(r.headers['content-encoding'],undefined);
     assert.ok(r.body.equals(raw));

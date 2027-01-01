@@ -306,7 +306,7 @@
     ptr: saved?.ptr === true,
     days: [...days.options].some(o => o.value === saved?.days) ? saved.days : ''
   };
-  let newsRequest = 0;
+  let newsRequest = 0, newsUntil = 0;
   function showSelection() {
     for (const b of products) b.setAttribute('aria-pressed', String(b.dataset.product === filters.product));
     ptr.checked = filters.ptr;
@@ -380,9 +380,11 @@
       const data = await json(url);
       if (request !== newsRequest) return;
       const signature = JSON.stringify([url,data.total,data.items]);
-      if (signature === newsRender) return;
       if (!Array.isArray(data.items) || (params.size && (!Number.isSafeInteger(data.total) ||
           data.items.length !== Math.min(15, data.total)))) throw Error('蓝帖列表不完整');
+      // A valid response may arrive before both pageshow and the initial route.
+      newsUntil = visible() ? Date.now() + 12000 : 0;
+      if (signature === newsRender) return;
       const rows = data.items.map(headline);
       headlines.replaceChildren(...rows);
       matches.hidden = !params.size || !rows.length;
@@ -396,7 +398,9 @@
       }
       newsRender = signature;
     } catch {
-      if (request !== newsRequest || newsRender) return;
+      if (request !== newsRequest) return;
+      newsUntil = 0;
+      if (newsRender) return;
       const message = node('div','暂时无法读取蓝帖。','news-empty');
       const retry = node('button','重新读取','btn btn-sm');
       retry.onclick = () => {
@@ -417,23 +421,27 @@
       });
     }
   }
+  const publicHome = () => location.pathname === '/' && !location.search && (!location.hash || location.hash === '#/home');
+  let routed = false;
+  const canReadHome = () => visible() && (routed || publicHome());
   function refresh(landing = false) {
-    if (!visible()) return;
+    if (!canReadHome()) return;
     // Coalesce only the first route and pageshow. Explicit reloads and editor
     // readbacks always reach the source, even just after startup.
     if (landing !== true || Date.now() >= initialUntil) requestCampaigns();
-    readNews();
+    if (landing !== true || Date.now() >= newsUntil) readNews();
     return Promise.all([campaignsPending,newsPending]);
   }
   function pageChanged() {
+    routed = true;
     finishEarly?.();
     if (!document.getElementById('page-home').classList.contains('active')) planSeen = false;
     watchPlan();
-    if (!visible()) { initialUntil = 0; stopExposure(); return; }
+    if (!visible()) { initialUntil = newsUntil = 0; stopExposure(); return; }
     if (!observer) watchCurrentBanner?.();
     refresh(true);
   }
-  window.PortalHome = {refresh, pageChanged, plannerReady: () => plannerReady?.(), syncAccess: () => currentModules && drawModules(currentModules)};
+  window.PortalHome = {refresh, pageChanged, canReadHome, plannerReady: () => plannerReady?.(), syncAccess: () => currentModules && drawModules(currentModules)};
   window.addEventListener('portal-config-updated', ({detail}) => {
     if (Array.isArray(detail?.modules)) {
       // The home tab is hidden while saving. Adopt the verified order before returning
@@ -456,10 +464,10 @@
   }
   // Only start early for an unambiguous public home entry. Deep links, login
   // callbacks and previews keep the route-driven start. No second source of tools.
-  if (location.pathname === '/' && !location.search && (!location.hash || location.hash === '#/home')
-      && document.readyState === 'loading' && visible()) {
+  if (publicHome() && document.readyState === 'loading' && visible()) {
     startEarlyLinks();
     requestCampaigns(true);
+    readNews();
   } else if (location.pathname === '/' && !location.search && location.hash === '#/rankings/keystone/plan'
       && document.readyState === 'loading') {
     startEarlyLinks();

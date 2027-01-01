@@ -1674,7 +1674,7 @@ async function handleWclReportFights(req, res, corsHeaders, query) {
 
 
 
-// REQ-259. Keep just the shell and its main stylesheet, each in at most two
+// REQ-259. Keep the shell and two stylesheets, each in at most two
 // encodings. Never key this cache by client input or by modification time alone.
 const zlib = require('node:zlib');
 function homeSource(bytes) {
@@ -1683,8 +1683,12 @@ function homeSource(bytes) {
   for (const [,url] of bytes.toString('utf8').matchAll(refs)) {
     assets.add('/'+url.replace(/^\//,''));
   }
-  const mainStyle=[...assets].find(url=>url.startsWith('/css/main.css?v='));
-  return {bytes,assets,mainStyle,encoded:new Map()};
+  const styles=new Map();
+  for (const file of ['home-shell.css','main.css']) {
+    const url=[...assets].find(a=>a.startsWith('/css/'+file+'?v='));
+    if (url) styles.set(url,file);
+  }
+  return {bytes,assets,styles,encoded:new Map()};
 }
 let home=homeSource(fs.readFileSync(path.join(ROOT,'index.html')));
 function homeEncoding(value='') {
@@ -1717,22 +1721,20 @@ function preparedBody(source,coding) {
   return encoded.get(coding);
 }
 // Warm before the first visitor, off the event loop. An edit replaces only its own cache.
-let mainStyleSource;
-function warmHomeStyle() {
-  if (!home.mainStyle) return;
-  const initial=home;
-  fs.readFile(path.join(ROOT,'css','main.css'),(error,bytes)=>{
-    if (error || mainStyleSource || initial!==home) return;
-    mainStyleSource={bytes,encoded:new Map()};
-    for (const coding of ['br','gzip']) preparedBody(mainStyleSource,coding);
+const homeStyles=new Map();
+for (const coding of ['br','gzip']) preparedBody(home,coding);
+for (const file of home.styles.values()) {
+  fs.readFile(path.join(ROOT,'css',file),(error,bytes)=>{
+    if (error || homeStyles.has(file)) return;
+    const source={bytes,encoded:new Map()};
+    homeStyles.set(file,source);
+    for (const coding of ['br','gzip']) preparedBody(source,coding);
   });
 }
-for (const coding of ['br','gzip']) preparedBody(home,coding);
-warmHomeStyle();
 function sendHome(req,res,headers,bytes) {
   if (!home.bytes.equals(bytes)) home=homeSource(bytes);
-  // Start the one shared render-blocking request even if HTML body delivery stalls.
-  if (home.mainStyle) headers.Link='<'+home.mainStyle+'>; rel=preload; as=style';
+  // Start the critical rules on receipt of the headers. Fetch the full sheet in parallel.
+  if (home.styles.size) headers.Link=[...home.styles.keys()].map(url=>'<'+url+'>; rel=preload; as=style').join(', ');
   // The local cutover probe compares raw bytes. Some proxies add gzip on that hop.
   const coding=req.headers['x-wb-check']==='handover' ? 'identity' : homeEncoding(req.headers['accept-encoding']);
   if (!coding) { res.writeHead(406,headers); res.end(); return; }
@@ -1748,13 +1750,13 @@ function sendHome(req,res,headers,bytes) {
     if (!res.destroyed) { res.writeHead(500,headers); res.end(); }
   });
 }
-function sendMainStyle(req,res,headers,bytes) {
+function sendHomeStyle(req,res,headers,bytes,file) {
   headers.Vary='Accept-Encoding';
   const coding=req.headers['x-wb-check']==='handover' ? 'identity' : homeEncoding(req.headers['accept-encoding']);
   if (!coding) { res.writeHead(406,headers); res.end(); return; }
   if (coding==='identity') return sendVersioned(req,res,headers,bytes);
-  if (!mainStyleSource?.bytes.equals(bytes)) mainStyleSource={bytes,encoded:new Map()};
-  preparedBody(mainStyleSource,coding).then(body=>{
+  if (!homeStyles.get(file)?.bytes.equals(bytes)) homeStyles.set(file,{bytes,encoded:new Map()});
+  preparedBody(homeStyles.get(file),coding).then(body=>{
     if (res.destroyed) return;
     headers['Content-Encoding']=coding;
     sendVersioned(req,res,headers,body);
@@ -1836,7 +1838,9 @@ function serveFile(res, filePath, req, searchKey) {
         return;
       }
       if (isHome) return sendHome(req,res,headers,data);
-      if (canRead && req.url===home.mainStyle && ext==='.css') return sendMainStyle(req,res,headers,data);
+      if (canRead && ext==='.css' && home.styles.has(req.url)) {
+        return sendHomeStyle(req,res,headers,data,home.styles.get(req.url));
+      }
       if (canRead && (ext === '.js' || ext === '.css') && home.assets.has(req.url)) {
         return sendVersioned(req,res,headers,data);
       }
