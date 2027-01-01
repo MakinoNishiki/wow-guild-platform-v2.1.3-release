@@ -17,3 +17,17 @@
 - 本机采集 103 项、站点 16 项、统计 7 项通过。七条双语共 148 段，核对 75 个数字标记，双语各有 11 处删除线。隔离重复发布结果一致，原帖更新后评论和点赞保留，撤稿不会恢复。Chrome 从正式服和无限服列表打开详情，展开英文原文，检查实际划线、层级和地址，再返回。沿用入口和打开、阅读、统计看板，未增加新追踪。
 - 站内链接的鼠标点击和英文键盘回车均到达指定 Reddit 路径，浏览器出现人机验证，未绕过。独立公开网页可核实对应讨论主题。没有把玩家的说法作为官方调查结论。
 - 正式站复读与运营点验分别记录。如个别楼层修订或引用改变，保留原稿并单独复核。私有回执在蓝帖翻译/巡检/20270101-1842。
+
+## 正式站回读
+
+[v3.22.14 生产部署](https://github.com/MakinoNishiki/wow-guild-platform-v2.1.3-release/actions/runs/53128384095) 已通过，提交 `e02f89f`。七篇从正式站列表逐篇进入详情、对照双语正文及原楼地址、返回列表，均通过。英文和中文各十一处删除线实际可见。讨论链接的目标路径与官方引用一致，外站可能要求人机验证。正式站 278 篇，其中美服蓝帖 238 篇、国服 40 篇。本轮已识别的待发和待回读为零。运营本人点验待确认。
+
+- [6月30日职业调整预告：团本输出、治疗与PvP爆发](https://wow.ddctl.com/blue-news/post/0c49692e974632b685ac3c66693fa52b/) · [原楼](https://us.forums.blizzard.com/en/wow/t/2320744/1)
+- [暴雪回应游戏管理员被指介入节点希纳斯+23挑战一事](https://wow.ddctl.com/blue-news/post/41fbd54f344f9e345882a0ef085cec2b/) · [原楼](https://us.forums.blizzard.com/en/wow/t/2328972/61)
+- [6月30日职业调整更新：撤回浩劫恶魔猎手PvP改动](https://wow.ddctl.com/blue-news/post/399cd3f41f9d5996bcb49d50796fd8ad/) · [原楼](https://us.forums.blizzard.com/en/wow/t/2320744/117)
+- [“至暗之夜”钥石神话成就现已开放](https://wow.ddctl.com/blue-news/post/7789b9cb2c0f5fc2915d09ca40963d25/) · [原楼](https://us.forums.blizzard.com/en/wow/t/2294723/1)
+- [盘卷祭坛勘误｜怨毒盘魂者出现概率提高](https://wow.ddctl.com/blue-news/post/e01868a64ef8b56c65e4e13d776c2982/) · [原楼](https://us.forums.blizzard.com/en/wow/t/2336376/148)
+- [9月1日职业调整补充｜萨满祭司的自然和谐修正](https://wow.ddctl.com/blue-news/post/6c276008c0f71cfd672abcccf788e3a8/) · [原楼](https://us.forums.blizzard.com/en/wow/t/2342331/108)
+- [无限服已知问题汇总（美服11月5日更新）](https://wow.ddctl.com/blue-news/post/383feb1e278606e88cbaac27117916d0/) · [原楼](https://us.forums.blizzard.com/en/wow/t/2402363/1)
+
+历史回溯按主题最后活动时间继续，综合区至 8 月 14 日、无限服至 11 月 3 日（UTC）。[社区主题第 9 楼](https://us.forums.blizzard.com/en/wow/t/2463328/9) 仍返回 404，上次可见时没有官方发言，保留复查。历史范围尚未全部覆盖。
