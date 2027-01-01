@@ -15,6 +15,7 @@ from urllib.error import HTTPError
 from urllib import parse, request
 from urllib.parse import urlsplit
 
+from pilot import CN_ARCHIVED_LISTS, linked_cn_list, matches_cn_archive
 from pilot import atomic, coverage_fields, record, reviewed_floor, run, snapshot_data
 from richtext import BETA_RECAP, BETA_IMAGES, REVIEWED_LINKS, reviewed_catalog, reviewed_video, sanitize_article
 from translation import TranslationQueue, complete, reviewed_translation
@@ -234,6 +235,38 @@ def load_seed():
     return json.loads(seed[len(prefix):].strip().rstrip(';'))
 
 
+def recover_cn_seed(db):
+    """A published seed can predate the local collector. Never insert an absent public post."""
+    missing = {hashlib.sha256(url.encode()).hexdigest()[:32]:url for url in CN_ARCHIVED_LISTS
+               if not db.execute('SELECT 1 FROM revisions WHERE url=? LIMIT 1', (url,)).fetchone()}
+    if not missing:
+        return
+    rows = article_store({'slug':'in.(' + ','.join(missing) + ')', 'published':'is.true',
+                          'source':'eq.国服公告', 'select':'slug,url,product,source,published,payload'})
+    problem = None
+    for row in rows:
+        url = missing.pop(row.get('slug'), None)
+        item = row.get('payload') or {}
+        if (not url or row.get('published') is not True or row.get('source') != '国服公告'
+                or row.get('url') != url or item.get('url') != url or item.get('source') != row['source']
+                or row.get('product') != item.get('product') or item.get('revision',1) != 1
+                or not matches_cn_archive(item.get('digest'), CN_ARCHIVED_LISTS[url])
+                or hashlib.sha256((item['textDigest'] + item['bodyHtml']).encode()).hexdigest() != item['digest']):
+            continue
+        try:
+            updated = linked_cn_list(url, item)
+        except (ValueError, HTTPError) as exc:
+            if isinstance(exc, HTTPError) and exc.code not in (404, 410):
+                raise
+            problem = problem or exc
+            continue
+        now = int(time.time())
+        record(db, item, now)
+        record(db, updated, now)
+    if problem:
+        raise problem
+
+
 def collect_and_publish(db, out, catalog, relay=None):
     # The existing private state is also the queue. Discovery must commit before a
     # publication or network outage, and an audit failure cannot block other sources.
@@ -249,6 +282,13 @@ def collect_and_publish(db, out, catalog, relay=None):
     failed = True
     try:
         limit = 0 if discovery.pause(db) > time.time() else 6
+        try:
+            # Forum-only recovery must not contact the news store before CN intake.
+            if db.execute("SELECT 1 FROM revisions WHERE url LIKE 'https://wow.blizzard.cn/news/%' LIMIT 1").fetchone():
+                recover_cn_seed(db)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            degraded = True
+            print('CN seed recovery pending:', type(exc).__name__, flush=True)
         recovery = recover_reviewed(db, catalog, limit=limit)
         db.commit()
         data = snapshot_data(db, json.loads((out/'npc-zhCN.json').read_text(encoding='utf8')))

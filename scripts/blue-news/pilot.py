@@ -498,11 +498,24 @@ def with_content(item, markup):
 # A changed, absent or previously repaired edition must not be overwritten.
 CN_ARCHIVED_LISTS = {
     CN + '/news/20261120/40565_1320226.html': '1fbecaa8ddd7317f7aef451758a457d2e4aad92c062c73729b7cbf85171f0e62',
-    CN + '/news/20261113/40565_1319583.html': '372eb61da0aeb5b5945bea4dff8fa731c7a3b730edf0fe7e46b90c9c7e9892c2',
-    CN + '/news/20261109/40565_1319107.html': '41838d45b175b827426b0a3fe0af42386646fa95bc678a4391a06e06e81e8949',
-    CN + '/news/20261016/43790_1316821.html': 'dd3721b14b763d58be0d4e361245ed542fc2e3408e8d6b699313dc448167b18e',
-    CN + '/news/20261015/43790_1316742.html': '021ae4cf9c6abb2feab912b3a347ad77719e477288f1a5dae349d42a47770fb8',
+    CN + '/news/20261113/40565_1319583.html': (
+        '372eb61da0aeb5b5945bea4dff8fa731c7a3b730edf0fe7e46b90c9c7e9892c2',
+        '152bccb8624423ae919ead6640e000adab38ea01b62abe8904c0ba9914d4c197'),
+    CN + '/news/20261109/40565_1319107.html': (
+        '41838d45b175b827426b0a3fe0af42386646fa95bc678a4391a06e06e81e8949',
+        '0a8b67c3a896b3a5a3dd97e607fabb599581aa1de4f5fcbbf854151288c8decc'),
+    CN + '/news/20261016/43790_1316821.html': (
+        'dd3721b14b763d58be0d4e361245ed542fc2e3408e8d6b699313dc448167b18e',
+        '37151ac65df15260477110fe39e877cfbcff78e831bd6f21afa44f39468f5bdc'),
+    CN + '/news/20261015/43790_1316742.html': (
+        '021ae4cf9c6abb2feab912b3a347ad77719e477288f1a5dae349d42a47770fb8',
+        'd8b127c56247e49a5753adb794671146e6432187db33cf39e9f823965d0421bc'),
 }
+
+
+def matches_cn_archive(actual, expected):
+    # The original seed and the later feed may carry different description text.
+    return actual in expected if isinstance(expected, tuple) else actual == expected
 
 
 def recover_cn_lists(db):
@@ -521,16 +534,19 @@ def recover_cn_lists(db):
 def recover_cn_list(db, url, digest):
     row = db.execute('SELECT digest,payload FROM revisions WHERE url=? ORDER BY seq DESC LIMIT 1',
                      (url,)).fetchone()
-    if not row or row[0] != digest:
+    if not row or not matches_cn_archive(row[0], digest):
         return
     item = json.loads(row[1])
+    record(db, linked_cn_list(url, item), int(time.time()))
+
+
+def linked_cn_list(url, item):
     page = fetch(url)
     body = sanitize_article(page, url, detail_only=True)
     if (item['url'] != url or item['source'] != '国服公告' or item['title'] not in html.unescape(page)
             or body.count('<a ') != 1 or re.sub(r'<a [^>]+>|</a>', '', body) != item['bodyHtml']):
         raise ValueError('CN list edition changed: ' + url)
-    item['digest'] = item['textDigest']
-    record(db, with_content(item, body), int(time.time()))
+    return with_content(dict(item, digest=item['textDigest']), body)
 
 
 def enrich_history(db, source):

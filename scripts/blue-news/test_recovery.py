@@ -91,6 +91,49 @@ class RecoveryTests(unittest.TestCase):
                     pilot.recover_cn_lists(self.db)
                 self.assertEqual(recover.call_count,2)
 
+    def test_original_cn_seed_digest_survives_a_different_list_description(self):
+        items = [r for r in publish.load_seed()['items'] if r['url'] in pilot.CN_ARCHIVED_LISTS]
+        self.assertEqual(len(items),5)
+        for item in items:
+            pilot.record(self.db,item,1)
+        with patch('pilot.fetch',side_effect=self.cn_seed_page) as fetch:
+            pilot.recover_cn_lists(self.db)
+            pilot.recover_cn_lists(self.db)
+            self.assertEqual(fetch.call_count,5)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM revisions WHERE seq=2').fetchone()[0],5)
+
+    @staticmethod
+    def cn_seed_page(url):
+        item = next(x for x in publish.load_seed()['items'] if x['url']==url)
+        pdf = 'https://wow.res.netease.com/images/20261120/1795168541964_ec18abca48.pdf'
+        body = item['bodyHtml'].replace('处罚名单',f'<a href="{pdf}">处罚名单</a>')
+        return f'<title>{item["title"]}</title><div class="detail">{body}</div>'
+
+    def test_cn_seed_recovery_checks_remote_visibility_and_revision(self):
+        item = next(x for x in publish.load_seed()['items'] if '1319583.html' in x['url'])
+        slug = publish.hashlib.sha256(item['url'].encode()).hexdigest()[:32]
+        remote = dict(slug=slug, url=item['url'], published=True, source=item['source'],
+                      product=item['product'], payload=item)
+        with patch('publish.article_store') as store, patch('pilot.fetch',side_effect=self.cn_seed_page) as fetch:
+            for change in [dict(published=False), dict(product='forever'), dict(slug='wrong'),
+                           dict(payload=dict(item,digest='new')),dict(payload=dict(item,bodyHtml='<p>改文</p>'))]:
+                store.return_value=[dict(remote,**change)]
+                publish.recover_cn_seed(self.db)
+            fetch.assert_not_called()
+            self.assertEqual(self.db.execute('SELECT count(*) FROM revisions').fetchone()[0],0)
+            store.return_value=[remote]
+            with patch('pilot.fetch',return_value='<div class="detail">改文</div>'):
+                with self.assertRaises(ValueError):
+                    publish.recover_cn_seed(self.db)
+            self.assertEqual(self.db.execute('SELECT count(*) FROM revisions').fetchone()[0],0)
+            publish.recover_cn_seed(self.db)
+            publish.recover_cn_seed(self.db)
+            fetch.assert_called_once_with(item['url'])
+        versions = [json.loads(p) for (p,) in self.db.execute('SELECT payload FROM revisions ORDER BY seq')]
+        self.assertEqual(len(versions),2)
+        self.assertEqual(versions[0]['digest'],item['digest'])
+        self.assertIn('.pdf',versions[1]['bodyHtml'])
+
     def setUp(self):
         self.db = sqlite3.connect(':memory:')
         self.addCleanup(self.db.close)
