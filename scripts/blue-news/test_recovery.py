@@ -11,6 +11,86 @@ from richtext import sanitize_article
 
 
 class RecoveryTests(unittest.TestCase):
+    def test_mixed_references_require_review_and_catalogued_target(self):
+        import richtext
+        base = pilot.FORUM + '/t/'
+        topic = base + 'series-%E2%80%AAname%E2%80%AC/12/'
+        news = 'https://worldofwarcraft.blizzard.com/news/123'
+        target = news.replace('.com/news/', '.com/en-us/news/') + '/'
+        source = base + '18/1'
+        entry = dict(product='forever', reviewedReferences=[topic, news])
+        catalog = {source: entry, base+'12/1': dict(product='forever')}
+        approved = richtext.reviewed_references(catalog)
+        self.assertEqual(approved[source], {topic: topic, news: target, target: target})
+        self.assertFalse(richtext.reviewed_references({source:entry}))
+        self.assertFalse(richtext.reviewed_references({**catalog, base+'12/1':dict(product='retail')}))
+        for bad in [news+'?x', topic+'?x', topic.replace('AA','00'), topic.replace('us.', 'bad.'),
+                    news.replace('https:', 'http:'), news.replace('com/', 'com.bad/'), target, None]:
+            with self.subTest(bad=bad):
+                changed = dict(entry, reviewedReferences=[topic, news, bad])
+                self.assertFalse(richtext.reviewed_references({**catalog,source:changed}))
+        for key in ('reviewedTopicLink', 'reviewedTopicHttpSource', 'reviewedNewsLink', 'reviewedNewsLinks'):
+            self.assertFalse(richtext.reviewed_references({**catalog, source:{**entry,key:topic}}))
+
+    def test_cn_file_is_confined_to_dated_official_news_and_pdf_paths(self):
+        url = pilot.CN + '/news/20261229/40565_1324401.html'
+        for name in ['5f1ff722-2420-45f4-9c45-052ead7f151a.pdf', '1794563882507_036a7103ab.pdf']:
+            pdf = 'https://wow.res.netease.com/images/20270101/' + name
+            raw = '<div class="detail"><p><a href="{}" onclick="x">名单</a></p></div>'
+            body = sanitize_article(raw.format(pdf),url,detail_only=True)
+            self.assertEqual(body, f'<p><a href="{pdf}" target="_blank" rel="noopener noreferrer">名单</a></p>')
+            self.assertEqual(sanitize_article(body,url),body)
+            for source in (pilot.FORUM+'/t/1/1', url+'?next',url.replace('.cn/', '.cn.bad/')):
+                self.assertNotIn('<a ',sanitize_article(body,source))
+            for bad in (pdf+'#',pdf+'?dl=1',pdf+'.exe',pdf.replace('https:','http:'),
+                        pdf.replace('images/','images/../'),pdf.replace('.com/', '.com.evil/')):
+                self.assertNotIn('<a ',sanitize_article(raw.format(bad),url,detail_only=True))
+
+    def test_beta_screenshots_and_links_are_bound_to_the_exact_floor(self):
+        url = pilot.FORUM + '/t/2390466/1'
+        body = publish.reviewed_catalog()[url]['translation']['bodyHtml']
+        self.assertEqual(body.count('<a '),10)
+        self.assertEqual(body.count('<img '),2)
+        self.assertEqual(sanitize_article(body,url),body)
+        wrong = sanitize_article(body,url[:-1]+'2')
+        self.assertNotIn('<img ',wrong)
+        self.assertNotIn('<a ',wrong)
+        self.assertNotIn('<img ',sanitize_article(body.replace('.jpeg','.jpeg?next=x'),url))
+        entry = publish.reviewed_catalog()[url]
+        item = dict(url=url,source='美服蓝帖',date='2026-10-23',product='forever',
+                    title='Beta',bodyHtml=body,digest=entry['digest'])
+        self.assertEqual(len(list(publish.publication_rows([item]))),1)
+        with patch('publish.reviewed_catalog',return_value={url:dict(entry,translation={
+                **entry['translation'],'bodyHtml':body.replace('<img ', '<invalid ',1)})}):
+            self.assertEqual(list(publish.publication_rows([item])),[])
+
+    def test_stored_cn_announcement_rechecks_body_once_and_preserves_revisions(self):
+        url = pilot.CN + '/news/20261120/40565_1320226.html'
+        pdf = 'https://wow.res.netease.com/images/20261120/1795168541964_ec18abca48.pdf'
+        raw = f'<title>公告</title><div class="detail"><p><a href="{pdf}">名单</a></p></div>'
+        x = pilot.with_content(dict(source='国服公告',url=url,title='公告',digest='old'),'<p>名单</p>')
+        pilot.record(self.db,x,1)
+        with patch.dict(pilot.CN_ARCHIVED_LISTS,{url:x['digest']},clear=True):
+            with patch('pilot.fetch',return_value=raw.replace('名单','改文')):
+                with self.assertRaises(ValueError):
+                    pilot.recover_cn_lists(self.db)
+            with patch('pilot.fetch',return_value=raw) as fetch:
+                pilot.recover_cn_lists(self.db)
+                pilot.recover_cn_lists(self.db)
+                fetch.assert_called_once_with(url)
+        rows = [json.loads(p) for (p,) in self.db.execute('SELECT payload FROM revisions ORDER BY seq')]
+        self.assertEqual(len(rows),2)
+        self.assertEqual(rows[0],x)
+        self.assertIn(pdf,rows[1]['bodyHtml'])
+        self.assertEqual(rows[0]['textDigest'],rows[1]['textDigest'])
+
+    def test_bad_list_does_not_block_another(self):
+        with patch.dict(pilot.CN_ARCHIVED_LISTS, {'one':'a','two':'b'}, clear=True):
+            with patch('pilot.recover_cn_list',side_effect=[ValueError('changed'),None]) as recover:
+                with self.assertRaisesRegex(ValueError,'changed'):
+                    pilot.recover_cn_lists(self.db)
+                self.assertEqual(recover.call_count,2)
+
     def setUp(self):
         self.db = sqlite3.connect(':memory:')
         self.addCleanup(self.db.close)

@@ -494,6 +494,45 @@ def with_content(item, markup):
     return item
 
 
+# Editions already outside the listing when the CN file links were restored.
+# A changed, absent or previously repaired edition must not be overwritten.
+CN_ARCHIVED_LISTS = {
+    CN + '/news/20261120/40565_1320226.html': '1fbecaa8ddd7317f7aef451758a457d2e4aad92c062c73729b7cbf85171f0e62',
+    CN + '/news/20261113/40565_1319583.html': '372eb61da0aeb5b5945bea4dff8fa731c7a3b730edf0fe7e46b90c9c7e9892c2',
+    CN + '/news/20261109/40565_1319107.html': '41838d45b175b827426b0a3fe0af42386646fa95bc678a4391a06e06e81e8949',
+    CN + '/news/20261016/43790_1316821.html': 'dd3721b14b763d58be0d4e361245ed542fc2e3408e8d6b699313dc448167b18e',
+    CN + '/news/20261015/43790_1316742.html': '021ae4cf9c6abb2feab912b3a347ad77719e477288f1a5dae349d42a47770fb8',
+}
+
+
+def recover_cn_lists(db):
+    problem = None
+    for url, digest in CN_ARCHIVED_LISTS.items():
+        try:
+            recover_cn_list(db, url, digest)
+        except (ValueError, error.HTTPError) as exc:
+            if isinstance(exc, error.HTTPError) and exc.code not in (404, 410):
+                raise
+            problem = problem or exc
+    if problem:
+        raise problem
+
+
+def recover_cn_list(db, url, digest):
+    row = db.execute('SELECT digest,payload FROM revisions WHERE url=? ORDER BY seq DESC LIMIT 1',
+                     (url,)).fetchone()
+    if not row or row[0] != digest:
+        return
+    item = json.loads(row[1])
+    page = fetch(url)
+    body = sanitize_article(page, url, detail_only=True)
+    if (item['url'] != url or item['source'] != '国服公告' or item['title'] not in html.unescape(page)
+            or body.count('<a ') != 1 or re.sub(r'<a [^>]+>|</a>', '', body) != item['bodyHtml']):
+        raise ValueError('CN list edition changed: ' + url)
+    item['digest'] = item['textDigest']
+    record(db, with_content(item, body), int(time.time()))
+
+
 def enrich_history(db, source):
     """Hydrate older snapshot rows that have left the current index."""
     candidates = db.execute('''SELECT r.url,r.seq,r.payload FROM revisions r
@@ -629,6 +668,8 @@ def run(out, game, watch, *, unattended=False):
                     record(db, item, now)
                     count += 1
                 enrich_history(db, label)
+                if label == '国服官网':
+                    recover_cn_lists(db)
             except (error.URLError, ValueError, KeyError, TimeoutError, OSError) as exc:
                 if unattended and label != '国服官网' and isinstance(exc,error.HTTPError) and exc.code == 429:
                     discovery.failure(db,exc,now)

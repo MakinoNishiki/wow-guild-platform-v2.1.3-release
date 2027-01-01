@@ -24,6 +24,8 @@ def reviewed_news_links(catalog):
     """Allow only the exact official news permalinks reviewed for this floor."""
     approved = {}
     for source, entry in catalog.items():
+        if 'reviewedReferences' in entry:
+            continue
         if not FLOOR_URL.fullmatch(source) or 'reviewedTopicLink' in entry or 'reviewedTopicHttpSource' in entry:
             continue
         if 'reviewedNewsLinks' in entry:
@@ -46,7 +48,7 @@ def reviewed_topic_links(catalog):
     """Only the editor's exact forum link to an indexed topic, never a URL from translated HTML."""
     approved = {}
     for source, entry in catalog.items():
-        if 'reviewedNewsLinks' in entry or 'reviewedNewsLink' in entry:
+        if 'reviewedReferences' in entry or 'reviewedNewsLinks' in entry or 'reviewedNewsLink' in entry:
             continue
         href = entry.get('reviewedTopicLink')
         if not isinstance(href, str) or not FLOOR_URL.fullmatch(source):
@@ -55,6 +57,56 @@ def reviewed_topic_links(catalog):
         if match and FORUM_TOPICS + match[1] + '/1' in catalog:
             approved[source] = href
     return approved
+
+
+# Mixed news and forum references. The two encoded direction markers occur
+# around account names in the forum's own slugs. No other escapes are added.
+SERIES_TOPIC = re.compile(re.escape(FORUM_TOPICS) + r'(?:[a-zA-Z0-9-]|%E2%80%AA|%E2%80%AC)+/([1-9][0-9]*)/')
+CN_NEWS = re.compile(r'https://wow\.blizzard\.cn/news/[0-9]{8}/[0-9]+_[0-9]+\.html')
+CN_PDF = re.compile(r'https://wow\.res\.netease\.com/images/[0-9]{8}/'
+                    r'(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|[0-9]{13}_[a-f0-9]{10})\.pdf')
+
+
+def reviewed_references(catalog):
+    approved = {}
+    legacy = {'reviewedTopicLink','reviewedTopicHttpSource','reviewedNewsLink','reviewedNewsLinks'}
+    for source, entry in catalog.items():
+        links = entry.get('reviewedReferences')
+        if (not FLOOR_URL.fullmatch(source) or not isinstance(links,list) or len(links)<2
+                or legacy.intersection(entry) or entry.get('product') not in ('retail','forever')):
+            continue
+        pairs = {}
+        topics = set()
+        for href in links:
+            if not isinstance(href,str):
+                break
+            topic = SERIES_TOPIC.fullmatch(href)
+            if topic:
+                destination = FORUM_TOPICS + topic[1] + '/1'
+                if (destination in topics or destination == source
+                        or catalog.get(destination,{}).get('product') != entry['product']):
+                    break
+                topics.add(destination)
+                target = href
+            elif NEWS_URL.fullmatch(href if href.endswith('/') else href+'/'):
+                target = href.replace('.com/news/', '.com/en-us/news/').rstrip('/') + '/'
+            else:
+                break
+            if target in pairs:
+                break
+            pairs[href] = pairs[target] = target
+        else:
+            if 0 < len(topics) < len(links):
+                approved[source] = pairs
+    return approved
+
+
+# Exact public originals from the beta recap. Do not trust the entire CDN.
+BETA_RECAP = FORUM_TOPICS + '2390466/1'
+BETA_IMAGES = (
+    'https://d2ertrwg9e34np.cloudfront.net/original/1X/b1fe09754ac84c51aac38a58e60bd32626cfaec2.jpeg',
+    'https://d2ertrwg9e34np.cloudfront.net/original/1X/7447af4906a37d3110a9dd6974a43e5c1e905040.jpeg',
+)
 
 
 # Hand-reviewed official destinations. Only preserve an exact pair present
@@ -74,6 +126,7 @@ def reviewed_catalog():
 REVIEWED_LINKS = {
     **reviewed_topic_links(_editions or {}),
     **reviewed_news_links(_editions or {}),
+    **reviewed_references(_editions or {}),
     'https://us.forums.blizzard.com/en/wow/t/2429074/567':
         'https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-23-2026/2403040/',
     'https://us.forums.blizzard.com/en/wow/t/2347306/106':
@@ -98,6 +151,8 @@ def matches_reviewed_link(source, href):
 
 
 def image_url(value, base):
+    if base == BETA_RECAP and value in BETA_IMAGES:
+        return value
     try:
         url = urljoin(base, value)
         parts = urlsplit(url)
@@ -139,6 +194,11 @@ class ArticleParser(HTMLParser):
                           attrs.get('data-video-start-time') or '0')
         elif tag == 'a' and self.video:
             self.video_links.append(attrs.get('href'))
+        elif (tag == 'a' and 'a' not in self.stack and CN_NEWS.fullmatch(self.base)
+              and CN_PDF.fullmatch(attrs.get('href') or '')):
+            href = attrs['href']
+            self.parts.append(f'<a href="{href}" target="_blank" rel="noopener noreferrer">')
+            self.stack.append('a')
         elif (tag == 'a' and not self.detail_only and 'a' not in self.stack
               and matches_reviewed_link(self.base, attrs.get('href'))):
             target = REVIEWED_LINKS[self.base]

@@ -16,7 +16,7 @@ from urllib import parse, request
 from urllib.parse import urlsplit
 
 from pilot import atomic, coverage_fields, record, reviewed_floor, run, snapshot_data
-from richtext import REVIEWED_LINKS, reviewed_catalog, reviewed_video, sanitize_article
+from richtext import BETA_RECAP, BETA_IMAGES, REVIEWED_LINKS, reviewed_catalog, reviewed_video, sanitize_article
 from translation import TranslationQueue, complete, reviewed_translation
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,6 +60,10 @@ def publication_rows(items, queue=None, held=None):
                 if url in REVIEWED_LINKS:
                     source_links = re.findall(r'<a href="([^"]+)"', payload['bodyHtml'])
                     translated_links = re.findall(r'<a href="([^"]+)"', translated['bodyHtml'])
+                    if url == BETA_RECAP and any(
+                            tuple(re.findall(r'<img src="([^"]+)"', body)) != BETA_IMAGES
+                            for body in (payload['bodyHtml'], translated['bodyHtml'])):
+                        translated = {}
                     if translated_links != source_links:
                         translated = {}
             if not complete(translated):
