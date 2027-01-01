@@ -9303,6 +9303,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req259-home-style',version:'v3.22.5',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'首页优先显示常用工具',summary:'优先加载首页主样式，减少弱网首次打开时等待其他模块的时间。工具卡片载入时，蓝帖和攻略的位置更稳定。',details:[]},
   {id:'req257-early-plan',version:'v3.22.4',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'打开目标分数规划器就能先试算',summary:'从首页进入规划器时，八个副本、冲分路线和角色查询可提前使用。登录状态恢复前的查询不写入最近记录。',details:[]},
   {id:'req259-first',version:'v3.22.3',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'弱网打开首页时少下载几张大图',summary:'职业测试推荐改用适合首页尺寸的图片，点开问题反馈时再加载群二维码。试炼内仍保留原画。',details:[]},
   {id:'req259-tools',version:'v3.22.3',date:'2027-01-01',type:'fix',typeLabel:'修复BUG',title:'打开首页时直接显示配置好的常用工具',summary:'提前读取工具顺序并应用你的个人选择，避免网络较慢时短暂看到未选中的功能。',details:[]},

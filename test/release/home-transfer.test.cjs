@@ -163,3 +163,47 @@ test('额外参数、未知版本、未版本化、登录回跳、资料库、�
     } else assert.equal(r.code,url.startsWith('/.wb')?404:200,url);
   }
 });
+
+test('首页响应头提前提示同一主样式，不接受查询参数提供的地址',async()=>{
+  const style=assets.find(a=>a.startsWith('/css/main.css?'));
+  assert.ok(style);
+  for(const url of ['/','/index.html']) {
+    const r=await request(url,{'Accept-Encoding':'br'});
+    assert.equal(r.headers.link,'<'+style+'>; rel=preload; as=style');
+    assert.equal(assets.filter(a=>a===style).length,1);
+  }
+  assert.equal((await request('/?v=caller')).headers.link,undefined);
+  assert.equal((await request(current)).headers.link,undefined);
+});
+
+test('主样式编码独立校验，切换探针、旧版本和未带版路径保持原协议',async()=>{
+  const style=assets.find(a=>a.startsWith('/css/main.css?'));
+  const raw=fs.readFileSync(path.join(root,'css/main.css'));
+  const tags=new Set();
+  for(const coding of ['identity','br','gzip']) {
+    const headers={'Accept-Encoding':coding};
+    const get=await request(style,headers);
+    assert.equal(get.code,200);
+    assert.equal(get.headers.vary,'Accept-Encoding');
+    assert.equal(get.headers['content-encoding']||'identity',coding);
+    assert.match(get.headers['cache-control'],/max-age=300/);
+    const decoded=coding==='br'?zlib.brotliDecompressSync(get.body):coding==='gzip'?zlib.gunzipSync(get.body):get.body;
+    assert.ok(decoded.equals(raw));
+    assert.equal(get.headers.etag,'"'+crypto.createHash('sha256').update(get.body).digest('hex')+'"');
+    tags.add(get.headers.etag);
+    const head=await request(style,headers,'HEAD');
+    assert.equal(+head.headers['content-length'],get.body.length);
+    assert.equal(head.body.length,0);
+    const same=await request(style,{...headers,'If-None-Match':get.headers.etag});
+    assert.equal(same.code,304);
+    assert.equal(same.headers.vary,'Accept-Encoding');
+    assert.equal(same.body.length,0);
+  }
+  assert.equal(tags.size,3);
+  assert.equal((await request(style,{'Accept-Encoding':'*;q=0'})).code,406);
+  for (const url of [style,'/css/main.css','/css/main.css?v=other']) {
+    const r=await request(url,{'Accept-Encoding':'br',...(url===style?{'X-WB-Check':'handover'}:{})});
+    assert.equal(r.headers['content-encoding'],undefined);
+    assert.ok(r.body.equals(raw));
+  }
+});

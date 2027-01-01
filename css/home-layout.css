@@ -73,7 +73,9 @@
 #homeNews .news-filters{gap:7px}
 #homeNews .headline-title h2{font-size:18px!important;white-space:nowrap}
 #homeModules .home-entry-desc{max-width:93%;overflow:hidden;text-overflow:ellipsis}
-#page-home.active:has(#homeCampaigns[hidden]) .home-hero{grid-column:1/-1}
+/* First response: wait for the real tool selection without moving the sections below it. */
+#page-home.active:has(#wbToolsLoading) { grid-template-rows:auto auto 174px auto 1fr; }
+#page-home.active:has(#homeCampaigns[hidden]):not(:has(#wbToolsLoading)) .home-hero{grid-column:1/-1}
 }
 @media(max-width:1049px){#page-home.active{display:flex!important;flex-direction:column}#page-home.active>*{width:100%}#homeNews{order:1}#homeReading{order:2}#homeTradingPost{order:3}}
 @media(max-width:650px){#stackHead{gap:6px}#stackHead strong{font-size:16px}#homeReading{padding:10px}}

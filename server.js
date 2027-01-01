@@ -1674,8 +1674,8 @@ async function handleWclReportFights(req, res, corsHeaders, query) {
 
 
 
-// REQ-259. Only the public homepage shell is compressed. Cache one source with at
-// most two encodings. Replacing bytes invalidates both even with unchanged mtime.
+// REQ-259. Keep just the shell and its main stylesheet, each in at most two
+// encodings. Never key this cache by client input or by modification time alone.
 const zlib = require('node:zlib');
 function homeSource(bytes) {
   const assets=new Set();
@@ -1683,7 +1683,8 @@ function homeSource(bytes) {
   for (const [,url] of bytes.toString('utf8').matchAll(refs)) {
     assets.add('/'+url.replace(/^\//,''));
   }
-  return {bytes,assets,encoded:new Map()};
+  const mainStyle=[...assets].find(url=>url.startsWith('/css/main.css?v='));
+  return {bytes,assets,mainStyle,encoded:new Map()};
 }
 let home=homeSource(fs.readFileSync(path.join(ROOT,'index.html')));
 function homeEncoding(value='') {
@@ -1699,8 +1700,39 @@ function homeEncoding(value='') {
   if (br || gzip) return br>=gzip?'br':'gzip';
   return identity?'identity':null;
 }
+function preparedBody(source,coding) {
+  const {encoded,bytes}=source;
+  if (!encoded.has(coding)) {
+    const task=new Promise((resolve,reject)=>{
+      const done=(err,data)=>err?reject(err):resolve(data);
+      if (coding==='br') zlib.brotliCompress(bytes,{params:{
+        [zlib.constants.BROTLI_PARAM_MODE]:zlib.constants.BROTLI_MODE_TEXT,
+        [zlib.constants.BROTLI_PARAM_QUALITY]:11
+      }},done);
+      else zlib.gzip(bytes,{level:9},done);
+    });
+    encoded.set(coding,task);
+    task.catch(()=>encoded.delete(coding));
+  }
+  return encoded.get(coding);
+}
+// Warm before the first visitor, off the event loop. An edit replaces only its own cache.
+let mainStyleSource;
+function warmHomeStyle() {
+  if (!home.mainStyle) return;
+  const initial=home;
+  fs.readFile(path.join(ROOT,'css','main.css'),(error,bytes)=>{
+    if (error || mainStyleSource || initial!==home) return;
+    mainStyleSource={bytes,encoded:new Map()};
+    for (const coding of ['br','gzip']) preparedBody(mainStyleSource,coding);
+  });
+}
+for (const coding of ['br','gzip']) preparedBody(home,coding);
+warmHomeStyle();
 function sendHome(req,res,headers,bytes) {
   if (!home.bytes.equals(bytes)) home=homeSource(bytes);
+  // Start the one shared render-blocking request even if HTML body delivery stalls.
+  if (home.mainStyle) headers.Link='<'+home.mainStyle+'>; rel=preload; as=style';
   // The local cutover probe compares raw bytes. Some proxies add gzip on that hop.
   const coding=req.headers['x-wb-check']==='handover' ? 'identity' : homeEncoding(req.headers['accept-encoding']);
   if (!coding) { res.writeHead(406,headers); res.end(); return; }
@@ -1712,17 +1744,21 @@ function sendHome(req,res,headers,bytes) {
     res.end(req.method==='HEAD'?undefined:body);
   };
   if (coding==='identity') return send(bytes);
-  const {encoded}=home;
-  if (!encoded.has(coding)) {
-    const task=new Promise((resolve,reject)=>{
-      const done=(err,data)=>err?reject(err):resolve(data);
-      if (coding==='br') zlib.brotliCompress(bytes,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:5}},done);
-      else zlib.gzip(bytes,{level:6},done);
-    });
-    encoded.set(coding,task);
-  }
-  encoded.get(coding).then(send,()=>{
-    encoded.delete(coding);
+  preparedBody(home,coding).then(send,()=>{
+    if (!res.destroyed) { res.writeHead(500,headers); res.end(); }
+  });
+}
+function sendMainStyle(req,res,headers,bytes) {
+  headers.Vary='Accept-Encoding';
+  const coding=req.headers['x-wb-check']==='handover' ? 'identity' : homeEncoding(req.headers['accept-encoding']);
+  if (!coding) { res.writeHead(406,headers); res.end(); return; }
+  if (coding==='identity') return sendVersioned(req,res,headers,bytes);
+  if (!mainStyleSource?.bytes.equals(bytes)) mainStyleSource={bytes,encoded:new Map()};
+  preparedBody(mainStyleSource,coding).then(body=>{
+    if (res.destroyed) return;
+    headers['Content-Encoding']=coding;
+    sendVersioned(req,res,headers,body);
+  },()=>{
     if (!res.destroyed) { res.writeHead(500,headers); res.end(); }
   });
 }
@@ -1800,6 +1836,7 @@ function serveFile(res, filePath, req, searchKey) {
         return;
       }
       if (isHome) return sendHome(req,res,headers,data);
+      if (canRead && req.url===home.mainStyle && ext==='.css') return sendMainStyle(req,res,headers,data);
       if (canRead && (ext === '.js' || ext === '.css') && home.assets.has(req.url)) {
         return sendVersioned(req,res,headers,data);
       }

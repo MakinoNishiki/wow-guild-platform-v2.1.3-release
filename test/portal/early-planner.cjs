@@ -33,7 +33,20 @@ async function check(browser, scenario) {
         updatedAt:new Date().toISOString(),href:'https://raiderio.com/characters/cn/test/Test'}});
     }
     if (r.request().method()!=='GET') return r.abort();
-    if (p==='/js/app.js') await script;
+    // Hold the parser at the end of the public section, just as if the rest of the
+    // response had stalled. No time thresholds or production calls.
+    if (scenario==='stream' && p==='/') {
+      const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+      const token='<div class="page" id="page-guild">';
+      assert.ok(html.includes(token));
+      return r.fulfill({contentType:'text/html; charset=utf-8',
+        body:html.replace(token,'<script src="/pause.js"></script>'+token)});
+    }
+    if (p==='/pause.js') {
+      await script;
+      return r.fulfill({contentType:'text/javascript',body:''});
+    }
+    if (p==='/js/app.js' || p==='/css/portal-admin.css') await script;
     if (p==='/api/supabase-config') return r.fulfill({json:{url:origin,anonKey:'isolated-preview'}});
     if (p==='/api/portal/home') return r.fulfill({json:{modules:['keystone','drops'],banners:[]}});
     if (p==='/api/mythic-planner/overview') {
@@ -88,6 +101,7 @@ async function check(browser, scenario) {
     }
     assert.deepEqual(await page.evaluate(()=>window.historyReads),[]);
     assert.equal(await page.textContent('#pageTitle'),'排行榜');
+    if (scenario==='stream') assert.equal(await page.locator('#page-guild').count(),0);
     const before=await page.locator('#mpTarget').boundingBox();
     resume();
     await page.waitForSelector('#mpRecent');
@@ -99,6 +113,7 @@ async function check(browser, scenario) {
     await page.waitForSelector('#mpRows tr:nth-child(8)');
     assert.ok(await page.isVisible('#mpRecent'));
     assert.ok(!await page.isVisible('#mpBoot'));
+    if (scenario==='stream') assert.equal(await page.locator('#page-guild').count(),1);
     const after=await page.locator('#mpTarget').boundingBox();
     if(before) assert.ok(Math.abs(before.y-after.y)<=1,'Target shifted '+before.y+' -> '+after.y);
     assert.equal(await page.locator('.page.active').count(),1);
@@ -118,7 +133,7 @@ async function check(browser, scenario) {
   } finally { resume();allowRows();await page.close(); }
 }
 module.exports = async browser=>{
-  for(const test of ['click','back','deep','inflight']) await check(browser,test);
+  for(const test of ['click','back','deep','inflight','stream']) await check(browser,test);
 };
 if(require.main===module)(async()=>{
   const browser=await require('playwright').chromium.launch({channel:'chrome'});
