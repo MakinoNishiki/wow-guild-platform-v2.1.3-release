@@ -17,7 +17,7 @@ jobs:
   deploy-cn:
     name: Deploy wow.ddctl.com (CN)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
 
     steps:
       - name: Read release checks and public clients
@@ -26,6 +26,8 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /scripts/release/media.cjs
+            /scripts/release/public-fetch.cjs
             /scripts/verify-analytics-contract.cjs
             /scripts/verify-collection-public.cjs
             /scripts/verify-library-page.cjs
@@ -58,11 +60,6 @@ jobs:
       - name: Check Trading Post month lists before deployment
         run: node scripts/verify-trading-post-public.cjs --offline
 
-      # Assets are installed independently. Never switch the client if the
-      # mounted catalogue or any of its lazy illusion bundles is still old.
-      - name: Require the reviewed collection resources before changing the app
-        run: node scripts/verify-collection-public.cjs --media-only --all-effects --split
-
       - name: Configure SSH
         env:
           DEPLOY_SSH_KEY: ${{ secrets.CN_DEPLOY_SSH_KEY }}
@@ -75,6 +72,24 @@ jobs:
           printf 'wow-production-cn %s\n' "$DEPLOY_HOST_KEY" \
             > "$HOME/.ssh/known_hosts"
 
+      # The installed forced command has no shell mode. A v1 host rejects the
+      # versioned request before switching. All original paths are checked.
+      - name: Check media before switching
+        env:
+          DEPLOY_HOST: ${{ secrets.CN_DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.CN_DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.CN_DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          proof="$RUNNER_TEMP/media-before"
+          printf 'WB_AUDIT_V2 %s\n' "$GITHUB_SHA" | ssh \
+            -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o HostKeyAlias=wow-production-cn \
+            -o ServerAliveInterval=20 -o ServerAliveCountMax=6 \
+            -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" > "$proof"
+          grep -E '^Gateway verified (collection|trading-post|loot) [0-9]+ reads, [0-9]+ decoded bytes$' "$proof"
+          node --require ./scripts/release/public-fetch.cjs scripts/release/media.cjs "$proof" AUDITED "$GITHUB_SHA"
+
       - name: Deploy
         env:
           DEPLOY_HOST: ${{ secrets.CN_DEPLOY_HOST }}
@@ -82,36 +97,40 @@ jobs:
           DEPLOY_USER: ${{ secrets.CN_DEPLOY_USER }}
         run: |
           set -euo pipefail
-          # The restricted host command accepts only the reviewed master SHA.
-          receipt=$(printf '%s\n' "$GITHUB_SHA" | ssh \
-            -i "$HOME/.ssh/deploy_key" \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
-            -o HostKeyAlias=wow-production-cn \
-            -p "$DEPLOY_PORT" \
-            "$DEPLOY_USER@$DEPLOY_HOST")
-          grep -Fxq "WB_DEPLOYED=$GITHUB_SHA" <<<"$receipt" || {
-            echo "::error::The production host did not confirm this release. Check the restricted handover command."
-            exit 1
-          }
+          digest=$(cat "$RUNNER_TEMP/media-before.sha")
+          [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+          proof="$RUNNER_TEMP/media-after"
+          printf 'WB_DEPLOY_V2 %s %s\n' "$GITHUB_SHA" "$digest" | ssh \
+            -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o HostKeyAlias=wow-production-cn \
+            -o ServerAliveInterval=20 -o ServerAliveCountMax=6 \
+            -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" > "$proof"
+          grep -E '^Gateway verified (collection|trading-post|loot) [0-9]+ reads, [0-9]+ decoded bytes$' "$proof"
+          grep -Fxq "WB_DEPLOYED=$GITHUB_SHA" "$proof"
           echo "Confirmed origin $GITHUB_SHA"
 
-      - name: Verify public Trading Post lists and media after deployment
+      - name: Verify public media after deployment
+        run: |
+          set -euo pipefail
+          node --require ./scripts/release/public-fetch.cjs scripts/release/media.cjs \
+            "$RUNNER_TEMP/media-after" DEPLOYED "$GITHUB_SHA" "$(cat "$RUNNER_TEMP/media-before.sha")"
+
+      - name: Verify public Trading Post lists and entries after deployment
         run: |
           for attempt in 1 2 3; do
-            if node scripts/verify-trading-post-public.cjs --expanded; then exit 0; fi
+            if node --require ./scripts/release/public-fetch.cjs scripts/verify-trading-post-public.cjs --entry-only --expanded; then exit 0; fi
             if [ "$attempt" != "3" ]; then sleep 10; fi
           done
           echo "::error::Code rollout finished but public Trading Post verification failed. Check the read-only Caddy media mount, media routes and monthly data before acceptance."
           exit 1
 
-      - name: Verify public collection entry and independent assets
-        run: node scripts/verify-collection-public.cjs --all-effects --split
+      - name: Verify public collection entry and scripts
+        run: node --require ./scripts/release/public-fetch.cjs scripts/verify-collection-public.cjs --entry-only --all-effects --split
 
-      - name: Verify public loot, wardrobe and upgrade assets
+      - name: Verify public loot, wardrobe and upgrade entries
         run: |
           for attempt in 1 2 3; do
-            if node scripts/verify-loot-public.cjs; then exit 0; fi
+            if node --require ./scripts/release/public-fetch.cjs scripts/verify-loot-public.cjs --entry-only; then exit 0; fi
             if [ "$attempt" != "3" ]; then sleep 10; fi
           done
           exit 1
@@ -120,7 +139,7 @@ jobs:
     name: Check the live gallery from the homepage
     needs: deploy-cn
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -131,4 +150,4 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/gallery" --no-audit --no-fund --ignore-scripts --no-save --package-lock=false playwright-core@1.62.1
           export NODE_PATH="$RUNNER_TEMP/gallery/node_modules"
-          node scripts/verify-collection-journey.cjs https://wow.ddctl.com/
+          WB_RELEASE_PACED=1 node scripts/verify-collection-journey.cjs https://wow.ddctl.com/

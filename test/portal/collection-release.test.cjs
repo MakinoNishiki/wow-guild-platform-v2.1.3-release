@@ -12,10 +12,16 @@ const pack=process.env.WB_COLLECTION_PACK;
 const workflow=fs.readFileSync(path.join(root,'.github/workflows/deploy.yml'),'utf8').replaceAll('\r\n','\n');
 
 test('图鉴资源核对必须在应用部署前，页面与浏览器回读必须在部署后',()=>{
-  const before=workflow.indexOf('node scripts/verify-collection-public.cjs --media-only --all-effects --split');
+  const host=fs.readFileSync(path.join(root,'scripts/release/handover.py'),'utf8');
+  const before=workflow.indexOf('WB_AUDIT_V2 %s');
+  assert.match(host,/if full:\s+verify_one\('collection',True\)/);
+  assert.match(host,/host\.media\(True\)[\s\S]+cutover\(host,resume\)[\s\S]+host\.media\(False\)/);
+  assert.match(workflow,/media\.cjs "\$proof" AUDITED[\s\S]+WB_DEPLOY_V2[\s\S]+media-after" DEPLOYED/);
+  for(const family of ['collection','trading-post','loot'])
+    assert(workflow.includes('public-fetch.cjs scripts/verify-'+family+'-public.cjs --entry-only'));
   const deploy=workflow.indexOf('      - name: Deploy\n');
-  const after=workflow.indexOf('node scripts/verify-collection-public.cjs --all-effects --split');
-  const browser=workflow.indexOf('node scripts/verify-collection-journey.cjs https://wow.ddctl.com/');
+  const after=workflow.indexOf('scripts/verify-collection-public.cjs --entry-only --all-effects --split');
+  const browser=workflow.indexOf('WB_RELEASE_PACED=1 node scripts/verify-collection-journey.cjs https://wow.ddctl.com/');
   assert(before>=0&&before<deploy&&deploy<after&&after<browser);
   assert(workflow.slice(after,browser).includes('needs: deploy-cn'));
 });

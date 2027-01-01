@@ -76,6 +76,14 @@ class Lab:
         self.done = threading.Event()
         self.slow = None
         self.fault = None
+        self.promoted = False
+        self.proof = h.sha(b'fixture')
+        self.target = '1'*40
+
+    def media(self, full):
+        # Only the binding and sequencing are under test here. The real
+        # media validators run against the independent local resource pack.
+        return b'wrong' if self.fault == 'media' else b'fixture'
 
     def launch(self, side, source):
         env = {**self.env,'WB_RELEASE_BRIDGE':str(int(side=='bridge'))}
@@ -134,6 +142,7 @@ class Lab:
         stop(self.running['primary'])
         time.sleep(.9)
         self.launch('primary',self.root)
+        self.promoted = True
 
     def cancel(self):
         h.check(self.active=='primary','unexpected promotion')
@@ -153,7 +162,12 @@ class Lab:
                         h.check(data in expected,'unexpected bytes')
                     else:
                         h.check('rows' in json.loads(data),'invalid API')
-                    self.hits[category+'-'+str(marker or 'old')]+=1
+                    # Both recent versions send primary. Retire the old
+                    # identity only after the old process has been stopped.
+                    if not self.promoted and marker in (None,'primary'):
+                        marker='old'
+                    h.check(marker in ('old','bridge','primary'),'unknown upstream')
+                    self.hits[category+'-'+marker]+=1
                 except Exception as error:
                     self.errors.append((url,str(error)))
                 time.sleep(.02)
@@ -180,23 +194,31 @@ class Lab:
             self.pool.submit(self.observe,'assets',[(u,[b]) for u,b in old.items() if u!='/']),
             self.pool.submit(self.observe,'css',[(u,[b]) for u,b in old.items() if '.css?' in u]),
         ]
+        self.fault='media'
+        try:
+            h.release(self,False)
+            raise AssertionError('bad media reached the bridge')
+        except RuntimeError as error:
+            h.check('resources changed' in str(error) and self.active=='primary'
+                    and self.read('public','/')[0]==old['/'],'media gate failed')
+            print('Changed media proof rejected while original served',flush=True)
         self.fault='broken'
         try:
-            h.cutover(self)
+            h.release(self,False)
             raise AssertionError('missing JS passed readiness')
         except FileNotFoundError:
             h.check(self.read('public','/')[0]==old['/'],'old unavailable')
             print('Candidate missing a script: rejected, original serving',flush=True)
         self.fault='restart'
         try:
-            h.cutover(self)
+            h.release(self,False)
             raise AssertionError('restart failure ignored')
         except RuntimeError as e:
             h.check('injected' in str(e),str(e))
             self.confirm('bridge')
             print('Failed primary check: verified bridge still serving',flush=True)
         self.fault=None
-        h.cutover(self,resume=True)
+        h.release(self,resume=True)
         h.verify(lambda url:self.read('public',url), self.root, 'primary')
         self.done.set()
         for task in self.observers:

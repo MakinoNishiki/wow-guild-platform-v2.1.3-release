@@ -10,7 +10,7 @@ const {parseArgs} = require('node:util');
 
 const {values: options} = parseArgs({options:{
   origin:{type:'string',default:'https://wow.ddctl.com'},
-  full:{type:'boolean'}, split:{type:'boolean'}, 'legacy-split':{type:'boolean'}, 'media-only':{type:'boolean'},
+  'entry-only':{type:'boolean'}, full:{type:'boolean'}, split:{type:'boolean'}, 'legacy-split':{type:'boolean'}, 'media-only':{type:'boolean'},
   review:{type:'string'}, 'all-effects':{type:'boolean'}
 }});
 const origin = new URL(options.origin);
@@ -437,6 +437,10 @@ async function checkApp() {
 }
 
 async function test() {
+  if(options['entry-only']){
+    assert(nine && !options.full && !options['media-only'] && !review);
+    return checkApp();
+  }
   const files = new Set();
   const [catalog,wardrobe,effects] = await Promise.all(['catalog.json','wardrobe/index.json','wardrobe/effects/index.json'].map(json));
   checkEquipment(catalog,wardrobe,effects,files);

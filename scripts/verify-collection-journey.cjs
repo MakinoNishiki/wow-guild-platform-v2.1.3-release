@@ -3,7 +3,6 @@
 // node scripts/verify-collection-journey.cjs http://127.0.0.1:55890/
 // No route fixtures: both the application and all assets must come from that site.
 const assert = require('node:assert/strict');
-const {chromium} = require('playwright-core');
 
 async function equipment(page) {
   await page.waitForSelector('#library');
@@ -186,23 +185,105 @@ async function illusions(page) {
   console.log('PASS 83 款实装、原始火焰按需加载和开关对照', {changed, drift});
 }
 
+// WB_RELEASE_PACED=1 limits admissions as well as Chrome's total receive rate.
+// A route continues before its response arrives. Release each slot only
+// when the body finishes, fails, or its document is retired.
+async function routeGallery(context,page,origin,flag) {
+  const paced=flag==='1';
+  const queue=new Map(), active=new Set();
+  let next=0, timer, closed=false, navigating=false;
+  function pump(){
+    if(closed || timer || active.size>=2 || !queue.size)return;
+    const delay=next-performance.now();
+    if(delay>0){
+      timer=setTimeout(()=>{timer=null;pump()},Math.ceil(delay));
+      return;
+    }
+    const [req,accept]=queue.entries().next().value;
+    queue.delete(req);
+    active.add(req);
+    next=performance.now()+60;
+    accept(true);
+    pump();
+  }
+  function release(req){
+    queue.get(req)?.(false);
+    queue.delete(req);
+    if(active.delete(req))pump();
+  }
+  function retireDocument(){
+    clearTimeout(timer);
+    timer=null;
+    for(const accept of queue.values())accept('retire');
+    queue.clear();
+    active.clear();
+  }
+  if(paced){
+    const session=await context.newCDPSession(page);
+    await session.send('Network.enable');
+    await session.send('Network.emulateNetworkConditions',{
+      offline:false, latency:0, downloadThroughput:128*1024, uploadThroughput:-1
+    });
+    context.on('requestfinished',release);
+    context.on('requestfailed',release);
+    context.on('close',()=>{closed=true;retireDocument()});
+    // Old requests can arrive after the click and disappear without a final
+    // event when Chrome commits the navigation. Same-document hash and filter
+    // changes have no navigation request and must keep all current transfers.
+    page.on('framenavigated',frame=>{
+      if(navigating && frame===page.mainFrame()){
+        navigating=false;
+        retireDocument();
+      }
+    });
+  }
+  await context.route('**/*',async route=>{
+    const req=route.request(), url=new URL(req.url());
+    if(url.origin!==origin)return route.abort();
+    if(url.pathname==='/api/track')return route.fulfill({status:204});
+    if(!['GET','HEAD'].includes(req.method()))return route.abort();
+    if(!paced)return route.continue();
+    // A document request must not wait for resources it will retire.
+    if(req.isNavigationRequest() && req.frame()===page.mainFrame()){
+      navigating=true;
+      return route.continue();
+    }
+    if(closed)return;
+    const admission=await new Promise(resolve=>{queue.set(req,resolve);pump()});
+    if(!admission || closed)return; // already canceled by Chrome
+    if(admission==='retire')return route.abort('aborted');
+    try {await route.continue()} catch(error) {release(req);throw error}
+  });
+}
+// Detaching CDP while routes are paused can briefly release their requests.
+// Navigate locally with interception still active before closing Chrome.
+async function finishGallery(browser,page,flag,failed) {
+  let cleanupError;
+  if(flag==='1' && page){
+    try {await page.goto('about:blank',{waitUntil:'commit',timeout:10000})}
+    catch(error){cleanupError=error}
+  }
+  try {await browser.close()}
+  catch(error){cleanupError??=error}
+  if(cleanupError && !failed)throw cleanupError;
+}
+module.exports={routeGallery,finishGallery};
+
 async function main() {
+  const {chromium} = require('playwright-core');
   const base = new URL(process.argv[2] || 'http://127.0.0.1:55890/');
   assert(base.href===base.origin+'/' && (base.origin==='https://wow.ddctl.com' ||
     (base.protocol==='http:' && base.hostname==='127.0.0.1')), '只允许本机或正式站根地址');
   const browser = await chromium.launch({channel:'chrome', args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+  const flag=process.env.WB_RELEASE_PACED;
+  let page, failed=true;
   try {
     const context = await browser.newContext({viewport:{width:1440,height:960},reducedMotion:'reduce',serviceWorkers:'block'});
     // Suppress even unload beacons and intercept the keepalive fetch fallback.
     await context.addInitScript(()=>Object.defineProperty(navigator,'sendBeacon',{value:()=>false}));
-    await context.route('**/*', route => {
-      const req = route.request(), url = new URL(req.url());
-      if (url.origin!==base.origin) return route.abort();
-      if (url.pathname==='/api/track') return route.fulfill({status:204});
-      if (!['GET','HEAD'].includes(req.method())) return route.abort();
-      return route.continue();
-    });
-    const page = await context.newPage();
+    page = await context.newPage();
+    await routeGallery(context,page,base.origin,flag);
+    if(flag==='1')console.log('图鉴浏览器限速已启用，每秒 128 KiB，每页最多同时读取 2 个子资源');
     const errors = [];
     // A stale loader can bind a new outfit to last release's skeleton even
     // when the unversioned URL currently happens to serve the right bytes.
@@ -218,7 +299,7 @@ async function main() {
       if(req.failure()?.errorText!=='net::ERR_ABORTED' && url.origin===base.origin && url.pathname.startsWith('/collection/'))
         console.warn('请求中断',url.pathname,req.failure()?.errorText);
     });
-    page.setDefaultTimeout(base.protocol==='https:'?150000:45000);
+    page.setDefaultTimeout(flag==='1'?300000:base.protocol==='https:'?150000:45000);
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => {
       const path = new URL(response.url()).pathname;
@@ -255,8 +336,9 @@ async function main() {
     assert.deepEqual(errors, []);
     console.log('PASS',assets.size,'个图鉴资源请求使用同一版本');
     console.log('PASS',enabled?'首页功能卡':'顶栏资料库','进入图鉴并返回首页',base.origin);
+    failed=false;
   } finally {
-    await browser.close();
+    await finishGallery(browser,page,flag,failed);
   }
 }
-main().catch(error=>{console.error(error);process.exitCode=1;});
+if(require.main===module)main().catch(error=>{console.error(error);process.exitCode=1;});

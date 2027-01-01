@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const {createHash} = require('node:crypto');
 const {parseArgs} = require('node:util');
 const {values} = parseArgs({ options:{
-  port:{type:'string'}, 'media-only':{type:'boolean'}, offline:{type:'boolean'}, expanded:{type:'boolean'}
+  port:{type:'string'}, 'entry-only':{type:'boolean'}, 'media-only':{type:'boolean'}, offline:{type:'boolean'}, expanded:{type:'boolean'}
 }});
 if (values.port !== undefined) assert(/^\d{1,5}$/.test(values.port) && +values.port>0 && +values.port<=65535);
 const origin = values.port ? 'http://127.0.0.1:'+values.port : 'https://wow.ddctl.com';
@@ -162,7 +162,8 @@ async function check(){
   if(!values['media-only']) validateCatalog();
   if(values.offline) return;
   console.log('GET',base);
-  const tests=[media()];
+  assert(!(values['entry-only'] && values['media-only']));
+  const tests=values['entry-only']?[]:[media()];
   if(!values['media-only']) {
     tests.push(checkEntry());
     if(values.expanded)tests.push(monthly());

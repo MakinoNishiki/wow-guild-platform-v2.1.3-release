@@ -158,7 +158,8 @@ def cutover(host, resume=False):
     Before the critical section restore the old origin on failure. Thereafter
     keep the verified bridge online until the primary is safe to serve."""
     if not resume:
-        host.prepare()
+        if host.prepare() is False:
+            return
         try:
             host.start()
             host.ready('bridge')
@@ -262,6 +263,105 @@ def caddy(action, path):
     run('docker', 'exec', PROXY, '/bin/sh', '-ec', shell, 'handover', action, '/etc/caddy/' + path.name)
 
 
+def request(line):
+    # Older installed hosts must reject this input before they can switch.
+    m = re.fullmatch(r'WB_AUDIT_V2 ([0-9a-f]{40})\n?', line)
+    if m:
+        return True, m[1], ''
+    m = re.fullmatch(r'WB_DEPLOY_V2 ([0-9a-f]{40}) ([0-9a-f]{64})\n?', line)
+    check(m, 'expected approved release v2 input')
+    return False, m[1], m[2]
+
+
+FAMILIES = {'collection': 143, 'trading-post': 14, 'loot': 20}
+
+
+def receipt(output, expected, full):
+    lines = [s[11:] for s in output.splitlines() if s.startswith(b'WB_RECEIPT=')]
+    check(len(lines) == 1 and len(lines[0]) < 192*1024, 'media proof missing or malformed')
+    data = json.loads(lines[0])
+    check(data['count'] == expected and data['total'] > 0
+          and len(data['rows']) == (0 if full else expected), 'media scope changed')
+    return data
+
+
+def run_media(root, image, network, ip, family, full=False):
+    # No host network, checkout, runtime env, SSH credentials or Docker socket.
+    # Use the existing Node image, HTTPS hostname & TLS validation on the LAN.
+    import secrets
+    name = 'wb-audit-' + secrets.token_hex(8)
+    args = ['docker','run','--rm','--name',name,'--read-only','--user','65534:65534',
+            '--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','64',
+            '--memory','768m','--memory-swap','768m','--cpus','0.75','--blkio-weight','100',
+            '--network',network,'--add-host',SITE+':'+ip,
+            '--mount','type=bind,src='+str(root)+',dst=/verify,readonly',
+            '--workdir','/verify','--env','WB_CAPTURE_MEDIA=1','--entrypoint','node',image,
+            '--max-old-space-size=512','--require','./scripts/release/media.cjs',
+            'scripts/verify-'+family+'-public.cjs','--media-only']
+    if family == 'collection':
+        args += ['--all-effects','--split']
+        if full:
+            args.append('--full')
+    if family == 'trading-post':
+        args.append('--expanded')
+    try:
+        return run(*args, timeout=900 if full else 150)
+    except (subprocess.TimeoutExpired, RuntimeError):
+        if container_id(name):
+            run('docker','rm','-f',name)
+        raise RuntimeError('isolated '+family+' resource check failed') from None
+
+
+def media_check(target, full=False):
+    import ipaddress
+    info, proxy = json.loads(run('docker','inspect',MAIN,PROXY))
+    an, pn = [i['NetworkSettings']['Networks'] for i in (info,proxy)]
+    shared = set(an).intersection(pn)
+    check(len(shared)==1 and not shared.intersection({'bridge','host','none'}),'review verifier network')
+    network = next(iter(shared))
+    ip = ipaddress.IPv4Address(pn[network]['IPAddress'])
+    check(ip.is_private and not ip.is_loopback and not ip.is_unspecified,'gateway address is not private')
+    check(re.fullmatch('sha256:[0-9a-f]{64}',info['Image']),'unrecognized verifier image')
+    mem = re.search(r'MemAvailable:\s+(\d+)', Path('/proc/meminfo').read_text())
+    check(mem and int(mem[1])>=1152*1024,'insufficient memory for isolated resource checks')
+    paths = ['scripts/verify-'+k+'-public.cjs' for k in FAMILIES]
+    paths += ['scripts/release/media.cjs','design-plans/req228-collection/quick-illusions.cjs']
+    records = []
+    with tempfile.TemporaryDirectory(dir=STATE) as tmp:
+        root = Path(tmp)
+        # Only fixed regular files from the approved SHA. 0700 STATE above
+        # protects this directory on the host even with an unprivileged reader.
+        root.chmod(0o755)
+        for filename in paths:
+            dest = root/filename
+            dest.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
+            for directory in dest.relative_to(root).parents:
+                (root/directory).chmod(0o755)
+            dest.write_bytes(git('show',target+':'+filename))
+            dest.chmod(0o644)
+        def verify_one(name, deep=False):
+            output = run_media(root,info['Image'],network,str(ip),name,deep)
+            proof = receipt(output,36812 if deep else FAMILIES[name],deep)
+            print('Gateway verified',name,proof['count'],'reads,',proof['total'],'decoded bytes',flush=True)
+            return proof['rows']
+        if full:
+            verify_one('collection',True)
+        for name in FAMILIES:
+            records.extend(verify_one(name))
+    check(len({r['path'] for r in records})==sum(FAMILIES.values()),'duplicated media proof')
+    return json.dumps(sorted(records,key=lambda r:r['path']),sort_keys=True,separators=(',',':')).encode('ascii')
+
+
+def release(host, resume):
+    # Repeat before any routing change, including re-runs of the same SHA.
+    check(sha(host.media(True))==host.proof,'resources changed after public preflight')
+    cutover(host,resume)
+    final = host.media(False)
+    check(sha(final)==host.proof,'resources changed during handover')
+    print('WB_MEDIA='+final.decode('ascii'))
+    print('WB_DEPLOYED='+host.target,flush=True)
+
+
 class DockerHost:
     root = STATE / 'candidate'
     record = STATE / 'cutover.json'
@@ -269,9 +369,12 @@ class DockerHost:
     def __init__(self, target, resume):
         self.target = target
         self.routing = False
+        self.proof = ''
         if resume:
             saved = json.loads(self.record.read_bytes())
             self.old, self.target = saved['old'], saved['target']
+            self.proof = saved['proof']
+            check(re.fullmatch('[0-9a-f]{64}',self.proof),'missing media preflight')
             check(re.fullmatch('[a-f0-9]{40}', self.target) and not self.root.is_symlink(), 'invalid recovery state')
             if not self.root.exists() and not GATE.exists() and not container_id(BRIDGE):
                 check(git('rev-parse','HEAD').decode().strip() in (self.old,self.target)
@@ -326,18 +429,24 @@ class DockerHost:
         check(mem and int(mem[1]) >= 512 * 1024, 'memory headroom')
         caddy('validate', CONFIG)
 
-    def prepare(self):
+    def media(self, full=False):
+        return media_check(self.target,full)
+
+    def resolve(self):
         self.preflight()
         git('fetch', 'origin', 'master', timeout=180)
         head = git('rev-parse', 'FETCH_HEAD').decode().strip()
         check(head == self.target, 'queued commit differs from master, skip stale rollout')
-        if self.old == head:
-            verify(origin,APP,'primary',False)
-            print('WB_DEPLOYED=' + head,flush=True)
-            sys.exit(0)
         git('merge-base', '--is-ancestor', self.old, head)
         check(not git('ls-tree', head, '--', SNAP, '.env'), 'private files in target')
         check(not re.search(rb'(?m)^(120000|160000) ', git('ls-tree', '-r', head)), 'review links/submodules')
+        return head
+
+    def prepare(self):
+        head = self.resolve()
+        if self.old == head:
+            verify(origin,APP,'primary',False)
+            return False
         # No checkout, hooks, build scripts or running process sees partial new files.
         with tempfile.TemporaryDirectory(dir=STATE) as tmp:
             folder = Path(tmp) / 'app'
@@ -360,7 +469,7 @@ class DockerHost:
             write_atomic(folder / SNAP, previous, 0o644)
             write_atomic(STATE / 'Caddyfile.before', self.main)
             folder.rename(self.root)
-        write_atomic(self.record, json.dumps({'old': self.old, 'target': head}).encode())
+        write_atomic(self.record, json.dumps({'old': self.old, 'target': head, 'proof': self.proof}).encode())
 
     def start(self):
         run(*self.args, data=self.env, timeout=90)
@@ -479,18 +588,48 @@ def main():
           'private state directory required')
     with (STATE / 'lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
-        sha1 = sys.stdin.readline(42).strip() if args.deploy else ''
-        if args.deploy:
-            check(re.fullmatch(r'[a-f0-9]{40}',sha1), 'expected master SHA')
+        audit,sha1,proof = request(sys.stdin.readline(128)) if args.deploy else (False,'','')
         host = DockerHost(sha1, args.resume)
         if args.install_gate:
             host.install_gate()
         elif args.deploy or args.resume:
-            cutover(host, args.resume)
-            print('WB_DEPLOYED=' + host.target,flush=True)
+            with observe_transfer():
+                if not args.resume:
+                    host.resolve()
+                    host.proof = proof
+                if audit:
+                    rows = host.media(False)
+                    print('WB_MEDIA='+rows.decode('ascii'))
+                    print('WB_AUDITED='+sha1,flush=True)
+                else:
+                    release(host,args.resume)
         else:
             host.preflight()
             print('Preflight only, live checkout and routing unchanged')
+
+
+def observe_transfer():
+    # Optional diagnostics are installed separately, never loaded from APP.
+    import contextlib
+    import importlib.util
+    source=Path('/usr/local/libexec/wow-egress.py')
+    try:
+        check(not source.is_symlink() and source.stat().st_uid==0 and
+              not source.stat().st_mode & 0o022,'untrusted observer')
+        spec=importlib.util.spec_from_file_location('wb_egress',source)
+        module=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        samples=STATE/'samples'
+        samples.mkdir(mode=0o700,exist_ok=True)
+        check(not samples.is_symlink() and samples.stat().st_uid==0 and
+              not samples.stat().st_mode & 0o077,'untrusted samples path')
+        for old in sorted(samples.glob('rates-*.jsonl'))[:-29]:
+            if re.fullmatch(r'rates-[0-9]+\.jsonl',old.name) and not old.is_symlink():
+                old.unlink()
+        return module.observe(samples/('rates-'+str(time.time_ns())+'.jsonl'),PROXY)
+    except Exception:
+        print('Optional egress diagnostics not available',file=sys.stderr)
+        return contextlib.nullcontext()
 
 
 if __name__ == '__main__':

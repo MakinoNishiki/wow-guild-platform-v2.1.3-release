@@ -52,11 +52,16 @@ async function checkEntries(){
       assert.match(tag,/\bhidden\b/,section+' 首屏暴露了旧版筛选');
   }
 }
-async function verify(){
+async function verifyMedia(){
   const paths=Object.keys(samples);
   const worker=async()=>{while(paths.length)await get(paths.shift());};
   await Promise.all([worker(),worker(),worker()]);
   console.log('掉落配图、八种货币、试衣间索引、动作和模型校验通过');
+}
+async function verify(){
+  const entryOnly=process.argv.includes('--entry-only');
+  assert(!(entryOnly && process.argv.includes('--media-only')));
+  if(!entryOnly)await verifyMedia();
   if(process.argv.includes('--media-only'))return;
   await checkEntries();
   const nine=JSON.parse(await get('/hist/archive.json'));
