@@ -223,3 +223,28 @@ for (const name of ['main','home-shell']) test(name+' 编码独立校验，切�
     assert.ok(r.body.equals(raw));
   }
 });
+
+test('家宅与首页分别缓存压缩正文，标题、选中面板、页面地址与原文逐字一致',async()=>{
+  const path='/housing-decor';
+  const plain=await request(path);
+  assert.equal(plain.code,200);
+  const source=plain.body.toString();
+  assert.match(source,/<title>魔兽世界家宅家具图鉴/);
+  assert.ok(source.includes('href="https://wow.ddctl.com/housing-decor"'));
+  assert.ok(source.includes('class="page active" id="page-decor"'));
+  assert.ok(source.includes('class="page" id="page-home"'));
+  for (const coding of ['gzip','br']) {
+    const headers={'Accept-Encoding':coding};
+    const decode=coding==='gzip'?zlib.gunzipSync:zlib.brotliDecompressSync;
+    const [home,get,head]=await Promise.all([request('/',headers),request(path,headers),request(path,headers,'HEAD')]);
+    assert.deepEqual(decode(home.body),html);
+    assert.equal(get.headers['content-encoding'],coding);
+    assert.deepEqual(decode(get.body),plain.body);
+    assert.match(get.headers['cache-control'],/no-store/);
+    assert.equal(get.headers.vary,'Accept-Encoding');
+    assert.equal(head.body.length,0);
+    assert.equal(head.headers['content-length'],String(get.body.length));
+    assert.ok(get.body.length<plain.body.length/2);
+  }
+  assert.equal((await request(path,{'Accept-Encoding':'identity;q=0,*;q=0'})).code,406);
+});

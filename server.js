@@ -1731,10 +1731,15 @@ for (const file of home.styles.values()) {
     for (const coding of ['br','gzip']) preparedBody(source,coding);
   });
 }
-function sendHome(req,res,headers,bytes) {
-  if (!home.bytes.equals(bytes)) home=homeSource(bytes);
+let decorShell;
+function sendHome(req,res,headers,bytes,decor=false) {
+  if (decor) {
+    if (!decorShell?.bytes.equals(bytes)) decorShell=homeSource(bytes);
+  } else if (!home.bytes.equals(bytes)) home=homeSource(bytes);
+  const source=decor ? decorShell : home;
+  headers.Vary='Accept-Encoding';
   // Start the critical rules on receipt of the headers. Fetch the full sheet in parallel.
-  if (home.styles.size) headers.Link=[...home.styles.keys()].map(url=>'<'+url+'>; rel=preload; as=style').join(', ');
+  if (source.styles.size) headers.Link=[...source.styles.keys()].map(url=>'<'+url+'>; rel=preload; as=style').join(', ');
   // The local cutover probe compares raw bytes. Some proxies add gzip on that hop.
   const coding=req.headers['x-wb-check']==='handover' ? 'identity' : homeEncoding(req.headers['accept-encoding']);
   if (!coding) { res.writeHead(406,headers); res.end(); return; }
@@ -1746,7 +1751,7 @@ function sendHome(req,res,headers,bytes) {
     res.end(req.method==='HEAD'?undefined:body);
   };
   if (coding==='identity') return send(bytes);
-  preparedBody(home,coding).then(send,()=>{
+  preparedBody(source,coding).then(send,()=>{
     if (!res.destroyed) { res.writeHead(500,headers); res.end(); }
   });
 }
@@ -1859,6 +1864,7 @@ function serveFile(res, filePath, req, searchKey) {
             return `<${tag} data-page-heading="${key}"${attrs}>${body}</${tag}>`;
           })
           .replace('id="pageTitle">首页', 'id="pageTitle">' + (page.label || (searchKey === 'decor' ? '家宅图鉴' : '排行榜')));
+        if (canRead && searchKey === 'decor') return sendHome(req,res,headers,Buffer.from(data),true);
       }
       res.writeHead(200, headers);
       res.end(data);

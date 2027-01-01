@@ -15,6 +15,7 @@ function fixture() {
         currentPlanId: () => uid,
       } },
     },
+    document: {querySelector: () => null}, // 此隔离用例没有打开方案选择框。
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     state: { rows: [{ record_id: 1 }] },
     planRender() {}, planToast() {},

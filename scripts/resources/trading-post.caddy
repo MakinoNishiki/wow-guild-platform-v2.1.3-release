@@ -9,6 +9,18 @@ encode @wb_shop_transfer gzip {
         status 200
     }
 }
+# A separate internal process. This takes precedence over the static handler
+# only for the two audit requests. All ordinary traffic stays on file_server.
+@wb_shop_paced {
+    method GET HEAD
+    path /trading-post/wardrobe/index.json
+    header User-Agent WoWButler-Index-Verify/1
+    not header Range *
+    expression `{http.request.uri.query} == ""`
+}
+handle @wb_shop_paced {
+    reverse_proxy wow-index-pacer:8080
+}
 @wb_shop_assets {
     method GET HEAD
     path_regexp wb_shop_assets ^/trading-post/(models[.]json|models/[0-9]+([.](glb|jpg|mp4)|-lit[.]jpg)|icons/(history-)?[0-9]+[.]webp|calendar/[0-9]+[.]webp|wardrobe/((effects/)?index[.]json|motion/[0-9]+-[01][.]bin|assets/([0-9]+-[01](-[0-9]+)?[.]glb|(custom/|effects/)?t-[0-9]+[.]webp|custom/[0-9]+-[01][.](json|glb)|effects/[0-9]+-[0-9]+[.]json)))$

@@ -97,3 +97,22 @@ master push / workflow_dispatch
 - 应用启动时复用攻略媒体所在的 WB_PORTAL_RESOURCE_ROOT 私有可写持久挂载，在其下自动创建 .keystone-cn，与静态资源目录隔离。WB_CN_DIRECTORY 可覆盖为仓外绝对目录，设 off 停用。禁止为此目录创建公开静态路由。运行时需要支持 node:sqlite 的 Node，数据库与 WAL、SHM 同目录。缓存可重建，不将预览数据上传到生产。不使用站内账号表，无新增 SQL。重启保留进度，无需额外 cron。
 - 首轮显示已收录数量、来源和进度。正常每日轮换，单请求间隔至少 10 秒，限流按服务端要求和本地较长退避时间续采。每 30 秒只检查本地租约，不轮询计分规则。异常缺页、同季人数跌至有效旧版四分之一以下等情况拒绝替换，过期不再服务。缺索引时保留服名精查及英雄榜。见[数据说明](REQ-257-国服角色库与更新.md)。
 - 容器内按相同运行环境执行 node scripts/role-directory-status.cjs，或回读 /api/mythic-planner/overview 的 directoryEnabled 以及 /api/mythic-planner/search 的有效结果和进度。首页正常不足以证明索引已接通。异常先看进度、上游限流和权限。如需停用，覆盖开关后重启应用，保留其他资源与账号数据。
+
+## REQ-259 · 商栈索引校验的独立限速服务（本机通过，生产待启用）
+
+发布前先接入限速服务，再推送使用新检查脚本的版本。原因是主应用切换前的公网资源检查已经需要该服务。首次接入和回滚均不得更改日常用户的媒体地址、资源挂载或应用切换标志。
+
+1. 核对现有主服务配套的镜像 ID 与网关独立共享的 Docker 网络名，沿用 handover.py 的检查。先备份 Caddy 配置、站点片段与旧版本，记录权限、版本和摘要。只将审核过的 `scripts/release/index-origin.cjs` 和 `lib/trading-post/index-pace.cjs` 按目录结构放入主机独立的空目录。核对这两份文件的摘要，目录与脚本归 root 所有且对容器只读。不可挂载应用目录、配置、凭据或 Docker socket。
+2. 用当前主站 Node 镜像、该独立目录和共享网络启动 `wow-index-pacer`，无公网端口、无额外权限或环境凭据。首次启用命令示例如下。重复启用先检查既有实例，禁止重名覆盖。
+
+```sh
+docker run -d --name wow-index-pacer --network "$network" --restart unless-stopped \
+  --user 65534:65534 --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --memory 128m --pids-limit 48 --mount "type=bind,src=$verified_dir,dst=/check,readonly" \
+  --entrypoint node "$app_image" /check/scripts/release/index-origin.cjs
+```
+
+3. 在内网预检额外的 HEAD。该服务仅接受 `/trading-post/wardrobe/index.json`、精确 User-Agent `WoWButler-Index-Verify/1`、无 Range 的 HEAD 和 GET。它通过 `supabase-caddy:443` 取同一个公开静态文件，Host 与 TLS SNI 均为 `wow.ddctl.com`，证书必须有效。不携带客户端鉴权、请求参数或任何动态上游地址。仅允许一份并发校验，超额返回 429。上游失败返回 503 或截断连接。识别头只用于选择更慢的公开资源通道，不能授予访问权限。
+4. 比较线上生效的商栈路由与 [网关片段](../scripts/resources/trading-post.caddy)，只增加专用匹配及 handle，保留实际资源版本、根目录与切换规则。用生产同版 Caddy 验证完整候选配置，再按既有流程原子替换并平滑重载。先在源站再在公网核对普通及带标记 HEAD。后者必须返回 `X-WB-Index-Pace: 245760`。中间层必须透传识别头和响应标记，遵守 no-store。校验标志缺失就停止，禁止以无标志的大请求兜底。
+5. 正常玩家请求仍由 file_server 返回，首尾 Range 都必须是 206。限速整包另外核验实际编码、解压长度和摘要。发布前后继续全量执行原媒体流程，同时记录源站出站、弱网首页与玩家路径 5xx。注意源站计数不等于公网到达速率。若仅 GET 途中丢失识别头，校验会失败，但已经发出的字节无法收回。真实 CDN 未核对前不得认定公网峰值达标。
+6. 回滚先暂停发布流程，验证备份后恢复网关的旧商栈规则并平滑重载，确认普通下载、图片、分段和首页正常再停独立服务。恢复旧版配套检查程序后才可恢复发布。任何一步失败均保留当前应用与原资源，不以省略校验或放宽摘要作为通过条件。

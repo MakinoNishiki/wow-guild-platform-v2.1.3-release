@@ -32,6 +32,9 @@ jobs:
             /scripts/release/egress.py
             /test/release/test_sampling.py
             /test/release/test_index_pacing.py
+            /test/release/index-origin.test.cjs
+            /lib/trading-post/index-pace.cjs
+            /scripts/release/index-origin.cjs
             /scripts/verify-analytics-contract.cjs
             /scripts/verify-collection-public.cjs
             /scripts/verify-library-page.cjs
@@ -69,6 +72,8 @@ jobs:
           set -euo pipefail
           python3 -IB test/release/test_sampling.py -v
           python3 -IB test/release/test_index_pacing.py -v
+          node --check scripts/release/index-origin.cjs
+          node --test test/release/index-origin.test.cjs
 
       - name: Configure SSH
         env:

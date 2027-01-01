@@ -62,7 +62,7 @@
 
     const t0 = performance.now(); // BUG-030（任务书 #12 补丁）：诊断埋点
     try {
-      const resp = await fetch('/api/supabase-config');
+      const resp = await (window.WBPublicConfig?.() || fetch('/api/supabase-config'));
       if (!resp.ok) throw new Error('无法获取 Supabase 配置');
       const config = await resp.json();
 

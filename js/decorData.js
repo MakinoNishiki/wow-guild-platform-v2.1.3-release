@@ -21,8 +21,7 @@
   let filterBar = null, main = null;
 
   const state = {
-    url: '', anon: '',
-    rows: [],            // 全量 2062 件（内存索引）
+    rows: [],            // 完整目录（内存索引）
     search: null,
     category: [], source: [], expansion: [], race: [], costTier: [], env: [],
     color: [], style: [], faction: [], feature: [], ability: [],
@@ -37,49 +36,58 @@
   const SELECT = 'record_id,entry_type,name,item_id,icon_file_id,quality,size,placement_cost,' +
     'category_ids,subcategory_ids,tags,indoors,outdoors,can_customize,source_text,sources';
 
-  let loadedRelease=null;
+  const LEGACY_TTL = 5 * 60 * 1000;
+  let catalogRead = null, catalogReady = false, loadedAt = 0, loadedRelease = null;
+  const releaseKey = view => view?.managed ? JSON.stringify([view.id, view.generation ?? 0]) : null;
+
   async function loadData() {
-    if (window.ResourceCatalog) {
-      const published = await ResourceCatalog.load();
-      if (published.managed) {
-        loadedRelease=published.id;
-        state.rows = ResourceCatalog.rows('decor').map(entry => ({...entry.data,resource_archived:entry.deleted,
-          name:entry.data.name + (entry.deleted ? '（已移除）' : '')}));
-        return;
+    const resources = window.ResourceCatalog;
+    const published = await resources?.load(true);
+    let release = releaseKey(resources?.current() || published);
+    // 托管目录随发布版本和代次更新。非托管目录没有 id，仅在再次进入时按时效更新。
+    if (catalogReady && loadedRelease === release &&
+        (release !== null || Date.now() - loadedAt < LEGACY_TTL)) return state.rows;
+
+    let rows = [];
+    if (release === null) {
+      try {
+        const response = await (window.WBPublicConfig?.() || fetch('/api/supabase-config'));
+        if (!response.ok) throw new Error('无法获取图鉴配置，请重试');
+        const cfg = await response.json();
+        const url = (cfg.url || cfg.supabaseUrl || '').replace(/\/+$/, '');
+        const anon = cfg.anonKey || cfg.supabaseAnonKey || '';
+        if (!url || !anon) throw new Error('图鉴配置不完整');
+        for (let offset = 0; ; offset += 1000) {
+          const res = await fetch(`${url}/rest/v1/decor_catalog?select=${SELECT}&order=record_id.asc&offset=${offset}&limit=1000`, {
+            headers: { apikey: anon, Authorization: `Bearer ${anon}` },
+          });
+          if (!res.ok) throw new Error(`读取失败（HTTP ${res.status}）`);
+          const batch = await res.json();
+          if (!Array.isArray(batch)) throw new Error('图鉴数据格式错误，请重试');
+          rows.push(...batch);
+          if (batch.length < 1000 || resources?.managed()) break;
+        }
+      } catch (error) {
+        if (!resources?.managed()) throw error;
       }
+      // 分页期间可能已发布托管目录，旧请求不得覆盖新版本。
+      release = releaseKey(resources?.current());
     }
-    const rows = [];
-    let offset = 0;
-    for (;;) {
-      const res = await fetch(`${state.url}/rest/v1/decor_catalog?select=${SELECT}&order=record_id.asc&offset=${offset}&limit=1000`, {
-        headers: { apikey: state.anon, Authorization: `Bearer ${state.anon}` },
-      });
-      if (!res.ok) throw new Error(`读取失败（HTTP ${res.status}）`);
-      const batch = await res.json();
-      rows.push(...batch);
-      if (batch.length < 1000) break; // 判停：返回批 < 1000
-      offset += 1000;
+    if (release !== null) {
+      rows = resources.rows('decor').map(entry => ({...entry.data, resource_archived:entry.deleted,
+        name:entry.data.name + (entry.deleted ? '（已移除）' : '')}));
     }
+    // 所有分页成功后才能提交，重试从头开始，原完整目录始终可用。
     state.rows = rows;
+    loadedRelease = release;
+    loadedAt = Date.now();
+    catalogReady = true;
+    return rows;
   }
 
-  // 作品附单与图鉴共用只读目录；未打开图鉴时也可加载，不触发方案单或界面挂载。
-  let catalogRead = null, catalogReady = false;
-  async function readRows() {
-    if(window.ResourceCatalog)await ResourceCatalog.load(true);
-    if(window.ResourceCatalog?.current()?.managed&&loadedRelease!==ResourceCatalog.current().id)catalogRead=null;
-    if (catalogRead) return catalogRead;
-    catalogRead = (async () => {
-      const response = await fetch('/api/supabase-config');
-      if (!response.ok) throw new Error('无法获取图鉴配置，请重试');
-      const cfg = await response.json();
-      state.url = (cfg.url || cfg.supabaseUrl || '').replace(/\/+$/, '');
-      state.anon = cfg.anonKey || cfg.supabaseAnonKey || '';
-      if (!state.url || !state.anon) throw new Error('图鉴配置不完整');
-      await loadData();
-      catalogReady = true;
-      return state.rows;
-    })().catch(error => { catalogRead = null; throw error; });
+  // 前置读取、作品附单、图鉴和方案单共用一次版本检查及完整分页，不挂载界面或读取个人信息。
+  function readRows() {
+    if (!catalogRead) catalogRead = loadData().finally(() => { catalogRead = null; });
     return catalogRead;
   }
   // REQ-256. Keep the previous filters private to this visit. In a batch,
@@ -273,6 +281,8 @@
   }
   function buildFilterBar() {
     setupRecent();
+    const query = $('dhSearch')?.value || '';
+    const advanced = filterBar.querySelector('.dh-advanced')?.open;
     defineFilterGroups();
     const groupHtml = group => `<div class="dh-group"><div class="dh-group-head">${esc(group.label)}<span class="dh-chip-n">（多选）</span></div>${group.note ? `<div class="dh-group-note">${esc(group.note)}</div>` : ''}<div class="dh-chips" id="${group.id}"></div></div>`;
     filterBar.innerHTML = `
@@ -305,6 +315,13 @@
     $('dhSort').onchange = e => { state.sort = e.target.value; state.page = 1; refreshCount(); render(true); };
     const searchInput = $('dhSearch'), searchClear = $('dhSearchClear');
     const syncClear = () => { searchClear.style.display = searchInput.value ? 'block' : 'none'; };
+    searchInput.value = query;
+    syncClear();
+    if (advanced) filterBar.querySelector('.dh-advanced').open = true;
+    if (filterBar.classList.contains('filters-open')) {
+      $('dhFilterToggle').setAttribute('aria-expanded', 'true');
+      $('dhFilterToggle').textContent = '筛选 ▴';
+    }
     const clearSearch = () => { searchInput.value = ''; state.search = null; state.page = 1; syncClear(); searchInput.focus(); refreshCount(); render(true); };
     searchInput.oninput = e => { state.search = searchPattern(e.target.value); state.page = 1; syncClear(); refreshCount(); render(true); };
     searchInput.onkeydown = e => { if (e.key === 'Escape' && searchInput.value) clearSearch(); };
@@ -339,6 +356,7 @@
     if ($('dhSort')) $('dhSort').value = state.sort;
   }
   window.addEventListener('decor-engagement-change', () => {
+    if (waitingForBridge()) return;
     if (filterBar && (state.sort === 'likes' || state.sort === 'views')) {
       refreshCount();
       render(false);
@@ -373,10 +391,20 @@
   function iconFallback(r) {
     return iconSrc(r) !== legacyIconSrc(r) ? legacyIconSrc(r) : PLACEHOLDER;
   }
-  function catalogIconHtml(r, lazy = false) {
+  // 原生懒加载在慢网络下也可能提前取完整页。先取首图和靠近视口的图，其余随滚动加载。
+  const icons = typeof IntersectionObserver !== 'undefined' && new IntersectionObserver(entries => {
+    for (const {target,isIntersecting} of entries) {
+      if (!isIntersecting || !target.isConnected || !target.dataset.iconSrc) continue;
+      icons.unobserve(target);
+      target.src = target.dataset.iconSrc;
+      delete target.dataset.iconSrc;
+    }
+  }, {rootMargin:'96px'});
+  function catalogIconHtml(r, lazy = false, first = false) {
     const floor = roomFloorPreview(r);
     const onError = floor ? "this.alt='';this.closest('.dh-card,.dh-modal-head')?.querySelector('[data-floor-caption]')?.remove();" : '';
-    return `<img src="${iconSrc(r)}" data-fallback="${iconFallback(r)}" alt="${floor ? '地板俯视图' : ''}" ${lazy ? 'loading="lazy"' : ''} onerror="${onError}if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.onerror=null;this.src='${PLACEHOLDER}'}">`;
+    const attr = lazy && !first && icons ? 'data-icon-src' : 'src';
+    return `<img ${attr}="${iconSrc(r)}" data-fallback="${iconFallback(r)}" alt="${floor ? '地板俯视图' : ''}" ${first ? 'fetchpriority="high"' : lazy && !icons ? 'loading="lazy"' : ''} onerror="${onError}if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.onerror=null;this.src='${PLACEHOLDER}'}">`;
   }
 
   // ---- 每页件数动态化（任务书 #51-补丁3 第一节：PAGE_SIZE 常量 60 → 实测列数 × 8 行） ----
@@ -407,7 +435,7 @@
   }
   let resizeTimer = null;
   window.addEventListener('resize', () => {
-    if (!started || !main) return;
+    if (!renderedRows || !main) return;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       const cols = measureColumns();
@@ -448,7 +476,7 @@
     return { text: '来源未知', unknown: true };
   }
 
-  function cardHtml(r) {
+  function cardHtml(r, index) {
     const q = r.quality != null ? r.quality : 1;
     const badges = [];
     if (r.entry_type === 2) {
@@ -466,7 +494,7 @@
     const snippet = start ? '…' + matched.slice(start) : src.text;
     // 任务书 #58-补丁：角标 ＋ 退役 → 卡片底部通栏按钮「加入方案单 / 已加入 ×N」双态
     return `<div class="dh-card" data-rid="${r.record_id}" tabindex="0" role="button" aria-label="${esc(r.name)}">
-      <div class="dh-icon-wrap"${window.LootTaxonomy?.itemQualityAttr(r.quality) || ''}>${catalogIconHtml(r, true)}${cost}</div>
+      <div class="dh-icon-wrap"${window.LootTaxonomy?.itemQualityAttr(r.quality) || ''}>${catalogIconHtml(r, true, index === 0)}${cost}</div>
       <div class="dh-name dh-q${q}">${highlightSearch(r.name)}</div>
       <div class="dh-cat">${esc(catPathText(r))}</div>
       <div class="dh-src${src.unknown ? ' dh-src-unknown' : ''}"${matched ? ' title="' + esc(matched) + '"' : ''}>${matched ? highlightSearch(snippet) : esc(snippet)}</div>
@@ -493,6 +521,7 @@
   }
 
   function render() {
+    if (icons) icons.disconnect();
     const rows = filteredRows();
     const size = currentPageSize(); // 任务书 #51-补丁3：动态每页件数=实测列数×8 行（首挂载先算再渲染）
     const pages = Math.max(1, Math.ceil(rows.length / size));
@@ -513,6 +542,7 @@
     main.innerHTML = `<div class="dh-grid">${pageRows.map(cardHtml).join('')}</div>
       <div class="dh-pager" id="dhPager">${pagerHtml(rows.length, state.page, pages)}</div>`;
 
+    if (icons) main.querySelectorAll('img[data-icon-src]').forEach(img => icons.observe(img));
     [...main.querySelectorAll('.dh-card')].forEach(card => {
       const open = () => openDetail(state.rows.find(r => r.record_id === +card.dataset.rid), card);
       card.onclick = e => { if (!e.target.closest('button')) open(); };
@@ -524,7 +554,7 @@
       btn.onkeydown = e => e.stopPropagation();
     });
     bindPlanTargets(main, 'card');
-    window.DecorEngagement?.refresh?.(main);
+    if (!waitingForBridge()) window.DecorEngagement?.refresh?.(main);
     const pager = $('dhPager');
     if (pager) [...pager.querySelectorAll('button[data-pg]')].forEach(btn => btn.onclick = () => {
       if (btn.disabled) return;
@@ -634,7 +664,7 @@
   }
 
   // ---- 详情弹窗（只读不涉 modalDirtyChecks；document.body 单例，双壳自足） ----
-  let modalEl = null;
+  let modalEl = null, pendingDetail = null;
   let detailTrigger = null;
   let detailModelPreview = null;
   // Blizzard_HousingEventHandler.lua 的官方模型预览入口；名称/来源文本不进入命令。
@@ -662,6 +692,7 @@
   }
   function closeDetail() {
     if (!modalEl) return;
+    pendingDetail = null;
     detailModelPreview?.destroy();
     detailModelPreview = null;
     modalEl.classList.remove('show');
@@ -741,7 +772,8 @@
       };
     }
     document.body.appendChild(modalEl);
-    window.DecorEngagement?.mount(modalEl, r.record_id);
+    if (waitingForBridge()) pendingDetail = r.record_id;
+    else window.DecorEngagement?.mount(modalEl, r.record_id);
     if (window.DecorModelPreview) {
       const previewHost = document.createElement('div');
       modalEl.querySelector('.dh-modal-head').after(previewHost);
@@ -844,6 +876,8 @@
   }
 
   function planBridge() { return window.DecorCatalog && window.DecorCatalog.planBridge; }
+  // 主壳首屏可早于账号恢复，不能先按游客写草稿或调用尚未就绪的互动接口。独立公开壳仍用本地草稿。
+  function waitingForBridge() { return root.id === 'page-decor' && !planBridge(); }
   function planLoggedIn() {
     const b = planBridge();
     return !!(b && typeof b.isLoggedIn === 'function' && b.isLoggedIn());
@@ -922,6 +956,7 @@
     return `<button type="button" class="dh-plan-target" data-plan-target="${row.record_id}" aria-haspopup="dialog" aria-label="选方案" title="选择方案或新建方案"${planLoggedIn() ? '' : ' hidden'}>选方案</button>`;
   }
   function bindPlanTargets(root, from) {
+    if (waitingForBridge()) root.querySelectorAll('[data-add]').forEach(btn => { btn.disabled = true; });
     root.querySelectorAll('[data-plan-target]').forEach(btn => {
       btn.onkeydown = event => event.stopPropagation();
       btn.onclick = event => {
@@ -1536,10 +1571,9 @@
     planUnread(0, true);
     planPageRender();
   }
-  async function activatePlanPage() {
+  function activatePlanPage() {
     planUnread(0,true);
-    try{if(window.ResourceCatalog)await ResourceCatalog.load(true);await readRows();await planInit();planPageRender();}
-    catch(error){state.loadError=error.message;planPageRender();}
+    return boot();
   }
 
   function planPageRowHtml(it) {
@@ -1577,7 +1611,7 @@
   function planPageRender() {
     if (!planPageEl) return;
     // 三态：目录数据未就绪（加载中 / 失败重试）
-    if (!state.rows.length) {
+    if (!catalogReady) {
       planPageEl.innerHTML = state.loadError
         ? `<div class="dh-error"><div class="dh-error-text">${esc(state.loadError)}</div><button type="button" class="btn btn-primary" id="dhPpRetry">重试</button></div>`
         : '<div class="dh-loading">数据加载中…</div>';
@@ -1703,24 +1737,42 @@
   }
 
   // ---- 启动 ----
-  let booted = false;
-  async function boot() {
-    filterBar = $('dhFilterBar');
-    main = $('dhMain');
+  let booting = null, renderedRows = null;
+  function boot(reuseRows = false) {
+    if (booting) return booting;
+    booting = refreshCatalog(reuseRows).finally(() => { booting = null; });
+    return booting;
+  }
+  async function refreshCatalog(reuseRows) {
     state.loadError = '';
     try {
-      await readRows();
-    } catch (e) { showError(e.message || '数据加载失败'); return; }
-    buildFilterBar();
-    render();
+      const fresh = !catalogRead && catalogReady && Date.now() - loadedAt < LEGACY_TTL &&
+        loadedRelease === releaseKey(window.ResourceCatalog?.current());
+      await (reuseRows && fresh ? state.rows : readRows());
+    } catch (e) {
+      if (!renderedRows) { showError(e.message || '数据加载失败'); return; }
+      planToast('目录更新失败，保留上次完整数据，请重新进入重试', true);
+    }
+    // 作品附单也可能先读到新版。仅在行集变化时重建，切回同一版本保留搜索、排序与分页。
+    if (renderedRows !== state.rows) {
+      buildFilterBar();
+      render();
+      renderedRows = state.rows;
+    }
     showFocusedRecord();
+    if (waitingForBridge()) return;
     window.DecorEngagement?.load().catch(() => {}); // 排序异步更新，统计不可用不阻断目录。
-    planInit(); // 任务书 #58-WP1：抽屉初始化（草稿/云端合并三分支）+ 入口徽标
+    if (pendingDetail !== null && modalEl) {
+      window.DecorEngagement?.mount(modalEl, pendingDetail);
+      pendingDetail = null;
+    }
+    // 个人方案始终独立按当前账号读取，不能随公共目录缓存，也不阻塞目录刷新。
+    if (planOwnerId !== planOwner() || (!plan.loading && !plan.saving)) planInit();
+    else planRender();
   }
 
   // 双宿主挂载入口（WP5 定式）：公开壳自动挂 document 立即启动；登录壳 tab 首切 mount(容器) 懒启动（幂等）。
-  // activate()：图鉴为只读目录数据（变更只走 sql 迁移，无前端写点），无脏标记链路——重切页签零请求，仅作对称占位。
-  let started = false;
+  // 早期挂载和主程序接管复用原容器，主程序注入 planBridge 后仍须同步个人方案。
   window.DecorCatalog = {
     readRows,
     sourceHtml: renderSourceBlock,
@@ -1728,28 +1780,27 @@
     focusRecord(id) {
       if (!Number.isSafeInteger(id) || id <= 0) return;
       focusedRecord = id;
-      showFocusedRecord();
+      if (!booting) showFocusedRecord();
     },
     mount(el) {
-      if (started) return;
-      started = true;
-      root = el || document;
-      boot();
-    },
-    async activate() {
-      if (window.ResourceCatalog) {
-        try { await ResourceCatalog.load(true); if(loadedRelease!==ResourceCatalog.current()?.id){catalogRead=null;await loadData(); if(main){buildFilterBar();render();}} }
-        catch(error){planToast(error.message,true);}
+      if (!main) {
+        root = el || document;
+        filterBar = $('dhFilterBar');
+        main = $('dhMain');
       }
-      window.DecorEngagement?.load(); planInit(); showFocusedRecord();
+      return boot(true);
     },
+    activate() { return boot(); },
     syncPersonalContext() {
       planUnread();
-      if (started && planOwnerId !== planOwner()) { window.DecorEngagement?.load(); planInit(); }
+      if (renderedRows && !waitingForBridge() && planOwnerId !== planOwner()) {
+        window.DecorEngagement?.load().catch(() => {});
+        planInit();
+      }
     },
     // 任务书 #58-WP2-1：方案单独立页（应用壳专用；公示壳不调用，惰性不触发）
     mountPlanPage(el) { mountPlanPage(el); },
-    activatePlanPage() { activatePlanPage(); },
+    activatePlanPage,
     // 任务书 #58-WP1：导出弹窗脏检查（app 壳登记 modalDirtyChecks 用，规范 4.6）
     planExportIsDirty() { return planExportIsDirty(); },
   };

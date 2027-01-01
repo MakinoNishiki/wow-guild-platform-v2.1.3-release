@@ -1,5 +1,6 @@
 """Only used by the release checker for the trading post's compressed index."""
 from collections import deque
+from contextlib import closing
 import http.client
 import socket
 import ssl
@@ -7,6 +8,10 @@ import sys
 import time
 
 
+ORIGIN_RATE = '245760'
+PATH = '/trading-post/wardrobe/index.json'
+HEADERS = {'Accept-Encoding': 'gzip', 'Connection': 'close',
+           'User-Agent': 'WoWButler-Index-Verify/1', 'Cache-Control': 'no-cache'}
 RATE = 96 * 1024
 BLOCK = 8192
 LIMIT = 16 * 1024 * 1024
@@ -29,15 +34,41 @@ def connect(host, port):
     raise OSError('index connection failed')
 
 
-def read_index(context, host, port, output):
-    context.set_alpn_protocols(['http/1.1'])
+def require_lane(response):
+    if response.getheader('X-WB-Index-Pace') != ORIGIN_RATE:
+        raise ValueError('index origin pacing not confirmed')
+
+
+def open_request(context, host, port, method):
     conn = http.client.HTTPSConnection(host, port, context=context)
     try:
         with connect(host, port) as sock:
             conn.sock = context.wrap_socket(sock, server_hostname=host)
-        conn.request('GET', '/trading-post/wardrobe/index.json',
-                     headers={'Accept-Encoding': 'gzip', 'Connection': 'close'})
+        conn.request(method, PATH, headers=HEADERS)
+        return conn
+    except Exception:
+        conn.close()
+        raise
+
+
+def read_index(context, host, port, output):
+    context.set_alpn_protocols(['http/1.1'])
+    # Fail closed before asking the public edge for a full, possibly buffered
+    # object. This additional HEAD never substitutes for GET or either range.
+    with closing(open_request(context, host, port, 'HEAD')) as probe:
+        with probe.getresponse() as head:
+            if head.status != 200:
+                output.write(f'{head.status} -\n'.encode('ascii'))
+                return
+            require_lane(head)
+    conn = open_request(context, host, port, 'GET')
+    try:
+        # A fully buffering edge can take ~40 seconds at 240 KiB/s.
+        # The parent also enforces a 90s absolute wall clock deadline.
+        conn.sock.settimeout(60)
         with conn.getresponse() as response:
+            if response.status == 200:
+                require_lane(response)
             coding = response.getheader('Content-Encoding', '').lower().strip()
             if coding not in ('gzip', 'deflate', 'br', 'zstd') or response.status != 200:
                 # Report HTTP status to the existing retry policy. Never

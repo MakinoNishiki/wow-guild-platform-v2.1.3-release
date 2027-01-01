@@ -94,7 +94,12 @@ async function check(browser,earlyTab) {
       assert.equal(page.url(),origin+'/#/'+(earlyTab==='house'?'house/decor':earlyTab));
       assert.equal(count('/housing-decor'),0,'ordinary click must not reload the document');
       assert.deepEqual(await views(),[]);
+      if (earlyTab==='house') {
+        await page.locator('#page-decor.active').waitFor();
+        assert.deepEqual(await views(),[],'the public preview must not send a second PV');
+      }
       releaseApp();
+      if (earlyTab==='house') await page.waitForURL(origin+'/housing-decor');
       const dest={team:'team-guide',personal:'personal',house:'decor'}[earlyTab];
       await page.locator('#page-'+dest+'.active').waitFor();
       assert.equal(page.url(),origin+(earlyTab==='house'?'/housing-decor':'/#/'+earlyTab));
