@@ -1,5 +1,5 @@
-import {asset,roomData,effects as effectIndex,registerGear} from './quick.js?v=20270101.8';
-import {mountIllusions} from './illusion-panel.js?v=20270101.8';
+import {asset,roomData,itemEffects,registerGear,catalogData,warmLook} from './quick.js?v=20270102.1';
+import {mountIllusions} from './illusion-panel.js?v=20270102.1';
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
 function el(tag,content,cls) {
@@ -64,11 +64,11 @@ function liveCard(row,v,box){
   };
   const timer=setTimeout(async()=>{
     try{
-      const fx=(await effectIndex()).refs.raid?.[v.key];
+      const fx=(await itemEffects(v.key)).refs.raid?.[v.key];
       const mats=fx?.materials||[fx?.material];
       if(signal.aborted||!box.isConnected||(!fx?.layers&&!fx?.skin&&!fx?.particles&&!mats.some(m=>m?.emissive)))return;
-      const create=v.glb?(await import('./display.js?v=20270101.8')).createViewer:
-        (await import('./clothes.js?v=20270101.8')).garment;
+      const create=v.glb?(await import('./display.js?v=20270102.1')).createViewer:
+        (await import('./clothes.js?v=20270102.1')).garment;
       if(signal.aborted||!box.isConnected)return;
       box.append(host);
       scene=await create({host,itemId:v.key,metadata:row,signal,onError:stop,quick:true});
@@ -124,6 +124,18 @@ function searchVariant(row,q){
     [x.name,x.id,x.source,x.boss,x.raid,...Object.values(tierRoutes.get(x.id)||{})])]
     .filter(Boolean).some(text=>contains(text,q)));
 }
+// A replacement grid disconnects its old observers. Keep the selected
+// portrait and the difficulty swatches immediate, including on deep links.
+const deferred=new WeakMap();
+const nearGrid=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+    if(!isIntersecting||!target.isConnected)continue;
+    nearGrid.unobserve(target);
+    const v=deferred.get(target);
+    deferred.delete(target);
+    if(v)target.src=poster(v);
+  }
+},{rootMargin:'100px 0px'}):null;
 function thumbnail(row,v,onlyPoster=false) {
   const image=el('img',null);
   image.alt='';
@@ -137,7 +149,10 @@ function thumbnail(row,v,onlyPoster=false) {
       if(/-(lit|plain)\.jpg$/.test(new URL(image.src).pathname)){image.src=asset('models/'+v.key+'.jpg');return}
       if(onlyPoster)image.remove();else showIcon();
     };
-    image.src=poster(v);
+    if(!onlyPoster&&nearGrid){
+      deferred.set(image,v);
+      nearGrid.observe(image);
+    }else image.src=poster(v);
   } else if(!onlyPoster) showIcon();
   else return null;
   return image;
@@ -559,6 +574,7 @@ function fillGrid(page) {
     if(found&&found.difficulty!=='基础') mode=found.difficulty;
   }
   const fragment=document.createDocumentFragment();
+  nearGrid?.disconnect();
   for(const row of visible) {
     const tile=el('button',null,'tile'),v=defaultLook(row,mode);
     tile.dataset.item=row.id;
@@ -701,6 +717,7 @@ function showItem(push=false) {
       mode=v.difficulty;current=v;
       count('dye');
       syncAddress();
+      nearGrid?.disconnect();
       for(const tile of $$('.tile')){
         const row=data.items.find(r=>r.id===+tile.dataset.item),look=defaultLook(row,mode);
         if(!look) continue;
@@ -774,6 +791,7 @@ function showSources() {
   area.append(ids);
 }
 function retryPreview(){
+  nearGrid?.disconnect();
   // Rebuild images dropped by the error handlers, keeping the current source ID.
   stopCard?.();
   for(const tile of $$('.tile')){
@@ -845,12 +863,18 @@ async function draw(row,v,signal,retrying){
     failed('3D 暂不可用，仍可查看来源');
   };
   let imported=false;
+  let pending;
+  if(data.quick===1){
+    // Start only for an actual selection, never on the list-only mobile view.
+    pending=warmLook(v.key);
+    import('/js/vendor/three-r180/three.core.js').catch(()=>{});
+  }
   try {
-    const createViewer=v.glb?(await import('./display.js?v=20270101.8')).createViewer:
-      (await import('./clothes.js?v=20270101.8')).garment;
+    const createViewer=v.glb?(await import('./display.js?v=20270102.1')).createViewer:
+      (await import('./clothes.js?v=20270102.1')).garment;
     imported=true;
     if(signal.aborted)return;
-    const next=await createViewer({host:$('#model'),itemId:v.key,metadata:row,quick:data.quick===1,signal,onError:fail});
+    const next=await createViewer({host:$('#model'),itemId:v.key,metadata:row,quick:data.quick===1,pending,signal,onError:fail});
     if(signal.aborted){next.destroy();return}
     viewer=next;
     rendered=true;
@@ -899,7 +923,7 @@ function toggleLight(){
     const row=b.dataset.item?data.items.find(r=>r.id===+b.dataset.item):item;
     const v=b.dataset.item?defaultLook(row,mode):current&&variations(item).find(x=>x.source===+b.dataset.source);
     const img=b.querySelector('img');
-    if(img&&v?.lit&&!v.cloth)img.src=poster(v);
+    if(img&&v?.lit&&!v.cloth&&!deferred.has(img))img.src=poster(v);
   }
   if(current?.lit)$('#portrait').src=poster(current);
 }
@@ -948,7 +972,7 @@ async function tryOn(code=null,gear=null,originButton=null){
   opening=true;$('#try').disabled=true;
   try{
     const [{openRoom},{attachWardrobeSearch}]=await Promise.all([
-      import('./wardrobe/room.js?v=20270101.8'),import('./wardrobe-search.js?v=20261220.268')
+      import('./wardrobe/room.js?v=20270102.1'),import('./wardrobe-search.js?v=20261220.268')
     ]);
     if(scope!=='looks'||(gear?originButton&&!originButton.isConnected:current!==selected||$('#detail').hidden))return;
     const previous=location.href;
@@ -1026,9 +1050,7 @@ function route(){
   }
 }
 async function main(){
-  const res=await fetch(asset('catalog.json'));
-  if(!res.ok)throw Error('缺少图鉴索引');
-  data=await res.json();
+  data=await catalogData();
   data.items=data.items.filter(row=>variations(row).length);
   extras=(data.wardrobeItems||[]).filter(row=>row.id===row.key).map(row=>
     ['锤','斧'].includes(row.type)?{...row,type:(row.inv===17?'双手':'单手')+row.type}:row);

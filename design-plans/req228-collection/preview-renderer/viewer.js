@@ -1,7 +1,7 @@
 // On-demand retail preview. A single clock drives the avatar and optional light layers.
-import {createMotion,animationData} from './motion.js?v=20270101.8';
+import {createMotion,animationData} from './motion.js?v=20270102.1';
 import {fetchPreview,paintCustom,switchTexture} from './custom.js?v=20261227.5';
-import {makeEffects} from './effects.js?v=20261227.5';
+import {makeEffects,warmEffects} from './effects.js?v=20270102.1';
 import {bindRibbons,hasRibbons} from './monk-ribbons.js?v=20261227.5';
 import {bindCrest} from './head-trims.js?v=20261227.5';
 import {bindTrims} from './armor-trims.js?v=20261227.5';
@@ -27,17 +27,20 @@ function release(root) {
 }
 
 // A fitted outfit can mix client atlas sections, body geosets, a cape and rigid parts.
-function wardrobeAssets(signal) {
+function wardrobeAssets(signal,mannequin) {
   const cache=new Map(), loader=new GLTFLoader();
   function load(name,copy='') {
     const key=name+copy;
     if(!cache.has(key)) {
       const task=(async()=>{
-        const response=await fetchPreview(asset(name),signal);
-        if(!response.ok) throw Error('Missing preview '+name);
+        const sharedBody=mannequin&&name==='1-0.glb';
+        const response=sharedBody?null:await fetchPreview(asset(name),signal);
+        if(response&&!response.ok) throw Error('Missing preview '+name);
         if(name.endsWith('.json')) return response.json();
         if(name.endsWith('.glb')) {
-          const {scene,parser}=await loader.parseAsync(await response.arrayBuffer(),'');
+          const bytes=sharedBody?await mannequin(signal):await response.arrayBuffer();
+          signal.throwIfAborted();
+          const {scene,parser}=await loader.parseAsync(bytes,'');
           scene.traverse(o=>{
             if(!o.isMesh) return;
             o.userData.index=parser.associations.get(o.material)?.materials;
@@ -246,7 +249,7 @@ export function createFittingView(host,signal,onLost,state,crop=null) {
     if(active!==character||activeMesh!==mesh) {
       recycle();
       wardrobe=new AbortController();
-      load=wardrobeAssets(wardrobe.signal);
+      load=wardrobeAssets(wardrobe.signal,state.mannequin);
       active=character;activeMesh=mesh;
     }
     const outfit=selection.map(id=>character.equipment[id]).filter(Boolean);
@@ -260,6 +263,7 @@ export function createFittingView(host,signal,onLost,state,crop=null) {
     // cancels both transfers, including an unconsumed preparation.
     const motion=rigTask?null:animationData(character.id,current,state.quick,state.previewMotion);
     motion?.catch(()=>{});
+    if(state.mannequin)warmEffects(character,info,refs,load,current);
     const [body,mounts,images,cape,maps]=await Promise.all([
       load(mesh),Promise.all(info.map(({id,point,slot})=>point!=null?load('hand/'+id+'.glb',slot):load(character.equipment[id].mesh))),
       Promise.all(layers.map(x=>load(x.file))),cloak?load(cloak):null,

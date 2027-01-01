@@ -1,6 +1,6 @@
 // Gallery previews use only one body and one look. The full wardrobe still
 // loads its own 52-body menu and action set. Keep the full preview as fallback.
-import {asset} from './quick.js?v=20270101.8';
+import {asset} from './quick.js?v=20270102.1';
 
 const INDEX='179d80184fb47ce97215840089cd5475f2a22754d2f6f62e7cf5d07f211643b1';
 const SOURCE='7cc839fb8f43fdc02b1f67a30b64869f8ec75dba6f2405e9ddd37bd51cd2cc91';

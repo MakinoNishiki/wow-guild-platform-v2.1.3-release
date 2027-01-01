@@ -375,9 +375,9 @@ async function checkApp() {
   // Interface changes can ship independently of the immutable model pack.
   // Keep strict checks on both the UI entry point and every model loader.
   const modelVersion=nine?assetVersion:version;
-  const preview=file=>nine&&/^(?:clothes|skin-data|display|quick|room|viewer|motion|illusion-panel|illusion-viewer)\.js$/.test(file.split('/').pop());
+  const preview=file=>nine&&/^(?:clothes|skin-data|display|effects|quick|room|viewer|motion|illusion-panel|illusion-viewer)\.js$/.test(file.split('/').pop());
   if(nine){
-    assert.equal(version,'20270101.8','Unexpected gallery interface version');
+    assert.equal(version,'20270102.1','Unexpected gallery interface version');
     for(const file of ['js/catalogRecent.js','css/catalogRecent.css']){
       const url='/'+file+'?v='+version;
       assert(html.includes(url+'"'),file+' interface version');

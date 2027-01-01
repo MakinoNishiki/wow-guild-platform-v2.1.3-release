@@ -1,4 +1,4 @@
-import {asset} from './quick.js?v=20270101.8';
+import {asset} from './quick.js?v=20270102.1';
 const $=selector=>document.querySelector(selector);
 
 // Builds can differ. Never infer an effect from a shared model or a similar name.
@@ -215,7 +215,7 @@ export function mountIllusions(catalog,track,requested,catalogBuild,onChange,qui
           if(!response.ok)throw Error('Missing illusion data');
           return response.json();
         }),
-        import('./illusion-viewer.js?v=20270101.8')
+        import('./illusion-viewer.js?v=20270102.1')
       ]);
       if(signal.aborted)return;
       const verified=verifiedRows(catalog,data);

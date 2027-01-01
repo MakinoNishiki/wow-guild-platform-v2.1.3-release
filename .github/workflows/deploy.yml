@@ -39,6 +39,7 @@ jobs:
             /scripts/verify-analytics-contract.cjs
             /scripts/verify-collection-public.cjs
             /scripts/collection-skins.cjs
+            /scripts/collection-looks.cjs
             /scripts/verify-library-page.cjs
             /scripts/verify-loot-public.cjs
             /scripts/verify-trading-post-public.cjs
@@ -108,7 +109,9 @@ jobs:
           node --require ./scripts/release/public-fetch.cjs scripts/release/media.cjs "$proof" AUDITED "$GITHUB_SHA"
 
       - name: Check all gallery preview parts before switching
-        run: node --require ./scripts/release/public-fetch.cjs scripts/collection-skins.cjs public
+        run: |
+          node --require ./scripts/release/public-fetch.cjs scripts/collection-skins.cjs public
+          node --require ./scripts/release/public-fetch.cjs scripts/collection-looks.cjs public
 
       - name: Deploy
         env:
@@ -136,7 +139,9 @@ jobs:
             "$RUNNER_TEMP/media-after" DEPLOYED "$GITHUB_SHA" "$(cat "$RUNNER_TEMP/media-before.sha")"
 
       - name: Check all gallery preview parts after switching
-        run: node --require ./scripts/release/public-fetch.cjs scripts/collection-skins.cjs public
+        run: |
+          node --require ./scripts/release/public-fetch.cjs scripts/collection-skins.cjs public
+          node --require ./scripts/release/public-fetch.cjs scripts/collection-looks.cjs public
 
       - name: Verify public Trading Post lists and entries after deployment
         run: |

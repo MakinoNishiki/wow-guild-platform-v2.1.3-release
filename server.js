@@ -1674,7 +1674,7 @@ async function handleWclReportFights(req, res, corsHeaders, query) {
 
 
 
-// REQ-259. Keep the shell and two stylesheets, each in at most two
+// REQ-259. Keep the shell, two stylesheets and a fixed set of scripts in at most two
 // encodings. Never key this cache by client input or by modification time alone.
 const zlib = require('node:zlib');
 function homeSource(bytes) {
@@ -1691,7 +1691,7 @@ function homeSource(bytes) {
   return {bytes,assets,styles,encoded:new Map()};
 }
 let home=homeSource(fs.readFileSync(path.join(ROOT,'index.html')));
-function homeEncoding(value='') {
+function homeEncoding(value='',identityOnly=false) {
   const weights=new Map();
   for (const entry of value.split(',')) {
     const match=/^\s*(br|gzip|identity|\*)\s*(?:;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/i.exec(entry);
@@ -1700,6 +1700,7 @@ function homeEncoding(value='') {
   const weight=code=>weights.get(code)??weights.get('*')??0;
   const br=weight('br'), gzip=weight('gzip');
   const identity=weights.get('identity')??(weights.get('*')===0?0:1);
+  if (identityOnly) return identity?'identity':null;
   if (weights.has('identity') && identity>Math.max(br,gzip)) return 'identity';
   if (br || gzip) return br>=gzip?'br':'gzip';
   return identity?'identity':null;
@@ -1711,9 +1712,9 @@ function preparedBody(source,coding) {
       const done=(err,data)=>err?reject(err):resolve(data);
       if (coding==='br') zlib.brotliCompress(bytes,{params:{
         [zlib.constants.BROTLI_PARAM_MODE]:zlib.constants.BROTLI_MODE_TEXT,
-        [zlib.constants.BROTLI_PARAM_QUALITY]:11
+        [zlib.constants.BROTLI_PARAM_QUALITY]:source.script?8:11
       }},done);
-      else zlib.gzip(bytes,{level:9},done);
+      else zlib.gzip(bytes,{level:source.script?6:9},done);
     });
     encoded.set(coding,task);
     task.catch(()=>encoded.delete(coding));
@@ -1767,6 +1768,51 @@ function sendHomeStyle(req,res,headers,bytes,file) {
     sendVersioned(req,res,headers,body);
   },()=>{
     if (!res.destroyed) { res.writeHead(500,headers); res.end(); }
+  });
+}
+// Compress only exact engine paths and the current version of three large
+// homepage scripts. The previous release is always read by servePreviousAsset.
+const engineScripts=new Set(['three.core','three.module','GLTFLoader','OrbitControls','BufferGeometryUtils']
+  .map(name=>'/js/vendor/three-r180/'+name+'.js'));
+const homeScripts=new Set(['/js/app.js','/js/cloud.js','/assets/vendor/supabase-js-2.js']);
+const scriptBodies=new Map();
+function scriptSource(file,bytes) {
+  let source=scriptBodies.get(file);
+  if (!source?.bytes.equals(bytes)) {
+    source={bytes,encoded:new Map(),script:true};
+    scriptBodies.set(file,source);
+  }
+  return source;
+}
+async function warmScripts() {
+  // One worker at a time. Never replace bytes already read by a live request.
+  for (const file of [...homeScripts,...engineScripts]) {
+    try {
+      const bytes=await fs.promises.readFile(path.join(ROOT,file));
+      if (scriptBodies.has(file)) continue;
+      const source=scriptSource(file,bytes);
+      for (const coding of ['br','gzip']) await preparedBody(source,coding);
+    } catch { /* Optional warmup. Read again on demand. */ }
+  }
+}
+function sendScript(req,res,headers,bytes,file,versioned) {
+  headers.Vary='Accept-Encoding';
+  const accept=req.headers['accept-encoding'];
+  const coding=req.headers['x-wb-check']==='handover'?'identity':homeEncoding(accept);
+  if (!coding) return res.writeHead(406,headers).end();
+  function send(body,encoding) {
+    if (res.destroyed) return;
+    if (encoding) headers['Content-Encoding']=encoding;
+    if (versioned) return sendVersioned(req,res,headers,body);
+    // Keep the existing cache policy of unversioned ES modules.
+    headers['Content-Length']=body.length;
+    res.writeHead(200,headers);
+    res.end(req.method==='HEAD'?undefined:body);
+  }
+  if (coding==='identity') return send(bytes);
+  preparedBody(scriptSource(file,bytes),coding).then(body=>send(body,coding),()=>{
+    if (homeEncoding(accept,true)) send(bytes);
+    else if (!res.destroyed) res.writeHead(500,headers).end();
   });
 }
 function sendVersioned(req,res,headers,bytes) {
@@ -1845,6 +1891,11 @@ function serveFile(res, filePath, req, searchKey) {
       if (isHome) return sendHome(req,res,headers,data);
       if (canRead && ext==='.css' && home.styles.has(req.url)) {
         return sendHomeStyle(req,res,headers,data,home.styles.get(req.url));
+      }
+      if (canRead && ext==='.js') {
+        if (engineScripts.has(req.url)) return sendScript(req,res,headers,data,req.url,false);
+        const file=req.url.split('?',1)[0];
+        if (homeScripts.has(file) && home.assets.has(req.url)) return sendScript(req,res,headers,data,file,true);
       }
       if (canRead && (ext === '.js' || ext === '.css') && home.assets.has(req.url)) {
         return sendVersioned(req,res,headers,data);
@@ -2643,6 +2694,7 @@ function startServer() {
       process.stderr.write('Release bridge listening\n');
       return; // The primary alone owns periodic collection, warming and maintenance.
     }
+    void warmScripts();
     void warmPublicItemIcons(itemIcons,getSupabaseConfig()).then(result=>{
       if(result.loaded)process.stderr.write(`[item-icons] warmed ${result.loaded}, unavailable ${result.failed}\n`);
     }).catch(()=>process.stderr.write('[item-icons] warmup deferred; on-demand cache remains available\n'));

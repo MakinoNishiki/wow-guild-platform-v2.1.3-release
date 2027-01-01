@@ -1,0 +1,45 @@
+# WB_COLLECTION_LOOKS_f47f9731043f
+# Add alongside collection.caddy, which gzip-encodes ordinary GETs only.
+# Only a complete catalogue or base model may use a compressed sidecar.
+@wb_collection_looks {
+    method GET HEAD
+    path_regexp wb_collection_looks ^/collection/wardrobe/quick/look-f47f9731043f/((index|catalog|part-([0-9]|[12][0-9]|3[01]))[.]json|1-0[.]glb)$
+}
+handle @wb_collection_looks {
+    uri strip_prefix /collection/wardrobe/quick/look-f47f9731043f
+    root * /srv/wowbutler-resources/collection-looks-f47f9731043f
+    # File misses bypass the response matcher. An invalid range instead clears
+    # early headers, so reassert no-store when writing an error response.
+    header Cache-Control no-store
+    header {
+        Cache-Control no-store
+        match {
+            status 4xx 5xx
+        }
+    }
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        Cache-Control "public, max-age=31536000, immutable"
+        match {
+            status 200 206 304
+        }
+    }
+    @wb_collection_looks_model path *.glb
+    header @wb_collection_looks_model Content-Type model/gltf-binary
+    @wb_collection_looks_json path *.json
+    header @wb_collection_looks_json Content-Type application/json
+    @wb_collection_looks_whole {
+        path */catalog.json */1-0.glb
+        not header Range *
+    }
+    file_server @wb_collection_looks_whole {
+        precompressed br gzip
+    }
+    file_server
+}
+@wb_collection_looks_denied path /collection/wardrobe/quick/look-f47f9731043f/*
+handle @wb_collection_looks_denied {
+    header Cache-Control no-store
+    respond 404
+}

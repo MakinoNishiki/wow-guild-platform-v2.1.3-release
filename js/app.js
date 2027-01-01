@@ -9305,6 +9305,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req259-preview-look',version:'v3.22.20',date:'2027-01-02',type:'improve',typeLabel:'功能优化',title:'幻化图鉴优先加载正在看的装备',summary:'弱网下先显示可见的外观图，模型和特效一起加载。切换护甲时可复用已加载的角色体型。首页和图鉴的部分脚本也缩小了下载体积。',details:[]},
   {id:'req259-gallery-skin',version:'v3.22.19',date:'2027-01-02',type:'improve',typeLabel:'功能优化',title:'幻化图鉴更快显示装备预览',summary:'打开护甲外观时，优先加载这件装备和角色所需的动作数据。切换体型和完整动作仍可进入试衣间查看。',details:[]},
   {id:'req259-decor-pace',version:'v3.22.18',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'家宅图鉴更快打开',summary:'优先加载家具列表。短时间内返回图鉴时，沿用刚读完的目录，保留搜索和筛选条件。',details:[]},
   {id:'req259-home-priority',version:'v3.22.15',date:'2027-01-01',type:'improve',typeLabel:'功能优化',title:'弱网下优先加载首页内容',summary:'首次进入首页时，常用工具、蓝帖和商栈图片优先加载。直接打开其他页面或开始操作时，立即加载对应功能。',details:[]},

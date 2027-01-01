@@ -145,10 +145,10 @@ const unconfirmedHuman=new Set([
 ]);
 const darkTrims=new Set([1311827,1311828,1311829,1311830,
   1304421,1304422,1304423,1304424,1304429,1304430,1304431,1304432]);
-export async function makeEffects(character,entries,refs,load,signal,context){
-  const raid=refs?.raid;
-  if(!raid||!context)return accessoryLayers(character,entries,refs,load,signal);
-  const combined={...refs},files=new Set(),seen=new Set();
+// Resolve exactly the same layers for early I/O and for rendering.
+function effectPlan(character,entries,refs){
+  const raid=refs.raid;
+  const combined={...refs},files=new Set();
   const materials=entries.map(({id})=>{
     const info=raid[id];
     if(!info||character.id==='1-0'&&unconfirmedHuman.has(+id))return [];
@@ -161,7 +161,29 @@ export async function makeEffects(character,entries,refs,load,signal,context){
     }
     return list;
   });
-  const raw=new Map();
+  return {combined,files,materials};
+}
+export function warmEffects(character,entries,refs,load,signal){
+  if(!refs?.raid)return;
+  const {combined,files}=effectPlan(character,entries,refs);
+  // load() is owned by this mannequin. The real render awaits the same
+  // promises and can retry a failed read. Never construct a second scene.
+  for(const file of files)load('effects/'+file).catch(()=>{});
+  for(const {id} of entries){
+    const layers=combined[id];
+    for(const {key} of layers?.[character.id]||layers?.all||[]){
+      load('effects/'+key+'.json').then(data=>{
+        if(!signal.aborted)for(const layer of data)for(const img of layer.images)
+          load('effects/'+img.file).catch(()=>{});
+      }).catch(()=>{});
+    }
+  }
+}
+export async function makeEffects(character,entries,refs,load,signal,context){
+  const raid=refs?.raid;
+  if(!raid||!context)return accessoryLayers(character,entries,refs,load,signal);
+  const {combined,files,materials}=effectPlan(character,entries,refs);
+  const seen=new Set(),raw=new Map();
   await Promise.all([...files].map(async file=>raw.set(file,await load('effects/'+file))));
   if(signal.aborted)return;
   const base=await accessoryLayers(character,entries,combined,load,signal,enhanceLayer);

@@ -55,6 +55,10 @@ async function equipment(page) {
   await page.waitForSelector('#model-actions:not([hidden]), #retry-model:not([hidden])');
   assert(await page.locator('#model-actions').isVisible(),await page.innerText('#model-note'));
   assert.match(await page.innerText('#sources'), /茂林古树/);
+  // One equipped item must not wait for either of the full wardrobe indexes.
+  const loaded=await page.evaluate(()=>performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname));
+  assert(!loaded.includes('/collection/wardrobe/effects/index.json'),'单件预览提前加载完整光效库');
+  assert(!loaded.includes('/collection/wardrobe/quick/1-0.json'),'单件预览提前加载完整体型库');
   await page.click('#try');
   await page.waitForSelector('#wardrobe[data-state="ready"] .wr-model canvas');
   assert.equal(await page.inputValue('[data-slot="腕部"]'), '1180829');
@@ -345,7 +349,10 @@ async function main() {
     await page.waitForSelector('#library');
     assert.equal(page.url(),base.origin+'/library/collection/'+shared);
     const bundle='/collection/wardrobe/quick/skin-v1/';
-    for(const part of ['index.json','menu.json','base.bin'])assert(assets.has(bundle+part),part);
+    for(const part of ['index.json','base.bin'])assert(assets.has(bundle+part),part);
+    const looks='/collection/wardrobe/quick/look-f47f9731043f/';
+    for(const file of ['catalog.json','index.json','1-0.glb'])assert(assets.has(looks+file),file);
+    assert([...assets].some(p=>p.startsWith(looks+'part-')),'未使用单件装备索引');
     assert([...assets].some(p=>p.startsWith(bundle)&&/\/skin-[a-f0-9]{64}\.bin$/.test(p)),'未使用装备分片');
     assert(!assets.has('/collection/wardrobe/quick/idle.bin'),'正常预览不应回退旧整包');
     assert(assets.has('/collection/wardrobe/effects/index.json'));
