@@ -127,6 +127,7 @@ REVIEWED_LINKS = {
     **reviewed_topic_links(_editions or {}),
     **reviewed_news_links(_editions or {}),
     **reviewed_references(_editions or {}),
+    'https://us.forums.blizzard.com/en/wow/t/2400905/1': 'https://www.twitch.tv/warcraft',
     'https://us.forums.blizzard.com/en/wow/t/2429074/567':
         'https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-23-2026/2403040/',
     'https://us.forums.blizzard.com/en/wow/t/2347306/106':

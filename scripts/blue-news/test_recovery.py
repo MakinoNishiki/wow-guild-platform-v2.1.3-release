@@ -370,6 +370,19 @@ class RecoveryTests(unittest.TestCase):
             with patch('publish.reviewed_catalog', return_value={url: entry}):
                 self.assertEqual(len(list(publish.publication_rows([item]))), count)
 
+    def test_forever_launch_stream_is_pinned_to_original_floor_and_channel(self):
+        url = pilot.FORUM + '/t/2400905/1'
+        link = 'https://www.twitch.tv/warcraft'
+        raw = f'<p><a href="{link}" onclick="alert(1)">Until then,</a></p>'
+        clean = sanitize_article(raw, url)
+        self.assertEqual(clean, f'<p><a href="{link}" target="_blank" rel="noopener noreferrer">Until then,</a></p>')
+        self.assertEqual(sanitize_article(clean, url), clean)
+        for other in [url[:-1] + '2', pilot.FORUM + '/t/2401646/1']:
+            self.assertEqual(sanitize_article(raw, other), '<p>Until then,</p>')
+        for other in ['http://www.twitch.tv/warcraft', 'https://www.twitch.tv.example/warcraft',
+                      'https://www.twitch.tv/other', link + '?redirect=x', link + '#extra']:
+            self.assertEqual(sanitize_article(raw.replace(link, other), url), '<p>Until then,</p>')
+
     def test_only_reviewed_gear_link_survives_cleaning_and_publication(self):
         url = pilot.FORUM + '/t/2347306/106'
         href = ('https://gear.blizzard.com/products/wowccl0012-world-of-warcraft-forever-collectors-edition'
