@@ -16,9 +16,11 @@ encode @wb_shop_transfer gzip {
     path /trading-post/wardrobe/index.json
     header User-Agent WoWButler-Index-Verify/1
     not header Range *
-    expression `{http.request.uri.query} == ""`
+    expression `{http.request.uri.query} == "" || {http.request.uri.query} == "wb-pace=1"`
 }
 handle @wb_shop_paced {
+    # Drop the exact CDN cache discriminator. The origin accepts no query.
+    rewrite * /trading-post/wardrobe/index.json?
     reverse_proxy wow-index-pacer:8080
 }
 @wb_shop_assets {

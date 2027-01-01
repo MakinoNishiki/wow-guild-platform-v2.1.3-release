@@ -9,7 +9,9 @@ import time
 
 
 ORIGIN_RATE = '245760'
-PATH = '/trading-post/wardrobe/index.json'
+# Keep audit HEAD/GET distinct from cached ordinary HEAD. The gateway strips
+# the fixed suffix before reading the same file. No dynamic cache busters.
+PATH = '/trading-post/wardrobe/index.json?wb-pace=1'
 HEADERS = {'Accept-Encoding': 'gzip', 'Connection': 'close',
            'User-Agent': 'WoWButler-Index-Verify/1', 'Cache-Control': 'no-cache'}
 RATE = 96 * 1024

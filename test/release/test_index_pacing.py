@@ -63,7 +63,7 @@ class IndexPacing(unittest.TestCase):
                 worker.join(timeout=3)
                 self.assertFalse(worker.is_alive())
                 methods = ['HEAD', 'GET'] if head_rate == '245760' else ['HEAD']
-                self.assertEqual(requests, [(method, '/trading-post/wardrobe/index.json',
+                self.assertEqual(requests, [(method, '/trading-post/wardrobe/index.json?wb-pace=1',
                                             'gzip', 'WoWButler-Index-Verify/1') for method in methods])
         if encoding == 'gzip':
             total, duration_ms, peak = metrics
