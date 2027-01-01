@@ -7,7 +7,7 @@ const {gunzipSync,gzipSync}=require('node:zlib');
 // Same position + normal key as bindGeometry in wardrobe/motion.js. Keep
 // matching skin records byte-for-byte, including duplicate keys in order.
 function collectKeys(file,keys){
-  const b=fs.readFileSync(file);
+  const b=Buffer.isBuffer(file)?file:fs.readFileSync(file);
   assert.equal(b.toString('ascii',0,4),'glTF');
   const end=20+b.readUInt32LE(12),start=end+8;
   const model=JSON.parse(b.subarray(20,end)),seen=new Set();
@@ -68,4 +68,4 @@ function create(wardrobe,resolve) {
   files.set('wardrobe/quick/index.json',Buffer.from(JSON.stringify({...wardrobe,characters})));
   return files;
 }
-module.exports={create};
+module.exports={create,collectKeys};

@@ -375,8 +375,9 @@ async function checkApp() {
   // Interface changes can ship independently of the immutable model pack.
   // Keep strict checks on both the UI entry point and every model loader.
   const modelVersion=nine?assetVersion:version;
+  const preview=file=>nine&&/^(?:clothes|skin-data|display|quick|room|viewer|motion|illusion-panel|illusion-viewer)\.js$/.test(file.split('/').pop());
   if(nine){
-    assert.equal(version,'20261230.1','Unexpected gallery interface version');
+    assert.equal(version,'20270101.8','Unexpected gallery interface version');
     for(const file of ['js/catalogRecent.js','css/catalogRecent.css']){
       const url='/'+file+'?v='+version;
       assert(html.includes(url+'"'),file+' interface version');
@@ -386,10 +387,10 @@ async function checkApp() {
   await each(['collection.js','analytics.js','collection.css','illusion-panel.js','illusion-panel.css','illusion-viewer.js',
     'illusion-geometry.js','illusion-surface.js','wardrobe/room.js','wardrobe/looks.js','wardrobe/game.js','wardrobe-search.js','clothes.js',
     ...(split?['quick.js','display.js','wardrobe/motion.js','wardrobe/viewer.js','wardrobe/effects.js']:[]),
-    ...(nine?['wardrobe/store-effects.js','wardrobe/monk-eyes.js','wardrobe/omega.js','wardrobe/monk-ribbons.js',
+    ...(nine?['skin-data.js','wardrobe/store-effects.js','wardrobe/monk-eyes.js','wardrobe/omega.js','wardrobe/monk-ribbons.js',
       'wardrobe/head-trims.js','wardrobe/armor-trims.js','wardrobe/weapon-drape.js',
       'wardrobe/skin191.js','wardrobe/shader191.js','wardrobe/particles191.js']:[])],async file=>{
-    const rev=['collection.js','analytics.js'].includes(file)?version:modelVersion;
+    const rev=['collection.js','analytics.js'].includes(file)||preview(file)?version:modelVersion;
     const code = (await read(file+'?v='+rev)).toString();
     assert(code.length>200,file);
     scripts.set(file,code);
@@ -418,11 +419,11 @@ async function checkApp() {
   // Check what a returning browser imports, not just the fresh version fetched above.
   if(split) {
     const imports=nine
-      ? /['"]\.\/(?:wardrobe\/)?((?:clothes|display|quick|room|viewer|motion|custom|looks|effects|store-effects|monk-eyes|omega|monk-ribbons|head-trims|armor-trims|weapon-drape|skin191|shader191|particles191|illusion-geometry)\.js)(?:\?v=([\d.]+))?['"]/g
+      ? /['"]\.\/(?:wardrobe\/)?((?:clothes|display|quick|room|viewer|motion|custom|looks|effects|skin-data|illusion-panel|illusion-viewer|store-effects|monk-eyes|omega|monk-ribbons|head-trims|armor-trims|weapon-drape|skin191|shader191|particles191|illusion-geometry)\.js)(?:\?v=([\d.]+))?['"]/g
       : /['"]\.\/(?:wardrobe\/)?((?:clothes|display|quick|room|viewer|motion|custom|looks)\.js)(?:\?v=([\d.]+))?['"]/g;
     for(const [name,source] of scripts) {
       for(const [,file,v] of source.matchAll(imports))
-        assert.equal(v,modelVersion,name+' 缓存版本不一致 '+file);
+        assert.equal(v,preview(file)?version:modelVersion,name+' 缓存版本不一致 '+file);
     }
     const custom=await read('wardrobe/custom.js?v='+modelVersion);
     assert.match(custom.toString(),/import\.meta\.url/,'试衣间素材路径须与模块一致');

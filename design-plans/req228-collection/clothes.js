@@ -1,5 +1,10 @@
-import {createFittingView} from './wardrobe/viewer.js?v=20261227.5';
+import {createFittingView} from './wardrobe/viewer.js?v=20270101.8';
+import {garmentData} from './quick.js?v=20270101.8';
 import {fetchPreview} from './wardrobe/custom.js?v=20261227.5';
+
+// Dynamic import keeps the original menu and idle animation usable if the
+// optional preview module is missing at the edge during a deployment.
+const skins=()=>import('./skin-data.js?v=20270101.8');
 
 // Same character and materials as the wardrobe, with a per-slot camera target.
 const frames={
@@ -23,7 +28,7 @@ function read(){
   return data;
 }
 export async function garment({host,itemId,metadata,signal,onError,capture=false,quick=false}){
-  const [index,effects,human]=await (quick?import('./quick.js?v=20261227.5').then(m=>m.garmentData()):read());
+  const [index,effects,human]=await (quick?garmentData(()=>skins().then(m=>m.previewMenu())):read());
   signal.throwIfAborted();
   const body=human||index.characters.find(c=>c.id==='1-0');
   const slot=metadata.slot;
@@ -33,6 +38,7 @@ export async function garment({host,itemId,metadata,signal,onError,capture=false
   ids.sort((a,b)=>index.items[a].layer-index.items[b].layer);
   const mq=matchMedia('(prefers-reduced-motion: reduce)');
   const state={quick,action:'stand',play:false,fx:true,time:0,light:'dusk',stow:false};
+  if(quick)state.previewMotion=current=>skins().then(m=>m.previewMotion(itemId,current));
   const stop=new AbortController();
   signal.addEventListener('abort',()=>stop.abort(),{once:true});
   const robe=slot==='胸部'&&body.equipment[itemId].shapes?.some(x=>x>1301&&x<1400);

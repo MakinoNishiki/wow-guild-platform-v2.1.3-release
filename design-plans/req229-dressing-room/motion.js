@@ -3,11 +3,19 @@
 import * as T from '/js/vendor/three-r180/three.module.js';
 import {fetchPreview} from './custom.js?v=20261225.7';
 
-export async function animationData(id,signal,idle=false) {
+export async function animationData(id,signal,idle=false,preview=null) {
+  if(idle&&id==='1-0'&&preview){
+    try{return decodeMotion(id,await preview(signal))}
+    catch{signal.throwIfAborted()}
+  }
   const response=await fetchPreview(idle?'wardrobe/quick/idle.bin':'wardrobe/motion/'+id+'.bin',signal);
   if(!response.ok) throw Error('Missing character motion '+id);
   const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
   const bytes=await new Response(stream).arrayBuffer();
+  return decodeMotion(id,bytes);
+}
+
+function decodeMotion(id,bytes){
   const length=new DataView(bytes).getUint32(0,true);
   const data=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,4,length)));
   if(data.version!==2 || data.id!==id || !data.clips?.stand) throw Error('Motion version mismatch');

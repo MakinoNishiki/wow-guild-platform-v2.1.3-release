@@ -35,9 +35,9 @@ function read(path) {
 }
 function menu(){return read('quick/index.json')}
 export function effects(){return read('effects/index.json')}
-async function body(id){
+async function body(id,menuTask=menu()){
   if(!/^\d+-[01]$/.test(id))throw Error('无效的角色体型');
-  const [index,full]=await Promise.all([menu(),read('quick/'+id+'.json')]);
+  const [index,full]=await Promise.all([menuTask,read('quick/'+id+'.json')]);
   const summary=index.characters.find(c=>c.id===id);
   if(full?.id!==id||!full.equipment||!summary||summary.available.length!==Object.keys(full.equipment).length||
      !summary.available.every(key=>full.equipment[key]&&index.items[key])){
@@ -47,8 +47,9 @@ async function body(id){
   for(const [key,part] of Object.entries(full.equipment))part.slot=index.items[key].slot;
   return full;
 }
-export async function garmentData(){
-  const [index,layers,human]=await Promise.all([menu(),effects(),body('1-0')]);
+export async function garmentData(preview){
+  const menuTask=preview?preview().catch(menu):menu();
+  const [index,layers,human]=await Promise.all([menuTask,effects(),body('1-0',menuTask)]);
   if(index.build!==layers.build)throw Error('装备特效索引不匹配');
   return [index,layers,human];
 }

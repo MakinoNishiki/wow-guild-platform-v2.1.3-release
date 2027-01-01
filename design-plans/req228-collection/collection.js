@@ -1,5 +1,5 @@
-import {asset,roomData,effects as effectIndex,registerGear} from './quick.js?v=20261227.5';
-import {mountIllusions} from './illusion-panel.js?v=20261227.5';
+import {asset,roomData,effects as effectIndex,registerGear} from './quick.js?v=20270101.8';
+import {mountIllusions} from './illusion-panel.js?v=20270101.8';
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
 function el(tag,content,cls) {
@@ -67,8 +67,8 @@ function liveCard(row,v,box){
       const fx=(await effectIndex()).refs.raid?.[v.key];
       const mats=fx?.materials||[fx?.material];
       if(signal.aborted||!box.isConnected||(!fx?.layers&&!fx?.skin&&!fx?.particles&&!mats.some(m=>m?.emissive)))return;
-      const create=v.glb?(await import('./display.js?v=20261227.5')).createViewer:
-        (await import('./clothes.js?v=20261227.5')).garment;
+      const create=v.glb?(await import('./display.js?v=20270101.8')).createViewer:
+        (await import('./clothes.js?v=20270101.8')).garment;
       if(signal.aborted||!box.isConnected)return;
       box.append(host);
       scene=await create({host,itemId:v.key,metadata:row,signal,onError:stop,quick:true});
@@ -823,6 +823,7 @@ async function draw(row,v,signal,retrying){
     }
   }
   pic.hidden=false;
+  pic.fetchPriority='high';
   pic.className='';
   pic.alt=row.name+' · '+v.difficulty+'外观';
   pic.onload=null;
@@ -845,8 +846,8 @@ async function draw(row,v,signal,retrying){
   };
   let imported=false;
   try {
-    const createViewer=v.glb?(await import('./display.js?v=20261227.5')).createViewer:
-      (await import('./clothes.js?v=20261227.5')).garment;
+    const createViewer=v.glb?(await import('./display.js?v=20270101.8')).createViewer:
+      (await import('./clothes.js?v=20270101.8')).garment;
     imported=true;
     if(signal.aborted)return;
     const next=await createViewer({host:$('#model'),itemId:v.key,metadata:row,quick:data.quick===1,signal,onError:fail});
@@ -947,7 +948,7 @@ async function tryOn(code=null,gear=null,originButton=null){
   opening=true;$('#try').disabled=true;
   try{
     const [{openRoom},{attachWardrobeSearch}]=await Promise.all([
-      import('./wardrobe/room.js?v=20261227.5'),import('./wardrobe-search.js?v=20261220.268')
+      import('./wardrobe/room.js?v=20270101.8'),import('./wardrobe-search.js?v=20261220.268')
     ]);
     if(scope!=='looks'||(gear?originButton&&!originButton.isConnected:current!==selected||$('#detail').hidden))return;
     const previous=location.href;

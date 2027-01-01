@@ -1,7 +1,7 @@
 // Local preview only. The model, texture atlases and particle curves live in memory.
 import * as T from '/js/vendor/three-r180/three.module.js';
 import {OrbitControls} from '/js/vendor/three-r180/OrbitControls.js';
-import {asset} from './quick.js?v=20261227.5';
+import {asset} from './quick.js?v=20270101.8';
 
 import {makeGeometry} from './illusion-geometry.js?v=20261227.5';
 import {makeSurface} from './illusion-surface.js?v=20261220.263';

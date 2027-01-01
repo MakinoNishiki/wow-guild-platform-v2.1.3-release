@@ -29,7 +29,7 @@ async function resources(itemId,signal,quick) {
     for(const task of cache.values())task.then(v=>v.close?.(),()=>{});
   }
   try {
-    const index=quick?import('./quick.js?v=20261227.5').then(m=>m.effects()):read('wardrobe/effects/index.json');
+    const index=quick?import('./quick.js?v=20270101.8').then(m=>m.effects()):read('wardrobe/effects/index.json');
     index.catch(()=>{});
     const src=await read('models/'+itemId+'.glb');
     model=(await new GLTFLoader().parseAsync(src,'')).scene;

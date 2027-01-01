@@ -17,7 +17,8 @@ jobs:
   deploy-cn:
     name: Deploy wow.ddctl.com (CN)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Allow the additional 406 serialized transfers on both sides of the cutover.
+    timeout-minutes: 120
 
     steps:
       - name: Read release checks and public clients
@@ -37,6 +38,7 @@ jobs:
             /scripts/release/index-origin.cjs
             /scripts/verify-analytics-contract.cjs
             /scripts/verify-collection-public.cjs
+            /scripts/collection-skins.cjs
             /scripts/verify-library-page.cjs
             /scripts/verify-loot-public.cjs
             /scripts/verify-trading-post-public.cjs
@@ -105,6 +107,9 @@ jobs:
           grep -E '^Gateway verified (collection|trading-post|loot) [0-9]+ reads, [0-9]+ decoded bytes$' "$proof"
           node --require ./scripts/release/public-fetch.cjs scripts/release/media.cjs "$proof" AUDITED "$GITHUB_SHA"
 
+      - name: Check all gallery preview parts before switching
+        run: node --require ./scripts/release/public-fetch.cjs scripts/collection-skins.cjs public
+
       - name: Deploy
         env:
           DEPLOY_HOST: ${{ secrets.CN_DEPLOY_HOST }}
@@ -129,6 +134,9 @@ jobs:
           set -euo pipefail
           node --require ./scripts/release/public-fetch.cjs scripts/release/media.cjs \
             "$RUNNER_TEMP/media-after" DEPLOYED "$GITHUB_SHA" "$(cat "$RUNNER_TEMP/media-before.sha")"
+
+      - name: Check all gallery preview parts after switching
+        run: node --require ./scripts/release/public-fetch.cjs scripts/collection-skins.cjs public
 
       - name: Verify public Trading Post lists and entries after deployment
         run: |

@@ -118,6 +118,18 @@ async function compareFrames(page, frames, inset=0, region=null) {
 }
 
 async function seasonalEquipment(page) {
+  // This chest piece uses weights outside the base. A preview of the base
+  // alone would leave the most important transfer path untested.
+  const part=page.waitForResponse(r=>/\/skin-v1\/skin-[a-f0-9]{64}\.bin$/.test(new URL(r.url()).pathname));
+  await page.fill('#search','311811');
+  await page.waitForURL(url=>url.hash==='#/item/281236/311811',{waitUntil:'commit'});
+  await page.waitForSelector('#model-actions:not([hidden]), #retry-model:visible');
+  assert.equal((await part).status(),200);
+  assert(await page.isVisible('#model-actions'));
+  assert((await page.getAttribute('#model canvas','data-equipment')).split(',').includes('1311811'));
+  assert.match(await page.innerText('#model-note'),/材质反射 · 无自发光/);
+  console.log('PASS 281236 试穿分片、材质反射');
+
   // Search by source to select the exact colour without downloading the entire
   // catalogue again. Check the blade tip and the eye area, not just any glow.
   for(const [item,source,region,min] of [
@@ -332,7 +344,11 @@ async function main() {
     await page.goto(base.origin+'/collection/'+shared,{waitUntil:'domcontentloaded'});
     await page.waitForSelector('#library');
     assert.equal(page.url(),base.origin+'/library/collection/'+shared);
-    assert(assets.has('/collection/wardrobe/quick/idle.bin') && assets.has('/collection/wardrobe/effects/index.json'));
+    const bundle='/collection/wardrobe/quick/skin-v1/';
+    for(const part of ['index.json','menu.json','base.bin'])assert(assets.has(bundle+part),part);
+    assert([...assets].some(p=>p.startsWith(bundle)&&/\/skin-[a-f0-9]{64}\.bin$/.test(p)),'未使用装备分片');
+    assert(!assets.has('/collection/wardrobe/quick/idle.bin'),'正常预览不应回退旧整包');
+    assert(assets.has('/collection/wardrobe/effects/index.json'));
     assert.deepEqual(errors, []);
     console.log('PASS',assets.size,'个图鉴资源请求使用同一版本');
     console.log('PASS',enabled?'首页功能卡':'顶栏资料库','进入图鉴并返回首页',base.origin);

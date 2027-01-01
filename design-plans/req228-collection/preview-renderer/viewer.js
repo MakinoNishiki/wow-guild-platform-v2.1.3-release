@@ -1,5 +1,5 @@
 // On-demand retail preview. A single clock drives the avatar and optional light layers.
-import {createMotion,animationData} from './motion.js?v=20261227.5';
+import {createMotion,animationData} from './motion.js?v=20270101.8';
 import {fetchPreview,paintCustom,switchTexture} from './custom.js?v=20261227.5';
 import {makeEffects} from './effects.js?v=20261227.5';
 import {bindRibbons,hasRibbons} from './monk-ribbons.js?v=20261227.5';
@@ -258,7 +258,7 @@ export function createFittingView(host,signal,onLost,state,crop=null) {
     const current=wardrobe.signal;
     // Start the rig with its model. If the player changes body, recycle()
     // cancels both transfers, including an unconsumed preparation.
-    const motion=rigTask?null:animationData(character.id,current,state.quick);
+    const motion=rigTask?null:animationData(character.id,current,state.quick,state.previewMotion);
     motion?.catch(()=>{});
     const [body,mounts,images,cape,maps]=await Promise.all([
       load(mesh),Promise.all(info.map(({id,point,slot})=>point!=null?load('hand/'+id+'.glb',slot):load(character.equipment[id].mesh))),
