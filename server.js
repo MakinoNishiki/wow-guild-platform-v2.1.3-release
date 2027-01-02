@@ -1990,6 +1990,7 @@ const handleGuides = require('./lib/guides/routes.cjs')({
 });
 const handleTerms = require('./lib/terms/routes.cjs').createTermRoutes(ROOT,{write:supabaseRestWrite});
 const handleCollection = require('./lib/collection/routes.cjs').createCollectionRoutes(ROOT);
+const handleDecorMaterialIcons = require('./lib/decorMaterialIcons.cjs').createDecorMaterialIcons();
 const handleLootHistory = require('./lib/lootHistory.cjs').createLootHistory(process.env.WB_PORTAL_RESOURCE_ROOT || process.env.WB_RESOURCE_ROOT);
 const handleLootAppearance = require('./lib/lootAppearance.cjs').createLootAppearanceRoutes(ROOT, handleCollection);
 // BUG-171. Read-only editor key and authenticated collector only. No user or guild write access.
@@ -2048,6 +2049,7 @@ const server = http.createServer(async (req, res) => {
   const corsHeaders = getCorsHeaders(req);
 
   // REQ-222：装备图标走本站缓存，浏览器不再直连外域；文件不写入源码目录。
+  if(await handleDecorMaterialIcons(req,res))return;
   if(await itemIcons.handle(req,res))return;
 
   // Handle CORS preflight

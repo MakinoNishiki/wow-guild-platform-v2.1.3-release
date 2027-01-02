@@ -278,22 +278,43 @@
 
   const recipeVersion = typeof document !== 'undefined' && document.currentScript?.src
     ? new URL(document.currentScript.src).searchParams.get('v') : null;
-  const recipeUrl = '/js/decorRecipes.json' + (recipeVersion ? '?v=' + encodeURIComponent(recipeVersion) : '');
+  const recipeQuery = recipeVersion ? '?v=' + encodeURIComponent(recipeVersion) : '';
   const recipeDigest = '0c75369acb6a9de6e9ad0c73214cb1147ec36daffc3f32bb8fadd23276593b7a';
   const keptReason = {variable:'产量不固定或需复核', choice:'有多种配方', cycle:'可循环转换', unresolved:'用量待核对', convert:'转换或升品'};
-  let bookRequest;
+  const recipeIconDigest = 'd3cc0f5392a9c3084393bd01e4eb7fa6f226556dd410a25a7bea45e9b93af328';
+  let bookRequest, iconRequest;
+  async function checkedRecipeData(url, digest) {
+    const res = await fetch(url, {signal:AbortSignal.timeout(15000)});
+    if (!res.ok) throw Error('recipe response');
+    const bytes = await res.arrayBuffer();
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    if (!hash.every((b,i) => b === parseInt(digest.slice(i*2, i*2+2),16))) throw Error('recipe digest');
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
   function recipeBook() {
-    if (!bookRequest) {
-      bookRequest = (async () => {
-        const res = await fetch(recipeUrl, {signal:AbortSignal.timeout(15000)});
-        if (!res.ok) throw Error('recipe response');
-        const bytes = await res.arrayBuffer();
-        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-        if (!hash.every((b,i) => b === parseInt(recipeDigest.slice(i*2, i*2+2),16))) throw Error('recipe digest');
-        return JSON.parse(new TextDecoder().decode(bytes));
-      })().catch(error => { bookRequest = null; throw error; });
+    return bookRequest ||= checkedRecipeData('/js/decorRecipes.json' + recipeQuery, recipeDigest)
+      .catch(error => { bookRequest = null; throw error; });
+  }
+  // Keep the text, quantities and disclosure usable even when the optional icons fail.
+  async function showMaterialIcons(host) {
+    iconRequest ||= checkedRecipeData('/js/decorRecipeIcons.json' + recipeQuery, recipeIconDigest)
+      .catch(() => { iconRequest = null; return null; });
+    const icons = await iconRequest;
+    if (!icons || !host.isConnected) return;
+    for (const img of host.querySelectorAll('img[data-material]')) {
+      const item = icons[img.dataset.material];
+      if (!Array.isArray(item)) continue;
+      const [id, quality] = item;
+      const name = img.nextElementSibling?.querySelector('.dh-material-name');
+      if (name && Number.isInteger(quality) && D.QUALITY_NAMES[quality]) {
+        img.dataset.itemQuality = String(quality);
+        name.classList.add('dh-q' + quality);
+        name.title = img.title = name.textContent + ' · ' + D.QUALITY_NAMES[quality];
+      }
+      if (!Number.isSafeInteger(id) || id <= 0) continue;
+      img.onerror = () => img.removeAttribute('src');
+      img.src = '/decor-materials/ee336bd8add9/' + id + '.png';
     }
-    return bookRequest;
   }
 
   function recipeHtml(r, book) {
@@ -302,17 +323,19 @@
       return '<div class="dh-group-note">这件家具的配方还在核对中。</div>';
     }
     const [, spell, , direct, base, steps] = entry;
+    const material = (id, note) => '<img data-material="' + id + '" alt="" width="20" height="20" loading="lazy" decoding="async">' +
+      '<span><span class="dh-material-name">' + esc(book.materials[id]) + '</span>' + note + '</span>';
     const list = parts => '<ul class="dh-recipe-list">' + parts.map(([id,qty,why]) =>
-      '<li><span>' + esc(book.materials[id]) + (why ? '<small>' + esc(keptReason[why]) + '</small>' : '') +
-      '</span><b>× ' + qty + '</b></li>').join('') + '</ul>';
+      '<li>' + material(id, why ? '<small>' + esc(keptReason[why]) + '</small>' : '') +
+      '<b>× ' + qty + '</b></li>').join('') + '</ul>';
     const allDirect = !steps.length && !base.some(part => part[2]);
     return '<div class="dh-sec-title">直接材料 · 制作一次</div>' + list(direct) +
       '<details class="dh-recipe-base"><summary>基础原料 · ' + base.length + ' 种</summary>' +
       (allDirect ? '<p>与直接材料相同。</p>' : '<p>已合并相同原料，无需再加上直接材料。标注原因的材料按成品准备。</p>' + list(base)) +
       (steps.length ? '<div class="dh-recipe-log">加工明细' + steps.map(([id,qty,times,yieldCount]) =>
-        '<div>' + esc(book.materials[id]) + '需 ' + qty + ' 个，' + times + ' 次 × 每次 ' + yieldCount +
-        ' 个' + (times*yieldCount > qty ? '，余 ' + (times*yieldCount-qty) + ' 个' : '') + '</div>').join('') + '</div>' : '') +
-      '<p>同一材料的可替代品质合并计算，不含可选材料和额外产出。<br>国服客户端 ' + esc(book.build) + ' · 配方法术 ID ' + spell + '</p></details>';
+        '<div>' + material(id, '需 ' + qty + ' 个，' + times + ' 次 × 每次 ' + yieldCount +
+        ' 个' + (times*yieldCount > qty ? '，余 ' + (times*yieldCount-qty) + ' 个' : '')) + '</div>').join('') + '</div>' : '') +
+      '<p>颜色表示物品品质。可互换的制造星级合并计算，不含可选材料和额外产出。<br>国服客户端 ' + esc(book.build) + ' · 配方法术 ID ' + spell + '</p></details>';
   }
 
   function mountRecipe(r, modal) {
@@ -327,6 +350,7 @@
         host.innerHTML = recipeHtml(r, book);
         const details = host.querySelector('details');
         if (!details) return;
+        void showMaterialIcons(host);
         window.WBTrack?.event('decor_recipe_view');
         // Native summary clicks include keyboard activation. The later toggle can
         // be coalesced or lost if the player immediately closes the dialog.

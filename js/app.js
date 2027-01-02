@@ -9305,6 +9305,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req260-decor-icons',version:'v3.22.25',date:'2027-01-02',type:'improve',typeLabel:'功能优化',title:'家具配方显示材料图标和品质',summary:'直接材料、基础原料和加工明细都能按图标和颜色辨认。鼠标移到材料上可查看品质名称。',details:[]},
   {id:'req216-window',version:'v3.22.24',date:'2027-01-02',type:'feature',typeLabel:'新增功能',title:'访问统计增加七天对照',summary:'网站管理可区分有操作、仅停留和仅打开的访问，同时查看只浏览首页的访客。原统计保留。',details:[]},
   {id:'bug214-nav-targets',version:'v3.22.24',date:'2027-01-02',type:'fix',typeLabel:'修复BUG',title:'修正导航点击排行',summary:'访问统计按实际点击的一级、二级导航目标归类，无法确认目标的历史点击单独列出。',details:[]},
   {id:'req260-decor-recipes',version:'v3.22.23',date:'2027-01-02',type:'feature',typeLabel:'新增功能',title:'家宅图鉴可按制造专业查用料',summary:'在更多筛选里选择制造专业。打开可制作的家具，查看制作一次的直接材料，展开基础原料即可看到合并用量和加工步骤。无法确定产量的材料会保留成品并注明原因。',details:[]},

@@ -314,8 +314,20 @@
   list-style: none;
   margin: 0;
 }
-.dh-recipe-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.dh-recipe-list span { min-width: 0; overflow-wrap: anywhere; }
+.dh-recipe-list li, .dh-recipe-log div { display: flex; align-items: flex-start; gap: 8px; }
+.dh-recipe img[data-material] {
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 4px;
+  border: 1px solid var(--item-quality-border, var(--border-color));
+  background: var(--bg-primary);
+}
+/* Keep the exact game color on the frame. Lift only the two dark text
+   colors against the recipe panels, including the smaller processing log. */
+.dh-material-name.dh-q3 { color: color-mix(in srgb, var(--item-quality-3) 70%, var(--item-quality-1)); }
+.dh-material-name.dh-q4 { color: color-mix(in srgb, var(--item-quality-4) 70%, var(--item-quality-1)); }
+.dh-recipe img[data-material]:not([src]) { visibility: hidden; }
+.dh-recipe-list li > span, .dh-recipe-log div > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dh-recipe-list b { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--gold); }
 .dh-recipe-list small { display: block; color: var(--text-secondary); font-size: 12px; }
 .dh-recipe-base { margin-top: 6px; }
@@ -323,7 +335,7 @@
 .dh-recipe-base summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .dh-recipe-base p, .dh-recipe-log { font-size: 12px; color: var(--text-secondary); margin: 4px 0 6px; }
 .dh-recipe-log { margin-top: 8px; }
-.dh-recipe-log div { color: var(--text-primary); }
+.dh-recipe-log div { color: var(--text-primary); margin-top: 4px; }
 
 /* ---- 768px 窄屏：网格降列 + 筛选栏折叠（#51-补丁 第二节：卡片/图标同比放大适配） ---- */
 @media (max-width: 768px) {

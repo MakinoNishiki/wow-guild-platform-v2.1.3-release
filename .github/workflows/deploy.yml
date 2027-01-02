@@ -59,6 +59,8 @@ jobs:
             /scripts/decor/build-recipes.py
             /scripts/decor/test_recipes.py
             /js/decorRecipes.json
+            /js/decorRecipeIcons.json
+            /scripts/decor/test_recipe_icons.py
             /lib/trading-post/release.cjs
             /design-plans/req231-trading-post/data/*.json
             /server.js
@@ -85,7 +87,9 @@ jobs:
         run: node scripts/verify-analytics-contract.cjs
 
       - name: Check furniture recipe quantities and catalog digest
-        run: python3 -IB scripts/decor/test_recipes.py -v
+        run: |
+          python3 -IB scripts/decor/test_recipes.py -v
+          python3 -IB scripts/decor/test_recipe_icons.py -v
 
       - name: Check Trading Post month lists before deployment
         run: node scripts/verify-trading-post-public.cjs --offline
