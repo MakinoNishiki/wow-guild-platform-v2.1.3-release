@@ -9305,6 +9305,8 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req216-window',version:'v3.22.24',date:'2027-01-02',type:'feature',typeLabel:'新增功能',title:'访问统计增加七天对照',summary:'网站管理可区分有操作、仅停留和仅打开的访问，同时查看只浏览首页的访客。原统计保留。',details:[]},
+  {id:'bug214-nav-targets',version:'v3.22.24',date:'2027-01-02',type:'fix',typeLabel:'修复BUG',title:'修正导航点击排行',summary:'访问统计按实际点击的一级、二级导航目标归类，无法确认目标的历史点击单独列出。',details:[]},
   {id:'req260-decor-recipes',version:'v3.22.23',date:'2027-01-02',type:'feature',typeLabel:'新增功能',title:'家宅图鉴可按制造专业查用料',summary:'在更多筛选里选择制造专业。打开可制作的家具，查看制作一次的直接材料，展开基础原料即可看到合并用量和加工步骤。无法确定产量的材料会保留成品并注明原因。',details:[]},
   {id:'req231-jan27',version:'v3.22.23',date:'2027-01-02',type:'improve',typeLabel:'功能优化',title:'1 月商栈可查看商品和外观',summary:'收录 28 件商品和旅行者日志奖励雷霆原始剑龙。已核对客户端标价，国服供应以游戏内为准。',details:[]},
   {id:'bug216-home-calendar',version:'v3.22.23',date:'2027-01-02',type:'fix',typeLabel:'修复BUG',title:'首页两块横幅上下对齐',summary:'并排显示时保留原有宽度比例，倒计时与内框留出间距，活动日历与右侧标志不再重叠。',details:[]},
@@ -16958,7 +16960,7 @@ function anxRenderBody() {
     <div class="anx-cards">
       ${anxOverviewCardsHtml(d,anxState.appliedRange)}
     </div>
-    <p class="anx-count-note">注册人数按全站已验证邮箱的现有账号统计。新增按北京时间的账号创建日期归入所选时段，包含尚未加入公会的用户。页面筛选和访问排除均不影响注册人数。</p>`;
+    <p class="anx-count-note">注册人数按全站已验证邮箱的现有账号统计。新增按北京时间的账号创建日期归入所选时段，包含尚未加入公会的用户。页面筛选和访问排除均不影响注册人数。</p>` + anxVisitQualityHtml(d.visit_quality);
   if (!d.cards.pv && !d.events?.length) {
     body.innerHTML = basis + cards + '<div class="anx-state">该时间范围内暂无访问数据</div>' + anxPanelsHtml(d);
     anxBindShareLinks(body);
@@ -17068,12 +17070,15 @@ function anxBindChart(series, grain) {
 
 // ---------- 面板区（导航 TAB 排行 / 分页面 / 来源域 TOP10 / 事件 TOP） ----------
 function anxPanelsHtml(d) {
-  const nav = (d.nav || []).map(it => ({ ...it, label: anxPageLabel(it.page) }));
+  // Never present the old RPC's source-page totals as destinations during rollback.
+  const targets = d.nav_basis === 'target-v1';
+  const nav = (d.nav || []).map(it => ({ ...it, label: targets ? anxNavigationLabel(it) : anxPageLabel(it.page) }));
   const pages = (d.pages || []).map(it => [anxEsc(anxPageLabel(it.page)), it.pv, it.uv]);
   return `
     <div class="anx-panels">
       <div class="card anx-panel" role="region" aria-label="导航 TAB 排行" tabindex="0">
         <div class="anx-panel-title">导航 TAB 排行</div>
+        <p class="anx-count-note">${targets ? '按点击目标统计，页面筛选限定点击发生页。资料库入口单独统计。' : '当前按点击发生页统计，目标数据暂不可用。'}</p>
         ${anxBarsHtml(nav, it => it.label, it => it.clicks || 0, it => it.people || 0, '次', '人')}
       </div>
       <div class="card anx-panel" role="region" aria-label="分页面" tabindex="0">

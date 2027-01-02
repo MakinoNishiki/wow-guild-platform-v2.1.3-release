@@ -13,6 +13,7 @@ async function setup(flag) {
   await routeGallery(context,page,'https://wow.ddctl.com',flag);
   function start(path,method='GET',navigation=false){
     const req={url:()=>new URL(path,'https://wow.ddctl.com').href,method:()=>method,
+      resourceType:()=>path.endsWith('.jpg')?'image':'fetch',
       isNavigationRequest:()=>navigation,frame:()=>frame};
     const done=context.handle({
       request:()=>req,
@@ -53,6 +54,26 @@ test('paced gallery waits for the complete body, and frees failed, canceled and 
   context.emit('close');
   await f.done;
   assert.equal(calls.includes('/f'),false);
+});
+test('season thumbnails cannot bury model data or starve under a burst of fetches',async()=>{
+  const {context,calls,start}=await setup('1');
+  const reqs=new Map();
+  const enqueue=p=>reqs.set(p,start(p));
+  const files=['/held','/first','/old-1.jpg','/old-2.jpg','/index','/part','/engine','/body','/next'];
+  files.forEach(enqueue);
+  await Promise.all([reqs.get('/held').done,reqs.get('/first').done]);
+  assert.deepEqual(calls,['/held','/first']);
+  let prior='/first';
+  for (const name of ['/index','/part','/engine','/body','/old-1.jpg','/next','/old-2.jpg']) {
+    const dispatched=calls.length;
+    const pending=files.filter(f=>!calls.includes(f)).map(f=>reqs.get(f).done);
+    context.emit('requestfinished',reqs.get(prior).req);
+    await Promise.race(pending);
+    assert.equal(calls[dispatched],name);
+    prior=name;
+  }
+  assert.equal(calls.length,files.length);
+  context.emit('close');
 });
 test('a failed CDP setup fails the release check',async()=>{
   const c={newCDPSession:async()=>{throw Error('CDP unavailable')}};

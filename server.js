@@ -416,6 +416,7 @@ function isJsonRequest(req) {
 // ------------------------------------------------------------
 const trackPolicy = require('./js/track.js');
 const TRACK_EVENTS = [
+  "visit_foreground", "visit_read", "visit_action",
   "update_home_b", "update_home_a", "update_home_s", "update_home_persist", "update_home_a_persist", "update_home_open",
   "update_home_fold", "update_home_unfold", "update_home_all",
   "update_home_close", "update_highlights", "update_logs", "update_read",
@@ -510,6 +511,30 @@ function publicTrackRequest(headers) {
     return !url.searchParams.has('noticePreview') && trackPolicy.publicPage(url);
   }
   catch { return false; }
+}
+
+
+// REQ-216. One absolute start, shared by both release slots. Never infer it
+// from process startup. An invalid or absent configuration disables the trial.
+let visitorWindow=null, visitorRefresh=0;
+function visitWindow(now=Date.now()) {
+  if (now < visitorRefresh) return visitorWindow;
+  visitorRefresh=now+60000;
+  let value=process.env.WB_VISIT_TRIAL_START;
+  if (!value) {
+    try { value=JSON.parse(fs.readFileSync('/srv/wowbutler-managed/visit-trial.json','utf8')).start; }
+    catch { value=''; }
+  }
+  const start=typeof value==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?(Z|[+-]\d\d:\d\d)$/.test(value)
+    ? Date.parse(value) : NaN;
+  visitorWindow=Number.isFinite(start) ? {start,end:start+7*86400000} : null;
+  return visitorWindow;
+}
+function allowVisit(headers, body) {
+  const trial=visitWindow(), now=Date.now();
+  return trial && now>=trial.start && now<trial.end &&
+    !trackPolicy.automated(headers['user-agent']) &&
+    typeof body.vid==='string' && /^[a-zA-Z0-9-]{1,80}$/.test(body.vid);
 }
 
 function trackClientIp(req) {
@@ -2194,6 +2219,12 @@ const server = http.createServer(async (req, res) => {
   // 复刻 /api/db 同层先例（service_role 转发 PostgREST），但无鉴权无 JWT——
   // 公开采集端点，安全边界 = 白名单事件 + page 格式 + 限流 + 白名单列组装 + 恒 204。
   // 埋点永不得影响业务：任何异常/超限/非法一律 204 吞掉，自身异常 console.error 不 500。
+  if (urlPath === "/api/track/window" && req.method === "GET") {
+    // No user data, cookies or client-provided times. Cache the same response across the public pages.
+    res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'public, max-age=60, must-revalidate'});
+    res.end(JSON.stringify(visitWindow()));
+    return;
+  }
   if (urlPath === "/api/track" && req.method === "POST") {
     res.writeHead(204, corsHeaders);
     res.end();
@@ -2204,7 +2235,10 @@ const server = http.createServer(async (req, res) => {
     (async () => {
       try {
         const ip = trackClientIp(req);
-        if (trackRateLimited(ip)) return; // 超限吞掉
+        // Check the fixed marker before reading a body, then require a matching
+        // event below. Trial traffic cannot consume the ordinary PV/action budget.
+        const quality=req.url==='/api/track?quality=1';
+        if (trackRateLimited(quality?'quality:'+ip:ip)) return;
         let raw;
         try { raw = await readBody(req); } catch { return; } // 超 1MiB 硬限同样吞掉
         if (Buffer.byteLength(raw || "") > TRACK_MAX_BODY_BYTES) return;
@@ -2213,6 +2247,7 @@ const server = http.createServer(async (req, res) => {
         if (!body || typeof body !== "object") return;
         // 白名单校验：event 不在名单 / page 格式非法 → 吞掉（不入库不报错）
         if (!TRACK_EVENTS.includes(body.event)) return;
+        if (quality!==body.event.startsWith('visit_') || (quality && !allowVisit(req.headers,body))) return;
         if (typeof body.page !== "string" || !TRACK_PAGE_RE.test(body.page)) return;
         if (trackPolicy.previewEvent(body.page, body.event, body.props)) return;
         let props =
@@ -2220,6 +2255,10 @@ const server = http.createServer(async (req, res) => {
             ? body.props
             : {};
         if (JSON.stringify(props).length > TRACK_MAX_PROPS_BYTES) return;
+        if (body.event === 'tab_click') {
+          props = trackPolicy.navigationTarget(body.page, props);
+          if (!props) return;
+        }
         if (body.event.startsWith('raid_review_')) {
           if (body.page !== (body.event === 'raid_review_entry' ? 'index:home' : 'index:raid-review')) return;
           props = {};
@@ -2305,7 +2344,7 @@ const server = http.createServer(async (req, res) => {
           uid,
           vid: typeof body.vid === "string" && body.vid ? body.vid : null,
           ip_h: trackIpHash(ip),
-          ref_dom: trackPolicy.sourceDomain(body.ref_dom),
+          ref_dom: body.event.startsWith('visit_') ? null : trackPolicy.sourceDomain(body.ref_dom),
           props: body.event === 'page_view'
             ? {
                 ...(["nga","qq","wechat","bilibili"].includes(props.utm_source) ? {utm_source:props.utm_source} : {}),
@@ -2423,8 +2462,29 @@ const server = http.createServer(async (req, res) => {
               );
               return send(502, { error: "统计服务暂不可用" });
             }
-            res.writeHead(200, { "Content-Type": "application/json", ...corsHeaders });
-            res.end(result.body); // jsonb 原样透传
+            // Keep the established summary available if the optional trial RPC
+            // is unavailable. Never turn an absent measurement into zeroes.
+            const trial=visitWindow();
+            if (!trial) {
+              res.writeHead(200, { "Content-Type": "application/json", ...corsHeaders });
+              return res.end(result.body);
+            }
+            const status=Date.now()<trial.start?'pending':Date.now()>=trial.end?'ended':'active';
+            let data;
+            try { data=JSON.parse(result.body); } catch { return send(502,{error:'统计数据异常'}); }
+            const finish=extra=>send(200,{...data,visit_quality:{...trial,status,...extra}});
+            if (status==='pending' || endMs<=trial.start || startMs>=trial.end || startMs>=Date.now()) return finish({});
+            const {p_start,p_end,p_page}=query;
+            proxyToSupabase('POST','/rest/v1/rpc/analytics_visitor_quality',
+              {'content-type':'application/json'}, JSON.stringify({
+                p_start,p_end,p_page, p_trial_start:new Date(trial.start).toISOString(),
+                p_exclude_uid:excludeSelf?user.id:null, p_current_vid:excludeSelf?currentVid:null
+              }), sample=>{
+                let stats;
+                try { if(sample?.statusCode===200) stats=JSON.parse(sample.body); } catch {}
+                if (!stats?.total || !Array.isArray(stats.days)) return finish({unavailable:true});
+                finish({stats});
+              });
           }
         );
         summary("analytics_overview_registrations");

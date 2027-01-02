@@ -207,7 +207,7 @@ async function illusions(page) {
 async function routeGallery(context,page,origin,flag) {
   const paced=flag==='1';
   const queue=new Map(), active=new Set();
-  let next=0, timer, closed=false, navigating=false;
+  let next=0, timer, closed=false, navigating=false, overtakes=0;
   function pump(){
     if(closed || timer || active.size>=2 || !queue.size)return;
     const delay=next-performance.now();
@@ -215,7 +215,22 @@ async function routeGallery(context,page,origin,flag) {
       timer=setTimeout(()=>{timer=null;pump()},Math.ceil(delay));
       return;
     }
-    const [req,accept]=queue.entries().next().value;
+    // Rapid season changes leave dozens of previous grids' image requests in
+    // this synthetic two-slot FIFO. Do not put interactive fetches and modules
+    // behind every thumbnail. Preserve order in each class and serve a waiting
+    // image at least once per five turns. Never drop or bypass a request.
+    let req=queue.keys().next().value;
+    if (req.resourceType()==='image' && overtakes<4) {
+      for (const candidate of queue.keys()) {
+        if (candidate.resourceType()!=='image') {
+          req=candidate;
+          overtakes++;
+          break;
+        }
+      }
+    }
+    if (req.resourceType()==='image') overtakes=0;
+    const accept=queue.get(req);
     queue.delete(req);
     active.add(req);
     next=performance.now()+60;
@@ -233,6 +248,7 @@ async function routeGallery(context,page,origin,flag) {
     for(const accept of queue.values())accept('retire');
     queue.clear();
     active.clear();
+    overtakes=0;
   }
   if(paced){
     const session=await context.newCDPSession(page);

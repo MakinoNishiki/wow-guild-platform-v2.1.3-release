@@ -4796,6 +4796,11 @@ img.class-icon[src$=".png"] { border-radius: 3px; }
 .anx-bar-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-dark), var(--gold)); border-radius: 4px; }
 .anx-bar-num { color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .anx-bar-num em { font-style: normal; color: var(--text-muted); }
+.anx-quality { padding: 16px 20px; margin-bottom: 16px; }
+.anx-quality-scroll { overflow-x: auto; }
+.anx-quality .anx-table { white-space: nowrap; }
+.anx-quality .anx-table tbody tr:first-child > * { color: var(--gold); font-weight: 700; }
+.anx-quality .anx-count-note:last-child { margin-bottom: 0; }
 .anx-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .anx-table th {
   text-align: left;

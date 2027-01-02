@@ -160,6 +160,23 @@ async function collect(payloads) {
   return rows;
 }
 
+test('BUG-214 · 导航仅收已登记层级和目标，预览、登录墙及敏感字段不入库',async()=>{
+  const body={page:home,event:'tab_click',vid:'visitor'};
+  const props={level:1,key:'personal',secret:'discard'};
+  assert.deepEqual(await collect([
+    {...body,page:'data',props},{...body,page:'index:login',props},
+    ...[{}, {...props,preview:true},{level:2,key:'home'},{level:1,key:'analytics'},
+      {level:1,key:'resources'},{level:'1',key:'home'},{level:2,key:'__proto__'}].map(props=>({...body,props}))
+  ]),[]);
+  const rows=await collect([{...body,props}]);
+  assert.deepEqual(rows.map(r=>r.props),[{level:1,key:'personal'}]);
+  const markup=read('index.html');
+  for(const [,fn,key] of markup.matchAll(/(iaSwitchTab|iaGoKey)\('([a-z-]+)'\)/g)){
+    const target={level:fn==='iaSwitchTab'?1:2,key};
+    assert.deepEqual(trackPolicy.navigationTarget(home,target),target);
+  }
+});
+
 test('双栏首页、蓝帖、词条限制事件所属页面，不保留关键词、筛选值、工具偏好或文章参数',async()=>{
   const names = [...homeTools,...termActions,...termPageOnly,...newsActions];
   const expected = eventRows(names);
@@ -707,6 +724,22 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
     if(process.env.WB_SHOP_SCREEN) await panel.screenshot({path:process.env.WB_SHOP_SCREEN});
   }
   await db.exec(read('sql/74_req216_analytics_exclusions.sql'));
+  {
+    const clicks=await require('./navigation-clicks.cjs')(browser);
+    await replay(clicks.map(r=>({...r,props:{...r.props,secret:'discard'}})));
+    const nav=page.getByRole('region',{name:'导航 TAB 排行'});
+    await query(home);
+    assert.match(await nav.innerText(),/按点击发生页统计，目标数据暂不可用/);
+    await db.exec(read('sql/82_bug214_navigation_targets.sql'));
+    await query(home);
+    assert.deepEqual(await nav.locator('.anx-bar-label').allTextContents(),['一级·个人生涯','一级·公会大厅']);
+    assert.deepEqual(await nav.locator('.anx-bar-num').allTextContents(),['1 次 · 1 人','1 次 · 1 人']);
+    await query('all');
+    const destinations=['一级·公会大厅','一级·首页','一级·个人生涯','二级·我的角色','二级·档案总览','一级·家宅房屋','二级·方案单'];
+    assert.deepEqual((await nav.locator('.anx-bar-label').allTextContents()).sort(),destinations.sort());
+    if(process.env.WB_NAV_SCREEN) await nav.screenshot({path:process.env.WB_NAV_SCREEN});
+    t.diagnostic('BUG-214 · Chrome 7 次导航实点 → 接收 → 隔离库 → 全部及首页来源筛选，一级、二级同名键分开显示');
+  }
   await checkLibraryNavigation(t,{browser,replay,query,top});
   {
     const live=await require('./calendar-clicks.cjs')(browser);

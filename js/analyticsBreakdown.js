@@ -172,6 +172,7 @@ const ANX_EVENT_LABEL = {
   shop_receive:'从分享链接应用搭配', shop_import:'手动导入搭配',
   raid_review_entry:'点击首页团本复盘', raid_review_loaded:'成功读取团本复盘',
   raid_review_fight:'查看单把复盘', raid_review_copy:'复制团本复盘链接',
+  visit_foreground:'前台出现有效内容', visit_read:'前台停留满十秒', visit_action:'首次主动操作',
   page_view: '浏览页面', tab_click: '点击导航页签', user_register: '注册账号',
   guild_create: '创建公会', guild_join: '加入公会', attendance_save: '保存考勤',
   loot_assign: '保存装备分配', wishlist_add: '添加心愿装备', smart_import: '完成智能导入',
@@ -197,6 +198,7 @@ const ANX_TAB_LABEL = {
   'trading-post':'商栈',
   collection:'幻化图鉴', terms:'技能与套装词条',
   'raid-review':'团本复盘',
+  team:'公会大厅', house:'家宅房屋', assets:'我的资产', privacy:'展示与隐私', claims:'公会与认领',
   personal:'个人生涯', characters:'我的角色', guild:'公会战报', 'guild-settings':'公会资料', 'guild-permissions':'成员权限', 'blue-news':'官方蓝帖',
   dashboard: '仪表盘', members: '成员管理', attendance: '考勤记录', loot: '装备分配',
   wishlist: '心愿单', reports: '统计报表', data: '数据管理', changelog: '管家更新', 'update-admin':'公告管理',
@@ -210,6 +212,36 @@ function anxPageLabel(p) {
   if (p === 'data') return '掉落公示页';
   if (p.startsWith('index:')) return '主站·' + (ANX_TAB_LABEL[p.slice(6)] || p.slice(6));
   return p;
+}
+
+function anxNavigationLabel(row) {
+  if (row.level !== 1 && row.level !== 2) return '目标不明';
+  const key = row.page.slice(6);
+  const name = row.level === 2 && key === 'personal' ? '档案总览' : ANX_TAB_LABEL[key];
+  return name ? (row.level === 1 ? '一级·' : '二级·') + name : '目标不明';
+}
+
+// REQ-216. The trial classifies browser identifiers, never account identities.
+function anxVisitQualityHtml(trial) {
+  if (!trial) return '';
+  const time=ms=>new Date(new Date(ms).getTime()+8*3600000).toISOString().slice(0,16).replace('T',' ');
+  const stats=trial.stats;
+  const state={active:'进行中',ended:'已结束',pending:'尚未开始'}[trial.status];
+  const dates=time(trial.start)+' 至 '+time(trial.end);
+  const panel=(content)=>'<section class="card anx-quality" aria-label="七天访问观察">'+
+    '<h3 class="anx-panel-title">七天访问观察 · '+state+'</h3>'+
+    '<p class="anx-count-note">北京时间 '+dates+'。'+(stats?'本次统计 '+time(stats.from)+' 至 '+time(stats.until)+'。':'')+'</p>'+
+    content+'</section>';
+  if (!stats) return panel('<p class="anx-count-note">'+(trial.unavailable?
+    '观察数据暂时无法读取，原访问统计仍可查看。':'所选范围暂无已开始的观察时段。')+'</p>');
+  const row=(label,r)=>'<tr><th scope="row">'+anxEsc(label)+'</th>'+
+    [r.visitors,r.acted,r.lingered,r.opened,r.home_only].map(count=>'<td>'+(Number.isSafeInteger(count)?count:'—')+'</td>').join('')+'</tr>';
+  return panel('<div class="anx-quality-scroll"><table class="anx-table"><thead><tr>'+
+    '<th scope="col">日期</th><th scope="col">前台访客</th><th scope="col">有操作</th><th scope="col">仅停留 ≥10 秒</th>'+
+    '<th scope="col">仅打开</th><th scope="col">其中只看首页</th></tr></thead><tbody>'+
+    row('区间去重',stats.total)+stats.days.slice().reverse().map(d=>row(d.day,d)).join('')+'</tbody></table></div>'+
+    '<p class="anx-count-note">前台访客按浏览器标识去重。每个标识按最强证据归入一组，操作优先，静读其次。静读只表示页面在前台停留，不能确认真人身份。</p>'+
+    '<p class="anx-count-note">只看首页包含三组中仅在首页出现的访客，单独列示，不重复相加。区间与每天各自去重，首尾可能为部分时段。</p>');
 }
 
 function anxOverviewCardsHtml(d, range) {

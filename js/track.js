@@ -39,8 +39,30 @@
         [true, "true", "t54", "t55"].includes(props.test)));
   }
 
+  // BUG-214. Keep the source in page. Only the level and known destination
+  // may reach the receiver; SQL 82 applies the same list to retained rows.
+  function navigationTarget(page, props) {
+    if (!page.startsWith('index:') || page === 'index:login' || !props) return null;
+    var allowed = props.level === 1 ?
+      ['home','team','personal','house','changelog','lootdrop','rankings'] :
+      props.level === 2 ?
+        ['guild-settings','guild-permissions','guild','dashboard','members','attendance','loot',
+         'wishlist','reports','data','datacenter','decor','decor-plan','community',
+         'personal','characters','privacy','assets','claims'] : [];
+    return allowed.includes(props.key) ? {level:props.level, key:props.key} : null;
+  }
+
+  function automated(ua) {
+    return /bot\b|spider|crawler|slurp|HeadlessChrome|Lighthouse|PageSpeed|facebookexternalhit|bingpreview|GPTBot|GoogleOther|Google-InspectionTool|Baiduspider/i.test(ua || '');
+  }
+  function visitPage(page) {
+    return /^index:[a-z-]+$/.test(page) && !previewEvent(page,'',{}) &&
+      !/^(?:index:(?:resources|analytics|login)|index:[a-z-]+-admin)$/.test(page);
+  }
+
   // 端上和接收端共用。true 只记次数，false 拒绝跨页，其他事件走原有规则。
   function guideAndTermAction(page, event) {
+    if (/^visit_/.test(event)) return visitPage(page);
     if (/^calendar_/.test(event)) return page === 'index:home';
     if (/^keystone_/.test(event)) return page === 'index:rankings';
     if (/^decor_(?:recent_|recipe_|profession_filter$)/.test(event)) return page === 'index:decor';
@@ -66,7 +88,7 @@
   }
 
   if (typeof window === "undefined") {
-    module.exports = {publicOrigin:publicOrigin, publicPage:publicPage, sourceDomain:sourceDomain, previewEvent:previewEvent, guideAndTermAction:guideAndTermAction};
+    module.exports = {automated:automated, navigationTarget:navigationTarget, publicOrigin:publicOrigin, publicPage:publicPage, sourceDomain:sourceDomain, previewEvent:previewEvent, guideAndTermAction:guideAndTermAction};
     return;
   }
 
@@ -145,6 +167,9 @@
 
   // ---- 发送：sendBeacon 优先，fetch keepalive 兜底，全程静默 ----
   function send(payload) {
+    // Reuse the sole collector. A fixed marker gives the short trial a separate
+    // rate budget before the request body is read. The server checks the event.
+    var endpoint = /^visit_/.test(payload.event) ? "/api/track?quality=1" : "/api/track";
     var body;
     try {
       body = JSON.stringify(payload);
@@ -159,20 +184,172 @@
     try {
       if (navigator.sendBeacon) {
         var ok = navigator.sendBeacon(
-          "/api/track",
+          endpoint,
           new Blob([body], { type: "application/json" })
         );
         if (ok) return;
       }
     } catch (e) { /* 落入 fetch 兜底 */ }
     try {
-      fetch("/api/track", {
+      fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: body,
         keepalive: true,
       }).catch(function () { /* 静默 */ });
     } catch (e) { /* 静默 */ }
+  }
+
+  // REQ-216. An observation is independent of page_view. Its strongest signal
+  // advances at most twice, regardless of scrolling frequency or repeated taps.
+  var stopVisit, earlyHome=false, windowRequest, windowUntil=0;
+  function trialWindow() {
+    if (isolated) return Promise.resolve(window.__wbTrackTestWindow);
+    if (!windowRequest || Date.now()>=windowUntil) {
+      windowUntil=Date.now()+60000;
+      windowRequest=fetch('/api/track/window',{
+        credentials:'omit',referrerPolicy:'no-referrer',priority:'low',signal:AbortSignal.timeout(6000)
+      }).then(r=>r.ok ? r.json() : null).catch(()=>null);
+    }
+    return windowRequest;
+  }
+
+  function visibleContent(page) {
+    if (document.visibilityState!=='visible' || document.prerendering) return false;
+    if (document.getElementById('authOverlay')?.getClientRects().length) return false;
+    const selector={
+      'index:blue-news':'main article[data-item], main .bn-detail .bn-text',
+      'index:home':'#page-home.active .home-hero-title',
+      'index:terms':'main .wt-grid,main .wt-book',
+      'index:guides':'main .browse,main article.post,main .editor',
+      'index:decor':'#page-decor.active .dh-card',
+      'index:lootdrop':'#page-lootdrop.active .dp-explorer, #page-lootdrop.active .dp-card',
+      'index:collection':'#library:not([hidden]) #raid',
+      'index:trading-post':'#catalog:not([hidden]) #shopProducts:not([hidden]) #items .good, #catalog:not([hidden]) #shopPhase:not([hidden]), #detail:not([hidden]) .showcase',
+      'index:font-manager':'main','index:raid-planner':'main','index:trial':'main'
+    }[page] || '#page-'+page.slice(6)+'.active';
+    const el=document.querySelector(selector);
+    return !!(el && el.getClientRects().length && el.textContent.trim() &&
+      !el.closest('[hidden],[aria-hidden="true"]') && getComputedStyle(el).visibility==='visible');
+  }
+
+  function homeEntry() {
+    return (location.pathname==='/' || location.pathname==='/index.html') &&
+      (!location.hash || location.hash==='#/home') &&
+      [...new URLSearchParams(location.search).keys()].every(k=>k==='from'||k.startsWith('utm_'));
+  }
+
+  function observeVisit(page, early=false) {
+    if (stopVisit) stopVisit();
+    if (!visitPage(page) || preview || window.top!==window || (isolated ? !window.__wbTrackTestWindow :
+      (navigator.webdriver || automated(navigator.userAgent)))) return false;
+    const request=trialWindow();
+    let ended=false, timer, frame, readTimer, checkTimer, watcher;
+    let config, opened=0, acted=0, entered=null, elapsed=0, read=false, inputUntil=0;
+    const control=new AbortController();
+    const cancel=stopVisit=()=>{
+      if (ended) return;
+      ended=true;
+      control.abort();
+      clearTimeout(timer); clearTimeout(readTimer); clearTimeout(checkTimer);
+      if (frame) cancelAnimationFrame(frame);
+      if (watcher) watcher.disconnect();
+    };
+    // A slow config response can arrive after a click or an SPA transition.
+    // Keep only local timestamps until confirmed, and never reattribute to the new route.
+    function track(event, at) {
+      if (!config || !at || at<config.start || at>=config.end || Date.now()>=config.end) return;
+      const vid=getVid();
+      if (vid) send({event,page,uid:window.__wbUid||null,vid,ref_dom:null,props:{}});
+    }
+    const visible=()=>!ended && !preview && (currentPage===page || (early && !currentPage)) &&
+      (!early || homeEntry()) && (!config || (Date.now()>=config.start && Date.now()<config.end)) &&
+      visibleContent(page);
+    const options={capture:true,passive:true,signal:control.signal};
+    function refresh() {
+      clearTimeout(readTimer);
+      const now=performance.now();
+      if (entered!==null) elapsed+=Math.max(0,now-entered);
+      entered=null;
+      if (!visible()) return;
+      if (!opened) {
+        opened=Date.now();
+        track('visit_foreground',opened);
+      }
+      if (config) {
+        watcher.disconnect();
+        clearTimeout(checkTimer);
+      }
+      if (read) return;
+      if (config && elapsed>=10000) {
+        read=true;
+        track('visit_read',Date.now());
+      } else {
+        entered=now;
+        if (config) readTimer=setTimeout(refresh,Math.ceil(10000-elapsed));
+      }
+    }
+    function action() {
+      if (!visible()) return;
+      if (!opened) refresh();
+      acted=Date.now();
+      if (config) {
+        track('visit_action',acted);
+        cancel();
+      }
+    }
+    function input(e) {
+      if (!e.isTrusted || document.visibilityState!=='visible') return;
+      if (e.type==='click') {
+        if (e.composedPath().some(el=>el.matches?.('a[href],summary,button:enabled,[role="button"]:not([aria-disabled="true"]),[role="tab"],input[type="checkbox"]:enabled,input[type="radio"]:enabled'))) action();
+      } else if (e.type==='input' || e.type==='change') {
+        if (e.target?.matches?.('input,textarea,select,[contenteditable="true"]')) action();
+      } else if (e.type==='scroll') {
+        if (inputUntil>performance.now()) action();
+      } else if (e.type!=='keydown' || ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End',' '].includes(e.key)) {
+        if (!e.ctrlKey && !e.altKey && !e.metaKey) inputUntil=performance.now()+650;
+      }
+    }
+    for(const name of ['click','change','input','wheel','touchmove','keydown','scroll'])
+      window.addEventListener(name,input,options);
+    document.addEventListener('visibilitychange',refresh,options);
+    function ready() {
+      if (ended || frame || (opened && !config)) return;
+      frame=requestAnimationFrame(()=>{ frame=0; refresh(); });
+    }
+    // Empty shells and failed requests wait for an actual content render.
+    watcher=new MutationObserver(ready);
+    watcher.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+    const overlay=document.getElementById('authOverlay');
+    if(overlay) watcher.observe(overlay,{attributes:true,attributeFilter:['style','class']});
+    checkTimer=setTimeout(()=>watcher.disconnect(),30000);
+    ready();
+    function begin(next) {
+      const now=Date.now();
+      if (!next || !Number.isFinite(next.start) || !Number.isFinite(next.end) ||
+          next.end-next.start!==604800000 || now>=next.end) return cancel();
+      config=next;
+      if (opened && opened<next.start) {
+        opened=0;
+        elapsed=0;
+        entered=null;
+      }
+      if (now<next.start) {
+        if (!ended) timer=setTimeout(()=>begin(next),Math.min(2147483647,next.start-now));
+        return;
+      }
+      if (acted>=next.start && !opened) opened=acted;
+      track('visit_foreground',opened);
+      if (acted>=next.start) {
+        track('visit_action',acted);
+        return cancel();
+      }
+      if (ended) return;
+      timer=setTimeout(cancel,next.end-now);
+      ready();
+    }
+    request.then(begin).catch(cancel);
+    return true;
   }
 
   function reportPageView(pageKey, props) {
@@ -183,6 +360,9 @@
       }
       currentPage = pageKey || currentPage || derivePage();
       preview = previewEvent(currentPage, "page_view", props);
+      const reuseHome=earlyHome && currentPage==='index:home' && !preview && homeEntry();
+      earlyHome=false;
+      if (stopVisit && !reuseHome) stopVisit();
       if (preview) return;
       if (currentPage === "index:guides") props = {}; // 只保留下方白名单推广渠道。
       var params = new URLSearchParams(location.search);
@@ -198,6 +378,7 @@
         ref_dom: getRefDom(),
         props: props || {},
       });
+      if (!reuseHome) observeVisit(currentPage);
     } catch (e) { /* 静默兜底：埋点永不得影响业务 */ }
   }
 
@@ -212,6 +393,9 @@
         try {
           if (typeof pageName === "string" && pageName && !["analytics","resources","site-admin"].includes(pageName)) {
             reportPageView("index:" + pageName);
+          } else {
+            earlyHome=false;
+            if (stopVisit) stopVisit();
           }
         } catch (e) { /* 静默 */ }
         return ret;
@@ -244,6 +428,15 @@
   const ready = document.documentElement?.dataset?.wbReady;
   if (ready) {
     document.addEventListener(ready, boot, {once:true});
+    // The real home shell and tools are interactive before app.js / switchPage.
+    // Only the trial starts here. Preserve the original route-driven PV and clicks.
+    function watchInitialHome() {
+      try {
+        if (!currentPage && homeEntry()) earlyHome=observeVisit('index:home',true);
+      } catch {}
+    }
+    if (document.prerendering) document.addEventListener('prerenderingchange',watchInitialHome,{once:true});
+    else watchInitialHome();
   } else if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);
   } else {
@@ -264,6 +457,10 @@
           page = 'index:update-admin';
         }
         if (document.prerendering || preview || previewEvent(page, name, props)) return;
+        if (name === 'tab_click') {
+          props = navigationTarget(page, props);
+          if (!props) return;
+        }
         var scoped = guideAndTermAction(page, name);
         if (scoped === false) return;
         if (scoped) props = {};
@@ -281,7 +478,7 @@
           page: page,
           uid: window.__wbUid || null,
           vid: getVid(),
-          ref_dom: getRefDom(),
+          ref_dom: /^visit_/.test(name) ? null : getRefDom(),
           props: props || {},
         });
       } catch (e) { /* 静默 */ }

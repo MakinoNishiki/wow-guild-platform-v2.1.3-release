@@ -175,4 +175,58 @@ test('SQL 74 · 统计过滤和兼容性', {
     }
     assert.deepEqual(await raw(),original);
   });
+
+  await t.test('SQL 82 · 历史点击按真实目标及层级去重，未知合并；其余口径、权限和原始行不变',async()=>{
+    await reset();
+    await insert({uid:player,vid:'visitor'});
+    const click=(level,key,fields={})=>insert({event:'tab_click',vid:'visitor',props:{level,key},...fields});
+    await click(1,'team');
+    await click(1,'team',{page:'index:personal'});
+    await click(1,'team',{vid:'visitor2'});
+    await click(1,'personal',{uid:player});
+    await click(2,'personal',{page:'index:characters'});
+    await click(2,'characters',{page:'index:personal'});
+    await click(1,'home',{uid:admin});
+    await click(1,'home',{page:'index:login'});
+    await click(1,'home',{page:'index:preview'});
+    await click(1,'home',{ts:until});
+    await click(2,'home');
+    await click(1,'private-string');
+    await click(1,'analytics');
+    await click(null,'team',{vid:'someone'});
+    await click(1,'team',{props:{}});
+    const events=await raw(), users=await userRows();
+    const before=await read({user:me});
+    const upgrade=sql('82_bug214_navigation_targets');
+    await db.exec(upgrade);
+    await db.exec(upgrade);
+    const {nav,nav_basis,...rest}=await read({user:me});
+    const {nav:previous,...remaining}=before;
+    assert.notDeepEqual(nav,previous);
+    assert.deepEqual(rest,remaining);
+    assert.equal(nav_basis,'target-v1');
+    assert.deepEqual(nav,[
+      {page:'index:unknown',level:0,clicks:5,people:2},
+      {page:'index:team',level:1,clicks:3,people:2},
+      {page:'index:personal',level:1,clicks:1,people:1},
+      {page:'index:characters',level:2,clicks:1,people:1},
+      {page:'index:personal',level:2,clicks:1,people:1}
+    ]);
+    assert.equal(nav.reduce((sum,r)=>sum+r.clicks,0),11);
+    assert.deepEqual((await read({page:'index:personal'})).nav,[
+      {page:'index:team',level:1,clicks:1,people:1},
+      {page:'index:characters',level:2,clicks:1,people:1}
+    ]);
+    assert.equal((await read()).nav.find(r=>r.page==='index:home').clicks,1);
+    assert.deepEqual((await read({rpc:'analytics_overview'})).nav,(await read()).nav);
+    assert.deepEqual(await raw(),events);
+    assert.deepEqual(await userRows(),users);
+    assert.deepEqual(await rows("select has_function_privilege(r, 'analytics_overview_channels(timestamptz,timestamptz,text,text,uuid,text)', 'execute') as ok from unnest(array['anon','authenticated','service_role']) r"),
+      [{ok:false},{ok:false},{ok:true}]);
+    await db.exec('set role service_role');
+    assert.deepEqual((await read({user:me})).nav,nav);
+    await db.exec('reset role');
+    await db.exec(migration);
+    assert.deepEqual(await read({user:me}),before);
+  });
 });
