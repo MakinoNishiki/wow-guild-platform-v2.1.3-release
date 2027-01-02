@@ -812,6 +812,23 @@ test('首页、职业攻略、蓝帖、商栈、日历、徽章、幻化和掉�
     await page.setViewportSize({width:1440,height:900});
     t.diagnostic('新收录和目标分数规划器 '+new Set(actions.map(e=>e.event)).size+' 项浏览器操作已通过接收、隔离库与中文看板。');
   }
+  {
+    const names=['decor_profession_filter','decor_recipe_view','decor_recipe_expand','decor_recipe_failed'];
+    const fixture=process.env.WB_DECOR_RECIPE_RESULT;
+    const log=fixture ? JSON.parse(fs.readFileSync(fixture,'utf8')).events.filter(row=>names.includes(row.event)) :
+      names.concat(names[0]).map(event=>({page:'index:decor',event}));
+    assert.ok(names.every(name=>log.some(row=>row.event===name)));
+    assert.ok(log.every(row=>row.page==='index:decor'));
+    assert.deepEqual(await collect(names.map(event=>({event,page:'index:home'}))),[]);
+    const captured=await replay(log.map(({event,page})=>({event,page,vid:'reader',props:{item:123,profession:'discard'}})));
+    assert.deepEqual(captured.map(r=>[r.event,r.props]),log.map(r=>[r.event,{}]));
+    const panel=page.getByRole('region',{name:'家具制作材料统计',exact:true});
+    await query('index:decor');
+    assert.deepEqual(await panel.locator('dd').allTextContents(),names.map(name=>String(log.filter(r=>r.event===name).length)));
+    await query('index:home');
+    assert.equal(await panel.count(),0);
+    t.diagnostic((fixture?'浏览器':'合成')+' 家具制作材料接收、数据库和看板核对 '+log.length+' 次。');
+  }
   // 回放本机 3D 验收日志，仅传动作和页面。默认用固定计数验证同一接收分支。
   {
     const names=['ready','play','pause','trigger','failed'].map(k=>'decor_fx_'+k);

@@ -9305,6 +9305,9 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'req260-decor-recipes',version:'v3.22.23',date:'2027-01-02',type:'feature',typeLabel:'新增功能',title:'家宅图鉴可按制造专业查用料',summary:'在更多筛选里选择制造专业。打开可制作的家具，查看制作一次的直接材料，展开基础原料即可看到合并用量和加工步骤。无法确定产量的材料会保留成品并注明原因。',details:[]},
+  {id:'req231-jan27',version:'v3.22.23',date:'2027-01-02',type:'improve',typeLabel:'功能优化',title:'1 月商栈可查看商品和外观',summary:'收录 28 件商品和旅行者日志奖励雷霆原始剑龙。已核对客户端标价，国服供应以游戏内为准。',details:[]},
+  {id:'bug216-home-calendar',version:'v3.22.23',date:'2027-01-02',type:'fix',typeLabel:'修复BUG',title:'首页两块横幅上下对齐',summary:'并排显示时保留原有宽度比例，倒计时与内框留出间距，活动日历与右侧标志不再重叠。',details:[]},
   {id:'bug215-loot-preview',version:'v3.22.21',date:'2027-01-02',type:'fix',typeLabel:'修复BUG',title:'修复副本掉落中部分护甲无法预览的问题',summary:'从副本掉落查看外观时，侵蚀巨怪罩帽、具象恐惧护胸等 4 件护甲的不同难度配色可正常加载。',details:[]},
   {id:'req259-preview-look',version:'v3.22.20',date:'2027-01-02',type:'improve',typeLabel:'功能优化',title:'幻化图鉴优先加载正在看的装备',summary:'弱网下先显示可见的外观图，模型和特效一起加载。切换护甲时可复用已加载的角色体型。首页和图鉴的部分脚本也缩小了下载体积。',details:[]},
   {id:'req259-gallery-skin',version:'v3.22.19',date:'2027-01-02',type:'improve',typeLabel:'功能优化',title:'幻化图鉴更快显示装备预览',summary:'打开护甲外观时，优先加载这件装备和角色所需的动作数据。切换体型和完整动作仍可进入试衣间查看。',details:[]},

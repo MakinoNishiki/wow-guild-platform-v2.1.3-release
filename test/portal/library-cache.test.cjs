@@ -30,7 +30,7 @@ for(const key of ['collection','trading-post'])test(key+' 切版后模型与试�
   assert.ok(entry);
   // 仅更新目录界面时不替换模型包。两条版本线均锁定，避免入口或间接依赖回到旧缓存。
   const first=new URL(entry,page);
-  const [ui,models]=key==='collection'?['20270102.1','20261227.5']:['20270101.1','20261225.7'];
+  const [ui,models]=key==='collection'?['20270102.1','20261227.5']:['20270102.1','20261225.7'];
   const visited=new Set();
   async function walk(url){
     assert.equal(url.origin,page.origin,url.href);

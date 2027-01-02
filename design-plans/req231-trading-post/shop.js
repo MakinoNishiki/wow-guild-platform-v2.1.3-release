@@ -437,6 +437,11 @@
   function resetView(item) {
     if(stage.isShowpiece) return stage.reset();
     stage.reset();
+    if([288180,288181].includes(item.id) && supplements.has(item.id)){
+      // Face the shield and keep the idol's dangling pieces visible.
+      stage.rotate(item.id===288180?2.05:.04,.32);
+      return stage.zoom(.82);
+    }
     if (item.archiveKey&&archiveView) return archiveView(stage,item);
     if (item.type==='坐骑') {
       stage.rotate(-.46,.25);
@@ -769,6 +774,12 @@
       }
     }
     for (const d of catalog.values()) for (const item of [...d.rewards,...d.items]) {
+      // Six reviewed client exports include a human body. Reuse the existing
+      // sample caption and framing only when that exact supplement is loaded.
+      if(supplements.has(item.id) && [288203,270288,274628,279436,274058,288217].includes(item.id)){
+        item.outfit='front';
+        item.archiveKey=keyOf(item);
+      }
       const info=byId.get(item.id);
       if(!info)continue;
       if(item.type==='玩具'&&uses.has(item.id)){

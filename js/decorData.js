@@ -23,7 +23,7 @@
   const state = {
     rows: [],            // 完整目录（内存索引）
     search: null,
-    category: [], source: [], expansion: [], race: [], costTier: [], env: [],
+    category: [], source: [], profession: [], expansion: [], race: [], costTier: [], env: [],
     color: [], style: [], faction: [], feature: [], ability: [],
     sort: 'default',     // 资料片主题标签与实际加入版本严格分离
     page: 1,
@@ -165,7 +165,7 @@
   }
 
   // REQ-209：同组 OR、跨组 AND；仅使用目录真实标签和可核验能力。
-  const FILTER_KEYS = ['category', 'source', 'expansion', 'race', 'costTier', 'env', 'color', 'style', 'faction', 'feature', 'ability'];
+  const FILTER_KEYS = ['category', 'source', 'profession', 'expansion', 'race', 'costTier', 'env', 'color', 'style', 'faction', 'feature', 'ability'];
   const ABILITY_LABELS = { cooking: '可烹饪', interactive: '可互动', effect: '有特效' };
   const TAG_GROUP_LABELS = {
     color: ['红色', '橙色', '黄色', '绿色', '蓝色', '紫罗兰', '紫色', '棕色', '黑色', '白色', '灰色', '粉色'],
@@ -256,11 +256,100 @@
       key: label, label, match: r => !!r.tags && Object.values(r.tags).includes(label)
     }));
   }
+  // REQ-260. Read only the direct source here. The full bill of materials
+  // is loaded once, only when opening a craftable item, never on the homepage.
+  const professions = ['锻造', '制皮', '裁缝', '工程学', '珠宝加工', '附魔', '炼金术', '铭文', '烹饪', '垃圾场匠技'];
+  function professionOf(r) {
+    if (r.entry_type !== 1) return '';
+    const raw = r.sources?.find?.(s => s?.type === 'profession')?.profession;
+    if (typeof raw === 'string' && raw) return professions.find(p => raw.includes(p === '炼金术' ? '炼金' : p)) || '';
+    // Spell 1281348 → CraftingData → 268039. The legacy source export omitted this record.
+    return r.record_id === 19231 && r.item_id === 268039 ? '附魔' : '';
+  }
+  function recipeSource(r) {
+    return !r.sources?.length && !r.source_text && professionOf(r) ? '制造：' + professionOf(r) : '';
+  }
+
+  function sourceMatches(r, key) {
+    if (key === 'none') return !r.sources?.length && !recipeSource(r);
+    if (key === 'profession' && recipeSource(r)) return true;
+    return Array.isArray(r.sources) && r.sources.some(source => source.type === key);
+  }
+
+  const recipeVersion = typeof document !== 'undefined' && document.currentScript?.src
+    ? new URL(document.currentScript.src).searchParams.get('v') : null;
+  const recipeUrl = '/js/decorRecipes.json' + (recipeVersion ? '?v=' + encodeURIComponent(recipeVersion) : '');
+  const recipeDigest = '0c75369acb6a9de6e9ad0c73214cb1147ec36daffc3f32bb8fadd23276593b7a';
+  const keptReason = {variable:'产量不固定或需复核', choice:'有多种配方', cycle:'可循环转换', unresolved:'用量待核对', convert:'转换或升品'};
+  let bookRequest;
+  function recipeBook() {
+    if (!bookRequest) {
+      bookRequest = (async () => {
+        const res = await fetch(recipeUrl, {signal:AbortSignal.timeout(15000)});
+        if (!res.ok) throw Error('recipe response');
+        const bytes = await res.arrayBuffer();
+        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        if (!hash.every((b,i) => b === parseInt(recipeDigest.slice(i*2, i*2+2),16))) throw Error('recipe digest');
+        return JSON.parse(new TextDecoder().decode(bytes));
+      })().catch(error => { bookRequest = null; throw error; });
+    }
+    return bookRequest;
+  }
+
+  function recipeHtml(r, book) {
+    const entry = book.recipes[r.record_id];
+    if (!entry || r.item_id !== entry[0] || professionOf(r) !== book.jobs[entry[2]]) {
+      return '<div class="dh-group-note">这件家具的配方还在核对中。</div>';
+    }
+    const [, spell, , direct, base, steps] = entry;
+    const list = parts => '<ul class="dh-recipe-list">' + parts.map(([id,qty,why]) =>
+      '<li><span>' + esc(book.materials[id]) + (why ? '<small>' + esc(keptReason[why]) + '</small>' : '') +
+      '</span><b>× ' + qty + '</b></li>').join('') + '</ul>';
+    const allDirect = !steps.length && !base.some(part => part[2]);
+    return '<div class="dh-sec-title">直接材料 · 制作一次</div>' + list(direct) +
+      '<details class="dh-recipe-base"><summary>基础原料 · ' + base.length + ' 种</summary>' +
+      (allDirect ? '<p>与直接材料相同。</p>' : '<p>已合并相同原料，无需再加上直接材料。标注原因的材料按成品准备。</p>' + list(base)) +
+      (steps.length ? '<div class="dh-recipe-log">加工明细' + steps.map(([id,qty,times,yieldCount]) =>
+        '<div>' + esc(book.materials[id]) + '需 ' + qty + ' 个，' + times + ' 次 × 每次 ' + yieldCount +
+        ' 个' + (times*yieldCount > qty ? '，余 ' + (times*yieldCount-qty) + ' 个' : '') + '</div>').join('') + '</div>' : '') +
+      '<p>同一材料的可替代品质合并计算，不含可选材料和额外产出。<br>国服客户端 ' + esc(book.build) + ' · 配方法术 ID ' + spell + '</p></details>';
+  }
+
+  function mountRecipe(r, modal) {
+    const host = modal.querySelector('.dh-recipe');
+    if (!host) return;
+    let reportedFailure = false;
+    async function show() {
+      host.innerHTML = '<div class="dh-group-note">正在读取制作材料…</div>';
+      try {
+        const book = await recipeBook();
+        if (modalEl !== modal) return;
+        host.innerHTML = recipeHtml(r, book);
+        const details = host.querySelector('details');
+        if (!details) return;
+        window.WBTrack?.event('decor_recipe_view');
+        // Native summary clicks include keyboard activation. The later toggle can
+        // be coalesced or lost if the player immediately closes the dialog.
+        details.querySelector('summary').onclick = event => {
+          if (!details.open && !event.defaultPrevented && modalEl === modal) window.WBTrack?.event('decor_recipe_expand');
+        };
+      } catch (_) {
+        if (modalEl !== modal) return;
+        if (!reportedFailure) window.WBTrack?.event('decor_recipe_failed');
+        reportedFailure = true;
+        host.innerHTML = '<div class="dh-group-note">制作材料暂时无法读取。 <button type="button" class="dh-chip">重新读取</button></div>';
+        host.querySelector('button').onclick = show;
+      }
+    }
+    show();
+  }
+
   function defineFilterGroups() {
     const tagMatch = id => r => !!r.tags && Object.hasOwn(r.tags, String(id));
     filterGroups = [
       { key: 'category', id: 'dhCatChips', label: '分类', options: D.CATEGORY_FILTER_ORDER.map(id => ({ key: id, label: D.CATEGORY_NAMES[id], match: r => Array.isArray(r.category_ids) && r.category_ids.includes(id) })) },
-      { key: 'source', id: 'dhSrcChips', label: '来源', options: D.SOURCE_TYPES.map(s => ({ key: s.key, label: s.label, match: r => s.key === 'none' ? !r.sources?.length : Array.isArray(r.sources) && r.sources.some(source => source.type === s.key) })) },
+      { key: 'source', id: 'dhSrcChips', label: '来源', options: D.SOURCE_TYPES.map(s => ({ key: s.key, label: s.label, match: r => sourceMatches(r, s.key) })) },
+      { key: 'profession', id: 'dhProfessionChips', label: '制造专业', options: professions.map(name => ({ key: name, label: name, match: r => professionOf(r) === name })) },
       { key: 'expansion', id: 'dhExpChips', label: '资料片分类', note: '按装饰的主题归类，非实际加入版本', options: D.EXPANSION_TAGS.map(t => ({ key: t.id, label: t.label, match: tagMatch(t.id) })) },
       { key: 'race', id: 'dhRaceChips', label: '种族', note: '按装饰的种族风格筛选', options: D.RACE_TAGS.map(t => ({ key: t.id, label: t.label, match: tagMatch(t.id) })) },
       ...['color', 'style', 'faction'].map((key, i) => ({ key, id: ['dhColorChips', 'dhStyleChips', 'dhFactionChips'][i], label: ['颜色', '风格', '阵营/势力'][i], options: tagOptions(key) })),
@@ -306,6 +395,7 @@
       [...box.children].forEach((button, index) => {
         button.onclick = () => {
           const selected = state[group.key], key = group.options[index - 1]?.key;
+          if (group.key === 'profession' && (index || selected.length)) window.WBTrack?.event('decor_profession_filter');
           state[group.key] = index === 0 ? [] : selected.includes(key) ? selected.filter(value => value !== key) : [...selected, key];
           state.page = 1; refreshChips(); render(true);
         };
@@ -467,6 +557,7 @@
   // 任务书 #51-补丁3 第二节：CSS 两行截断（-webkit-line-clamp:2 + 标准 line-clamp 回退，单行截断砍尾修复）；
   // sources 空且 source_text 非空 → 剥离控制码取首行截断 24 字+…；全无 → 「来源未知」（灰字 .dh-src-unknown，单行维持）
   function srcSummaryText(r) {
+    if (recipeSource(r)) return { text:recipeSource(r), unknown:false };
     if (Array.isArray(r.sources) && r.sources.length) return { text: sourceText(r.sources[0]), unknown: false };
     const raw = stripRawText(r.source_text);
     if (raw) {
@@ -648,6 +739,7 @@
   }
 
   function knownSourceLines(r) {
+    if (recipeSource(r)) return [recipeSource(r)];
     const lines = Array.isArray(r.sources) ? r.sources
       .filter(s => s && typeof s === 'object').map(sourceText).filter(Boolean) : [];
     // BUG-127: dedupe complete display lines within this item, preserving first-seen order.
@@ -745,6 +837,8 @@
       ${tags.length ? `<div class="dh-sec-title">标签</div><div class="dh-tags">${tags.map(t => `<span class="dh-badge">${esc(t)}</span>`).join('')}</div>` : ''}
       <div class="dh-sec-title">来源</div>
       <div class="dh-src-list">${renderSourceBlock(r)}</div>
+      ${professionOf(r) ? '<div class="dh-recipe" aria-live="polite"></div>' :
+        r.entry_type === 1 ? '<div class="dh-group-note">暂未收录这件家具的制造配方。</div>' : ''}
       ${previewEntryHtml(r)}
       <div class="dh-detail-add-row dh-plan-entry"><button type="button" class="btn btn-primary dh-detail-add${planQtyOf(r.record_id) ? ' added' : ''}" data-add="${r.record_id}">${planAddLabel(r.record_id)}</button>${planTargetButton(r)}</div>
     </div>`;
@@ -772,6 +866,7 @@
       };
     }
     document.body.appendChild(modalEl);
+    mountRecipe(r, modalEl);
     if (waitingForBridge()) pendingDetail = r.record_id;
     else window.DecorEngagement?.mount(modalEl, r.record_id);
     if (window.DecorModelPreview) {

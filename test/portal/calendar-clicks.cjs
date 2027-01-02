@@ -46,6 +46,21 @@ module.exports = async function calendarClicks(browser) {
     await tick(midnight+86400000);
     assert.equal(await modal.locator('.hc-release strong').innerText(),'日期待确认');
     assert.doesNotMatch(await modal.innerText(),/已进行|NaN|还有 -/);
+    // The non-holiday frame used to leave only one pixel below the date.
+    for (const date of ['2027-01-02T12:00:00Z','2026-12-29T12:00:00Z']) {
+      await tick(date);
+      const layout=await banner.evaluate(button=>{
+        const hero=button.closest('.home-hero');
+        const rect=selector=>hero.querySelector(selector).getBoundingClientRect();
+        return {
+          edge:parseFloat(getComputedStyle(hero,'::before').bottom),
+          gap:hero.getBoundingClientRect().bottom-parseFloat(getComputedStyle(hero,'::after').bottom)-button.getBoundingClientRect().bottom,
+          clear:rect('.home-signature').top>=rect('#calendarToggle').bottom
+        };
+      });
+      assert.equal(layout.edge,0);
+      assert.ok(layout.gap>=10 && layout.clear,JSON.stringify(layout));
+    }
     await tick('2026-12-31T15:59:59Z');
     const before=Number((await banner.locator('b').innerText()).match(/\d+/)[0]);
     await tick('2026-12-31T16:00:00Z');

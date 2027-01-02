@@ -301,6 +301,30 @@
 }
 .dh-src-raw { color: var(--text-secondary); }
 
+/* REQ-260 · 配方仅在家具详情内显示，数量不拆行，长材料名可换行。 */
+.dh-recipe { font-size: 13px; line-height: 1.6; color: var(--text-primary); }
+.dh-recipe-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 6px 16px;
+  padding: 8px 10px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  list-style: none;
+  margin: 0;
+}
+.dh-recipe-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.dh-recipe-list span { min-width: 0; overflow-wrap: anywhere; }
+.dh-recipe-list b { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--gold); }
+.dh-recipe-list small { display: block; color: var(--text-secondary); font-size: 12px; }
+.dh-recipe-base { margin-top: 6px; }
+.dh-recipe-base summary { color: var(--gold); width: fit-content; padding: 4px 0; cursor: pointer; }
+.dh-recipe-base summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.dh-recipe-base p, .dh-recipe-log { font-size: 12px; color: var(--text-secondary); margin: 4px 0 6px; }
+.dh-recipe-log { margin-top: 8px; }
+.dh-recipe-log div { color: var(--text-primary); }
+
 /* ---- 768px 窄屏：网格降列 + 筛选栏折叠（#51-补丁 第二节：卡片/图标同比放大适配） ---- */
 @media (max-width: 768px) {
   .dh-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }

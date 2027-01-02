@@ -43,7 +43,7 @@
   function guideAndTermAction(page, event) {
     if (/^calendar_/.test(event)) return page === 'index:home';
     if (/^keystone_/.test(event)) return page === 'index:rankings';
-    if (/^decor_recent_/.test(event)) return page === 'index:decor';
+    if (/^decor_(?:recent_|recipe_|profession_filter$)/.test(event)) return page === 'index:decor';
     if (/^collection_recent_/.test(event)) return page === 'index:collection';
     if (/^shop_admin_/.test(event)) return page === 'index:shop-admin';
     if (page==='index:shop-admin') return false;

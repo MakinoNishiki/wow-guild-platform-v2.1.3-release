@@ -1,5 +1,7 @@
 // 全站访问统计与本地交互稿共用的只读排行和来源明细。
 const ANX_EVENT_LABEL = {
+  decor_profession_filter:'筛选家具制造专业', decor_recipe_view:'查看家具配方',
+  decor_recipe_expand:'展开家具基础原料', decor_recipe_failed:'家具配方加载失败',
   decor_recent_view:'家具收录提示曝光',
   decor_recent_open:'打开新收录家具',
   decor_recent_item:'从新收录查看家具',
@@ -527,6 +529,13 @@ function anxRecentAndPlanHtml(d, page) {
 
 function anxDecorEffectsHtml(d, page) {
   return anxActivityPanelHtml(d, page, {
+    key:'index:decor', title:'家具制作材料', context:'查看配方按详情显示计，展开原料只计主动操作。',
+    actions:{
+      decor_profession_filter:'专业筛选', decor_recipe_view:'查看配方',
+      decor_recipe_expand:'展开基础原料', decor_recipe_failed:'配方加载失败'
+    },
+    note:()=> '不记录家具、专业、用料或搜索内容。重复打开会增加次数。'
+  }) + anxActivityPanelHtml(d, page, {
     key:'index:decor', title:'家宅图鉴特效', summary:'家宅图鉴',
     actions:{
       decor_fx_ready:'特效就绪', decor_fx_play:'主动播放', decor_fx_pause:'主动暂停',

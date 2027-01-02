@@ -464,6 +464,7 @@ const TRACK_EVENTS = [
   "lootdrop_look_save", "lootdrop_look_share", "lootdrop_look_receive", "lootdrop_look_import",
   "lootdrop_slot_search", "lootdrop_slot_empty", "lootdrop_slot_pick", "lootdrop_model_fail", "lootdrop_try_fail",
   "library_entry", "library_collection", "library_terms", "library_drops", "library_sets", "library_shop",
+  "decor_profession_filter", "decor_recipe_view", "decor_recipe_expand", "decor_recipe_failed",
   "decor_recent_view", "decor_recent_open", "decor_recent_item", "decor_recent_back",
   "collection_recent_view", "collection_recent_open", "collection_recent_item", "collection_recent_back",
   "keystone_by_name", "keystone_by_url", "keystone_realms_error", "keystone_realms_retry", "keystone_name_success",

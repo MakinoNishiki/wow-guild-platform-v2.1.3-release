@@ -73,6 +73,8 @@ async function exercise(browser, failFirst) {
     await page.waitForFunction(width => document.querySelector('#homeCampaigns img')?.naturalWidth === width,
       failFirst ? 1536 : 960);
     assert.equal(await banner.getAttribute('src'), failFirst ? original : thumb);
+    const serviceHeight=await page.locator('#homeCampaigns').evaluate(node=>node.getBoundingClientRect().height);
+    assert.equal(await page.locator('.home-hero').evaluate(node=>node.getBoundingClientRect().height),serviceHeight);
     assert.equal(await page.locator('#homeCampaigns a').getAttribute('href'), origin+'/trial/');
     assert.equal(count(original), failFirst ? 1 : 0);
     assert.equal(count(thumb), 1);

@@ -146,7 +146,20 @@ async function monthly() {
     }
     console.log(month,'日志奖励和独立资源通过',id,files.length);
   }
-  console.log('动态商栈读取通过，本期',current.month,current.stage,'新增完整月单',editions.length,'期');
+  const january=editions.find(d=>d.month==='2027-01');
+  if(january && january.month<=current.month){
+    const items=new Set(january.items.map(i=>i.id));
+    for(const {id,files} of require('../lib/trading-post/january-2027-art.json')){
+      assert(items.has(id),'一月已核商品未出现在公开月单 '+id);
+      assert(current.art.includes(id),'一月商品美术包未挂载 '+id);
+      for(const [key,size,digest] of files){
+        const bytes=await read('reward-art/'+key);
+        assert(bytes.length===size && sha(bytes)===digest,key+' 与核准文件不一致');
+      }
+    }
+    console.log('一月商品独立资源通过');
+  }
+  console.log('动态商栈读取通过，本期',current.month,current.stage,'新增月单',editions.length,'期');
 }
 async function checkEntry(){
   const {page,redirect}=require('./verify-library-page.cjs')(origin);
