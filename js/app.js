@@ -9305,6 +9305,7 @@ function lootFillAssignedTo(idOrName) {
 // ==================== 初始化 ====================
 // ==================== 更新日志 ====================
 const changelogData = [
+  {id:'bug218-short-visit',version:'v3.22.26',date:'2027-01-03',type:'fix',typeLabel:'修复BUG',title:'减少弱网下短暂浏览的漏记',summary:'七天访问观察可以随网页读取观察时间。首页内容在前台显示后，即使只看一眼就离开，也能更及时地记入「仅打开」。',details:[]},
   {id:'req260-decor-icons',version:'v3.22.25',date:'2027-01-02',type:'improve',typeLabel:'功能优化',title:'家具配方显示材料图标和品质',summary:'直接材料、基础原料和加工明细都能按图标和颜色辨认。鼠标移到材料上可查看品质名称。',details:[]},
   {id:'req216-window',version:'v3.22.24',date:'2027-01-02',type:'feature',typeLabel:'新增功能',title:'访问统计增加七天对照',summary:'网站管理可区分有操作、仅停留和仅打开的访问，同时查看只浏览首页的访客。原统计保留。',details:[]},
   {id:'bug214-nav-targets',version:'v3.22.24',date:'2027-01-02',type:'fix',typeLabel:'修复BUG',title:'修正导航点击排行',summary:'访问统计按实际点击的一级、二级导航目标归类，无法确认目标的历史点击单独列出。',details:[]},

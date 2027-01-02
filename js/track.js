@@ -203,13 +203,30 @@
   // REQ-216. An observation is independent of page_view. Its strongest signal
   // advances at most twice, regardless of scrolling frequency or repeated taps.
   var stopVisit, earlyHome=false, windowRequest, windowUntil=0;
+  // BUG-218. A fresh document can confirm the trial before another network
+  // round trip. Missing or stripped headers fall back to the existing API.
+  function navigationWindow() {
+    try {
+      if (performance.now()>=60000) return;
+      const metrics=performance.getEntriesByType('navigation')[0]?.serverTiming;
+      const value=metrics?.find(entry=>entry.name==='wbvisit')?.description;
+      if (value==='off') return null;
+      if (!/^\d{13}:\d{13}$/.test(value)) return;
+      const [start,end]=value.split(':').map(Number);
+      if (end-start===604800000) return {start,end};
+    } catch { /* Older browsers may not expose navigation timings. */ }
+  }
   function trialWindow() {
+    const initial=navigationWindow();
+    if (initial!==undefined) return Promise.resolve(initial);
     if (isolated) return Promise.resolve(window.__wbTrackTestWindow);
     if (!windowRequest || Date.now()>=windowUntil) {
       windowUntil=Date.now()+60000;
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),6000);
       windowRequest=fetch('/api/track/window',{
-        credentials:'omit',referrerPolicy:'no-referrer',priority:'low',signal:AbortSignal.timeout(6000)
-      }).then(r=>r.ok ? r.json() : null).catch(()=>null);
+        credentials:'omit',referrerPolicy:'no-referrer',priority:'low',signal:controller.signal
+      }).then(r=>r.ok ? r.json() : null).catch(()=>null).finally(()=>clearTimeout(timeout));
     }
     return windowRequest;
   }

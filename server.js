@@ -2038,6 +2038,14 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   if (urlPath.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
+  // BUG-218: publish only the same public window as /api/track/window. Keep
+  // compressed HTML, asset validators and the handover byte comparison intact.
+  if ((req.method==='GET'||req.method==='HEAD') &&
+      trackPolicy.publicPage({origin:trackPolicy.publicOrigin,pathname:urlPath})) {
+    const window=visitWindow();
+    const value=window ? window.start+':'+window.end : 'off';
+    res.setHeader('Server-Timing','wbvisit;desc="'+value+'"');
+  }
   if (req.headers['x-wb-check'] === 'handover') {
     res.setHeader('X-WB-Serving', bridge ? 'bridge' : 'primary');
     if (require('./lib/roleDirectoryPath.cjs').directoryPath() && !cnRoleDirectory) {

@@ -61,6 +61,8 @@ test('首页早于主程序和配置就绪，独立文章与商栈详情按实�
   await p.locator('#page-personal.active').waitFor();
   assert.deepEqual(signals(),[],'等待窗口不向接收端发送');
   await activate();
+  // The personal panel can be painted after the delayed script completes.
+  for(let i=0;i<50 && signals().length<3;i++)await p.waitForTimeout(40);
   assert.deepEqual(signals(),[['index:home','visit_foreground'],['index:home','visit_action'],['index:personal','visit_foreground']]);
   assert.deepEqual(log.filter(e=>e.event==='page_view').map(e=>e.page),['index:personal']);
   assert.equal(log.filter(e=>e.event==='tab_click').length,1);
@@ -88,6 +90,59 @@ test('首页早于主程序和配置就绪，独立文章与商栈详情按实�
   await open('/library/trading-post/');
   await activate();
   assert.deepEqual(signals(),[['index:trading-post','visit_foreground']],'隐藏旧列表，不要求当前详情支持 3D');
+});
+
+// BUG-218. Use the actual response headers and HTML. No preview or production writes.
+test('弱网短访在观察接口返回前关页，首页只记一次前台展示', {
+  skip:process.env.WB_TRACK_ISOLATION_BROWSER!=='1'&&'设置 WB_TRACK_ISOLATION_BROWSER=1 运行隔离 Chrome',timeout:35000
+},async t=>{
+  const start=Date.now()-60000;
+  const previous=process.env.WB_VISIT_TRIAL_START;
+  process.env.WOW_BUTLER_SKIP_DOTENV='1';
+  process.env.WB_VISIT_TRIAL_START=new Date(start).toISOString();
+  const {server}=require('../../server.js');
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{
+    if(previous===undefined)delete process.env.WB_VISIT_TRIAL_START;
+    else process.env.WB_VISIT_TRIAL_START=previous;
+    await new Promise(resolve=>server.close(resolve));
+  });
+  const site='http://127.0.0.1:'+server.address().port;
+  const browser=await require('playwright').chromium.launch({channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const p=await browser.newPage({viewport:{width:1440,height:960},serviceWorkers:'block'});
+  const log=[];
+  await p.exposeFunction('__wbTrackTestSink',e=>log.push(e));
+  await p.addInitScript(()=>{window.__wbTrackTestWindow=new Promise(()=>{});});
+  await p.route('**/*',route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.origin!==site||req.method()!=='GET')return route.abort();
+    if(url.pathname==='/api/blue-news/latest')return route.fulfill({json:{total:1,items:[
+      {title:'隔离测试蓝帖',href:'/blue-news/',product:'retail',source:'测试',date:'2027-01-03',views:0,likes:0,comments:0}
+    ]}});
+    if(url.pathname.startsWith('/api/'))return route.fulfill({json:{}});
+    if(url.pathname==='/'||/\.(css|js|svg|woff2|png|ico)$/.test(url.pathname))return route.continue();
+    return route.abort();
+  });
+  const doc=await p.goto(site+'/#/home',{waitUntil:'commit'});
+  const link=p.locator('#homeHeadlines .headline').first();
+  await link.waitFor({timeout:10000});
+  assert.ok(await link.evaluate(el=>el.getBoundingClientRect().top>=0 && el.getBoundingClientRect().bottom<=innerHeight));
+  await p.waitForTimeout(400);
+  await p.close();
+  assert.deepEqual(log.filter(e=>e.event.startsWith('visit_')).map(e=>[e.page,e.event]),
+    [['index:home','visit_foreground']]);
+  assert.equal(doc.headers()['server-timing'],'wbvisit;desc="'+start+':'+(start+week)+'"');
+  for(const path of ['/index.html?utm_source=qq','/rankings','/housing-decor']){
+    const res=await fetch(site+path);
+    assert.equal(res.headers.get('server-timing'),doc.headers()['server-timing']);
+    await res.body.cancel();
+  }
+  for(const path of ['/js/track.js','/api/track/window']){
+    const res=await fetch(site+path);
+    assert.equal(res.headers.has('server-timing'),false);
+    await res.body.cancel();
+  }
 });
 
 const id = '12345678-0000-4444-bbbb-cccccccccccc';
@@ -253,7 +308,11 @@ test('主页、蓝帖与静读从浏览器真实事件到 PostgreSQL 和超管�
       return route.fulfill({status:error||200,contentType:'text/html; charset=utf-8',
         body:error?news.error(error,'临时错误'):url.searchParams.has('empty')?news.list([],pageOpts,site):listing});
     }
-    if(url.pathname==='/fixture')return route.fulfill({contentType:'text/html; charset=utf-8',body:fixture});
+    if(url.pathname==='/fixture'){
+      const timing=url.searchParams.get('window');
+      const headers=timing?{'server-timing':'app;dur=1, wbvisit;desc="'+timing+'"'}:{};
+      return route.fulfill({contentType:'text/html; charset=utf-8',headers,body:fixture});
+    }
     const file=path.resolve(root,url.pathname.slice(1)||'index.html');
     if(file.startsWith(root+path.sep) && /\.(html|js|css|svg|png|ico)$/.test(file) && fs.existsSync(file))return route.fulfill({path:file});
     return route.fulfill({status:404,body:''});
@@ -264,7 +323,7 @@ test('主页、蓝帖与静读从浏览器真实事件到 PostgreSQL 和超管�
   await p.route('**/*',local);
   await p.exposeFunction('__wbTrackTestSink',e=>events.push(e));
   await p.addInitScript(config=>{
-    window.__wbTrackTestWindow=config;
+    window.__wbTrackTestWindow=location.hash==='#short'?new Promise(()=>{}):config;
     if(location.hash) localStorage.setItem('wb_vid',location.hash.slice(1));
     Object.defineProperty(document,'visibilityState',{get(){return window.hiddenTest?'hidden':'visible'}});
     window.hiddenTest=location.hash==='#hidden';
@@ -285,7 +344,13 @@ test('主页、蓝帖与静读从浏览器真实事件到 PostgreSQL 和超管�
   await seen('news',1);
   await p.locator('[data-bn-filter="product"]:not([aria-current])').first().click();
   assert.equal(signals('news').filter(x=>x==='visit_action').length,1);
-  await p.goto(site+'/fixture#active');
+  for(const timing of ['off',(config.start-week)+':'+config.start,config.end+':'+(config.end+week)]){
+    await p.goto(site+'/fixture?window='+timing+'#bad');
+    await p.click('#control');
+    await p.waitForTimeout(80);
+    assert.deepEqual(signals('bad'),[],'关闭或窗外的配置不得回退到已开启的接口');
+  }
+  await p.goto(site+'/fixture?window='+config.start+':'+(config.end-1)+'#active'); // Malformed duration must fall back.
   await seen('active',1);
   await p.evaluate(()=>{document.getElementById('control').click();window.scrollTo(0,80)});
   await p.waitForTimeout(100);
@@ -295,7 +360,9 @@ test('主页、蓝帖与静读从浏览器真实事件到 PostgreSQL 和超管�
   await p.click('#control');
   await p.click('#control');
   assert.deepEqual(signals('active'),['visit_foreground','visit_action']);
-  await p.goto(site+'/fixture?next#short');
+  const timing=config.start+':'+config.end;
+  // A valid response header must work even if the fallback never resolves.
+  await p.goto(site+'/fixture?window='+timing+'#short');
   await seen('short',1);
   await p.goto(site+'/fixture?reading#silent');
   await seen('silent',1);
